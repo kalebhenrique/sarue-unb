@@ -22,6 +22,22 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.5.3",
+    date: "28/11/2026",
+    title: "Importação de Histórico em PDF, Exportar Dados e Muitas Correções",
+    items: [
+      "Importação do histórico acadêmico em PDF, sem precisar de login no SIGAA.",
+      "Novo onboarding em 2 passos: conecte suas contas ou envie o PDF do histórico.",
+      "Exportar e importar dados do app, funciona entre platformas.",
+      "Mensagens de erro muito mais claras e amigáveis em toda a interface, com distinção entre falha de conexão e de autenticação.",
+      "Android: correção da sincronização desnecessária ao reabrir o app pelo multitarefas.",
+      "Android: tapbar corrigida em dispositivos com navegação por botões.",
+      "Correções nas notificações do RU e no scraping das disciplinas do próximo semestre.",
+      "Correção do pacote Linux (.deb) sem licença e autor declarados.",
+      "Seção de contribuidores redesenhada.",
+    ],
+  },
+  {
     version: "0.5.2",
     date: "25/11/2026",
     title: "Saldo do RU e Mais Estabilidade",
@@ -29,9 +45,9 @@ export const PATCH_NOTES: PatchNotesEntry[] = [
       "Saldo e extrato do RU agora na tela do Cardápio.",
       "Android: atualização do app direto pelo APK oficial publicado no GitHub.",
       "Sincronização: aviso claro quando a internet está muito lenta.",
-      "SIGAA: nova tentativa automática de login e correções na leitura de faltas",
+      "SIGAA: nova tentativa automática de login e correções na leitura de faltas.",
       "Quando chegar no final do semestre, desativa automaticamente as notificações do RU, sendo possível ativar manualmente.",
-      "Calculadora de Notas: layout melhorado",
+      "Calculadora de Notas: layout melhorado.",
     ],
   },
   {
