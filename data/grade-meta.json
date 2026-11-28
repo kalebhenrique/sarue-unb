@@ -1,5 +1,5 @@
 {
-  "scraped_at": "2026-11-28T14:10:08.505Z",
+  "scraped_at": "2026-11-28T21:27:07.521Z",
   "year": "2026",
   "period": "2",
   "semesters": [
@@ -18,7 +18,17 @@
       "is_current": false
     }
   ],
+  "semesters_summary": {
+    "2026-2": {
+      "total_disciplines": 4242,
+      "total_classes": 8211
+    },
+    "2027-1": {
+      "total_disciplines": 3254,
+      "total_classes": 5891
+    }
+  },
   "total_departments": 211,
-  "total_disciplines": 4615,
-  "total_classes": 8938
+  "total_disciplines": 4242,
+  "total_classes": 8211
 }
