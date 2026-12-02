@@ -65,6 +65,20 @@
     ]
   },
   {
+    "id": "702696",
+    "name": "ARTES CÊNICAS",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "JULIA GUIMARAES MENDES",
+    "curricula_ids": [
+      "4005579",
+      "153",
+      "154"
+    ]
+  },
+  {
     "id": "414437",
     "name": "ARTES CÊNICAS",
     "degree": "Licenciatura",
@@ -79,20 +93,6 @@
       "150",
       "151",
       "152"
-    ]
-  },
-  {
-    "id": "702696",
-    "name": "ARTES CÊNICAS",
-    "degree": "Licenciatura",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "JULIA GUIMARAES MENDES",
-    "curricula_ids": [
-      "4005579",
-      "153",
-      "154"
     ]
   },
   {
@@ -290,7 +290,15 @@
     "campus": "BRASÍLIA",
     "modality": "Presencial",
     "coordinator": "DANIEL BIN",
-    "curricula_ids": []
+    "curricula_ids": [
+      "461",
+      "462",
+      "415",
+      "233",
+      "234",
+      "235",
+      "42"
+    ]
   },
   {
     "id": "21775010",
@@ -301,14 +309,7 @@
     "modality": "Presencial",
     "coordinator": "DANIEL BIN",
     "curricula_ids": [
-      "21775377",
-      "461",
-      "462",
-      "415",
-      "233",
-      "234",
-      "235",
-      "42"
+      "21775377"
     ]
   },
   {
@@ -504,13 +505,26 @@
     "shift": "DIURNO",
     "campus": "BRASÍLIA",
     "modality": "Presencial",
-    "coordinator": "SOLANO DOS SANTOS NASCIMENTO",
+    "coordinator": "PAULO ROBERTO ASSIS PANIAGO",
     "curricula_ids": [
       "21956849",
       "3154402",
       "394",
       "395",
       "396"
+    ]
+  },
+  {
+    "id": "414181",
+    "name": "ARQUITETURA E URBANISMO",
+    "degree": "Arquiteto e Urbanista",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "LEANDRO DE SOUSA CRUZ",
+    "curricula_ids": [
+      "370",
+      "175"
     ]
   },
   {
@@ -525,19 +539,6 @@
       "369",
       "252",
       "67"
-    ]
-  },
-  {
-    "id": "414181",
-    "name": "ARQUITETURA E URBANISMO",
-    "degree": "Arquiteto e Urbanista",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "LEANDRO DE SOUSA CRUZ",
-    "curricula_ids": [
-      "370",
-      "175"
     ]
   },
   {
@@ -606,7 +607,7 @@
     "shift": "DIURNO",
     "campus": "BRASÍLIA",
     "modality": "Presencial",
-    "coordinator": "RODRIGO RABELLO DA SILVA",
+    "coordinator": "GREYCI SOUZA LOBATO LINS",
     "curricula_ids": [
       "212",
       "213",
@@ -711,6 +712,7 @@
     "shift": "DIURNO",
     "campus": "BRASÍLIA",
     "modality": "Presencial",
+    "coordinator": "RUDI HENRI VAN ELS",
     "curricula_ids": [
       "16288625",
       "453",
@@ -978,6 +980,19 @@
     ]
   },
   {
+    "id": "414715",
+    "name": "FILOSOFIA",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "RODRIGO DE ALVARENGA FREIRE",
+    "curricula_ids": [
+      "360",
+      "191"
+    ]
+  },
+  {
     "id": "414713",
     "name": "FILOSOFIA",
     "degree": "Bacharelado",
@@ -992,19 +1007,6 @@
       "264",
       "482",
       "483"
-    ]
-  },
-  {
-    "id": "414715",
-    "name": "FILOSOFIA",
-    "degree": "Licenciatura",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "RODRIGO DE ALVARENGA FREIRE",
-    "curricula_ids": [
-      "360",
-      "191"
     ]
   },
   {
@@ -1189,6 +1191,21 @@
     ]
   },
   {
+    "id": "414748",
+    "name": "HISTÓRIA",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "VINICIUS BIVAR MARRA PEREIRA",
+    "curricula_ids": [
+      "4005587",
+      "410",
+      "158",
+      "159"
+    ]
+  },
+  {
     "id": "702700",
     "name": "HISTÓRIA",
     "degree": "Bacharelado",
@@ -1230,21 +1247,6 @@
     ]
   },
   {
-    "id": "414748",
-    "name": "HISTÓRIA",
-    "degree": "Licenciatura",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "VINICIUS BIVAR MARRA PEREIRA",
-    "curricula_ids": [
-      "4005587",
-      "410",
-      "158",
-      "159"
-    ]
-  },
-  {
     "id": "414371",
     "name": "BIOTECNOLOGIA",
     "degree": "Bacharelado",
@@ -1267,24 +1269,6 @@
     "curricula_ids": []
   },
   {
-    "id": "414392",
-    "name": "CIÊNCIAS BIOLÓGICAS",
-    "degree": "Licenciatura",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "THIAGO JOSE DE CARVALHO ANDRE",
-    "curricula_ids": [
-      "2178782",
-      "358",
-      "359",
-      "259",
-      "260",
-      "261",
-      "41"
-    ]
-  },
-  {
     "id": "414391",
     "name": "CIÊNCIAS BIOLÓGICAS",
     "degree": "Bacharelado",
@@ -1300,6 +1284,24 @@
       "257",
       "258",
       "40"
+    ]
+  },
+  {
+    "id": "414392",
+    "name": "CIÊNCIAS BIOLÓGICAS",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "THIAGO JOSE DE CARVALHO ANDRE",
+    "curricula_ids": [
+      "2178782",
+      "358",
+      "359",
+      "259",
+      "260",
+      "261",
+      "41"
     ]
   },
   {
@@ -1518,6 +1520,23 @@
     ]
   },
   {
+    "id": "414962",
+    "name": "PSICOLOGIA",
+    "degree": "Psicólogo",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "LARISSA MEDEIROS MARINHO DOS SANTOS",
+    "curricula_ids": [
+      "408",
+      "409",
+      "317",
+      "318",
+      "85",
+      "86"
+    ]
+  },
+  {
     "id": "414961",
     "name": "PSICOLOGIA",
     "degree": "Licenciatura",
@@ -1548,23 +1567,6 @@
       "312",
       "313",
       "82"
-    ]
-  },
-  {
-    "id": "414962",
-    "name": "PSICOLOGIA",
-    "degree": "Psicólogo",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "LARISSA MEDEIROS MARINHO DOS SANTOS",
-    "curricula_ids": [
-      "408",
-      "409",
-      "317",
-      "318",
-      "85",
-      "86"
     ]
   },
   {
@@ -1600,6 +1602,21 @@
     ]
   },
   {
+    "id": "414871",
+    "name": "QUÍMICA",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "JHENIFFER MICHELINE CORTEZ",
+    "curricula_ids": [
+      "16222869",
+      "308",
+      "309",
+      "39"
+    ]
+  },
+  {
     "id": "414870",
     "name": "QUÍMICA",
     "degree": "Bacharelado",
@@ -1613,21 +1630,6 @@
       "306",
       "307",
       "38"
-    ]
-  },
-  {
-    "id": "414871",
-    "name": "QUÍMICA",
-    "degree": "Licenciatura",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "JHENIFFER MICHELINE CORTEZ",
-    "curricula_ids": [
-      "16222869",
-      "308",
-      "309",
-      "39"
     ]
   },
   {
@@ -1653,7 +1655,7 @@
     "shift": "DIURNO",
     "campus": "BRASÍLIA",
     "modality": "Presencial",
-    "coordinator": "JULIANO DA SILVA CORTINHAS",
+    "coordinator": "JOSE ALEJANDRO SEBASTIAN BARRIOS DIAZ",
     "curricula_ids": [
       "428",
       "51"
@@ -1717,6 +1719,21 @@
     ]
   },
   {
+    "id": "414809",
+    "name": "LETRAS - LÍNGUA INGLESA E RESPECTIVA LITERATURA",
+    "degree": "Bacharelado",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "PAWEL JERZY HEJMANOWSKI",
+    "curricula_ids": [
+      "8892502",
+      "382",
+      "199",
+      "200"
+    ]
+  },
+  {
     "id": "702701",
     "name": "LETRAS - LÍNGUA INGLESA E RESPECTIVA LITERATURA",
     "degree": "Licenciatura",
@@ -1732,21 +1749,6 @@
       "201",
       "202",
       "60"
-    ]
-  },
-  {
-    "id": "414809",
-    "name": "LETRAS - LÍNGUA INGLESA E RESPECTIVA LITERATURA",
-    "degree": "Bacharelado",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "PAWEL JERZY HEJMANOWSKI",
-    "curricula_ids": [
-      "8892502",
-      "382",
-      "199",
-      "200"
     ]
   },
   {
@@ -1843,6 +1845,7 @@
     "modality": "Presencial",
     "coordinator": "JANAINA DE AQUINO FERRAZ",
     "curricula_ids": [
+      "24461701",
       "334",
       "61",
       "62"
@@ -1864,17 +1867,18 @@
     ]
   },
   {
-    "id": "414639",
+    "id": "414640",
     "name": "MATEMÁTICA",
-    "degree": "Bacharelado",
-    "shift": "DIURNO",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
     "campus": "BRASÍLIA",
     "modality": "Presencial",
+    "coordinator": "JOSE ANTONIO OLIVEIRA DE FREITAS",
     "curricula_ids": [
-      "15894324",
-      "353",
-      "35",
-      "36"
+      "17324299",
+      "304",
+      "305",
+      "37"
     ]
   },
   {
@@ -1895,32 +1899,17 @@
     ]
   },
   {
-    "id": "414640",
+    "id": "414639",
     "name": "MATEMÁTICA",
-    "degree": "Licenciatura",
-    "shift": "NOTURNO",
+    "degree": "Bacharelado",
+    "shift": "DIURNO",
     "campus": "BRASÍLIA",
     "modality": "Presencial",
-    "coordinator": "JOSE ANTONIO OLIVEIRA DE FREITAS",
     "curricula_ids": [
-      "17324299",
-      "304",
-      "305",
-      "37"
-    ]
-  },
-  {
-    "id": "414460",
-    "name": "MÚSICA",
-    "degree": "Licenciatura",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "SIMONE LACORTE RECOVA",
-    "curricula_ids": [
-      "19773552",
-      "161",
-      "162"
+      "15894324",
+      "353",
+      "35",
+      "36"
     ]
   },
   {
@@ -1948,6 +1937,20 @@
       "5069939",
       "268",
       "3929235"
+    ]
+  },
+  {
+    "id": "414460",
+    "name": "MÚSICA",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "SIMONE LACORTE RECOVA",
+    "curricula_ids": [
+      "19773552",
+      "161",
+      "162"
     ]
   },
   {
@@ -2181,6 +2184,7 @@
     "modality": "Presencial",
     "coordinator": "LEANDRO DA CUNHA BAIA",
     "curricula_ids": [
+      "24390192",
       "464",
       "220",
       "123"
@@ -2200,20 +2204,6 @@
     ]
   },
   {
-    "id": "414765",
-    "name": "SERVIÇO SOCIAL",
-    "degree": "Bacharelado",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "curricula_ids": [
-      "427",
-      "171",
-      "172",
-      "173"
-    ]
-  },
-  {
     "id": "414764",
     "name": "SERVIÇO SOCIAL",
     "degree": "Bacharelado",
@@ -2225,6 +2215,20 @@
       "319",
       "320",
       "124"
+    ]
+  },
+  {
+    "id": "414765",
+    "name": "SERVIÇO SOCIAL",
+    "degree": "Bacharelado",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "curricula_ids": [
+      "427",
+      "171",
+      "172",
+      "173"
     ]
   },
   {
@@ -2260,18 +2264,6 @@
     ]
   },
   {
-    "id": "414544",
-    "name": "ARTES VISUAIS",
-    "degree": "Licenciatura",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "LUISA DE ARAUJO GUNTHER",
-    "curricula_ids": [
-      "467"
-    ]
-  },
-  {
     "id": "414551",
     "name": "ARTES VISUAIS",
     "degree": "Licenciatura",
@@ -2285,23 +2277,6 @@
       "389",
       "14",
       "15"
-    ]
-  },
-  {
-    "id": "414552",
-    "name": "ARTES VISUAIS",
-    "degree": "Bacharelado",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "RODRIGO DE ALMEIDA CRUZ",
-    "curricula_ids": [
-      "19831661",
-      "296",
-      "297",
-      "298",
-      "477",
-      "11"
     ]
   },
   {
@@ -2320,6 +2295,35 @@
       "479",
       "12",
       "13"
+    ]
+  },
+  {
+    "id": "414544",
+    "name": "ARTES VISUAIS",
+    "degree": "Licenciatura",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "LUISA DE ARAUJO GUNTHER",
+    "curricula_ids": [
+      "467"
+    ]
+  },
+  {
+    "id": "414552",
+    "name": "ARTES VISUAIS",
+    "degree": "Bacharelado",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "RODRIGO DE ALMEIDA CRUZ",
+    "curricula_ids": [
+      "19831661",
+      "296",
+      "297",
+      "298",
+      "477",
+      "11"
     ]
   },
   {
