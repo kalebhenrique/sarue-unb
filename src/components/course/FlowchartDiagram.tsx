@@ -12,13 +12,13 @@ import {
   useReactFlow,
   useStoreApi,
   useViewport,
+  ViewportPortal,
   type Edge,
   type EdgeProps,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import dagre from "@dagrejs/dagre";
 import {
   Check,
   CircleDotDashed,
@@ -55,7 +55,9 @@ interface DisciplineNodeData extends Record<string, unknown> {
 }
 
 type DisciplineFlowNode = Node<DisciplineNodeData, "discipline">;
-type PenEdgeData = { dim: boolean; inChain: boolean };
+/** Rota ortogonal pelos corredores: x das trilhas verticais e y do corredor horizontal. */
+type EdgeRoute = { xs: number[]; yc?: number };
+type PenEdgeData = { dim: boolean; inChain: boolean; route?: EdgeRoute };
 type PenFlowEdge = Edge<PenEdgeData, "pen">;
 
 export interface FlowchartDiagramProps {
@@ -68,6 +70,54 @@ export interface FlowchartDiagramProps {
 
 const NODE_W = 212;
 const NODE_H = 78;
+
+// Layout por semestre: uma coluna por nível, rótulo no topo e divisória
+// tracejada no meio do vão entre colunas (por onde passam as arestas).
+const COL_GAP = 96;
+const ROW_GAP = 40;
+const HEADER_H = 56;
+const ROW_PITCH = NODE_H + ROW_GAP;
+const COL_PITCH = NODE_W + COL_GAP;
+/** Centro do vão vertical g (entre a coluna g e g+1; g = -1 é à esquerda da coluna 0). */
+const gapCenterX = (g: number) => g * COL_PITCH + NODE_W + COL_GAP / 2;
+/** Centro do corredor horizontal k (acima da linha k; k = maxRows é abaixo da última). */
+const rowCorridorY = (k: number) => HEADER_H + k * ROW_PITCH - ROW_GAP / 2;
+/** Coluna das optativas fora da grade (level <= 0): sempre a última. */
+const OPT_LEVEL = Number.MAX_SAFE_INTEGER;
+
+interface SemesterColumn {
+  level: number;
+  label: string;
+  x: number;
+}
+
+/** Rótulos de semestre e divisórias em coordenadas do fluxo: acompanham pan e zoom. */
+const SemesterGuides: React.FC<{ columns: SemesterColumn[]; height: number }> = ({
+  columns,
+  height,
+}) => (
+  <ViewportPortal>
+    {columns.map((col, i) => (
+      <React.Fragment key={col.level}>
+        <div
+          className="pointer-events-none absolute left-0 top-0 text-[11px] font-bold uppercase tracking-wide text-neutral-600"
+          style={{ transform: `translate(${col.x}px, 14px)`, width: NODE_W }}
+        >
+          {col.label}
+        </div>
+        {i < columns.length - 1 && (
+          <div
+            className="pointer-events-none absolute left-0 top-0 border-l-2 border-dashed border-black/15 dark:border-white/10"
+            style={{
+              transform: `translate(${col.x + NODE_W + COL_GAP / 2 - 1}px, 0px)`,
+              height,
+            }}
+          />
+        )}
+      </React.Fragment>
+    ))}
+  </ViewportPortal>
+);
 
 // Vocabulário de status do sistema (adesivo por estado, mesmo idioma dos filtros)
 const STATUS_STYLE: Record<
@@ -308,7 +358,49 @@ const DisciplineNode = React.memo(function DisciplineNode({
   );
 });
 
-// Aresta-caneta: traço ortogonal preto de 2px (3px na cadeia em hover), raio suave
+type Pt = { x: number; y: number };
+
+/**
+ * Polilinha ortogonal com cantos arredondados (raio limitado à metade do menor
+ * segmento adjacente), mesma linguagem do smooth-step de raio 12.
+ */
+function roundedOrthoPath(raw: Pt[], r = 12): string {
+  // Remove pontos repetidos e colineares
+  const pts: Pt[] = [];
+  for (const p of raw) {
+    const last = pts[pts.length - 1];
+    if (last && Math.abs(last.x - p.x) < 0.5 && Math.abs(last.y - p.y) < 0.5) continue;
+    if (pts.length >= 2) {
+      const a = pts[pts.length - 2];
+      const b = last;
+      const collinear =
+        (Math.abs(a.x - b.x) < 0.5 && Math.abs(b.x - p.x) < 0.5) ||
+        (Math.abs(a.y - b.y) < 0.5 && Math.abs(b.y - p.y) < 0.5);
+      if (collinear) pts.pop();
+    }
+    pts.push(p);
+  }
+  if (pts.length < 2) return "";
+  let d = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = pts[i - 1];
+    const cur = pts[i];
+    const next = pts[i + 1];
+    const lenIn = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+    const lenOut = Math.hypot(next.x - cur.x, next.y - cur.y);
+    const rr = Math.min(r, lenIn / 2, lenOut / 2);
+    const inX = cur.x - ((cur.x - prev.x) / lenIn) * rr;
+    const inY = cur.y - ((cur.y - prev.y) / lenIn) * rr;
+    const outX = cur.x + ((next.x - cur.x) / lenOut) * rr;
+    const outY = cur.y + ((next.y - cur.y) / lenOut) * rr;
+    d += ` L ${inX} ${inY} Q ${cur.x} ${cur.y} ${outX} ${outY}`;
+  }
+  const end = pts[pts.length - 1];
+  return `${d} L ${end.x} ${end.y}`;
+}
+
+// Aresta-caneta: traço ortogonal preto de 2px (3px na cadeia em hover), raio suave.
+// Com rota calculada no layout, corre só pelos corredores e nunca cruza um adesivo.
 const PenEdge = React.memo(function PenEdge({
   sourceX,
   sourceY,
@@ -318,15 +410,34 @@ const PenEdge = React.memo(function PenEdge({
   targetPosition,
   data,
 }: EdgeProps<PenFlowEdge>) {
-  const [path] = getSmoothStepPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-    borderRadius: 12,
-  });
+  const route = data?.route;
+  let path: string;
+  if (route && route.xs.length > 0) {
+    const pts: Pt[] = [{ x: sourceX, y: sourceY }];
+    if (route.yc === undefined) {
+      pts.push({ x: route.xs[0], y: sourceY }, { x: route.xs[0], y: targetY });
+    } else {
+      const xb = route.xs[route.xs.length - 1];
+      pts.push(
+        { x: route.xs[0], y: sourceY },
+        { x: route.xs[0], y: route.yc },
+        { x: xb, y: route.yc },
+        { x: xb, y: targetY },
+      );
+    }
+    pts.push({ x: targetX, y: targetY });
+    path = roundedOrthoPath(pts);
+  } else {
+    [path] = getSmoothStepPath({
+      sourceX,
+      sourceY,
+      sourcePosition,
+      targetX,
+      targetY,
+      targetPosition,
+      borderRadius: 12,
+    });
+  }
 
   return (
     <BaseEdge
@@ -607,9 +718,9 @@ class DiagramErrorBoundary extends React.Component<
 }
 
 /**
- * Visão "Mapa": o fluxo do curso como grafo de pré-requisitos sobre papel quadriculado.
+ * Visão "Mapa": o fluxo do curso em colunas por semestre sobre papel quadriculado.
  * Nós = adesivos por status; arestas = traços de caneta; hover acende a cadeia ancestral.
- * Layout automático em camadas (dagre), pan/zoom no canvas (@xyflow/react).
+ * Pan/zoom no canvas (@xyflow/react).
  */
 export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
   flowchartData,
@@ -620,8 +731,9 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
-  // Layout por componente conexo: cada cadeia real vira uma faixa horizontal
-  // (LR) e disciplinas sem nenhuma dependência formam uma grade compacta abaixo.
+  // Layout por semestre: cada nível vira uma coluna. Dentro da coluna, a ordem
+  // segue o baricentro dos pré-requisitos já posicionados à esquerda, o que
+  // reduz cruzamentos de arestas sem precisar de um motor de layout.
   const layout = useMemo(() => {
     const discs: FlowchartDiscipline[] = [];
     const seenCodes = new Set<string>();
@@ -648,90 +760,125 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
       }
     }
 
-    // Union-find de componentes conexos
-    const parent = new Map<string, string>();
-    const find = (x: string): string => {
-      let root = x;
-      while (parent.get(root) !== root) root = parent.get(root)!;
-      return root;
-    };
-    for (const d of discs) parent.set(d.code, d.code);
-    for (const e of edgePairs) {
-      const a = find(e.source);
-      const b = find(e.target);
-      if (a !== b) parent.set(a, b);
-    }
-
-    const byRoot = new Map<string, FlowchartDiscipline[]>();
-    for (const d of discs) {
-      const r = find(d.code);
-      if (!byRoot.has(r)) byRoot.set(r, []);
-      byRoot.get(r)!.push(d);
-    }
-
-    const layoutBand = (band: FlowchartDiscipline[]) => {
-      const g = new dagre.graphlib.Graph();
-      g.setGraph({ rankdir: "LR", nodesep: 24, ranksep: 80, marginx: 0, marginy: 0 });
-      g.setDefaultEdgeLabel(() => ({}));
-      const bandCodes = new Set(band.map((d) => d.code));
-      for (const d of band) g.setNode(d.code, { width: NODE_W, height: NODE_H });
-      for (const e of edgePairs) {
-        if (bandCodes.has(e.source) && bandCodes.has(e.target)) {
-          g.setEdge(e.source, e.target);
-        }
-      }
-      dagre.layout(g);
-      return g;
-    };
-
-    const multi = Array.from(byRoot.values())
-      .filter((b) => b.length > 1)
-      .sort((a, b) => b.length - a.length);
-    const singles = Array.from(byRoot.values())
-      .filter((b) => b.length === 1)
-      .flat();
-
-    const positions = new Map<string, { x: number; y: number }>();
-    let xCursor = 0;
-    let bandsBottom = 0;
-
-    for (const band of multi) {
-      const g = layoutBand(band);
-      let bandBottom = 0;
-      let bandRight = 0;
-      for (const d of band) {
-        const n = g.node(d.code);
-        positions.set(d.code, {
-          x: n.x - NODE_W / 2 + xCursor,
-          y: n.y - NODE_H / 2,
-        });
-        bandBottom = Math.max(bandBottom, n.y + NODE_H / 2);
-        bandRight = Math.max(bandRight, n.x + NODE_W / 2);
-      }
-      xCursor += bandRight + 72;
-      bandsBottom = Math.max(bandsBottom, bandBottom);
-    }
-    const bandsWidth = Math.max(xCursor, 5 * (NODE_W + 24));
-
-    // Grade compacta de isoladas (nenhuma aresta as conecta), na largura das faixas
-    const colW = NODE_W + 24;
-    const perRow = Math.max(5, Math.floor(bandsWidth / colW));
-    for (let i = 0; i < singles.length; i++) {
-      const col = i % perRow;
-      const row = Math.floor(i / perRow);
-      positions.set(singles[i].code, {
-        x: col * colW,
-        y: bandsBottom + 64 + row * (NODE_H + 24),
-      });
-    }
-
     const prereqMap = new Map<string, Set<string>>();
     for (const e of edgePairs) {
       if (!prereqMap.has(e.target)) prereqMap.set(e.target, new Set());
       prereqMap.get(e.target)!.add(e.source);
     }
 
-    return { discs, positions, edgePairs, prereqMap };
+    const byLevel = new Map<number, FlowchartDiscipline[]>();
+    for (const d of discs) {
+      const lv = d.level > 0 ? d.level : OPT_LEVEL;
+      if (!byLevel.has(lv)) byLevel.set(lv, []);
+      byLevel.get(lv)!.push(d);
+    }
+    const levels = Array.from(byLevel.keys()).sort((a, b) => a - b);
+
+    const positions = new Map<string, { x: number; y: number }>();
+    const rowOf = new Map<string, number>();
+    const columns: SemesterColumn[] = [];
+    let maxRows = 0;
+
+    levels.forEach((lv, colIndex) => {
+      const x = colIndex * COL_PITCH;
+      // Baricentro das linhas dos pré-requisitos já posicionados (colunas à esquerda);
+      // sem nenhum, a disciplina vai para o fim da coluna
+      const barycenter = (d: FlowchartDiscipline) => {
+        const rows: number[] = [];
+        for (const p of prereqMap.get(d.code) ?? []) {
+          const r = rowOf.get(p);
+          if (r !== undefined) rows.push(r);
+        }
+        return rows.length > 0 ? rows.reduce((s, r) => s + r, 0) / rows.length : Infinity;
+      };
+      const ordered = byLevel
+        .get(lv)!
+        .map((d) => ({ d, b: barycenter(d) }))
+        .sort((a, b) => {
+          if (a.b !== b.b) return a.b - b.b;
+          const aOpt = a.d.nature === "Obrigatória" ? 0 : 1;
+          const bOpt = b.d.nature === "Obrigatória" ? 0 : 1;
+          if (aOpt !== bOpt) return aOpt - bOpt;
+          return a.d.code.localeCompare(b.d.code);
+        });
+      ordered.forEach(({ d }, row) => {
+        positions.set(d.code, { x, y: HEADER_H + row * ROW_PITCH });
+        rowOf.set(d.code, row);
+      });
+      maxRows = Math.max(maxRows, ordered.length);
+      columns.push({
+        level: lv,
+        label: lv === OPT_LEVEL ? "Optativas" : `${lv}º semestre`,
+        x,
+      });
+    });
+
+    const height = HEADER_H + Math.max(0, maxRows * ROW_PITCH - ROW_GAP);
+
+    // Roteamento por corredores: cada aresta sai pelo vão à direita da origem e
+    // entra pelo vão à esquerda do destino; se não forem o mesmo vão, atravessa
+    // as colunas do meio pelo corredor horizontal entre linhas de adesivos.
+    const colOf = new Map<string, number>();
+    levels.forEach((lv, ci) => {
+      for (const d of byLevel.get(lv)!) colOf.set(d.code, ci);
+    });
+    const midY = (code: string) => positions.get(code)!.y + NODE_H / 2;
+
+    type Seg = { id: string; slot: number; key: number };
+    const vSegs = new Map<number, Seg[]>(); // vão vertical g -> segmentos
+    const hSegs = new Map<number, Seg[]>(); // corredor horizontal k -> segmentos
+    const push = (m: Map<number, Seg[]>, k: number, seg: Seg) => {
+      if (!m.has(k)) m.set(k, []);
+      m.get(k)!.push(seg);
+    };
+    const routeK = new Map<string, number>();
+
+    for (const e of edgePairs) {
+      const id = `${e.source}->${e.target}`;
+      const i = colOf.get(e.source)!;
+      const j = colOf.get(e.target)!;
+      const sy = midY(e.source);
+      const ty = midY(e.target);
+      if (j === i + 1) {
+        push(vSegs, i, { id, slot: 0, key: (sy + ty) / 2 });
+        continue;
+      }
+      const ideal = Math.round(((sy + ty) / 2 - HEADER_H + ROW_GAP / 2) / ROW_PITCH);
+      const k = Math.max(0, Math.min(maxRows, ideal));
+      const yc = rowCorridorY(k);
+      routeK.set(id, k);
+      push(vSegs, i, { id, slot: 0, key: (sy + yc) / 2 });
+      push(vSegs, j - 1, { id, slot: 1, key: (yc + ty) / 2 });
+      push(hSegs, k, { id, slot: 0, key: (gapCenterX(i) + gapCenterX(j - 1)) / 2 });
+    }
+
+    // Trilhas: segmentos do mesmo corredor lado a lado, centrados no corredor
+    const spread = (segs: Seg[], step: number) => {
+      segs.sort((a, b) => a.key - b.key);
+      return segs.map((seg, idx) => ({ seg, off: (idx - (segs.length - 1) / 2) * step }));
+    };
+    const xsById = new Map<string, number[]>();
+    for (const [g, segs] of vSegs) {
+      const step = Math.min(8, 64 / segs.length);
+      for (const { seg, off } of spread(segs, step)) {
+        const xs = xsById.get(seg.id) ?? [];
+        xs[seg.slot] = gapCenterX(g) + off;
+        xsById.set(seg.id, xs);
+      }
+    }
+    const ycById = new Map<string, number>();
+    for (const [k, segs] of hSegs) {
+      const step = Math.min(6, 24 / segs.length);
+      for (const { seg, off } of spread(segs, step)) {
+        ycById.set(seg.id, rowCorridorY(k) + off);
+      }
+    }
+    const routes = new Map<string, EdgeRoute>();
+    for (const [id, xs] of xsById) {
+      routes.set(id, routeK.has(id) ? { xs, yc: ycById.get(id) } : { xs });
+    }
+
+    return { discs, positions, edgePairs, prereqMap, columns, height, routes };
   }, [flowchartData]);
 
   // Cadeia ancestral do nó em hover: todos os pré-requisitos recursivos
@@ -800,15 +947,19 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
           ? !(chain.has(source) && chain.has(target))
           : !visibleCodes.has(source) || !visibleCodes.has(target);
         const inChain = !!chain?.has(source) && !!chain?.has(target);
-        const key = `${source}->${target}|${dim}|${inChain}`;
+        const id = `${source}->${target}`;
+        const route = layout.routes.get(id);
+        // A rota entra na chave: trocar de matriz não reaproveita traçado antigo
+        const routeSig = route ? `${route.xs.join(",")}/${route.yc ?? ""}` : "";
+        const key = `${id}|${dim}|${inChain}|${routeSig}`;
         let edge = edgeCache.current.get(key);
         if (!edge) {
           edge = {
-            id: `${source}->${target}`,
+            id,
             source,
             target,
             type: "pen" as const,
-            data: { dim, inChain },
+            data: { dim, inChain, route },
           };
           edgeCache.current.set(key, edge);
         }
@@ -867,6 +1018,7 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
             lineWidth={1}
             color="var(--grid-line)"
           />
+          <SemesterGuides columns={layout.columns} height={layout.height} />
           <CanvasControls />
           <AutoFit trigger={layout} containerRef={canvasRef} />
           <FlowMinimap layout={layout} />
