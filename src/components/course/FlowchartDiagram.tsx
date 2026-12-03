@@ -89,6 +89,11 @@ interface SemesterColumn {
   level: number;
   label: string;
   x: number;
+  /** Disciplinas concluídas / total da coluna (progresso do curso, ignora filtros) */
+  done: number;
+  total: number;
+  /** Soma da carga horária das disciplinas da coluna */
+  hours: number;
 }
 
 /** Rótulos de semestre e divisórias em coordenadas do fluxo: acompanham pan e zoom. */
@@ -100,10 +105,24 @@ const SemesterGuides: React.FC<{ columns: SemesterColumn[]; height: number }> = 
     {columns.map((col, i) => (
       <React.Fragment key={col.level}>
         <div
-          className="pointer-events-none absolute left-0 top-0 text-[11px] font-bold uppercase tracking-wide text-neutral-600"
+          className="pointer-events-none absolute left-0 top-0 text-[11px] font-bold uppercase tracking-wide whitespace-nowrap text-neutral-600"
           style={{ transform: `translate(${col.x}px, 14px)`, width: NODE_W }}
         >
           {col.label}
+          <span className="ml-1.5 normal-case font-medium text-neutral-500">
+            · {col.hours}h
+          </span>
+          <span
+            className={`ml-1.5 normal-case font-medium ${
+              col.done === col.total ? "text-ink" : "text-neutral-500"
+            }`}
+            title={`${col.done} de ${col.total} concluídas`}
+          >
+            · {col.done}/{col.total}
+            {col.done === col.total && (
+              <Check className="inline w-3 h-3 ml-0.5 -mt-0.5 stroke-[3]" aria-hidden />
+            )}
+          </span>
         </div>
         {i < columns.length - 1 && (
           <div
@@ -194,51 +213,59 @@ const DisciplineNode = React.memo(function DisciplineNode({
 
   const cardInner = (
     <>
-      <span
-        className={`text-[11px] font-black leading-[1.25] line-clamp-2 ${textColor}`}
-        title={d.name}
-      >
-        {d.name}
+      <span className="flex items-start gap-1.5 w-full min-w-0">
+        <span
+          className={`flex-1 min-w-0 text-[11px] font-black leading-[1.25] line-clamp-2 ${textColor}`}
+          title={d.name}
+        >
+          {d.name}
+        </span>
+        {/* Status (concluída, cursando, disponível, bloqueada): só ícone, não é ação */}
+        <span className="shrink-0 mt-px" title={s.label}>
+          {s.icon}
+        </span>
       </span>
 
       <span className="flex items-center gap-1 w-full min-w-0">
         <span className={`text-[11px] font-bold truncate ${metaColor}`}>
           {d.code} • {d.workloadHours}h
         </span>
-        <span
-          className="ml-auto text-[11px] font-black px-1 py-px bg-paper border border-ink rounded text-black shrink-0"
-          title={d.level === 0 ? "Optativa de interesse" : `${d.level}º semestre sugerido`}
-        >
-          {d.level === 0 ? "OPT" : `${d.level}º`}
-        </span>
 
-        {/* Botão rápido no hover: Enviar para o Montar Grade (do lado esquerdo do ícone de status) */}
-        {onSendToGrade && (
+        {/* Ações rápidas no hover: Enviar para o Montar Grade e marcar/desmarcar concluída */}
+        <span className="ml-auto flex items-center gap-1 shrink-0">
+          {onSendToGrade && (
+            <button
+              type="button"
+              title="Enviar para o Montar Grade"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSendToGrade(d.code, d.name);
+              }}
+              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-0.5 rounded bg-paper hover:bg-pastel-yellow border border-ink text-black cursor-pointer shadow-neo-xs shrink-0"
+            >
+              <CalendarPlus className="w-3 h-3 stroke-[2.5]" />
+            </button>
+          )}
+
           <button
             type="button"
-            title="Enviar para o Montar Grade"
+            title={isCompleted ? "Desmarcar como concluída" : "Marcar como concluída"}
+            aria-label={
+              isCompleted ? `Desmarcar ${d.name} como concluída` : `Marcar ${d.name} como concluída`
+            }
             onClick={(e) => {
               e.stopPropagation();
-              onSendToGrade(d.code, d.name);
+              onToggle(d.code, isCompleted);
             }}
             className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-0.5 rounded bg-paper hover:bg-pastel-yellow border border-ink text-black cursor-pointer shadow-neo-xs shrink-0"
           >
-            <CalendarPlus className="w-3 h-3 stroke-[2.5]" />
+            {isCompleted ? (
+              <RotateCcw className="w-3 h-3 stroke-[2.5]" />
+            ) : (
+              <Check className="w-3 h-3 stroke-[3]" />
+            )}
           </button>
-        )}
-
-        {/* Ícone de status (cursando, bloqueado, disponível, etc) com clique de toggle rápido */}
-        <button
-          type="button"
-          title={isCompleted ? "Desmarcar disciplina" : "Marcar como concluída"}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggle(d.code, isCompleted);
-          }}
-          className="cursor-pointer hover:scale-110 transition-transform shrink-0"
-        >
-          {s.icon}
-        </button>
+        </span>
       </span>
     </>
   );
@@ -807,6 +834,9 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
       });
       maxRows = Math.max(maxRows, ordered.length);
       columns.push({
+        done: ordered.filter(({ d }) => d.status === "completed").length,
+        total: ordered.length,
+        hours: ordered.reduce((sum, { d }) => sum + d.workloadHours, 0),
         level: lv,
         label: lv === OPT_LEVEL ? "Optativas" : `${lv}º semestre`,
         x,
