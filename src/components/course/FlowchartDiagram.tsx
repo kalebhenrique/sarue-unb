@@ -165,16 +165,16 @@ const DisciplineCard = React.memo(function DisciplineCard({
   );
 
   const hoverMotion = isMenuOpen
-    ? "translate-x-[2px] translate-y-[2px] shadow-[2px_2px_0_0_var(--neo-shadow)]"
+    ? "translate-x-px translate-y-px shadow-neo-xs md:translate-x-[2px] md:translate-y-[2px] md:shadow-[2px_2px_0_0_var(--neo-shadow)]"
     : !hasAnyMenuOpen
-      ? "group-hover:translate-x-[2px] group-hover:translate-y-[2px] group-hover:shadow-[2px_2px_0_0_var(--neo-shadow)]"
+      ? "group-hover:translate-x-px group-hover:translate-y-px group-hover:shadow-neo-xs md:group-hover:translate-x-[2px] md:group-hover:translate-y-[2px] md:group-hover:shadow-[2px_2px_0_0_var(--neo-shadow)]"
       : "";
 
   const cardButton = (
     <button
       type="button"
       aria-label={`Opções para ${d.code} - ${d.name}`}
-      className={`w-[212px] h-[78px] min-h-[78px] p-2 flex flex-col justify-between gap-1 text-left border-2 border-ink rounded-lg shadow-(--neo-card-shadow) cursor-pointer transition-[transform,box-shadow,opacity] duration-150 ease-out ${hoverMotion} active:translate-x-[4px] active:translate-y-[4px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 select-none ${stickerBg} ${
+      className={`w-[212px] h-[78px] min-h-[78px] p-2 flex flex-col justify-between gap-1 text-left border-2 border-ink rounded-lg shadow-neo-sm md:shadow-(--neo-card-shadow) cursor-pointer transition-[transform,box-shadow,opacity] duration-150 ease-out ${hoverMotion} active:translate-x-[2px] active:translate-y-[2px] md:active:translate-x-[4px] md:active:translate-y-[4px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 select-none ${stickerBg} ${
         dim ? "opacity-30" : "opacity-100"
       }`}
     />
