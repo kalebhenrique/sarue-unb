@@ -670,7 +670,7 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
               <div
                 key={`div-${col.level}`}
                 aria-hidden
-                className="pointer-events-none absolute top-0 border-l-2 border-dashed border-black/30 dark:border-white/25"
+                className="pointer-events-none absolute top-0 z-10 border-l-2 border-dashed border-black/30 dark:border-white/25"
                 style={{
                   left: col.x + NODE_W + COL_GAP / 2 - 1,
                   height: layout.height,
