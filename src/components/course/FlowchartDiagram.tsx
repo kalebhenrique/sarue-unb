@@ -50,14 +50,16 @@ interface DisciplineNodeData extends Record<string, unknown> {
   discipline: FlowchartDiscipline;
   dim: boolean;
   inChain: boolean;
+  /** Há aresta saindo do adesivo: só então o pino de saída aparece */
+  hasOutgoing: boolean;
   onToggle: ToggleFn;
   onSendToGrade?: (code: string, name: string) => void;
 }
 
 type DisciplineFlowNode = Node<DisciplineNodeData, "discipline">;
 /** Rota ortogonal pelos corredores: x das trilhas verticais e y do corredor horizontal. */
-type EdgeRoute = { xs: number[]; yc?: number };
-type PenEdgeData = { dim: boolean; inChain: boolean; route?: EdgeRoute };
+type EdgeRoute = { xs: number[]; yc?: number; tyOff?: number };
+type PenEdgeData = { dim: boolean; inChain: boolean; route?: EdgeRoute; color: string };
 type PenFlowEdge = Edge<PenEdgeData, "pen">;
 
 export interface FlowchartDiagramProps {
@@ -175,6 +177,28 @@ const STATUS_STYLE: Record<
   },
 };
 
+/**
+ * Cor do adesivo como variável CSS (segue o tema), para pintar as arestas que
+ * saem dele. Espelha o fundo escolhido no DisciplineNode (status + optativa).
+ */
+function stickerColor(d: FlowchartDiscipline): string {
+  const status = d.status as DisciplineStatus;
+  if (d.nature === "Optativa") {
+    if (status === "available") return "var(--color-neo-purple)";
+    if (status === "locked" || status === "completed") return "var(--color-pastel-purple)";
+  }
+  switch (status) {
+    case "completed":
+      return "var(--color-neo-green)";
+    case "in_progress":
+      return "var(--color-neo-blue)";
+    case "available":
+      return "var(--color-neo-yellow)";
+    default:
+      return "var(--color-neutral-100)";
+  }
+}
+
 const SUPPORTS_HOVER =
   typeof window !== "undefined" && typeof window.matchMedia === "function"
     ? window.matchMedia("(hover: hover)").matches
@@ -185,7 +209,7 @@ const SUPPORTS_HOVER =
 const DisciplineNode = React.memo(function DisciplineNode({
   data,
 }: NodeProps<DisciplineFlowNode>) {
-  const { discipline: d, dim, onToggle, onSendToGrade } = data;
+  const { discipline: d, dim, hasOutgoing, onToggle, onSendToGrade } = data;
   const status = d.status as DisciplineStatus;
   const s = STATUS_STYLE[status];
   const isCompleted = status === "completed";
@@ -374,18 +398,30 @@ const DisciplineNode = React.memo(function DisciplineNode({
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-1.5 !h-1.5 !min-w-0 !min-h-0 !bg-black !border-ink !rounded-full"
+        // Invisível: cada aresta desenha o próprio pino na sua porta de chegada
+        className="!w-1.5 !h-1.5 !min-w-0 !min-h-0 !opacity-0 !border-0"
       />
       <Handle
         type="source"
         position={Position.Right}
-        className="!w-1.5 !h-1.5 !min-w-0 !min-h-0 !bg-black !border-ink !rounded-full"
+        style={{
+          background: stickerColor(d),
+          borderColor: "color-mix(in srgb, var(--color-ink-edge) 35%, transparent)",
+        }}
+        className={`!w-1.5 !h-1.5 !min-w-0 !min-h-0 !border !rounded-full ${
+          hasOutgoing ? "" : "!opacity-0"
+        }`}
       />
     </div>
   );
 });
 
 type Pt = { x: number; y: number };
+
+/** Raio do pino de chegada (acompanha o traço de 3px) */
+const PIN_R = 3.5;
+/** Contorno de tinta translúcido: define cores claras sem escurecer a seta */
+const CASING_OPACITY = 0.35;
 
 /**
  * Polilinha ortogonal com cantos arredondados (raio limitado à metade do menor
@@ -441,18 +477,19 @@ const PenEdge = React.memo(function PenEdge({
   let path: string;
   if (route && route.xs.length > 0) {
     const pts: Pt[] = [{ x: sourceX, y: sourceY }];
+    const ty = targetY + (route.tyOff ?? 0);
     if (route.yc === undefined) {
-      pts.push({ x: route.xs[0], y: sourceY }, { x: route.xs[0], y: targetY });
+      pts.push({ x: route.xs[0], y: sourceY }, { x: route.xs[0], y: ty });
     } else {
       const xb = route.xs[route.xs.length - 1];
       pts.push(
         { x: route.xs[0], y: sourceY },
         { x: route.xs[0], y: route.yc },
         { x: xb, y: route.yc },
-        { x: xb, y: targetY },
+        { x: xb, y: ty },
       );
     }
-    pts.push({ x: targetX, y: targetY });
+    pts.push({ x: targetX, y: ty });
     path = roundedOrthoPath(pts);
   } else {
     [path] = getSmoothStepPath({
@@ -466,17 +503,38 @@ const PenEdge = React.memo(function PenEdge({
     });
   }
 
+  // Traço na cor do adesivo de origem, com contorno de tinta fino e translúcido
+  // por baixo: cores claras (amarelo, bloqueada, lilás) seguem legíveis no papel
+  const color = data?.color ?? "var(--color-ink-edge)";
+  const width = data?.inChain ? 4 : 3;
   return (
-    <BaseEdge
-      path={path}
-      strokeWidth={data?.inChain ? 3 : 2}
-      interactionWidth={0}
-      style={{
-        stroke: "var(--color-ink-edge)",
-        opacity: data?.dim ? 0.25 : 1,
-        transition: "opacity 150ms ease-out",
-      }}
-    />
+    <g style={{ opacity: data?.dim ? 0.25 : 1, transition: "opacity 150ms ease-out" }}>
+      <path
+        d={path}
+        fill="none"
+        stroke="var(--color-ink-edge)"
+        strokeOpacity={CASING_OPACITY}
+        strokeWidth={width + 1.5}
+        strokeLinecap="round"
+      />
+      <BaseEdge
+        path={path}
+        strokeWidth={width}
+        interactionWidth={0}
+        style={{ stroke: color }}
+      />
+      {/* Pino de chegada: um por seta, na cor da origem. targetX já é a borda
+          esquerda do handle (3px fora do adesivo), então o pino encosta na borda */}
+      <circle
+        cx={targetX}
+        cy={targetY + (route?.tyOff ?? 0)}
+        r={PIN_R}
+        fill={color}
+        stroke="var(--color-ink-edge)"
+        strokeOpacity={CASING_OPACITY}
+        strokeWidth={0.75}
+      />
+    </g>
   );
 });
 
@@ -903,12 +961,32 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
         ycById.set(seg.id, rowCorridorY(k) + off);
       }
     }
-    const routes = new Map<string, EdgeRoute>();
-    for (const [id, xs] of xsById) {
-      routes.set(id, routeK.has(id) ? { xs, yc: ycById.get(id) } : { xs });
+    // Portas de chegada: várias setas no mesmo adesivo encostam em pontos
+    // distintos da borda esquerda, centralizados; quem vem de cima chega acima
+    const incoming = new Map<string, Array<{ id: string; approachY: number }>>();
+    for (const e of edgePairs) {
+      const id = `${e.source}->${e.target}`;
+      const approachY = ycById.get(id) ?? midY(e.source);
+      if (!incoming.has(e.target)) incoming.set(e.target, []);
+      incoming.get(e.target)!.push({ id, approachY });
+    }
+    const tyOffById = new Map<string, number>();
+    for (const list of incoming.values()) {
+      const n = list.length;
+      const step = n > 1 ? Math.min(14, (NODE_H - 24) / (n - 1)) : 0;
+      list.sort((a, b) => a.approachY - b.approachY);
+      list.forEach(({ id }, idx) => tyOffById.set(id, (idx - (n - 1) / 2) * step));
     }
 
-    return { discs, positions, edgePairs, prereqMap, columns, height, routes };
+    const routes = new Map<string, EdgeRoute>();
+    for (const [id, xs] of xsById) {
+      const tyOff = tyOffById.get(id) ?? 0;
+      routes.set(id, routeK.has(id) ? { xs, yc: ycById.get(id), tyOff } : { xs, tyOff });
+    }
+
+    const sources = new Set(edgePairs.map((e) => e.source));
+
+    return { discs, positions, edgePairs, prereqMap, columns, height, routes, sources };
   }, [flowchartData]);
 
   // Cadeia ancestral do nó em hover: todos os pré-requisitos recursivos
@@ -940,7 +1018,8 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
         const dim = chain ? !chain.has(d.code) : !visibleCodes.has(d.code);
         const inChain = !!chain?.has(d.code);
         const pos = layout.positions.get(d.code) ?? { x: 0, y: 0 };
-        const key = `${d.code}|${d.status}|${dim}|${inChain}|${pos.x},${pos.y}`;
+        const hasOutgoing = layout.sources.has(d.code);
+        const key = `${d.code}|${d.status}|${dim}|${inChain}|${hasOutgoing}|${pos.x},${pos.y}`;
         let node = nodeCache.current.get(key);
         if (
           !node ||
@@ -958,7 +1037,7 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
             initialHeight: NODE_H,
             measured: { width: NODE_W, height: NODE_H },
             style: { width: NODE_W, height: NODE_H, visibility: "visible" },
-            data: { discipline: d, dim, inChain, onToggle, onSendToGrade },
+            data: { discipline: d, dim, inChain, hasOutgoing, onToggle, onSendToGrade },
             draggable: false,
           };
           nodeCache.current.set(key, node);
@@ -970,9 +1049,9 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
 
   const edgeCache = useRef(new Map<string, PenFlowEdge>());
 
-  const edges = useMemo<PenFlowEdge[]>(
-    () =>
-      layout.edgePairs.map(({ source, target }) => {
+  const edges = useMemo<PenFlowEdge[]>(() => {
+    const discByCode = new Map(layout.discs.map((d) => [d.code, d]));
+    return layout.edgePairs.map(({ source, target }) => {
         const dim = chain
           ? !(chain.has(source) && chain.has(target))
           : !visibleCodes.has(source) || !visibleCodes.has(target);
@@ -980,8 +1059,10 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
         const id = `${source}->${target}`;
         const route = layout.routes.get(id);
         // A rota entra na chave: trocar de matriz não reaproveita traçado antigo
-        const routeSig = route ? `${route.xs.join(",")}/${route.yc ?? ""}` : "";
-        const key = `${id}|${dim}|${inChain}|${routeSig}`;
+        const routeSig = route ? `${route.xs.join(",")}/${route.yc ?? ""}/${route.tyOff ?? 0}` : "";
+        const src = discByCode.get(source);
+        const color = src ? stickerColor(src) : "var(--color-ink-edge)";
+        const key = `${id}|${dim}|${inChain}|${routeSig}|${color}`;
         let edge = edgeCache.current.get(key);
         if (!edge) {
           edge = {
@@ -989,14 +1070,13 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
             source,
             target,
             type: "pen" as const,
-            data: { dim, inChain, route },
+            data: { dim, inChain, route, color },
           };
           edgeCache.current.set(key, edge);
         }
         return edge;
-      }),
-    [layout, chain, visibleCodes],
-  );
+      });
+  }, [layout, chain, visibleCodes]);
 
   if (nodes.length === 0) {
     return (
