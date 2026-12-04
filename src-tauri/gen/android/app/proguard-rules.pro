@@ -20,4 +20,9 @@
 # hide the original source file name.
 # Keep rustls-platform-verifier Kotlin classes accessed via JNI in release builds
 -keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }
--keep, includedescriptorclasses class br.unb.sarue.** { *; }
+-keep class br.unb.sarue.MainActivity {
+  native <methods>;
+}
+-keep class br.unb.sarue.SarueSyncWorker {
+  native <methods>;
+}
