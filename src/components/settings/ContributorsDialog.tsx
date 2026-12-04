@@ -31,11 +31,15 @@ const CODE_CONTRIBUTORS: CodeContributor[] = [
     githubUrl: "https://github.com/MauroSon",
     linkedinUrl: "https://www.linkedin.com/in/maurorsilva/",
   },
+  {
+    name: "William Marques",
+    role: "Desenvolvedor fullstack",
+    githubUrl: "https://github.com/marqueswill",
+  },
 ];
 
 const COMMUNITY_CONTRIBUTORS: string[] = [
   "Joel Sena",
-  "William Marques",
   "Walisson Silva",
   "Ricardo",
   "membros da Struct-EJ",
