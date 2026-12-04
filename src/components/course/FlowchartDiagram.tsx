@@ -670,8 +670,9 @@ function CanvasControls() {
 
 const FLOWCHART_VIEWPORT_CHECK_EVENT = "sarue:flowchart-check-viewport";
 
-// Re-enquadra o grafo sempre que o layout muda (troca de matriz): sem isso a
-// câmera ficava onde estava e o novo grafo nascia fora da tela
+// Re-enquadra o grafo quando a estrutura muda (troca de matriz): sem isso a
+// câmera ficava onde estava e o novo grafo nascia fora da tela. Mudar o status
+// de uma disciplina não re-enquadra: a câmera fica onde o usuário deixou.
 function AutoFit({
   trigger,
   containerRef,
@@ -986,7 +987,11 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
 
     const sources = new Set(edgePairs.map((e) => e.source));
 
-    return { discs, positions, edgePairs, prereqMap, columns, height, routes, sources };
+    // Identidade estrutural do grafo (matriz + disciplinas): muda ao trocar de
+    // matriz, mas não ao mudar status — é o que dispara o re-enquadramento
+    const structureKey = `${flowchartData.curriculum?.id ?? ""}|${discs.map((d) => d.code).join(",")}`;
+
+    return { discs, positions, edgePairs, prereqMap, columns, height, routes, sources, structureKey };
   }, [flowchartData]);
 
   // Cadeia ancestral do nó em hover: todos os pré-requisitos recursivos
@@ -1130,7 +1135,7 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
           />
           <SemesterGuides columns={layout.columns} height={layout.height} />
           <CanvasControls />
-          <AutoFit trigger={layout} containerRef={canvasRef} />
+          <AutoFit trigger={layout.structureKey} containerRef={canvasRef} />
           <FlowMinimap layout={layout} />
           </ReactFlow>
         </ReactFlowProvider>
