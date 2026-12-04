@@ -175,10 +175,29 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({ onOpenSettings }
     (profile?.manualCompletedCodes?.length || 0) +
     (profile?.manualUncompletedCodes?.length || 0);
 
+  const courseTitleText = curriculum?.courseName || profile?.courseName;
+  const curriculumCode = curriculum?.code || profile?.curriculumCode;
+  const mobileCourseTitle = courseTitleText
+    ? curriculumCode
+      ? `${courseTitleText} (${curriculumCode})`
+      : courseTitleText
+    : "Meu Curso";
+
   return (
     <PageContainer>
       <PageHeader
-        title="Meu Curso"
+        title={
+          profile ? (
+            <>
+              <span className="md:hidden text-base leading-tight line-clamp-3">
+                {mobileCourseTitle}
+              </span>
+              <span className="hidden md:inline">Meu Curso</span>
+            </>
+          ) : (
+            "Meu Curso"
+          )
+        }
         icon={GraduationCap}
         mobileActions={
           profile ? (
@@ -325,7 +344,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({ onOpenSettings }
               />
             )}
 
-            <div className="bg-paper border-2 border-ink rounded-lg p-3.5 md:p-5 mb-3 md:mb-6 shadow-neo-sm md:shadow-neo">
+            <div className="hidden md:block bg-paper border-2 border-ink rounded-lg p-3.5 md:p-5 mb-3 md:mb-6 shadow-neo-sm md:shadow-neo">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center flex-wrap gap-2">
                   <span className="text-lg font-black text-black tracking-tight">
