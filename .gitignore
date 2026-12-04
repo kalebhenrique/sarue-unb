@@ -5,6 +5,7 @@ data/
 .DS_Store
 *.log
 .claude/
+*.patch
 
 # Rust / Tauri
 target

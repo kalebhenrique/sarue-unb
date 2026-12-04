@@ -1,32 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Background,
-  BackgroundVariant,
-  BaseEdge,
-  Handle,
-  Panel,
-  Position,
-  ReactFlow,
-  ReactFlowProvider,
-  getSmoothStepPath,
-  useReactFlow,
-  useStoreApi,
-  useViewport,
-  type Edge,
-  type EdgeProps,
-  type Node,
-  type NodeProps,
-} from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
-import dagre from "@dagrejs/dagre";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   CircleDotDashed,
   Lock,
-  Maximize,
   Unlock,
-  ZoomIn,
-  ZoomOut,
   CalendarPlus,
   RotateCcw,
 } from "lucide-react";
@@ -41,22 +18,19 @@ import {
   DropdownMenuItem,
 } from "@/components/ui";
 import type { FlowchartData, FlowchartDiscipline } from "@/core";
-
-type DisciplineStatus = "completed" | "in_progress" | "available" | "locked";
+import {
+  COL_GAP,
+  NODE_H,
+  NODE_W,
+  computeFlowchartLayout,
+  roundedOrthoPath,
+  stickerColor,
+  type DisciplineStatus,
+  type FlowchartLayout,
+  type Pt,
+} from "./flowchart-layout";
 
 type ToggleFn = (code: string, isEffectivelyCompleted: boolean) => void;
-
-interface DisciplineNodeData extends Record<string, unknown> {
-  discipline: FlowchartDiscipline;
-  dim: boolean;
-  inChain: boolean;
-  onToggle: ToggleFn;
-  onSendToGrade?: (code: string, name: string) => void;
-}
-
-type DisciplineFlowNode = Node<DisciplineNodeData, "discipline">;
-type PenEdgeData = { dim: boolean; inChain: boolean };
-type PenFlowEdge = Edge<PenEdgeData, "pen">;
 
 export interface FlowchartDiagramProps {
   flowchartData: FlowchartData;
@@ -66,8 +40,10 @@ export interface FlowchartDiagramProps {
   onSendToGrade?: (code: string, name: string) => void;
 }
 
-const NODE_W = 212;
-const NODE_H = 78;
+/** Raio do pino de chegada (acompanha o traço de 3px) */
+const PIN_R = 3.5;
+/** Contorno de tinta translúcido: define cores claras sem escurecer a seta */
+const CASING_OPACITY = 0.35;
 
 // Vocabulário de status do sistema (adesivo por estado, mesmo idioma dos filtros)
 const STATUS_STYLE: Record<
@@ -111,12 +87,35 @@ const SUPPORTS_HOVER =
     ? window.matchMedia("(hover: hover)").matches
     : true;
 
+interface DisciplineCardProps {
+  discipline: FlowchartDiscipline;
+  pos: Pt;
+  dim: boolean;
+  hasOutgoing: boolean;
+  isMenuOpen: boolean;
+  hasAnyMenuOpen: boolean;
+  onToggle: ToggleFn;
+  onSendToGrade?: (code: string, name: string) => void;
+  onHoverEnter?: (code: string) => void;
+  onHoverLeave?: (code: string) => void;
+  onMenuOpenChange: (code: string, open: boolean) => void;
+}
+
 // Nó-adesivo: conteúdo (raio 8px, sombra 4px) com física de card clicável.
 // Clique = abre menu com opção de marcar/desmarcar concluída OU enviar para Montar Grade.
-const DisciplineNode = React.memo(function DisciplineNode({
-  data,
-}: NodeProps<DisciplineFlowNode>) {
-  const { discipline: d, dim, onToggle, onSendToGrade } = data;
+const DisciplineCard = React.memo(function DisciplineCard({
+  discipline: d,
+  pos,
+  dim,
+  hasOutgoing,
+  isMenuOpen,
+  hasAnyMenuOpen,
+  onToggle,
+  onSendToGrade,
+  onHoverEnter,
+  onHoverLeave,
+  onMenuOpenChange,
+}: DisciplineCardProps) {
   const status = d.status as DisciplineStatus;
   const s = STATUS_STYLE[status];
   const isCompleted = status === "completed";
@@ -144,80 +143,66 @@ const DisciplineNode = React.memo(function DisciplineNode({
 
   const cardInner = (
     <>
-      <span
-        className={`text-[11px] font-black leading-[1.25] line-clamp-2 ${textColor}`}
-        title={d.name}
-      >
-        {d.name}
+      <span className="flex items-start gap-1.5 w-full min-w-0">
+        <span
+          className={`flex-1 min-w-0 text-[11px] font-black leading-[1.25] line-clamp-2 ${textColor}`}
+          title={d.name}
+        >
+          {d.name}
+        </span>
+        {/* Status (concluída, cursando, disponível, bloqueada): só ícone, não é ação */}
+        <span className="shrink-0 mt-px" title={s.label}>
+          {s.icon}
+        </span>
       </span>
 
       <span className="flex items-center gap-1 w-full min-w-0">
         <span className={`text-[11px] font-bold truncate ${metaColor}`}>
           {d.code} • {d.workloadHours}h
         </span>
-        <span
-          className="ml-auto text-[11px] font-black px-1 py-px bg-paper border border-ink rounded text-black shrink-0"
-          title={d.level === 0 ? "Optativa de interesse" : `${d.level}º semestre sugerido`}
-        >
-          {d.level === 0 ? "OPT" : `${d.level}º`}
-        </span>
-
-        {/* Botão rápido no hover: Enviar para o Montar Grade (do lado esquerdo do ícone de status) */}
-        {onSendToGrade && (
-          <button
-            type="button"
-            title="Enviar para o Montar Grade"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSendToGrade(d.code, d.name);
-            }}
-            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-0.5 rounded bg-paper hover:bg-pastel-yellow border border-ink text-black cursor-pointer shadow-neo-xs shrink-0"
-          >
-            <CalendarPlus className="w-3 h-3 stroke-[2.5]" />
-          </button>
-        )}
-
-        {/* Ícone de status (cursando, bloqueado, disponível, etc) com clique de toggle rápido */}
-        <button
-          type="button"
-          title={isCompleted ? "Desmarcar disciplina" : "Marcar como concluída"}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggle(d.code, isCompleted);
-          }}
-          className="cursor-pointer hover:scale-110 transition-transform shrink-0"
-        >
-          {s.icon}
-        </button>
       </span>
     </>
   );
+
+  const hoverMotion = isMenuOpen
+    ? "translate-x-px translate-y-px shadow-neo-xs md:translate-x-[2px] md:translate-y-[2px] md:shadow-[2px_2px_0_0_var(--neo-shadow)]"
+    : !hasAnyMenuOpen
+      ? "group-hover:translate-x-px group-hover:translate-y-px group-hover:shadow-neo-xs md:group-hover:translate-x-[2px] md:group-hover:translate-y-[2px] md:group-hover:shadow-[2px_2px_0_0_var(--neo-shadow)]"
+      : "";
 
   const cardButton = (
     <button
       type="button"
       aria-label={`Opções para ${d.code} - ${d.name}`}
-      className={`group w-[212px] h-[78px] min-h-[78px] p-2 flex flex-col justify-between gap-1 text-left border-2 border-ink rounded-lg shadow-(--neo-card-shadow) cursor-pointer transition-[transform,box-shadow,opacity] duration-150 ease-out hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_0_var(--neo-shadow)] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 select-none ${stickerBg} ${
+      className={`w-[212px] h-[78px] min-h-[78px] p-2 flex flex-col justify-between gap-1 text-left border-2 border-ink rounded-lg shadow-neo-sm md:shadow-(--neo-card-shadow) cursor-pointer transition-[transform,box-shadow,opacity] duration-150 ease-out ${hoverMotion} active:translate-x-[2px] active:translate-y-[2px] md:active:translate-x-[4px] md:active:translate-y-[4px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 select-none ${stickerBg} ${
         dim ? "opacity-30" : "opacity-100"
       }`}
     />
   );
 
   return (
-    <div className="relative">
-      <DropdownMenu>
+    <div
+      className="group absolute z-10"
+      style={{ left: pos.x, top: pos.y, width: NODE_W, height: NODE_H }}
+      onMouseEnter={onHoverEnter ? () => onHoverEnter(d.code) : undefined}
+      onMouseLeave={onHoverLeave ? () => onHoverLeave(d.code) : undefined}
+    >
+      <DropdownMenu
+        open={isMenuOpen}
+        onOpenChange={(open) => onMenuOpenChange(d.code, open)}
+      >
         {SUPPORTS_HOVER ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={<DropdownMenuTrigger render={cardButton} />}
-            >
+          <Tooltip open={hasAnyMenuOpen ? false : undefined}>
+            <TooltipTrigger render={<DropdownMenuTrigger render={cardButton} />}>
               {cardInner}
             </TooltipTrigger>
 
             <TooltipContent className="pointer-events-none text-left max-w-[260px]">
               <p className="font-black">{d.name}</p>
               <p className="text-[11px] font-bold text-neutral-600 mb-1">
-                {d.code} • {d.workloadHours}h • {d.level === 0 ? "Optativa" : `${d.level}º semestre`} {isOptativa ? "• Optativa de interesse" : ""}
+                {d.code} • {d.workloadHours}h •{" "}
+                {d.level <= 0 ? "Optativa" : `${d.level}º semestre`}{" "}
+                {isOptativa ? "• Optativa de interesse" : ""}
               </p>
               <p className="font-bold">
                 {s.label}
@@ -243,36 +228,24 @@ const DisciplineNode = React.memo(function DisciplineNode({
             </TooltipContent>
           </Tooltip>
         ) : (
-          <DropdownMenuTrigger render={cardButton}>
-            {cardInner}
-          </DropdownMenuTrigger>
+          <DropdownMenuTrigger render={cardButton}>{cardInner}</DropdownMenuTrigger>
         )}
 
-        <DropdownMenuContent side="bottom" align="start" className="w-64 p-1.5 shadow-(--neo-card-shadow) border-2 border-ink bg-paper">
-          <div className="px-2 py-1.5 mb-1 border-b-2 border-ink/10">
-            <p className="text-xs font-black text-black leading-tight line-clamp-2">
-              {d.name}
-            </p>
-            <span className="text-[11px] font-medium text-neutral-600 mt-0.5 block">
-              {d.code} • {d.workloadHours}h
-            </span>
-          </div>
-
+        <DropdownMenuContent side="bottom" align="start">
           <DropdownMenuItem
             onClick={(e) => {
               e.stopPropagation();
               onToggle(d.code, isCompleted);
             }}
-            className="gap-2 cursor-pointer"
           >
             {isCompleted ? (
               <>
-                <RotateCcw className="w-4 h-4 stroke-[2.5]" />
+                <RotateCcw />
                 <span>Desmarcar como concluída</span>
               </>
             ) : (
               <>
-                <Check className="w-4 h-4 stroke-[3] text-neo-green" />
+                <Check />
                 <span>Marcar como concluída</span>
               </>
             )}
@@ -284,83 +257,41 @@ const DisciplineNode = React.memo(function DisciplineNode({
                 e.stopPropagation();
                 onSendToGrade(d.code, d.name);
               }}
-              className="gap-2 cursor-pointer"
             >
-              <CalendarPlus className="w-4 h-4 stroke-[2.5] text-blue-ink" />
+              <CalendarPlus />
               <span>Enviar para o Montar Grade</span>
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Pinos de papel: handles minúsculos onde a caneta encosta no adesivo */}
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="!w-1.5 !h-1.5 !min-w-0 !min-h-0 !bg-black !border-ink !rounded-full"
-      />
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!w-1.5 !h-1.5 !min-w-0 !min-h-0 !bg-black !border-ink !rounded-full"
-      />
+      {/* Pino de saída: só aparece quando há aresta saindo do adesivo */}
+      {hasOutgoing && (
+        <span
+          aria-hidden
+          style={{
+            background: stickerColor(d),
+            borderColor: "color-mix(in srgb, var(--color-ink-edge) 35%, transparent)",
+          }}
+          className={`pointer-events-none absolute -right-[3px] top-1/2 -translate-y-1/2 w-1.5 h-1.5 border rounded-full transition-opacity duration-150 ${
+            dim ? "opacity-30" : "opacity-100"
+          }`}
+        />
+      )}
     </div>
   );
 });
 
-// Aresta-caneta: traço ortogonal preto de 2px (3px na cadeia em hover), raio suave
-const PenEdge = React.memo(function PenEdge({
-  sourceX,
-  sourceY,
-  targetX,
-  targetY,
-  sourcePosition,
-  targetPosition,
-  data,
-}: EdgeProps<PenFlowEdge>) {
-  const [path] = getSmoothStepPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-    borderRadius: 12,
-  });
-
-  return (
-    <BaseEdge
-      path={path}
-      strokeWidth={data?.inChain ? 3 : 2}
-      interactionWidth={0}
-      style={{
-        stroke: "var(--color-ink-edge)",
-        opacity: data?.dim ? 0.25 : 1,
-        transition: "opacity 150ms ease-out",
-      }}
-    />
-  );
-});
-
-const STATUS_HEX: Record<DisciplineStatus, string> = {
-  completed: "#46e297",
-  in_progress: "#2563eb",
-  available: "#ffe600",
-  locked: "var(--color-neutral-200)",
-};
-
 // Minimapa adesivo: miniatura do grafo desenhada à mão (retângulos por status
-// sobre o papel), clicável para navegar — sem o minimapa da lib, que renderiza vazio
+// sobre o papel), oculto no mobile e clicável no desktop para navegar.
 function FlowMinimap({
   layout,
+  scrollRef,
 }: {
-  layout: {
-    positions: Map<string, { x: number; y: number }>;
-    discs: FlowchartDiscipline[];
-  };
+  layout: FlowchartLayout;
+  scrollRef: React.RefObject<HTMLDivElement | null>;
 }) {
-  const { zoom } = useViewport();
-  const { setCenter } = useReactFlow();
+  const [view, setView] = useState({ left: 0, top: 0, w: 0, h: 0 });
 
   const bounds = useMemo(() => {
     let minX = Infinity;
@@ -377,6 +308,32 @@ function FlowMinimap({
     return { minX, minY, w: maxX - minX, h: maxY - minY };
   }, [layout]);
 
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const sync = () => {
+      setView({
+        left: el.scrollLeft,
+        top: el.scrollTop,
+        w: el.clientWidth,
+        h: el.clientHeight,
+      });
+    };
+
+    sync();
+    el.addEventListener("scroll", sync, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(sync);
+      ro.observe(el);
+    }
+    return () => {
+      el.removeEventListener("scroll", sync);
+      ro?.disconnect();
+    };
+  }, [scrollRef, layout]);
+
   if (!bounds) return null;
 
   const PAD = 8;
@@ -385,14 +342,29 @@ function FlowMinimap({
   const scale = Math.min(W / bounds.w, H / bounds.h);
 
   const navigate = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const el = scrollRef.current;
+    if (!el) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const gx = bounds.minX + (e.clientX - rect.left - PAD) / scale;
     const gy = bounds.minY + (e.clientY - rect.top - PAD) / scale;
-    setCenter(gx, gy, { zoom: Math.max(zoom, 0.4), duration: 200 });
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({
+      left: Math.max(0, gx - el.clientWidth / 2),
+      top: Math.max(0, gy - el.clientHeight / 2),
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
   };
 
+  const vpLeft = Math.max(PAD, (view.left - bounds.minX) * scale + PAD);
+  const vpTop = Math.max(PAD, (view.top - bounds.minY) * scale + PAD);
+  const vpW = Math.min(W + PAD - vpLeft, Math.max(10, view.w * scale));
+  const vpH = Math.min(H + PAD - vpTop, Math.max(10, view.h * scale));
+
   return (
-    <Panel position="bottom-right">
+    <div className="hidden sm:block absolute bottom-3 right-3 z-30">
       <button
         type="button"
         onClick={navigate}
@@ -401,11 +373,11 @@ function FlowMinimap({
         className="block cursor-pointer bg-paper border-2 border-ink rounded-xl shadow-neo-sm hover:translate-x-px hover:translate-y-px hover:shadow-neo-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 transition-[transform,box-shadow] duration-150 ease-out"
         style={{ width: W + PAD * 2, height: H + PAD * 2 }}
       >
-        <div className="relative w-full h-full">
+        <div className="relative w-full h-full overflow-hidden">
           {layout.discs.map((d) => {
             const p = layout.positions.get(d.code);
             if (!p) return null;
-            const bg = d.nature === "Optativa" ? "#c084fc" : STATUS_HEX[d.status as DisciplineStatus];
+            const bg = stickerColor(d);
             return (
               <span
                 key={d.code}
@@ -423,149 +395,21 @@ function FlowMinimap({
               />
             );
           })}
+          {view.w > 0 && view.h > 0 && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute border-2 border-ink/70 bg-ink/5 rounded-[2px]"
+              style={{
+                left: vpLeft,
+                top: vpTop,
+                width: Math.max(8, vpW),
+                height: Math.max(8, vpH),
+              }}
+            />
+          )}
         </div>
       </button>
-    </Panel>
-  );
-}
-
-const nodeTypes = { discipline: DisciplineNode };
-const edgeTypes = { pen: PenEdge };
-
-// Micro-ações adesivas do canvas: zoom e enquadrar
-function CanvasControls() {
-  const { zoomIn, zoomOut, fitView } = useReactFlow();
-
-  const btn =
-    "cursor-pointer h-7 w-7 flex items-center justify-center bg-paper text-black border-2 border-ink rounded-xl shadow-neo-sm hover:translate-x-px hover:translate-y-px hover:shadow-neo-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 transition-[transform,box-shadow] duration-150 ease-out";
-
-  return (
-    <Panel position="top-right" className="flex items-center gap-1.5">
-      <button
-        type="button"
-        className={btn}
-        onClick={() => zoomOut({ duration: 150 })}
-        aria-label="Diminuir zoom"
-        title="Diminuir zoom"
-      >
-        <ZoomOut className="w-3.5 h-3.5 stroke-[2.5]" />
-      </button>
-      <button
-        type="button"
-        className={btn}
-        onClick={() => zoomIn({ duration: 150 })}
-        aria-label="Aumentar zoom"
-        title="Aumentar zoom"
-      >
-        <ZoomIn className="w-3.5 h-3.5 stroke-[2.5]" />
-      </button>
-      <button
-        type="button"
-        className={btn}
-        onClick={() => fitView({ padding: 0.15, duration: 200 })}
-        aria-label="Enquadrar mapa"
-        title="Enquadrar mapa"
-      >
-        <Maximize className="w-3.5 h-3.5 stroke-[2.5]" />
-      </button>
-    </Panel>
-  );
-}
-
-const FLOWCHART_VIEWPORT_CHECK_EVENT = "sarue:flowchart-check-viewport";
-
-// Re-enquadra o grafo sempre que o layout muda (troca de matriz): sem isso a
-// câmera ficava onde estava e o novo grafo nascia fora da tela
-function AutoFit({
-  trigger,
-  containerRef,
-}: {
-  trigger: unknown;
-  containerRef: React.RefObject<HTMLDivElement | null>;
-}) {
-  const { fitView, getNodesBounds } = useReactFlow();
-  const store = useStoreApi();
-  const [outOfView, setOutOfView] = useState(false);
-  const outRef = useRef(false);
-
-  const checkViewport = React.useCallback(() => {
-    const { nodes, width, height, transform } = store.getState();
-    const realNodes = nodes.filter((n) => !n.hidden);
-
-    const el = containerRef.current;
-    if (el && (!width || !height) && el.clientWidth > 0 && el.clientHeight > 0) {
-      window.dispatchEvent(new Event("resize"));
-      return;
-    }
-
-    if (realNodes.length === 0 || !width || !height) return;
-
-    const [x, y, zoom] = transform;
-    const broken = ![x, y, zoom].every(Number.isFinite) || zoom < 0.01;
-    if (broken) {
-      fitView({ padding: 0.15, duration: 0 });
-      outRef.current = false;
-      setOutOfView(false);
-      return;
-    }
-
-    const viewL = -x / zoom;
-    const viewT = -y / zoom;
-    const viewR = viewL + width / zoom;
-    const viewB = viewT + height / zoom;
-    const b = getNodesBounds(realNodes);
-    const ix = Math.min(viewR, b.x + b.width) - Math.max(viewL, b.x);
-    const iy = Math.min(viewB, b.y + b.height) - Math.max(viewT, b.y);
-    const inter = Math.max(0, ix) * Math.max(0, iy);
-    const coverage = inter / ((width / zoom) * (height / zoom));
-    const visible = coverage > 0.12;
-
-    if (outRef.current !== !visible) {
-      outRef.current = !visible;
-      setOutOfView(!visible);
-    }
-  }, [store, fitView, containerRef, getNodesBounds]);
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      fitView({ padding: 0.15, duration: 200 });
-      outRef.current = false;
-      setOutOfView(false);
-    }, 60);
-    return () => clearTimeout(t);
-  }, [trigger, fitView]);
-
-  // Verifica visibilidade sob demanda (após movimento/zoom ou redimensionamento do container)
-  // em vez de polling contínuo por setInterval a cada 1.2s.
-  useEffect(() => {
-    const onMoveCheck = () => checkViewport();
-    window.addEventListener(FLOWCHART_VIEWPORT_CHECK_EVENT, onMoveCheck);
-
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined" && containerRef.current) {
-      ro = new ResizeObserver(() => checkViewport());
-      ro.observe(containerRef.current);
-    }
-
-    return () => {
-      window.removeEventListener(FLOWCHART_VIEWPORT_CHECK_EVENT, onMoveCheck);
-      ro?.disconnect();
-    };
-  }, [checkViewport, containerRef]);
-
-  if (!outOfView) return null;
-
-  return (
-    <Panel position="top-center">
-      <button
-        type="button"
-        onClick={() => fitView({ padding: 0.15, duration: 200 })}
-        className="cursor-pointer flex items-center gap-1.5 h-8 px-3 bg-neo-yellow text-ink border-2 border-ink rounded-xl shadow-neo-sm text-xs font-black hover:translate-x-px hover:translate-y-px hover:shadow-neo-xs active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 transition-[transform,box-shadow] duration-150 ease-out"
-      >
-        <Maximize className="w-3.5 h-3.5 stroke-[2.5]" />
-        Mapa fora de vista — Reenquadrar
-      </button>
-    </Panel>
+    </div>
   );
 }
 
@@ -607,9 +451,9 @@ class DiagramErrorBoundary extends React.Component<
 }
 
 /**
- * Visão "Mapa": o fluxo do curso como grafo de pré-requisitos sobre papel quadriculado.
- * Nós = adesivos por status; arestas = traços de caneta; hover acende a cadeia ancestral.
- * Layout automático em camadas (dagre), pan/zoom no canvas (@xyflow/react).
+ * Visão "Mapa": o fluxo do curso em colunas por semestre sobre papel quadriculado.
+ * Scroll nativo horizontal/vertical; nós = adesivos por status; arestas = traços de caneta;
+ * hover acende a cadeia ancestral.
  */
 export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
   flowchartData,
@@ -618,127 +462,21 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
   onSendToGrade,
 }) => {
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
-  const canvasRef = useRef<HTMLDivElement>(null);
+  const [openCode, setOpenCode] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Layout por componente conexo: cada cadeia real vira uma faixa horizontal
-  // (LR) e disciplinas sem nenhuma dependência formam uma grade compacta abaixo.
-  const layout = useMemo(() => {
-    const discs: FlowchartDiscipline[] = [];
-    const seenCodes = new Set<string>();
-    for (const sem of flowchartData.semesters) {
-      for (const d of sem.disciplines) {
-        // Código duplicado na matriz não pode derrubar o grafo: mantém o primeiro
-        if (seenCodes.has(d.code)) continue;
-        seenCodes.add(d.code);
-        discs.push(d);
-      }
-    }
-    const codes = seenCodes;
+  const layout = useMemo(() => computeFlowchartLayout(flowchartData), [flowchartData]);
 
-    const edgePairs: Array<{ source: string; target: string }> = [];
-    const seenPairs = new Set<string>();
-    for (const d of discs) {
-      for (const p of d.prerequisites) {
-        // Pré-requisito fora das obrigatórias (optativa usada como requisito) não vira nó na v1
-        if (!codes.has(p)) continue;
-        const key = `${p}->${d.code}`;
-        if (seenPairs.has(key)) continue;
-        seenPairs.add(key);
-        edgePairs.push({ source: p, target: d.code });
-      }
-    }
+  // Enquanto um menu estiver aberto, ele fixa o destaque na disciplina clicada
+  // e em seus pré-requisitos, evitando estado de hover preso em dois cards.
+  const activeCode = openCode ?? hoveredCode;
 
-    // Union-find de componentes conexos
-    const parent = new Map<string, string>();
-    const find = (x: string): string => {
-      let root = x;
-      while (parent.get(root) !== root) root = parent.get(root)!;
-      return root;
-    };
-    for (const d of discs) parent.set(d.code, d.code);
-    for (const e of edgePairs) {
-      const a = find(e.source);
-      const b = find(e.target);
-      if (a !== b) parent.set(a, b);
-    }
-
-    const byRoot = new Map<string, FlowchartDiscipline[]>();
-    for (const d of discs) {
-      const r = find(d.code);
-      if (!byRoot.has(r)) byRoot.set(r, []);
-      byRoot.get(r)!.push(d);
-    }
-
-    const layoutBand = (band: FlowchartDiscipline[]) => {
-      const g = new dagre.graphlib.Graph();
-      g.setGraph({ rankdir: "LR", nodesep: 24, ranksep: 80, marginx: 0, marginy: 0 });
-      g.setDefaultEdgeLabel(() => ({}));
-      const bandCodes = new Set(band.map((d) => d.code));
-      for (const d of band) g.setNode(d.code, { width: NODE_W, height: NODE_H });
-      for (const e of edgePairs) {
-        if (bandCodes.has(e.source) && bandCodes.has(e.target)) {
-          g.setEdge(e.source, e.target);
-        }
-      }
-      dagre.layout(g);
-      return g;
-    };
-
-    const multi = Array.from(byRoot.values())
-      .filter((b) => b.length > 1)
-      .sort((a, b) => b.length - a.length);
-    const singles = Array.from(byRoot.values())
-      .filter((b) => b.length === 1)
-      .flat();
-
-    const positions = new Map<string, { x: number; y: number }>();
-    let xCursor = 0;
-    let bandsBottom = 0;
-
-    for (const band of multi) {
-      const g = layoutBand(band);
-      let bandBottom = 0;
-      let bandRight = 0;
-      for (const d of band) {
-        const n = g.node(d.code);
-        positions.set(d.code, {
-          x: n.x - NODE_W / 2 + xCursor,
-          y: n.y - NODE_H / 2,
-        });
-        bandBottom = Math.max(bandBottom, n.y + NODE_H / 2);
-        bandRight = Math.max(bandRight, n.x + NODE_W / 2);
-      }
-      xCursor += bandRight + 72;
-      bandsBottom = Math.max(bandsBottom, bandBottom);
-    }
-    const bandsWidth = Math.max(xCursor, 5 * (NODE_W + 24));
-
-    // Grade compacta de isoladas (nenhuma aresta as conecta), na largura das faixas
-    const colW = NODE_W + 24;
-    const perRow = Math.max(5, Math.floor(bandsWidth / colW));
-    for (let i = 0; i < singles.length; i++) {
-      const col = i % perRow;
-      const row = Math.floor(i / perRow);
-      positions.set(singles[i].code, {
-        x: col * colW,
-        y: bandsBottom + 64 + row * (NODE_H + 24),
-      });
-    }
-
-    const prereqMap = new Map<string, Set<string>>();
-    for (const e of edgePairs) {
-      if (!prereqMap.has(e.target)) prereqMap.set(e.target, new Set());
-      prereqMap.get(e.target)!.add(e.source);
-    }
-
-    return { discs, positions, edgePairs, prereqMap };
-  }, [flowchartData]);
-
-  // Cadeia ancestral do nó em hover: todos os pré-requisitos recursivos
+  // Cadeia ancestral do nó ativo (menu aberto ou hover): todos os pré-requisitos recursivos
   const chain = useMemo(() => {
-    if (!hoveredCode) return null;
-    const set = new Set([hoveredCode]);
-    const stack = [hoveredCode];
+    if (!activeCode) return null;
+    const set = new Set([activeCode]);
+    const stack = [activeCode];
     while (stack.length > 0) {
       const code = stack.pop()!;
       for (const p of layout.prereqMap.get(code) || []) {
@@ -749,75 +487,109 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
       }
     }
     return set;
-  }, [hoveredCode, layout]);
+  }, [activeCode, layout]);
 
-  // Cache de nós completos por (código, status, dim, cadeia, x, y):
-  // mantém a mesma referência de nó para nós inalterados, evitando que o
-  // adoptUserNodes do @xyflow/react resete medição interna e handles.
-  const nodeCache = useRef(new Map<string, DisciplineFlowNode>());
+  const renderedEdges = useMemo(() => {
+    const discByCode = new Map(layout.discs.map((d) => [d.code, d]));
+    return layout.edgePairs.map(({ source, target }) => {
+      const srcPos = layout.positions.get(source);
+      const tgtPos = layout.positions.get(target);
+      if (!srcPos || !tgtPos) return null;
 
-  const nodes = useMemo<DisciplineFlowNode[]>(
-    () =>
-      layout.discs.map((d) => {
-        // Hover vence o esmaecimento de filtro: a cadeia acende inteira
-        const dim = chain ? !chain.has(d.code) : !visibleCodes.has(d.code);
-        const inChain = !!chain?.has(d.code);
-        const pos = layout.positions.get(d.code) ?? { x: 0, y: 0 };
-        const key = `${d.code}|${d.status}|${dim}|${inChain}|${pos.x},${pos.y}`;
-        let node = nodeCache.current.get(key);
-        if (
-          !node ||
-          node.data.onToggle !== onToggle ||
-          node.data.onSendToGrade !== onSendToGrade ||
-          node.data.discipline !== d
-        ) {
-          node = {
-            id: d.code,
-            type: "discipline" as const,
-            position: pos,
-            width: NODE_W,
-            height: NODE_H,
-            initialWidth: NODE_W,
-            initialHeight: NODE_H,
-            measured: { width: NODE_W, height: NODE_H },
-            style: { width: NODE_W, height: NODE_H, visibility: "visible" },
-            data: { discipline: d, dim, inChain, onToggle, onSendToGrade },
-            draggable: false,
-          };
-          nodeCache.current.set(key, node);
+      const id = `${source}->${target}`;
+      const route = layout.routes.get(id);
+      const sourceX = srcPos.x + NODE_W + 3;
+      const sourceY = srcPos.y + NODE_H / 2;
+      const targetX = tgtPos.x - 3;
+      const targetY = tgtPos.y + NODE_H / 2;
+      const ty = targetY + (route?.tyOff ?? 0);
+
+      let pts: Pt[];
+      if (route && route.xs.length > 0) {
+        pts = [{ x: sourceX, y: sourceY }];
+        if (route.yc === undefined) {
+          pts.push({ x: route.xs[0], y: sourceY }, { x: route.xs[0], y: ty });
+        } else {
+          const xb = route.xs[route.xs.length - 1];
+          pts.push(
+            { x: route.xs[0], y: sourceY },
+            { x: route.xs[0], y: route.yc },
+            { x: xb, y: route.yc },
+            { x: xb, y: ty },
+          );
         }
-        return node;
-      }),
-    [layout, chain, visibleCodes, onToggle, onSendToGrade],
-  );
+        pts.push({ x: targetX, y: ty });
+      } else {
+        const midX = (sourceX + targetX) / 2;
+        pts = [
+          { x: sourceX, y: sourceY },
+          { x: midX, y: sourceY },
+          { x: midX, y: ty },
+          { x: targetX, y: ty },
+        ];
+      }
 
-  const edgeCache = useRef(new Map<string, PenFlowEdge>());
+      const path = roundedOrthoPath(pts);
+      const dim = chain
+        ? !(chain.has(source) && chain.has(target))
+        : !visibleCodes.has(source) || !visibleCodes.has(target);
+      const inChain = !!chain?.has(source) && !!chain?.has(target);
+      const src = discByCode.get(source);
+      const color = src ? stickerColor(src) : "var(--color-ink-edge)";
 
-  const edges = useMemo<PenFlowEdge[]>(
-    () =>
-      layout.edgePairs.map(({ source, target }) => {
-        const dim = chain
-          ? !(chain.has(source) && chain.has(target))
-          : !visibleCodes.has(source) || !visibleCodes.has(target);
-        const inChain = !!chain?.has(source) && !!chain?.has(target);
-        const key = `${source}->${target}|${dim}|${inChain}`;
-        let edge = edgeCache.current.get(key);
-        if (!edge) {
-          edge = {
-            id: `${source}->${target}`,
-            source,
-            target,
-            type: "pen" as const,
-            data: { dim, inChain },
-          };
-          edgeCache.current.set(key, edge);
-        }
-        return edge;
-      }),
-    [layout, chain, visibleCodes],
-  );
+      return { id, path, targetX, ty, dim, inChain, color };
+    });
+  }, [layout, chain, visibleCodes]);
 
-  if (nodes.length === 0) {
+  const handleHoverEnter = useCallback((code: string) => {
+    setHoveredCode(code);
+  }, []);
+
+  const handleHoverLeave = useCallback((code: string) => {
+    setHoveredCode((prev) => (prev === code ? null : prev));
+  }, []);
+
+  const handleMenuOpenChange = useCallback((code: string, open: boolean) => {
+    if (open) {
+      setOpenCode(code);
+    } else {
+      setOpenCode((prev) => (prev === code ? null : prev));
+      setHoveredCode((prev) => (prev === code ? null : prev));
+    }
+  }, []);
+
+  // No desktop (mouse), clicar e arrastar no fundo do papel faz scroll suave
+  // sem interferir no scroll nativo por toque do mobile.
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button, [role='button'], [role='menuitem']")) {
+      return;
+    }
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startLeft = el.scrollLeft;
+    const startTop = el.scrollTop;
+    setDragging(true);
+
+    const onMove = (ev: PointerEvent) => {
+      el.scrollLeft = startLeft - (ev.clientX - startX);
+      el.scrollTop = startTop - (ev.clientY - startY);
+    };
+    const onUp = () => {
+      setDragging(false);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }, []);
+
+  if (layout.discs.length === 0) {
     return (
       <div className="p-8 text-center">
         <p className="text-xs font-bold text-neutral-600">
@@ -830,48 +602,155 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
   return (
     <DiagramErrorBoundary key={flowchartData.curriculum?.id ?? "map"}>
       <div
-        ref={canvasRef}
-        className="relative h-[560px] w-full bg-canvas"
+        className="relative h-[62dvh] min-h-[380px] max-h-[560px] sm:h-[560px] w-full bg-canvas"
         data-testid="flowchart-diagram"
       >
-        <ReactFlowProvider>
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          edgesFocusable={false}
-          zoomOnDoubleClick={false}
-          minZoom={0.1}
-          maxZoom={1.6}
-          onlyRenderVisibleElements={true}
-          fitView
-          fitViewOptions={{ padding: 0.15, maxZoom: 1.1 }}
-          deleteKeyCode={null}
-          onMoveEnd={() => window.dispatchEvent(new Event(FLOWCHART_VIEWPORT_CHECK_EVENT))}
-          onNodeMouseEnter={
-            SUPPORTS_HOVER ? (_, node) => setHoveredCode(node.id) : undefined
-          }
-          onNodeMouseLeave={
-            SUPPORTS_HOVER ? () => setHoveredCode(null) : undefined
-          }
-          className="w-full h-full"
+        <div
+          ref={scrollRef}
+          tabIndex={0}
+          role="region"
+          aria-label="Fluxograma do curso por semestre"
+          onPointerDown={handlePointerDown}
+          className={`h-full w-full overflow-auto overscroll-contain focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-inset ${
+            dragging ? "cursor-grabbing select-none" : "sm:cursor-grab"
+          }`}
         >
-          {/* Papel quadriculado: grid de 32px que escala com o zoom */}
-          <Background
-            variant={BackgroundVariant.Lines}
-            gap={32}
-            lineWidth={1}
-            color="var(--grid-line)"
-          />
-          <CanvasControls />
-          <AutoFit trigger={layout} containerRef={canvasRef} />
-          <FlowMinimap layout={layout} />
-          </ReactFlow>
-        </ReactFlowProvider>
+          {/* Stage com dimensões exatas do fluxo e papel quadriculado de 32px */}
+          <div
+            className="relative"
+            style={{
+              width: layout.width,
+              height: layout.height,
+              minWidth: "100%",
+              minHeight: "100%",
+              backgroundImage:
+                "linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px)",
+              backgroundSize: "32px 32px",
+            }}
+          >
+            {/* Cabeçalhos de semestre fixos no topo durante o scroll vertical */}
+            <div
+              className="sticky top-0 z-20 pointer-events-none bg-canvas/95 border-b border-black/5 dark:border-white/5"
+              style={{ width: layout.width, height: 38, marginBottom: -38 }}
+            >
+              {layout.columns.map((col) => (
+                <div
+                  key={col.level}
+                  className="absolute top-0 text-[11px] font-bold uppercase tracking-wide whitespace-nowrap text-neutral-600"
+                  style={{ left: col.x, top: 11, width: NODE_W }}
+                >
+                  {col.label}
+                  <span className="ml-1.5 normal-case font-medium text-neutral-500">
+                    · {col.hours}h
+                  </span>
+                  <span
+                    className={`ml-1.5 normal-case ${
+                      col.done === col.total
+                        ? "font-bold text-ink-disc-green"
+                        : "font-medium text-neutral-500"
+                    }`}
+                  >
+                    · {col.done}/{col.total}
+                    {col.done === col.total && (
+                      <Check
+                        className="inline w-3 h-3 ml-0.5 -mt-0.5 stroke-[3]"
+                        aria-hidden
+                      />
+                    )}
+                    <span className="sr-only">
+                      {` (${col.done} de ${col.total} concluídas)`}
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Divisórias tracejadas no meio do vão entre colunas */}
+            {layout.columns.slice(0, -1).map((col) => (
+              <div
+                key={`div-${col.level}`}
+                aria-hidden
+                className="pointer-events-none absolute top-0 z-10 border-l-2 border-dashed border-black/30 dark:border-white/25"
+                style={{
+                  left: col.x + NODE_W + COL_GAP / 2 - 1,
+                  height: layout.height,
+                }}
+              />
+            ))}
+
+            {/* Camada única SVG para arestas-caneta e pinos de chegada */}
+            <svg
+              aria-hidden
+              width={layout.width}
+              height={layout.height}
+              className="pointer-events-none absolute inset-0"
+            >
+              {renderedEdges.map((edge) => {
+                if (!edge) return null;
+                const width = edge.inChain ? 4 : 3;
+                return (
+                  <g
+                    key={edge.id}
+                    style={{
+                      opacity: edge.dim ? 0.25 : 1,
+                      transition: "opacity 150ms ease-out",
+                    }}
+                  >
+                    <path
+                      d={edge.path}
+                      fill="none"
+                      stroke="var(--color-ink-edge)"
+                      strokeOpacity={CASING_OPACITY}
+                      strokeWidth={width + 1.5}
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d={edge.path}
+                      fill="none"
+                      stroke={edge.color}
+                      strokeWidth={width}
+                      strokeLinecap="round"
+                    />
+                    <circle
+                      cx={edge.targetX}
+                      cy={edge.ty}
+                      r={PIN_R}
+                      fill={edge.color}
+                      stroke="var(--color-ink-edge)"
+                      strokeOpacity={CASING_OPACITY}
+                      strokeWidth={0.75}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {/* Nós-adesivos */}
+            {layout.discs.map((d) => {
+              const pos = layout.positions.get(d.code);
+              if (!pos) return null;
+              const dim = chain ? !chain.has(d.code) : !visibleCodes.has(d.code);
+              return (
+                <DisciplineCard
+                  key={d.code}
+                  discipline={d}
+                  pos={pos}
+                  dim={dim}
+                  hasOutgoing={layout.sources.has(d.code)}
+                  isMenuOpen={openCode === d.code}
+                  hasAnyMenuOpen={openCode !== null}
+                  onToggle={onToggle}
+                  onSendToGrade={onSendToGrade}
+                  onHoverEnter={SUPPORTS_HOVER ? handleHoverEnter : undefined}
+                  onHoverLeave={SUPPORTS_HOVER ? handleHoverLeave : undefined}
+                  onMenuOpenChange={handleMenuOpenChange}
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        <FlowMinimap layout={layout} scrollRef={scrollRef} />
       </div>
     </DiagramErrorBoundary>
   );

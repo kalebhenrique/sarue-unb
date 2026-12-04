@@ -1,26 +1,26 @@
-import { Toast as ToastPrimitive } from "@base-ui/react/toast"
+import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import {
   CircleCheckIcon,
   InfoIcon,
   Loader2Icon,
   OctagonXIcon,
   TriangleAlertIcon,
-} from "lucide-react"
+} from "lucide-react";
 
-import * as React from "react"
+import * as React from "react";
 
-import { Button } from "./button"
+import { Button } from "./button";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
-const toast = ToastPrimitive.createToastManager()
+const toast = ToastPrimitive.createToastManager();
 
 function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
-  return <ToastPrimitive.Provider {...props} />
+  return <ToastPrimitive.Provider {...props} />;
 }
 
 function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
-  return <ToastPrimitive.Portal data-slot="toast-portal" {...props} />
+  return <ToastPrimitive.Portal data-slot="toast-portal" {...props} />;
 }
 
 function useIsMobileViewport() {
@@ -28,34 +28,36 @@ function useIsMobileViewport() {
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? !window.matchMedia("(min-width: 48rem)").matches
       : false,
-  )
+  );
 
   React.useEffect(() => {
     if (
       typeof window === "undefined" ||
       typeof window.matchMedia !== "function"
     ) {
-      return
+      return;
     }
-    const mediaQuery = window.matchMedia("(min-width: 48rem)")
-    const update = () => setIsMobile(!mediaQuery.matches)
-    update()
-    mediaQuery.addEventListener("change", update)
-    return () => mediaQuery.removeEventListener("change", update)
-  }, [])
+    const mediaQuery = window.matchMedia("(min-width: 48rem)");
+    const update = () => setIsMobile(!mediaQuery.matches);
+    update();
+    mediaQuery.addEventListener("change", update);
+    return () => mediaQuery.removeEventListener("change", update);
+  }, []);
 
-  return isMobile
+  return isMobile;
 }
 
 function isAndroidDevice() {
-  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)
+  return (
+    typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)
+  );
 }
 
 // No mobile (< md), os toasts ficam próximos ao topo para não competir com a tab bar
 // inferior (no Android a MainActivity já aplica padding da status bar); no desktop (md+),
 // empilham no canto inferior direito acima do adesivo de feedback (40px + 12px sobre 16px).
 function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
-  const isAndroid = React.useMemo(() => isAndroidDevice(), [])
+  const isAndroid = React.useMemo(() => isAndroidDevice(), []);
 
   return (
     <ToastPrimitive.Viewport
@@ -67,7 +69,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
       )}
       {...props}
     />
-  )
+  );
 }
 
 function Toast({
@@ -75,9 +77,9 @@ function Toast({
   swipeDirection,
   ...props
 }: ToastPrimitive.Root.Props) {
-  const isMobile = useIsMobileViewport()
+  const isMobile = useIsMobileViewport();
   const resolvedSwipeDirection =
-    swipeDirection ?? (isMobile ? ["up", "right"] : ["down", "right"])
+    swipeDirection ?? (isMobile ? ["up", "right"] : ["down", "right"]);
 
   return (
     <ToastPrimitive.Root
@@ -107,7 +109,7 @@ function Toast({
       )}
       {...props}
     />
-  )
+  );
 }
 
 function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
@@ -120,17 +122,20 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
       )}
       {...props}
     />
-  )
+  );
 }
 
 function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
   return (
     <ToastPrimitive.Title
       data-slot="toast-title"
-      className={cn("text-xs font-extrabold tracking-tight md:text-sm", className)}
+      className={cn(
+        "text-xs font-extrabold tracking-tight md:text-sm",
+        className,
+      )}
       {...props}
     />
-  )
+  );
 }
 
 function ToastDescription({
@@ -140,10 +145,13 @@ function ToastDescription({
   return (
     <ToastPrimitive.Description
       data-slot="toast-description"
-      className={cn("text-xs font-semibold text-neutral-800 md:text-sm break-words [overflow-wrap:anywhere]", className)}
+      className={cn(
+        "text-xs font-semibold text-neutral-800 md:text-sm break-words [overflow-wrap:anywhere]",
+        className,
+      )}
       {...props}
     />
-  )
+  );
 }
 
 function ToastAction({
@@ -158,34 +166,34 @@ function ToastAction({
       className={cn("shrink-0", className)}
       {...props}
     />
-  )
+  );
 }
 
 function ToastIcon({ type }: { type: string | undefined }) {
-  let icon: React.ReactNode = null
+  let icon: React.ReactNode = null;
 
   if (type === "success") {
-    icon = <CircleCheckIcon aria-hidden="true" />
+    icon = <CircleCheckIcon aria-hidden="true" />;
   }
 
   if (type === "info") {
-    icon = <InfoIcon aria-hidden="true" />
+    icon = <InfoIcon aria-hidden="true" />;
   }
 
   if (type === "warning") {
-    icon = <TriangleAlertIcon aria-hidden="true" />
+    icon = <TriangleAlertIcon aria-hidden="true" />;
   }
 
   if (type === "error" || type === "danger") {
-    icon = <OctagonXIcon className="text-black" aria-hidden="true" />
+    icon = <OctagonXIcon className="text-black" aria-hidden="true" />;
   }
 
   if (type === "loading") {
-    icon = <Loader2Icon className="animate-spin" aria-hidden="true" />
+    icon = <Loader2Icon className="animate-spin" aria-hidden="true" />;
   }
 
   if (!icon) {
-    return null
+    return null;
   }
 
   return (
@@ -195,7 +203,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
     >
       {icon}
     </span>
-  )
+  );
 }
 
 const TOAST_PROGRESS_COLORS: Record<string, string> = {
@@ -204,16 +212,16 @@ const TOAST_PROGRESS_COLORS: Record<string, string> = {
   error: "bg-neo-danger",
   danger: "bg-neo-danger",
   info: "bg-neo-blue",
-}
+};
 
 function ToastProgressBar({
   type,
   duration,
 }: {
-  type: string | undefined
-  duration: number
+  type: string | undefined;
+  duration: number;
 }) {
-  const barColor = (type && TOAST_PROGRESS_COLORS[type]) || "bg-neo-blue"
+  const barColor = (type && TOAST_PROGRESS_COLORS[type]) || "bg-neo-blue";
 
   return (
     <div
@@ -231,16 +239,16 @@ function ToastProgressBar({
         }}
       />
     </div>
-  )
+  );
 }
 
 function ToastList() {
-  const { toasts, close } = ToastPrimitive.useToastManager()
+  const { toasts, close } = ToastPrimitive.useToastManager();
 
   return toasts.map((toastItem) => {
     const duration =
-      typeof toastItem.timeout === "number" ? toastItem.timeout : 5000
-    const showProgress = duration > 0 && toastItem.type !== "loading"
+      typeof toastItem.timeout === "number" ? toastItem.timeout : 5000;
+    const showProgress = duration > 0 && toastItem.type !== "loading";
 
     return (
       <Toast
@@ -260,8 +268,8 @@ function ToastList() {
           <ToastProgressBar type={toastItem.type} duration={duration} />
         ) : null}
       </Toast>
-    )
-  })
+    );
+  });
 }
 
 function Toaster({
@@ -278,11 +286,11 @@ function Toaster({
         </ToastViewport>
       </ToastPortal>
     </ToastProvider>
-  )
+  );
 }
 
-const createToastManager = ToastPrimitive.createToastManager
-const useToastManager = ToastPrimitive.useToastManager
+const createToastManager = ToastPrimitive.createToastManager;
+const useToastManager = ToastPrimitive.useToastManager;
 
 export {
   Toaster,
@@ -297,4 +305,4 @@ export {
   createToastManager,
   toast,
   useToastManager,
-}
+};
