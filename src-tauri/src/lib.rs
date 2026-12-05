@@ -9,6 +9,7 @@ pub mod settings;
 pub mod sigaa;
 #[cfg(desktop)]
 pub mod tray;
+pub mod vault;
 
 use tauri::Manager;
 use tauri_specta::{collect_commands, Builder};
@@ -91,6 +92,10 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::extract_pdf_text_from_path,
         commands::is_play_store_install,
         commands::check_apk_release_update,
+        commands::pick_vault_directory,
+        commands::validate_vault_directory,
+        commands::read_vault_files,
+        commands::write_vault_file,
     ])
 }
 
@@ -158,6 +163,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_brightness::init())
         .plugin(tauri_plugin_share::init())
+        .plugin(tauri_plugin_vault::init())
         .plugin(tauri_plugin_network_status::init());
 
     #[cfg(desktop)]

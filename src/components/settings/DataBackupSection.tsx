@@ -28,6 +28,7 @@ import {
   toast,
 } from "@/components/ui";
 import { SettingsSection } from "@/components/settings/SettingsSection";
+import { VaultSyncCard } from "@/components/settings/VaultSyncCard";
 import { useContainer } from "@/context/ContainerContext";
 import { resetMyCourseCache } from "@/hooks/useMyCourse";
 import { resetGradeCache } from "@/hooks/useGrade";
@@ -251,68 +252,87 @@ export const DataBackupSection: React.FC<DataBackupSectionProps> = ({
       selectedCategories.length === pendingBackup.availableCategories.length,
   );
 
+  const vaultSupported = repos.vaultStorage.isSupported();
+
   return (
     <>
       <SettingsSection icon={HardDriveDownload} label="Backup e Dados">
         <div className="space-y-4">
-          <div className="max-w-xl">
-            <span className="text-xs font-black text-black block">
-              Exportar e importar seus dados locais
-            </span>
-            <p className="text-xs font-semibold text-neutral-600 leading-relaxed mt-1">
-              Leve suas marcações do currículo, notas e faltas manuais, eventos
-              pessoais do calendário, grades salvas, simulador de IRA, vínculos
-              de turmas e preferências para outro dispositivo ou guarde uma
-              cópia de segurança.
-            </p>
+          {/* Bloco 1 — Cofre de Sincronização (Vault) */}
+          {vaultSupported && (
+            <VaultSyncCard
+              appVersion={appVersion}
+              onSettingsRestored={onSettingsRestored}
+            />
+          )}
+
+          {/* Bloco 2 — Backup manual */}
+          <div
+            className={
+              vaultSupported
+                ? "border-t border-black/10 dark:border-white/10 pt-4"
+                : undefined
+            }
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
+              <div className="max-w-md min-w-0">
+                <span className="text-xs font-black text-black block">
+                  Backup manual
+                </span>
+                <p className="text-xs font-semibold text-neutral-600 leading-snug mt-0.5">
+                  Salve ou restaure suas notas, faltas, eventos pessoais, grades
+                  e preferências locais.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  disabled={isExporting || isImporting}
+                  onClick={handleOpenFilePicker}
+                  className="flex-1 sm:flex-initial"
+                >
+                  <Upload className="w-4 h-4 stroke-[2.5]" />
+                  <span>Importar</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  isLoading={isExporting}
+                  disabled={isExporting || isImporting}
+                  onClick={() => void handleExport()}
+                  className="flex-1 sm:flex-initial"
+                >
+                  <Download className="w-4 h-4 stroke-[2.5]" />
+                  <span>Exportar</span>
+                </Button>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(e) => void handleFileChange(e)}
+                  className="hidden"
+                  aria-label="Selecionar arquivo de backup JSON"
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-lg border-2 border-ink bg-canvas px-3.5 py-2.5">
+          {/* Rodapé — Nota discreta de privacidade sem borda */}
+          <div className="flex items-start gap-2 pt-1">
             <ShieldCheck
-              className="w-4 h-4 stroke-[2.5] text-ink-success shrink-0 mt-0.5"
+              className="w-3.5 h-3.5 stroke-[2.5] text-ink-success shrink-0 mt-0.5"
               aria-hidden="true"
             />
-            <p className="text-xs font-semibold text-neutral-700 leading-snug">
-              Por segurança, suas senhas do cofre, CPF, carteirinha estudantil e
-              dados sincronizados das plataformas nunca são incluídos no
-              arquivo.
+            <p className="text-xs font-semibold text-neutral-600 leading-snug">
+              Senhas, CPF, carteirinha e dados das plataformas nunca são
+              incluídos no arquivo.
             </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:justify-end gap-3 pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              disabled={isExporting || isImporting}
-              onClick={handleOpenFilePicker}
-              className="w-full sm:w-auto"
-            >
-              <Upload className="w-4 h-4 stroke-[2.5]" />
-              <span>Importar Backup</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              isLoading={isExporting}
-              disabled={isExporting || isImporting}
-              onClick={() => void handleExport()}
-              className="w-full sm:w-auto"
-            >
-              <Download className="w-4 h-4 stroke-[2.5]" />
-              <span>Exportar Backup</span>
-            </Button>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={(e) => void handleFileChange(e)}
-              className="hidden"
-              aria-label="Selecionar arquivo de backup JSON"
-            />
           </div>
         </div>
       </SettingsSection>

@@ -8,6 +8,7 @@ import type { IDeadlineNotificationRepository } from './domain/interfaces/deadli
 import type { IOSNotifier } from './domain/interfaces/os-notifier.interface';
 import type { IProfessorEvaluationRepository } from './domain/interfaces/professor-evaluation-repo.interface';
 import type { IUserEventsRepository } from './domain/interfaces/user-events-repo.interface';
+import type { IVaultStoragePort } from './domain/interfaces/vault-storage.interface';
 
 import { SaveCredentialsUseCase } from './application/save-credentials.use-case';
 import { GetCredentialsUseCase } from './application/get-credentials.use-case';
@@ -51,6 +52,8 @@ import { TauriProfessorEvaluationRepository } from './infrastructure/tauri-profe
 import { InMemoryProfessorEvaluationRepository } from './infrastructure/in-memory-professor-evaluation.repo';
 import { SqliteUserEventsRepository } from './infrastructure/sqlite-user-events.repo';
 import { InMemoryUserEventsRepository } from './infrastructure/in-memory-user-events.repo';
+import { TauriVaultStorageAdapter } from './infrastructure/tauri-vault-storage.adapter';
+import { InMemoryVaultStorageAdapter } from './infrastructure/in-memory-vault-storage.adapter';
 import { getNotificationSettings } from './infrastructure/notification-settings.service';
 
 function isTauriRuntime(): boolean {
@@ -68,6 +71,7 @@ export interface Repositories {
   osNotifier: IOSNotifier;
   professorEvaluationRepo: IProfessorEvaluationRepository;
   userEventsRepo: IUserEventsRepository;
+  vaultStorage: IVaultStoragePort;
 }
 
 export interface UseCases {
@@ -149,6 +153,10 @@ export function createContainer(overrides?: ContainerOverrides): Container {
     overrides?.repos?.userEventsRepo ??
     (tauri ? new SqliteUserEventsRepository() : new InMemoryUserEventsRepository());
 
+  const vaultStorage: IVaultStoragePort =
+    overrides?.repos?.vaultStorage ??
+    (tauri ? new TauriVaultStorageAdapter() : new InMemoryVaultStorageAdapter());
+
   const repos: Repositories = {
     credentialsRepo,
     syncRepo,
@@ -160,6 +168,7 @@ export function createContainer(overrides?: ContainerOverrides): Container {
     osNotifier,
     professorEvaluationRepo,
     userEventsRepo,
+    vaultStorage,
   };
 
   const getAcademicCalendar = new GetAcademicCalendarUseCase();

@@ -1,46 +1,23 @@
-import { BACKUP_APP_ID, type BackupCategoryKey } from './user-backup';
+import {
+  type BackupCategoryKey,
+  type UserBackupPayload,
+} from './user-backup';
 
 export const VAULT_SCHEMA_VERSION = 1 as const;
-export const VAULT_META_FILENAME = 'sarue-meta.json' as const;
 
 /**
- * Whitelist fechada de arquivos JSON gerenciados dentro da pasta do Vault.
- * Um arquivo por categoria reduz conflitos quando o usuário edita áreas
- * diferentes no PC e no celular.
+ * Arquivo único do Vault dentro da subpasta `Sarue Vault`.
+ * Usa a mesma estrutura de `UserBackupPayload`, sendo também compatível
+ * diretamente com o fluxo de "Importar Backup" manual.
  */
-export const VAULT_CATEGORY_FILES: Readonly<Record<BackupCategoryKey, string>> = {
-  curriculum: 'curriculum.json',
-  disciplineGrades: 'discipline-grades.json',
-  calendarEvents: 'calendar-events.json',
-  savedGrades: 'saved-grades.json',
-  iraScenario: 'ira-scenario.json',
-  courseAssociations: 'course-associations.json',
-  feedStates: 'feed-states.json',
-  settings: 'settings.json',
-} as const;
-
-export const VAULT_ALL_FILENAMES: readonly string[] = [
-  VAULT_META_FILENAME,
-  ...Object.values(VAULT_CATEGORY_FILES),
-];
+export const VAULT_FILENAME = 'sarue-vault.json' as const;
 
 export type VaultPlatform = 'desktop' | 'android' | 'web';
 
-export interface VaultMetaFile {
-  app: typeof BACKUP_APP_ID;
-  schemaVersion: number;
-  appVersion: string;
-  updatedAt: string;
+export interface VaultFilePayload extends UserBackupPayload {
   deviceId: string;
-}
-
-export interface VaultCategoryEnvelope<T = unknown> {
-  app: typeof BACKUP_APP_ID;
-  schemaVersion: number;
-  category: BackupCategoryKey;
-  updatedAt: string;
-  deviceId: string;
-  data: T;
+  /** Timestamp ISO da última atualização conhecida de cada categoria */
+  categoryUpdatedAt?: Partial<Record<BackupCategoryKey, string>>;
 }
 
 export interface VaultConfig {
@@ -68,7 +45,8 @@ export type VaultFirstLinkStrategy = 'merge' | 'use-vault' | 'use-local';
 export interface VaultInspectionResult {
   hasExistingData: boolean;
   existingCategories: BackupCategoryKey[];
-  meta: VaultMetaFile | null;
+  updatedAt: string | null;
+  appVersion: string | null;
 }
 
 export interface VaultSyncResult {

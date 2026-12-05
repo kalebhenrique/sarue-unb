@@ -11,6 +11,7 @@ export * from './domain/entities/professor-evaluation';
 export * from './domain/entities/user-calendar-event';
 export * from './domain/entities/notification-settings';
 export * from './domain/entities/user-backup';
+export * from './domain/entities/vault';
 // Domain Utils
 export * from './domain/utils/grade-acronym';
 export * from './domain/utils/course-shift';
@@ -33,6 +34,7 @@ export * from './domain/interfaces/academic-profile-repo.interface';
 export * from './domain/interfaces/ira-scenario-repo.interface';
 export * from './domain/interfaces/professor-evaluation-repo.interface';
 export * from './domain/interfaces/user-events-repo.interface';
+export * from './domain/interfaces/vault-storage.interface';
 
 // Use Cases
 export * from './application/save-credentials.use-case';
@@ -73,6 +75,7 @@ export * from './infrastructure/notification-settings.service';
 export * from './infrastructure/discipline-grades.service';
 export * from './infrastructure/ru-notification.service';
 export * from './infrastructure/user-backup.service';
+export * from './infrastructure/vault-sync.service';
 export {
   isOnboardingNotificationsBlocked,
   setOnboardingNotificationsBlocked,

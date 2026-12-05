@@ -15,6 +15,7 @@ import { AppBootSkeleton } from './components/boot/AppBootSkeleton';
 import { TooltipProvider, Toaster, ErrorBoundary } from '@/components/ui';
 import { useCredentials } from './hooks/useCredentials';
 import { useUpdateAvailable } from './hooks/useAppUpdater';
+import { useVaultSync } from './hooks/useVaultSync';
 import { useDesktopRuSidebar } from './hooks/useDesktopRuSidebar';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { SyncProvider, useSync, subscribeToSyncComplete } from './context/SyncContext';
@@ -91,6 +92,9 @@ const AppShell: React.FC = () => {
   // Modo Demonstração: entrado pelo botão do onboarding ou restaurado no boot
   // (fast-path de dados locais) para o badge da Sidebar e o banner de Settings.
   const [isDemoMode, setIsDemoMode] = useState(() => isDemoModeActive());
+
+  // Sincronização automática opcional com o Vault local (pasta escolhida pelo usuário)
+  useVaultSync(step === 'main' && !isDemoMode);
 
   // Inicializa o feedback sonoro de cliques mecânicos
   React.useEffect(() => {
