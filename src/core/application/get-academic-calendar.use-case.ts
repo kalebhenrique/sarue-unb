@@ -1,4 +1,20 @@
 import type { AcademicCalendar } from '../domain/entities/academic-calendar';
+import { deriveDefaultSemesters } from '../domain/entities/grade';
+import { getBrasiliaTodayIso } from '../domain/utils/ru-menu-formatter';
+
+/**
+ * Verifica de forma síncrona se a data de referência já ultrapassou o fim
+ * do período de matrícula extraordinária do calendário acadêmico.
+ */
+export function isCalendarPastExtraordinaryEnrollment(
+  calendar: AcademicCalendar | null | undefined,
+  refDate: Date = new Date(),
+): boolean {
+  const endStr = calendar?.periodoMatriculaExtraordinaria?.fim;
+  if (!endStr) return false;
+  const todayIso = getBrasiliaTodayIso(refDate);
+  return todayIso > endStr;
+}
 
 export class GetAcademicCalendarUseCase {
   private cache: AcademicCalendar[] | null = null;
@@ -102,8 +118,9 @@ export class GetAcademicCalendarUseCase {
   async isSemesterStarted(year: string, period: string, refDate: Date = new Date()): Promise<boolean> {
     const calendar = await this.getCalendar(year, period);
     if (!calendar) {
-      // Se for o semestre marcado como atual, assume iniciado por padrão
-      return year === '2026' && period === '2';
+      // Sem calendário oficial carregado, verifica contra o semestre corrente derivado do relógio
+      const [currentSem] = deriveDefaultSemesters(refDate);
+      return year === currentSem.year && period === currentSem.period;
     }
 
     const startDateStr = calendar.periodoAulas?.inicio || calendar.periodoLetivo?.inicio;
@@ -113,5 +130,17 @@ export class GetAcademicCalendarUseCase {
 
     const start = new Date(`${startDateStr}T00:00:00`);
     return refDate.getTime() >= start.getTime();
+  }
+
+  /**
+   * Indica se o período de matrícula extraordinária do semestre já encerrou.
+   */
+  async isPastExtraordinaryEnrollment(
+    year: string,
+    period: string,
+    refDate: Date = new Date(),
+  ): Promise<boolean> {
+    const calendar = await this.getCalendar(year, period);
+    return isCalendarPastExtraordinaryEnrollment(calendar, refDate);
   }
 }
