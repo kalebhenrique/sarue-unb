@@ -14,15 +14,17 @@ const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
  * após a animação de saída; Base UI não expõe o store do Root).
  */
 interface SelectOpenContextValue {
+  isMobile: boolean;
   isSelectOpen: boolean;
   setSelectOpen: (open: boolean) => void;
-  unmountSelect: () => void;
+  closePortal: () => void;
 }
 
 const SelectOpenContext = React.createContext<SelectOpenContextValue>({
+  isMobile: false,
   isSelectOpen: false,
   setSelectOpen: () => {},
-  unmountSelect: () => {},
+  closePortal: () => {},
 });
 
 /**
@@ -53,28 +55,39 @@ function Select<Value = unknown>({
     React.useState(defaultOpen);
   const isControlled = openProp !== undefined;
   const isOpen = isControlled ? openProp : uncontrolledOpen;
+  const [portalOpen, setPortalOpen] = React.useState(isOpen);
+
+  React.useEffect(() => {
+    if (!isMobile) {
+      setPortalOpen(isOpen);
+    } else if (isOpen) {
+      setPortalOpen(true);
+    }
+  }, [isMobile, isOpen]);
 
   const handleOpenChange = React.useCallback(
     (open: boolean, details?: unknown) => {
       if (!isControlled) setUncontrolledOpen(open);
+      if (open) setPortalOpen(true);
       onOpenChange?.(open, details as never);
     },
     [isControlled, onOpenChange]
   );
 
-  const unmountSelect = React.useCallback(() => {
+  const closePortal = React.useCallback(() => {
+    setPortalOpen(false);
     internalActionsRef.current?.unmount();
   }, []);
 
   const contextValue = React.useMemo(
-    () => ({ isSelectOpen: isOpen, setSelectOpen: handleOpenChange, unmountSelect }),
-    [isOpen, handleOpenChange, unmountSelect]
+    () => ({ isMobile, isSelectOpen: isOpen, setSelectOpen: handleOpenChange, closePortal }),
+    [isMobile, isOpen, handleOpenChange, closePortal]
   );
 
   return (
     <SelectOpenContext.Provider value={contextValue}>
       <SelectPrimitive.Root
-        open={isOpen}
+        open={isMobile ? portalOpen : isOpen}
         onOpenChange={handleOpenChange}
         actionsRef={isMobile ? internalActionsRef : actionsRefProp}
         {...props}
@@ -110,17 +123,27 @@ function SelectTrigger({
   children,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+  const { isSelectOpen } = React.useContext(SelectOpenContext);
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        'flex h-10 w-full min-w-0 items-center justify-between rounded-xl border-2 border-ink bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-200 dark:hover:bg-neutral-300 dark:text-slate-50 gap-2 px-3 py-2 text-xs font-bold text-black focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[box-shadow,border-color] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 select-none overflow-hidden',
+        'flex h-10 w-full min-w-0 items-center justify-between rounded-xl border-2 border-ink bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-200 dark:hover:bg-neutral-300 dark:text-slate-50 gap-2 px-3 py-2 text-xs font-bold text-black focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[box-shadow,border-color,background-color] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 select-none overflow-hidden',
         className
       )}
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon render={<ChevronDown className="w-4 h-4 stroke-[2.5] shrink-0" />} />
+      <SelectPrimitive.Icon
+        render={
+          <ChevronDown
+            className={cn(
+              'w-4 h-4 stroke-[2.5] shrink-0 transition-transform',
+              isSelectOpen && 'rotate-180'
+            )}
+          />
+        }
+      />
     </SelectPrimitive.Trigger>
   );
 }
@@ -169,14 +192,18 @@ function SelectContent({
   align = 'center',
   alignOffset = 0,
   alignItemWithTrigger = false,
+  sheetTitle,
+  sheetIcon,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Popup> &
   Pick<
     React.ComponentProps<typeof SelectPrimitive.Positioner>,
     'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger'
-  >) {
-  const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
-  const { isSelectOpen, setSelectOpen, unmountSelect } =
+  > & {
+    sheetTitle?: string;
+    sheetIcon?: React.ReactNode;
+  }) {
+  const { isMobile, isSelectOpen, setSelectOpen, closePortal } =
     React.useContext(SelectOpenContext);
   const isSelectOpenRef = React.useRef(isSelectOpen);
 
@@ -187,12 +214,7 @@ function SelectContent({
   const list = (
     <SelectPrimitive.List
       data-slot="select-list"
-      className={cn(
-        'p-1 space-y-0.5',
-        // Mobile (bottom sheet): tipografia e alvos de toque maiores
-        isMobile &&
-          '[&_[data-slot=select-item]]:text-sm [&_[data-slot=select-item]]:py-3.5 [&_[data-slot=select-item]]:px-4 [&_[data-slot=select-item-text]]:text-sm [&_[data-slot=select-item]]:min-h-12'
-      )}
+      className={isMobile ? 'px-2 pt-2 pb-4 space-y-0.5' : 'p-1 space-y-0.5'}
     >
       {children}
     </SelectPrimitive.List>
@@ -218,28 +240,41 @@ function SelectContent({
             onClose={() => setSelectOpen(false)}
             onExitComplete={() => {
               if (!isSelectOpenRef.current) {
-                unmountSelect();
+                closePortal();
               }
             }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={sheetTitle}
             backdrop
-            backdropClassName="z-40"
+            backdropClassName="z-[60] md:hidden"
             dragOnlyOnHandle
             id="mobile-select-sheet"
-            className="fixed inset-x-0 bottom-0 w-full z-50 bg-canvas"
+            className="fixed inset-x-0 bottom-0 w-full z-[70] md:hidden"
           >
-            <SelectPrimitive.Popup
-              data-slot="select-content"
-              className={cn(
-                'relative overflow-x-hidden overflow-y-auto bg-canvas text-black outline-hidden border-t-2 border-ink',
-                className,
-                // Overrides mobile por último: nenhuma restrição desktop (ex.: max-w-[...])
-                // pode encolher a largura do popup dentro do BottomSheet.
-                'w-full max-w-none min-w-0 max-h-[min(60dvh,calc(100dvh-8rem))] rounded-none border-x-0 border-b-0'
-              )}
-              {...props}
-            >
-              {list}
-            </SelectPrimitive.Popup>
+            <div className="flex flex-col max-h-[80dvh] pb-[env(safe-area-inset-bottom)]">
+              {sheetTitle ? (
+                <div className="flex items-center gap-2 px-4 pb-3 border-b-2 border-ink/10 shrink-0">
+                  {sheetIcon}
+                  <h2 className="text-base font-extrabold tracking-tight text-black truncate">
+                    {sheetTitle}
+                  </h2>
+                </div>
+              ) : null}
+              <SelectPrimitive.Popup
+                data-slot="select-content"
+                className={cn(
+                  'relative overflow-x-hidden overflow-y-auto bg-paper text-black outline-hidden flex-1 min-h-0',
+                  className,
+                  // Overrides mobile por último: nenhuma restrição desktop (ex.: max-w-[...])
+                  // pode encolher a largura do popup dentro do BottomSheet.
+                  'w-full max-w-none min-w-0 rounded-none border-0'
+                )}
+                {...props}
+              >
+                {list}
+              </SelectPrimitive.Popup>
+            </div>
           </BottomSheet>
         </SelectPrimitive.Positioner>
       ) : (
@@ -290,11 +325,14 @@ function SelectItem({
   children,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Item>) {
+  const { isMobile } = React.useContext(SelectOpenContext);
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-xs font-bold border-2 border-transparent outline-hidden hover:bg-neo-blue hover:text-white hover:border-ink focus:bg-neo-blue focus:text-white focus:border-ink data-highlighted:bg-neo-blue data-highlighted:text-white data-highlighted:border-ink data-disabled:pointer-events-none data-disabled:opacity-50 transition-colors',
+        isMobile
+          ? 'relative flex w-full cursor-pointer select-none items-center gap-2 rounded-xl min-h-12 py-3 pr-10 pl-3.5 text-sm font-bold border-2 border-transparent bg-transparent text-black outline-hidden hover:bg-neutral-100 data-selected:bg-neo-blue data-selected:text-white data-selected:border-ink data-selected:hover:bg-neo-blue data-disabled:pointer-events-none data-disabled:opacity-50 transition-colors text-left'
+          : 'relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-xs font-bold outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-inset hover:bg-neo-blue hover:text-white data-highlighted:bg-neo-blue data-highlighted:text-white data-selected:font-extrabold data-disabled:pointer-events-none data-disabled:opacity-50 transition-colors',
         className
       )}
       {...props}
@@ -308,7 +346,12 @@ function SelectItem({
       <SelectPrimitive.ItemIndicator
         data-slot="select-item-indicator"
         render={
-          <span className="pointer-events-none absolute right-2 flex size-3.5 items-center justify-center" />
+          <span
+            className={cn(
+              'pointer-events-none absolute flex size-4 items-center justify-center',
+              isMobile ? 'right-3' : 'right-2'
+            )}
+          />
         }
       >
         <Check className="w-4 h-4 stroke-[2.5]" />

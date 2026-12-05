@@ -37,7 +37,10 @@ const VIEW_OPTIONS: ReadonlyArray<SegmentedOption<CalendarViewMode>> = [
     value: "month",
     label: (
       <>
-        <CalendarDays className="hidden md:block w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+        <CalendarDays
+          className="hidden md:block w-3.5 h-3.5 stroke-[2.5]"
+          aria-hidden="true"
+        />
         Mês
       </>
     ),
@@ -47,7 +50,10 @@ const VIEW_OPTIONS: ReadonlyArray<SegmentedOption<CalendarViewMode>> = [
     value: "agenda",
     label: (
       <>
-        <List className="hidden md:block w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+        <List
+          className="hidden md:block w-3.5 h-3.5 stroke-[2.5]"
+          aria-hidden="true"
+        />
         Lista
       </>
     ),
@@ -170,7 +176,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
   };
 
   return (
-    <div className="bg-paper border-2 border-ink rounded-xl p-2 md:p-4 shadow-neo-sm md:shadow-[4px_4px_0px_0px_var(--neo-shadow)] md:space-y-4">
+    <div className="bg-paper border-2 border-ink rounded-xl p-2 md:p-4 shadow-neo-sm md:shadow-[4px_4px_0px_0px_var(--neo-shadow)] md:space-y-5">
       {/* Linha superior: Navegação de Mês/Ano + Hoje + Alternador Mês/Lista */}
       <div className="flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 md:gap-3">
         {/* Navegador de Mês + Hoje */}
@@ -303,52 +309,49 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
       </div>
 
       {/* Linha inferior (desktop apenas; no mobile mora no Bottom Sheet de filtros) */}
-      <div className="hidden md:flex flex-col md:flex-row md:items-end justify-between gap-3 pt-2 border-t-2 border-black/10">
+      <div className="hidden md:flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Filtros com Checkbox de cada cor + texto */}
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-bold text-neutral-700">Filtros:</span>
-          <div className="flex items-center gap-4 flex-wrap min-h-[34px]">
-            <label className="cursor-pointer inline-flex items-center gap-2 text-xs font-bold text-black select-none">
-              <Checkbox
-                checked={showAcademic}
-                onCheckedChange={() => onToggleAcademic()}
-                className="data-checked:bg-[#468AFB] data-checked:text-white hover:bg-neutral-100"
-              />
-              <span>Calendário Acadêmico (UnB)</span>
-            </label>
+        <div className="flex items-center gap-4 flex-wrap min-h-[36px]">
+          <label className="cursor-pointer inline-flex items-center gap-2 text-xs font-bold text-black select-none">
+            <Checkbox
+              checked={showAcademic}
+              onCheckedChange={() => onToggleAcademic()}
+              className="data-checked:bg-[#468AFB] data-checked:text-white hover:bg-neutral-100"
+            />
+            <span>Calendário Acadêmico (UnB)</span>
+          </label>
 
-            <label className="cursor-pointer inline-flex items-center gap-2 text-xs font-bold text-black select-none">
-              <Checkbox
-                checked={showManual}
-                onCheckedChange={() => onToggleManual()}
-                className="data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
-              />
-              <span>Meus Eventos</span>
-            </label>
+          <label className="cursor-pointer inline-flex items-center gap-2 text-xs font-bold text-black select-none">
+            <Checkbox
+              checked={showManual}
+              onCheckedChange={() => onToggleManual()}
+              className="data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
+            />
+            <span>Meus Eventos</span>
+          </label>
 
-            <label className="cursor-pointer inline-flex items-center gap-2 text-xs font-bold text-black select-none">
-              <Checkbox
-                checked={showFeedTasks}
-                onCheckedChange={() => onToggleFeedTasks()}
-                className="data-checked:bg-neo-yellow data-checked:text-ink hover:bg-neutral-100"
-              />
-              <span>Tarefas do Feed</span>
-            </label>
+          <label className="cursor-pointer inline-flex items-center gap-2 text-xs font-bold text-black select-none">
+            <Checkbox
+              checked={showFeedTasks}
+              onCheckedChange={() => onToggleFeedTasks()}
+              className="data-checked:bg-neo-yellow data-checked:text-ink hover:bg-neutral-100"
+            />
+            <span>Tarefas do Feed</span>
+          </label>
 
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="text-[11px] font-bold text-neutral-500 hover:text-black dark:hover:text-white underline cursor-pointer ml-1"
-              >
-                Limpar filtros
-              </button>
-            )}
-          </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="text-[11px] font-bold text-neutral-500 hover:text-black dark:hover:text-white underline cursor-pointer ml-1"
+            >
+              Limpar filtros
+            </button>
+          )}
         </div>
 
         {/* Select de filtro por matérias do usuário abrindo para baixo indo para a esquerda */}
-        <div className="w-full sm:w-[240px] shrink-0">
+        <div className="shrink-0">
           <FilterSelect
             label="Disciplina:"
             value={selectedCourse || "all"}
@@ -356,6 +359,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
             onChange={onCourseChange}
             active={Boolean(selectedCourse && selectedCourse !== "all")}
             align="end"
+            triggerClassName="w-full sm:w-auto sm:max-w-[260px]"
           />
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   BottomSheet,
   FilterSelect,
@@ -8,29 +8,29 @@ import {
   Tooltip,
   TooltipTrigger,
   TooltipContent,
-} from '@/components/ui';
-import { BookOpen, Search, SlidersHorizontal, Users, X } from 'lucide-react';
+} from "@/components/ui";
+import { BookOpen, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import type {
   CampusName,
   DifficultyLevel,
   ProfessorEvaluationSortBy,
-} from '@/core';
+} from "@/core";
 import {
   CAMPUS_FILTER_OPTIONS,
   DIFFICULTY_FILTER_OPTIONS,
   SORT_OPTIONS,
   type EvaluationViewMode,
-} from './types';
+} from "./types";
 
 export interface EvaluationsToolbarProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   viewMode: EvaluationViewMode;
   onViewModeChange: (mode: EvaluationViewMode) => void;
-  selectedCampus: CampusName | 'all';
-  onCampusChange: (campus: CampusName | 'all') => void;
-  selectedDifficulty: DifficultyLevel | 'all';
-  onDifficultyChange: (difficulty: DifficultyLevel | 'all') => void;
+  selectedCampus: CampusName | "all";
+  onCampusChange: (campus: CampusName | "all") => void;
+  selectedDifficulty: DifficultyLevel | "all";
+  onDifficultyChange: (difficulty: DifficultyLevel | "all") => void;
   sortBy: ProfessorEvaluationSortBy;
   onSortByChange: (sortBy: ProfessorEvaluationSortBy) => void;
   hasActiveFilters: boolean;
@@ -65,8 +65,8 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
   const mobileSearchRef = React.useRef<HTMLInputElement>(null);
 
   const hasSheetFilters =
-    selectedCampus !== 'all' ||
-    selectedDifficulty !== 'all' ||
+    selectedCampus !== "all" ||
+    selectedDifficulty !== "all" ||
     (hasCourseProfile && filterByCourse);
 
   return (
@@ -84,14 +84,14 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
               placeholder="Buscar professor, disciplina ou código..."
               aria-label="Buscar avaliações de professores"
               className={`w-full h-10 pl-9 text-sm font-medium text-black border-2 border-ink rounded-xl focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[background-color,border-color] placeholder:text-neutral-500 shadow-neo-sm ${
-                searchQuery.trim() ? 'bg-pastel-blue pr-9' : 'bg-paper pr-3'
+                searchQuery.trim() ? "bg-pastel-blue pr-9" : "bg-paper pr-3"
               }`}
             />
-            {searchQuery.trim() !== '' && (
+            {searchQuery.trim() !== "" && (
               <button
                 type="button"
                 onClick={() => {
-                  onSearchChange('');
+                  onSearchChange("");
                   mobileSearchRef.current?.focus();
                 }}
                 aria-label="Limpar busca"
@@ -121,7 +121,7 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
             onValueChange={(val) => onViewModeChange(val as EvaluationViewMode)}
             options={[
               {
-                value: 'professors',
+                value: "professors",
                 label: (
                   <>
                     <Users className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -130,7 +130,7 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
                 ),
               },
               {
-                value: 'disciplines',
+                value: "disciplines",
                 label: (
                   <>
                     <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -205,12 +205,12 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
                       type="button"
                       aria-pressed={selected}
                       onClick={() =>
-                        onCampusChange(opt.value as CampusName | 'all')
+                        onCampusChange(opt.value as CampusName | "all")
                       }
                       className={`cursor-pointer px-3 py-1.5 text-xs font-bold rounded-lg border-2 border-ink transition-colors ${
                         selected
-                          ? 'bg-neo-blue text-white'
-                          : 'bg-paper text-black hover:bg-neutral-100'
+                          ? "bg-neo-blue text-white"
+                          : "bg-paper text-black hover:bg-neutral-100"
                       }`}
                     >
                       {opt.label}
@@ -233,12 +233,12 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
                       type="button"
                       aria-pressed={selected}
                       onClick={() =>
-                        onDifficultyChange(opt.value as DifficultyLevel | 'all')
+                        onDifficultyChange(opt.value as DifficultyLevel | "all")
                       }
                       className={`cursor-pointer px-3 py-1.5 text-xs font-bold rounded-lg border-2 border-ink transition-colors ${
                         selected
-                          ? 'bg-neo-blue text-white'
-                          : 'bg-paper text-black hover:bg-neutral-100'
+                          ? "bg-neo-blue text-white"
+                          : "bg-paper text-black hover:bg-neutral-100"
                       }`}
                     >
                       {opt.label}
@@ -265,8 +265,8 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
                       }
                       className={`cursor-pointer px-3 py-1.5 text-xs font-bold rounded-lg border-2 border-ink transition-colors ${
                         selected
-                          ? 'bg-neo-blue text-white'
-                          : 'bg-paper text-black hover:bg-neutral-100'
+                          ? "bg-neo-blue text-white"
+                          : "bg-paper text-black hover:bg-neutral-100"
                       }`}
                     >
                       {opt.label}
@@ -280,7 +280,7 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
       </BottomSheet>
 
       {/* Desktop: Barra completa em card */}
-      <div className="hidden md:block bg-paper border-2 border-ink rounded-lg p-4 shadow-neo space-y-4">
+      <div className="hidden md:block bg-paper border-2 border-ink rounded-lg p-4 shadow-neo space-y-5">
         {/* Linha 1: Campo de Busca + Segmented Control (Professores | Disciplinas) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative flex-1 min-w-0">
@@ -292,16 +292,16 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
               placeholder="Buscar por professor, disciplina (ex: CIC0004, Cálculo), departamento..."
               aria-label="Buscar avaliações de professores"
               className={`w-full pl-10 py-2.5 text-sm font-medium text-black border-2 border-ink rounded-xl focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[transform,box-shadow,background-color,border-color] placeholder:text-neutral-500 shadow-none ${
-                searchQuery.trim() ? 'bg-pastel-blue pr-10' : 'bg-paper pr-4'
+                searchQuery.trim() ? "bg-pastel-blue pr-10" : "bg-paper pr-4"
               }`}
             />
-            {searchQuery.trim() !== '' && (
+            {searchQuery.trim() !== "" && (
               <Tooltip>
                 <TooltipTrigger
                   render={
                     <button
                       type="button"
-                      onClick={() => onSearchChange('')}
+                      onClick={() => onSearchChange("")}
                       aria-label="Limpar busca"
                       className="cursor-pointer absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-500 hover:text-black hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue transition-colors duration-150"
                     >
@@ -323,7 +323,7 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
             onValueChange={(val) => onViewModeChange(val as EvaluationViewMode)}
             options={[
               {
-                value: 'professors',
+                value: "professors",
                 label: (
                   <>
                     <Users className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -332,7 +332,7 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
                 ),
               },
               {
-                value: 'disciplines',
+                value: "disciplines",
                 label: (
                   <>
                     <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -344,23 +344,23 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
           />
         </div>
 
-        {/* Linha 2: Filtros com rótulo em cima (Filtro Select) + link de serviço */}
-        <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+        {/* Linha 2: Filtros inline (Filtro Select) + link de serviço alinhados ao centro */}
+        <div className="flex flex-wrap items-center gap-2.5">
           <FilterSelect
             label="Campus:"
             value={selectedCampus}
             options={CAMPUS_FILTER_OPTIONS}
-            active={selectedCampus !== 'all'}
-            onChange={(val) => onCampusChange(val as CampusName | 'all')}
+            active={selectedCampus !== "all"}
+            onChange={(val) => onCampusChange(val as CampusName | "all")}
           />
 
           <FilterSelect
             label="Dificuldade:"
             value={selectedDifficulty}
             options={DIFFICULTY_FILTER_OPTIONS}
-            active={selectedDifficulty !== 'all'}
+            active={selectedDifficulty !== "all"}
             onChange={(val) =>
-              onDifficultyChange(val as DifficultyLevel | 'all')
+              onDifficultyChange(val as DifficultyLevel | "all")
             }
           />
 
@@ -377,14 +377,14 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
             <button
               type="button"
               onClick={onClearFilters}
-              className="cursor-pointer rounded-xs pb-2 text-xs font-bold text-neutral-500 hover:text-black underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
+              className="cursor-pointer rounded-xs px-1 text-xs font-bold text-neutral-500 hover:text-black underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
             >
               Limpar filtros
             </button>
           )}
 
           {hasCourseProfile && (
-            <div className="inline-flex items-center gap-2 ml-auto pb-1.5">
+            <div className="inline-flex items-center gap-2 ml-auto">
               <span className="text-xs font-bold text-neutral-600">
                 Filtrar pelo meu curso:
               </span>
@@ -401,12 +401,12 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
         {/* Contagem filtrada: barra interna do card — nunca linha solta acima */}
         {hasActiveFilters && (
           <div className="border-t-2 border-black/10 pt-2 text-xs font-bold text-neutral-600">
-            {viewMode === 'professors'
+            {viewMode === "professors"
               ? `${visibleCount} de ${totalCount} ${
-                  totalCount === 1 ? 'docente' : 'docentes'
+                  totalCount === 1 ? "docente" : "docentes"
                 }`
               : `${visibleCount} de ${totalCount} ${
-                  totalCount === 1 ? 'disciplina' : 'disciplinas'
+                  totalCount === 1 ? "disciplina" : "disciplinas"
                 }`}
           </div>
         )}
