@@ -1,14 +1,28 @@
 {
-  "scraped_at": "2026-12-04T06:13:36.067Z",
+  "scraped_at": "2026-12-05T02:30:03.738Z",
   "year": "2026",
   "period": "2",
   "semesters": [
+    {
+      "value": "2026-1",
+      "year": "2026",
+      "period": "1",
+      "label": "2026 • 1º semestre",
+      "is_current": false
+    },
     {
       "value": "2026-2",
       "year": "2026",
       "period": "2",
       "label": "2026 • 2º semestre",
       "is_current": true
+    },
+    {
+      "value": "2026-4",
+      "year": "2026",
+      "period": "4",
+      "label": "2026 • 4º semestre",
+      "is_current": false
     },
     {
       "value": "2027-1",
@@ -19,16 +33,24 @@
     }
   ],
   "semesters_summary": {
+    "2026-1": {
+      "total_disciplines": 184,
+      "total_classes": 339
+    },
     "2026-2": {
-      "total_disciplines": 4410,
-      "total_classes": 8413
+      "total_disciplines": 4417,
+      "total_classes": 8333
+    },
+    "2026-4": {
+      "total_disciplines": 154,
+      "total_classes": 160
     },
     "2027-1": {
-      "total_disciplines": 3155,
-      "total_classes": 5652
+      "total_disciplines": 3439,
+      "total_classes": 6191
     }
   },
   "total_departments": 211,
-  "total_disciplines": 4410,
-  "total_classes": 8413
+  "total_disciplines": 4417,
+  "total_classes": 8333
 }
