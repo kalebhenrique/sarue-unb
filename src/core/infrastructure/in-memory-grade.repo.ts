@@ -1,12 +1,13 @@
-import type {
-  Department,
-  SemesterOption,
-  ScrapedClass,
-  ScrapedDiscipline,
-  ScrapedProfessor,
-  ScheduleOption,
-  ScheduleSlot,
-  SavedGrade,
+import {
+  deriveDefaultSemesters,
+  type Department,
+  type SemesterOption,
+  type ScrapedClass,
+  type ScrapedDiscipline,
+  type ScrapedProfessor,
+  type ScheduleOption,
+  type ScheduleSlot,
+  type SavedGrade,
 } from "../domain/entities/grade";
 import { generateAcronyms } from "../domain/utils/grade-acronym";
 import type {
@@ -377,10 +378,25 @@ export class InMemoryGradeRepository implements IGradeRepository {
       return this.semestersCache;
     }
 
-    if (typeof fetch !== "undefined") {
-      try {
-        const res = await fetch("/data/semesters.json");
-        if (res.ok) {
+    if (typeof fetch !== "undefined" && !this.isUnitTest()) {
+      const urls = [
+        "https://kalebhenrique.github.io/sarue-unb/data/semesters.json",
+        "https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/semesters.json",
+        "/data/semesters.json",
+      ];
+      for (const url of urls) {
+        try {
+          const isRemote = url.startsWith("http");
+          const signal =
+            isRemote &&
+            typeof AbortSignal !== "undefined" &&
+            "timeout" in AbortSignal
+              ? AbortSignal.timeout(5000)
+              : undefined;
+          const res = await fetch(url, signal ? { signal } : undefined);
+          if (!res.ok) continue;
+          const ct = res.headers?.get("content-type") ?? "";
+          if (ct.includes("text/html")) continue;
           const raw = (await res.json()) as Array<{
             value: string;
             year: string;
@@ -401,29 +417,17 @@ export class InMemoryGradeRepository implements IGradeRepository {
                 isCurrent: d.isCurrent ?? d.is_current ?? false,
               }));
             if (clean.length > 0) {
-              this.semestersCache = clean;
+              if (isRemote) {
+                this.semestersCache = clean;
+              }
               return clean;
             }
           }
-        }
-      } catch {}
+        } catch {}
+      }
     }
 
-    return [
-      {
-        value: "2026-2",
-        year: "2026",
-        period: "2",
-        label: "2026 • 2º semestre",
-        isCurrent: true,
-      },
-      {
-        value: "2027-1",
-        year: "2027",
-        period: "1",
-        label: "2027 • 1º semestre",
-      },
-    ];
+    return deriveDefaultSemesters();
   }
 
   async scrapeDepartmentClasses(
@@ -444,13 +448,11 @@ export class InMemoryGradeRepository implements IGradeRepository {
           (s) => s.year === year && s.period === period && s.isCurrent,
         );
       const semFile = `classes-${semKey}.json`;
-      const semUrls = this.isTauriRuntime()
-        ? [`/data/${semFile}`]
-        : [
-            `/data/${semFile}`,
-            `https://kalebhenrique.github.io/sarue-unb/data/${semFile}`,
-            `https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/${semFile}`,
-          ];
+      const semUrls = [
+        `/data/${semFile}`,
+        `https://kalebhenrique.github.io/sarue-unb/data/${semFile}`,
+        `https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/${semFile}`,
+      ];
       const legacyUrls = this.isTauriRuntime()
         ? ["/data/classes.json"]
         : [
@@ -459,11 +461,14 @@ export class InMemoryGradeRepository implements IGradeRepository {
             "https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/classes.json",
           ];
       const candidateUrls = isCurrentSem ? [...semUrls, ...legacyUrls] : semUrls;
+      let receivedValidEmpty = false;
       for (const url of candidateUrls) {
         try {
           const res = await fetch(url);
-          if (res.ok) {
-            const raw = (await res.json()) as Array<{
+          if (!res.ok) continue;
+          const ct = res.headers?.get("content-type") ?? "";
+          if (ct.includes("text/html")) continue;
+          const raw = (await res.json()) as Array<{
               code: string;
               name: string;
               department_id: string;
@@ -496,6 +501,10 @@ export class InMemoryGradeRepository implements IGradeRepository {
             }>;
 
             if (Array.isArray(raw)) {
+              if (raw.length === 0) {
+                receivedValidEmpty = true;
+                continue;
+              }
               const mapped = raw.map((d) => {
                 const gen = generateAcronyms(d.name);
                 return {
@@ -550,11 +559,14 @@ export class InMemoryGradeRepository implements IGradeRepository {
               this.classesCache.set(semKey, mapped);
               break;
             }
-          }
         } catch {}
       }
       if (!this.classesCache.has(semKey) && !isCurrentSem) {
-        this.classesCache.set(semKey, []);
+        if (receivedValidEmpty) {
+          this.classesCache.set(semKey, []);
+        } else {
+          return [];
+        }
       }
     }
 
