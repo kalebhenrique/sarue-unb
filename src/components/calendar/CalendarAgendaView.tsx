@@ -1,9 +1,9 @@
-import React, { useState, useMemo } from 'react';
-import { Calendar as CalendarIcon, ChevronDown, ChevronUp } from 'lucide-react';
-import { Badge, Button } from '@/components/ui';
-import type { UnifiedCalendarEvent, UserCalendarEvent } from '@/core';
-import { getLocalTodayIso } from '@/hooks/useCalendar';
-import { CalendarEventCard } from './CalendarEventCard';
+import React, { useState, useMemo } from "react";
+import { Calendar as CalendarIcon, ChevronDown, ChevronUp } from "lucide-react";
+import { Badge, Button } from "@/components/ui";
+import type { UnifiedCalendarEvent, UserCalendarEvent } from "@/core";
+import { getLocalTodayIso } from "@/hooks/useCalendar";
+import { CalendarEventCard } from "./CalendarEventCard";
 
 interface CalendarAgendaViewProps {
   events: UnifiedCalendarEvent[];
@@ -43,26 +43,29 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
   }, [events, todayStr]);
 
   // Se não houver eventos futuros, abre o passado automaticamente
-  const [showPast, setShowPast] = useState<boolean>(() => upcomingGroups.length === 0);
+  const [showPast, setShowPast] = useState<boolean>(
+    () => upcomingGroups.length === 0,
+  );
 
   const formatDateHeader = (dateStr: string) => {
-    const [y, m, d] = dateStr.split('-').map(Number);
+    const [y, m, d] = dateStr.split("-").map(Number);
     const dateObj = new Date(y, m - 1, d);
-    const weekday = dateObj.toLocaleDateString('pt-BR', { weekday: 'long' });
-    const month = dateObj.toLocaleDateString('pt-BR', { month: 'long' });
+    const weekday = dateObj.toLocaleDateString("pt-BR", { weekday: "long" });
+    const month = dateObj.toLocaleDateString("pt-BR", { month: "long" });
 
     let relativeBadge: string | null = null;
     if (dateStr === todayStr) {
-      relativeBadge = 'Hoje';
+      relativeBadge = "Hoje";
     } else {
       const now = new Date();
       const diffTime =
         dateObj.getTime() -
         new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
       const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-      if (diffDays === 1) relativeBadge = 'Amanhã';
-      else if (diffDays === -1) relativeBadge = 'Ontem';
-      else if (diffDays > 1 && diffDays <= 7) relativeBadge = `Em ${diffDays} dias`;
+      if (diffDays === 1) relativeBadge = "Amanhã";
+      else if (diffDays === -1) relativeBadge = "Ontem";
+      else if (diffDays > 1 && diffDays <= 7)
+        relativeBadge = `Em ${diffDays} dias`;
     }
 
     return {
@@ -83,23 +86,18 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
       >
         {/* Header da Data */}
         <div className="flex items-center justify-between pb-3 border-b-2 border-black/10 mb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-canvas border-2 border-ink flex items-center justify-center font-black text-xs text-black shadow-[1px_1px_0px_0px_var(--neo-shadow)]">
-              {dateStr.split('-')[2]}
-            </div>
-            <div>
-              <h3 className="text-base font-black text-black tracking-tight leading-none">
-                {headerInfo.title}
-              </h3>
-              <span className="text-xs font-bold text-neutral-500 block mt-0.5">
-                {headerInfo.weekday}
-              </span>
-            </div>
+          <div className="flex flex-col">
+            <h3 className="text-base font-black text-black tracking-tight leading-none">
+              {headerInfo.title}
+            </h3>
+            <span className="text-xs font-bold text-neutral-500 block mt-0.5">
+              {headerInfo.weekday}
+            </span>
           </div>
 
           {headerInfo.relativeBadge && (
             <Badge
-              variant={isToday ? 'yellow' : 'primary'}
+              variant={isToday ? "yellow" : "primary"}
               size="sm"
               className="font-black uppercase"
             >
@@ -132,9 +130,12 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
         <div className="w-16 h-16 rounded-xl bg-canvas border-2 border-ink flex items-center justify-center mx-auto mb-4 shadow-[2px_2px_0px_0px_var(--neo-shadow)]">
           <CalendarIcon className="w-8 h-8 text-neutral-500 stroke-[2.5]" />
         </div>
-        <h3 className="text-lg font-black text-black">Nenhum evento encontrado</h3>
+        <h3 className="text-lg font-black text-black">
+          Nenhum evento encontrado
+        </h3>
         <p className="text-sm font-medium text-neutral-600 mt-1 max-w-sm mx-auto">
-          Tente ajustar os filtros ou insira um novo evento manual no calendário.
+          Tente ajustar os filtros ou insira um novo evento manual no
+          calendário.
         </p>
         <Button
           type="button"
@@ -169,8 +170,8 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
             className="w-full flex items-center justify-between p-3 rounded-xl border-2 border-ink bg-canvas hover:bg-neutral-200 dark:hover:bg-neutral-300 font-black text-xs text-black cursor-pointer shadow-[2px_2px_0px_0px_var(--neo-shadow)] transition-all"
           >
             <span>
-              {showPast ? 'Ocultar' : 'Ver'} eventos anteriores ({pastGroups.length}{' '}
-              {pastGroups.length === 1 ? 'dia' : 'dias'})
+              {showPast ? "Ocultar" : "Ver"} eventos anteriores (
+              {pastGroups.length} {pastGroups.length === 1 ? "dia" : "dias"})
             </span>
             {showPast ? (
               <ChevronUp className="w-4 h-4 stroke-[2.5]" />
@@ -180,9 +181,7 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
           </button>
 
           {showPast && (
-            <div className="space-y-6 mt-4">
-              {pastGroups.map(renderGroup)}
-            </div>
+            <div className="space-y-6 mt-4">{pastGroups.map(renderGroup)}</div>
           )}
         </div>
       )}
