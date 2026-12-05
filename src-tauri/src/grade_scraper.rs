@@ -208,10 +208,49 @@ impl SigaaGradeScraper {
     /// Cliente HTTP para requests com timeout adequado
     fn http_client() -> reqwest::Client {
         reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(12))
+            .timeout(std::time::Duration::from_secs(30))
             .user_agent(USER_AGENT)
             .build()
             .unwrap_or_else(|_| reqwest::Client::new())
+    }
+
+    /// Busca um arquivo JSON diretamente das origens remotas (GitHub Pages / CDN),
+    /// útil para catálogos que podem receber novos semestres sem rebuild do app.
+    async fn fetch_remote_json<T: for<'de> Deserialize<'de>>(file_name: &str) -> Result<T, String> {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(8))
+            .user_agent(USER_AGENT)
+            .build()
+            .unwrap_or_else(|_| Self::http_client());
+
+        let url_pages = format!("{}/{}", GITHUB_PAGES_BASE_URL, file_name);
+        if let Ok(res) = client.get(&url_pages).send().await {
+            if res.status().is_success() {
+                if let Ok(data) = res.json::<T>().await {
+                    return Ok(data);
+                }
+            }
+        }
+
+        let url_raw = format!("{}/{}", CDN_BASE_URL, file_name);
+        match client.get(&url_raw).send().await {
+            Ok(res) if res.status().is_success() => res.json::<T>().await.map_err(|e| {
+                log::warn!(
+                    "[SigaaData] Falha ao deserializar JSON remoto de {}: {}",
+                    url_raw,
+                    e
+                );
+                "Não foi possível interpretar os dados do catálogo da UnB.".to_string()
+            }),
+            Ok(res) => Err(crate::http_error::describe_http_status(
+                "Catálogo UnB",
+                res.status(),
+            )),
+            Err(e) => Err(crate::http_error::describe_reqwest_error(
+                "Catálogo UnB",
+                &e,
+            )),
+        }
     }
 
     /// Busca um arquivo JSON a partir do disco local (Desktop) ou CDN
@@ -326,7 +365,8 @@ impl SigaaGradeScraper {
         }
     }
 
-    /// Obtém a lista de semestres ofertados consumindo o semesters.json estático (CDN/disco)
+    /// Obtém a lista de semestres ofertados priorizando o semesters.json remoto
+    /// (GitHub Pages / CDN) com fallback para o snapshot embutido em disco.
     pub async fn fetch_semesters() -> Result<Vec<SemesterOption>, String> {
         {
             let lock = get_semesters_lock().read().await;
@@ -335,13 +375,24 @@ impl SigaaGradeScraper {
             }
         }
 
-        match Self::fetch_static_json::<Vec<SemesterOption>>("semesters.json").await {
+        let (fetched, from_remote) =
+            match Self::fetch_remote_json::<Vec<SemesterOption>>("semesters.json").await {
+                Ok(semesters) if !semesters.is_empty() => (Ok(semesters), true),
+                _ => (
+                    Self::fetch_static_json::<Vec<SemesterOption>>("semesters.json").await,
+                    false,
+                ),
+            };
+
+        match fetched {
             Ok(semesters) if !semesters.is_empty() => {
                 let clean: Vec<SemesterOption> =
                     semesters.into_iter().filter(|s| s.period != "3").collect();
                 if !clean.is_empty() {
-                    let mut lock = get_semesters_lock().write().await;
-                    *lock = Some(clean.clone());
+                    if from_remote {
+                        let mut lock = get_semesters_lock().write().await;
+                        *lock = Some(clean.clone());
+                    }
                     return Ok(clean);
                 }
             }
@@ -408,11 +459,9 @@ impl SigaaGradeScraper {
                     Self::fetch_static_json::<Vec<ScrapedDiscipline>>("classes.json").await;
             } else {
                 log::info!(
-                    "[SigaaData] Sem arquivo {} publicado ainda para semestre não-corrente.",
+                    "[SigaaData] Sem arquivo {} disponível para semestre não-corrente no momento.",
                     semester_filename
                 );
-                let mut lock = get_classes_lock().write().await;
-                lock.insert(sem_key, Vec::new());
                 return Ok(Vec::new());
             }
         }
