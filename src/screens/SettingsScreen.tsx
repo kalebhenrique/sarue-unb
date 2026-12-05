@@ -297,6 +297,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           STORAGE_KEYS.DISCIPLINE_GRADES,
           STORAGE_KEYS.GRADE_YEAR,
           STORAGE_KEYS.GRADE_PERIOD,
+          STORAGE_KEYS.GRADE_BLOCKED_SLOTS,
+          STORAGE_KEYS.GRADE_LOCKED_CLASSES,
+          "sarue_grade_shifts",
+          "sarue_grade_shift",
           STORAGE_KEYS.FLOWCHART_OPEN_SEMESTERS,
           STORAGE_KEYS.ONBOARDING_EXPLORED,
           STORAGE_KEYS.DEMO_MODE,
@@ -322,6 +326,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           }
         }
         keysToRemove.forEach((k) => localStorage.removeItem(k));
+        resetGradeCache();
         void syncRuMenuNotifications();
       } catch {}
       // 8. Fecha o diálogo e redireciona imediatamente para o onboarding

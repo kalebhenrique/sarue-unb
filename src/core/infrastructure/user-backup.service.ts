@@ -1042,6 +1042,9 @@ export async function clearAllLocalUserData(
       window.localStorage.removeItem('sarue_user_calendar_events');
       window.localStorage.removeItem(CAMPUS_STORAGE_KEY);
       window.localStorage.removeItem(GRADE_SHIFT_STORAGE_KEY);
+      window.localStorage.removeItem('sarue_grade_shifts');
+      window.localStorage.removeItem(STORAGE_KEYS.GRADE_BLOCKED_SLOTS);
+      window.localStorage.removeItem(STORAGE_KEYS.GRADE_LOCKED_CLASSES);
     } catch {}
   }
 }

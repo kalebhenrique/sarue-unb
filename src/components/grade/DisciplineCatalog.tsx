@@ -1,5 +1,11 @@
-import React from "react";
-import { Card, Button, Badge, Skeleton } from "@/components/ui";
+import React, { useRef } from "react";
+import {
+  Card,
+  Button,
+  Badge,
+  SegmentedControl,
+  Skeleton,
+} from "@/components/ui";
 import {
   ChevronDown,
   ChevronUp,
@@ -9,9 +15,14 @@ import {
   Calendar,
   Search,
   RefreshCw,
-  Sparkles,
+  X,
+  Lock,
+  AlertTriangle,
 } from "lucide-react";
-import type { ScrapedDiscipline, ScrapedClass } from "@/core";
+import type { Department, ScrapedDiscipline, ScrapedClass } from "@/core";
+import { classHitsBlockedSlots } from "@/core";
+import type { CatalogTab } from "@/hooks/useGrade";
+import { DepartmentSelect } from "./DepartmentSelect";
 
 export interface DisciplineCatalogProps {
   filteredDisciplines: ScrapedDiscipline[];
@@ -19,17 +30,21 @@ export interface DisciplineCatalogProps {
   expandedDisciplines: Record<string, boolean>;
   onToggleExpand: (code: string) => void;
   onToggleClass: (cls: ScrapedClass) => void;
-  hasSearched: boolean;
-  activeSearchQuery: string;
-  activeDeptId: string;
+  catalogTab: CatalogTab;
+  onCatalogTabChange: (tab: CatalogTab) => void;
+  mandatoryCount: number;
+  electiveCount: number;
+  hasCourseProfile: boolean;
+  searchQuery: string;
+  onSearchQueryChange: (query: string) => void;
+  departments: Department[];
+  selectedDeptId: string;
+  onSelectDeptId: (id: string) => void;
   departmentsMap?: Map<string, string>;
-  isFallbackSearch?: boolean;
-  /** Carregando o catalogo da rede — espelha a geometria das linhas com skeleton. */
+  blockedSlots?: ReadonlySet<string>;
   isScraping?: boolean;
-  /** Erro de scrape com catalogo vazio — painel de erro com retry. */
   catalogError?: string | null;
   onRetryCatalog?: () => void;
-  onSearchAllUnb?: () => void;
 }
 
 const getDeptLabel = (name?: string) => {
@@ -56,7 +71,10 @@ const CATALOG_SKELETON_ROWS = [
 const CatalogSkeleton = () => (
   <div className="p-3 space-y-1 bg-paper" aria-hidden="true">
     {CATALOG_SKELETON_ROWS.map((row, i) => (
-      <div key={i} className="p-3.5 border-b-2 border-black/10 last:border-b-0">
+      <div
+        key={i}
+        className="p-3.5 border-b-2 border-black/10 last:border-b-0"
+      >
         <div className="flex items-center gap-2 mb-2">
           <Skeleton className={`h-5 ${row.pill} rounded-full`} />
           <Skeleton className="h-3.5 w-16 rounded-full" />
@@ -73,20 +91,20 @@ interface DisciplineRowProps {
   isExpanded: boolean;
   isDisciplineSelected: boolean;
   selectedClassIds: Set<string>;
+  selectedSlotOwners: Map<string, Set<string>>;
+  blockedSlots?: ReadonlySet<string>;
   deptName?: string;
   onToggleExpand: (code: string) => void;
   onToggleClass: (cls: ScrapedClass) => void;
 }
 
-/**
- * Linha de disciplina do catálogo, memoizada: re-renderiza só quando a própria
- * disciplina muda de estado (expandida/selecionada) — não quando uma irmã muda.
- */
 const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
   discipline,
   isExpanded,
   isDisciplineSelected,
   selectedClassIds,
+  selectedSlotOwners,
+  blockedSlots,
   deptName,
   onToggleExpand,
   onToggleClass,
@@ -94,7 +112,6 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
   const deptShort = getDeptLabel(deptName);
   return (
     <div className="transition-colors">
-      {/* Cabeçalho da Disciplina (clicável para expandir) */}
       <button
         type="button"
         onClick={() => onToggleExpand(discipline.code)}
@@ -135,17 +152,43 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
         </div>
       </button>
 
-      {/* Turmas Ofertadas (quando expandido) */}
       {isExpanded ? (
         <div className="p-3 bg-neutral-50 border-t-2 border-black/10 space-y-2.5">
-          {discipline.classes.map((cls) => (
-            <ClassCard
-              key={cls.id}
-              cls={cls}
-              isSelected={selectedClassIds.has(cls.id)}
-              onToggle={() => onToggleClass(cls)}
-            />
-          ))}
+          {discipline.classes.map((cls) => {
+            const isSelected = selectedClassIds.has(cls.id);
+            const isBlocked =
+              !isSelected &&
+              Boolean(
+                blockedSlots &&
+                  blockedSlots.size > 0 &&
+                  classHitsBlockedSlots(cls, blockedSlots),
+              );
+            const conflictSet = new Set<string>();
+            if (!isSelected) {
+              for (const slot of cls.scheduleSlots) {
+                const owners = selectedSlotOwners.get(
+                  `${slot.day}-${slot.globalSlotIndex}`,
+                );
+                if (!owners) continue;
+                for (const owner of owners) {
+                  if (owner !== cls.disciplineCode) {
+                    conflictSet.add(owner);
+                  }
+                }
+              }
+            }
+            const conflictCodes = Array.from(conflictSet);
+            return (
+              <ClassCard
+                key={cls.id}
+                cls={cls}
+                isSelected={isSelected}
+                isBlocked={isBlocked}
+                conflictCodes={conflictCodes}
+                onToggle={() => onToggleClass(cls)}
+              />
+            );
+          })}
         </div>
       ) : null}
     </div>
@@ -155,24 +198,29 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
 interface ClassCardProps {
   cls: ScrapedClass;
   isSelected: boolean;
+  isBlocked: boolean;
+  conflictCodes: string[];
   onToggle: () => void;
 }
 
-/**
- * Card de turma dentro da disciplina expandida. Memoizado para o toggle de
- * uma turma não re-renderizar as outras turmas abertas.
- */
 const ClassCard = React.memo<ClassCardProps>(function ClassCard({
   cls,
   isSelected,
+  isBlocked,
+  conflictCodes,
   onToggle,
 }) {
+  const hasConflict = !isSelected && conflictCodes.length > 0;
+  const isUnavailable = !isSelected && (isBlocked || hasConflict);
+
   return (
     <div
-      className={`p-3 rounded-lg border-2 transition-[transform,box-shadow,background-color,border-color] ${
+      className={`p-3 rounded-lg border-2 transition-[transform,box-shadow,background-color,border-color,opacity] ${
         isSelected
           ? "border-ink bg-pastel-green shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
-          : "border-black/25 bg-paper"
+          : isUnavailable
+            ? "border-black/20 bg-neutral-100 opacity-60"
+            : "border-black/25 bg-paper"
       }`}
     >
       <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -180,6 +228,18 @@ const ClassCard = React.memo<ClassCardProps>(function ClassCard({
           <span className="text-xs font-black text-black">
             Turma {cls.classCode}
           </span>
+          {hasConflict ? (
+            <Badge variant="urgent" size="sm" className="gap-1">
+              <AlertTriangle className="w-2.5 h-2.5 stroke-[2.5] shrink-0" />
+              Conflito • {conflictCodes.join(", ")}
+            </Badge>
+          ) : null}
+          {isBlocked ? (
+            <Badge variant="neutral" size="sm" className="gap-1">
+              <Lock className="w-2.5 h-2.5 stroke-[2.5] shrink-0" />
+              Horário bloqueado
+            </Badge>
+          ) : null}
           {cls.dateRange ? (
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded-md border border-black/20">
               <Calendar className="w-2.5 h-2.5 text-neutral-500 shrink-0" />
@@ -234,8 +294,16 @@ const ClassCard = React.memo<ClassCardProps>(function ClassCard({
           type="button"
           variant={isSelected ? "destructive" : "primary"}
           size="sm"
+          disabled={isUnavailable}
           onClick={onToggle}
           aria-pressed={isSelected}
+          title={
+            hasConflict
+              ? `Conflito de horário com ${conflictCodes.join(", ")}`
+              : isBlocked
+                ? "Esta turma possui horário bloqueado na grade"
+                : undefined
+          }
           className="h-7 px-3 text-[11px] rounded-lg"
         >
           {isSelected ? "Remover" : "Adicionar"}
@@ -251,96 +319,186 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   expandedDisciplines,
   onToggleExpand,
   onToggleClass,
-  hasSearched,
-  activeSearchQuery,
-  activeDeptId,
+  catalogTab,
+  onCatalogTabChange,
+  mandatoryCount,
+  electiveCount,
+  hasCourseProfile,
+  searchQuery,
+  onSearchQueryChange,
+  departments,
+  selectedDeptId,
+  onSelectDeptId,
   departmentsMap,
-  isFallbackSearch = false,
+  blockedSlots,
   isScraping = false,
   catalogError = null,
   onRetryCatalog,
-  onSearchAllUnb,
 }) => {
-  // Set de ids das turmas na grade: lookup O(1) por linha memoizada
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
   const selectedClassIds = React.useMemo(
     () => new Set(selectedClasses.map((c) => c.id)),
     [selectedClasses],
   );
 
+  const selectedSlotOwners = React.useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const cls of selectedClasses) {
+      for (const slot of cls.scheduleSlots) {
+        const key = `${slot.day}-${slot.globalSlotIndex}`;
+        let owners = map.get(key);
+        if (!owners) {
+          owners = new Set<string>();
+          map.set(key, owners);
+        }
+        owners.add(cls.disciplineCode);
+      }
+    }
+    return map;
+  }, [selectedClasses]);
+
+  const searchPlaceholder =
+    "Filtrar disciplinas por código, nome ou sigla...";
+
+  const showNoProfileState =
+    !hasCourseProfile &&
+    (catalogTab === "mandatory" || catalogTab === "elective");
+
   return (
     <Card className="overflow-hidden p-0">
-      {/* Header do Catálogo */}
-      <div className="px-4 py-3 flex items-center justify-between gap-3 bg-paper">
-        <div className="flex items-center min-w-0">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-extrabold tracking-tight text-black whitespace-nowrap">
-              Catálogo de disciplinas
-            </h3>
-          </div>
+      {/* Cabeçalho + Segmented Control (Obrigatórias | Optativas | Toda a UnB) + Busca */}
+      <div className="p-3.5 sm:p-4 bg-paper border-b-2 border-black/10 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold tracking-tight text-black">
+            Catálogo de disciplinas
+          </h3>
+          <span
+            className="text-xs font-bold text-neutral-600 tabular-nums shrink-0"
+            aria-live="polite"
+          >
+            {filteredDisciplines.length}{" "}
+            {filteredDisciplines.length === 1 ? "disciplina" : "disciplinas"}
+          </span>
         </div>
+
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Escopo do catálogo de disciplinas"
+          value={catalogTab}
+          onValueChange={(val) => onCatalogTabChange(val as CatalogTab)}
+          className="[&>button]:px-1.5 sm:[&>button]:px-3 [&>button]:gap-1"
+          options={[
+            {
+              value: "mandatory",
+              label: (
+                <span className="whitespace-nowrap">
+                  Obrigatórias
+                  {hasCourseProfile && mandatoryCount > 0 ? (
+                    <span className="hidden sm:inline ml-1 opacity-75 tabular-nums">
+                      ({mandatoryCount})
+                    </span>
+                  ) : null}
+                </span>
+              ),
+            },
+            {
+              value: "elective",
+              label: (
+                <span className="whitespace-nowrap">
+                  Optativas
+                  {hasCourseProfile && electiveCount > 0 ? (
+                    <span className="hidden sm:inline ml-1 opacity-75 tabular-nums">
+                      ({electiveCount})
+                    </span>
+                  ) : null}
+                </span>
+              ),
+            },
+            {
+              value: "all",
+              label: (
+                <span className="whitespace-nowrap">Toda a UnB</span>
+              ),
+            },
+          ]}
+        />
+
+        {/* Campo de busca compacto */}
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 stroke-[2.5] pointer-events-none" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchQueryChange(e.target.value)}
+            placeholder={searchPlaceholder}
+            aria-label="Buscar disciplina por código, nome ou sigla"
+            className={`w-full h-9 pl-9 text-xs font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[background-color,border-color] placeholder:text-neutral-500 ${
+              searchQuery.trim() ? "bg-pastel-blue pr-9" : "bg-paper pr-3"
+            }`}
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => {
+                onSearchQueryChange("");
+                searchInputRef.current?.focus();
+              }}
+              aria-label="Limpar busca"
+              className="cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
+            >
+              <X className="w-3.5 h-3.5 stroke-[2.5]" />
+            </button>
+          ) : null}
+        </div>
+
+        {/* Select de departamento exibido exclusivamente na aba "Toda a UnB" */}
+        {catalogTab === "all" ? (
+          <DepartmentSelect
+            departments={departments}
+            value={selectedDeptId}
+            onChange={onSelectDeptId}
+          />
+        ) : null}
       </div>
 
-      {/* Alerta de fallback quando disciplina não foi achada no departamento escolhido */}
-      {hasSearched && isFallbackSearch && (
-        <div className="px-4 py-2.5 bg-pastel-yellow border-b-2 border-black/10 flex items-center gap-2 text-xs font-semibold text-neutral-800">
-          <Sparkles className="w-4 h-4 text-black shrink-0" />
-          <span>
-            Não encontramos "{activeSearchQuery}" em{" "}
-            <strong>{departmentsMap?.get(activeDeptId) || activeDeptId}</strong>
-            . Mostrando resultados de outros departamentos da UnB.
-          </span>
+      {/* Dica discreta na aba Toda a UnB sem termo e sem departamento */}
+      {catalogTab === "all" &&
+      selectedDeptId === "ALL" &&
+      !searchQuery.trim() &&
+      filteredDisciplines.length > 0 ? (
+        <div className="px-4 py-2 bg-pastel-blue border-b-2 border-black/10 text-[11px] font-semibold text-neutral-700">
+          Mostrando as primeiras {filteredDisciplines.length} disciplinas da UnB.
+          Use a busca ou o departamento acima para filtrar.
         </div>
-      )}
+      ) : null}
 
-      {/* Barra de escopo quando departamento específico está selecionado (sem fallback) */}
-      {hasSearched &&
-        !isFallbackSearch &&
-        activeDeptId &&
-        activeDeptId !== "ALL" && (
-          <div className="px-4 py-2 bg-neutral-50 border-b-2 border-black/10 flex items-center justify-between text-xs font-semibold text-neutral-700">
-            <span className="truncate">
-              Filtrando departamento:{" "}
-              <strong className="text-black">
-                {departmentsMap?.get(activeDeptId) || activeDeptId}
-              </strong>
-            </span>
-            {onSearchAllUnb && (
-              <button
-                type="button"
-                onClick={onSearchAllUnb}
-                className="text-xs font-extrabold text-blue-ink underline decoration-2 underline-offset-2 hover:opacity-80 cursor-pointer shrink-0 ml-2"
-              >
-                Buscar em toda a UnB
-              </button>
-            )}
-          </div>
-        )}
-
-      {/* Dica para busca geral UnB sem termo de texto */}
-      {hasSearched && activeDeptId === "ALL" && !activeSearchQuery && (
-        <div className="px-4 py-2 bg-pastel-blue border-b-2 border-black/10 text-[11px] font-semibold text-neutral-700 flex items-center justify-between">
-          <span>
-            Mostrando as primeiras {filteredDisciplines.length} disciplinas da
-            UnB. Digite o nome acima para refinar.
-          </span>
-        </div>
-      )}
-
-      {/* Conteúdo: estado inicial (antes de buscar) OU sem resultados OU lista de disciplinas */}
-      {!hasSearched ? (
+      {/* Lista ou estados vazios */}
+      {showNoProfileState ? (
         <div className="p-8 text-center bg-paper space-y-3">
-          <div className="w-12 h-12 mx-auto bg-pastel-blue border-2 border-ink rounded-2xl flex items-center justify-center">
-            <Search className="w-6 h-6 stroke-[2.5] text-blue-ink" />
+          <div className="w-10 h-10 mx-auto bg-pastel-blue border-2 border-ink rounded-xl flex items-center justify-center">
+            <Search className="w-4 h-4 stroke-[2.5] text-blue-ink" />
           </div>
           <div className="space-y-1">
-            <p className="text-sm font-extrabold text-black">
-              Pesquise turmas da UnB
+            <p className="text-xs font-extrabold text-black">
+              Curso ainda não identificado
             </p>
-            <p className="text-xs font-semibold text-neutral-600 max-w-sm mx-auto">
-              Digite o nome, código ou sigla da matéria e pressione{" "}
-              <strong>Enter</strong> para buscar. Escolha um departamento para
-              filtrar o escopo.
+            <p className="text-[11px] font-semibold text-neutral-600 max-w-xs mx-auto">
+              Importe seu histórico ou selecione seu curso em Meu Curso para
+              listar suas {catalogTab === "mandatory" ? "obrigatórias" : "optativas"}{" "}
+              automaticamente.
             </p>
+          </div>
+          <div className="flex justify-center">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onCatalogTabChange("all")}
+            >
+              Explorar Toda a UnB
+            </Button>
           </div>
         </div>
       ) : filteredDisciplines.length === 0 && isScraping ? (
@@ -381,25 +539,29 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
             Nenhuma disciplina encontrada
           </p>
           <p className="text-[11px] font-semibold text-neutral-600 max-w-xs mx-auto">
-            {activeSearchQuery
-              ? `Nenhuma disciplina corresponde a "${activeSearchQuery}". Tente parte do nome ou código (ex.: APC, Cálculo).`
-              : "Nenhuma turma encontrada para os filtros selecionados."}
+            {searchQuery.trim()
+              ? `Nenhuma disciplina corresponde a "${searchQuery}". Tente outro nome, código ou busque em Toda a UnB.`
+              : catalogTab === "mandatory"
+                ? "Nenhuma obrigatória pendente ofertada neste semestre."
+                : catalogTab === "elective"
+                  ? "Nenhuma optativa pendente da sua matriz ofertada neste semestre."
+                  : "Nenhuma turma encontrada para os filtros selecionados."}
           </p>
-          <div className="flex items-center justify-center gap-2 pt-2">
-            {activeDeptId && activeDeptId !== "ALL" && onSearchAllUnb && (
+          {catalogTab !== "all" ? (
+            <div className="pt-1 flex justify-center">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={onSearchAllUnb}
+                onClick={() => onCatalogTabChange("all")}
               >
-                Pesquisar em toda a UnB
+                Buscar em Toda a UnB
               </Button>
-            )}
-          </div>
+            </div>
+          ) : null}
         </div>
       ) : (
-        <div className="max-h-[560px] overflow-y-auto divide-y-2 divide-black/10 bg-paper">
+        <div className="max-h-[640px] lg:max-h-[70vh] overflow-y-auto divide-y-2 divide-black/10 bg-paper">
           {filteredDisciplines.map((discipline) => (
             <DisciplineRow
               key={discipline.code}
@@ -409,6 +571,8 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
                 (c) => c.disciplineCode === discipline.code,
               )}
               selectedClassIds={selectedClassIds}
+              selectedSlotOwners={selectedSlotOwners}
+              blockedSlots={blockedSlots}
               deptName={departmentsMap?.get(discipline.departmentId)}
               onToggleExpand={onToggleExpand}
               onToggleClass={onToggleClass}

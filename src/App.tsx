@@ -41,7 +41,7 @@ const SCREEN_LABELS: Record<NavTab, string> = {
   courses: 'Disciplinas',
   ru: 'Cardápio RU',
   wallet: 'Carteirinha',
-  grade: 'Montar Grade',
+  grade: 'Minha Grade',
   calendar: 'Calendário',
   evaluations: 'Docentes',
   'my-course': 'Meu Curso',
@@ -74,6 +74,7 @@ const AppShell: React.FC = () => {
   const { isHidden: isRuHiddenInDesktop } = useDesktopRuSidebar();
   const [currentTab, setCurrentTab] = useState<NavTab>('home');
   const mainRef = React.useRef<HTMLElement | null>(null);
+  const leaveGuardRef = React.useRef<((nextTab: NavTab) => boolean) | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [currentCalendar, setCurrentCalendar] = useState<AcademicCalendar | null>(null);
   // Indica se o app já foi usado antes: perfil acadêmico salvo ou cursos no
@@ -185,6 +186,9 @@ const AppShell: React.FC = () => {
         mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
+      if (leaveGuardRef.current && !leaveGuardRef.current(tab)) {
+        return;
+      }
       setCurrentTab(tab);
     },
     [currentTab],
@@ -195,12 +199,16 @@ const AppShell: React.FC = () => {
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<{ tab: string }>).detail;
       if (detail?.tab) {
-        setCurrentTab(detail.tab as NavTab);
+        const nextTab = detail.tab as NavTab;
+        if (nextTab !== currentTab && leaveGuardRef.current && !leaveGuardRef.current(nextTab)) {
+          return;
+        }
+        setCurrentTab(nextTab);
       }
     };
     window.addEventListener(NAVIGATE_EVENT, handler);
     return () => window.removeEventListener(NAVIGATE_EVENT, handler);
-  }, []);
+  }, [currentTab]);
 
   // A tela de verificação existe só para o arranque do app. Com o fast-path,
   // se o SQLite já encontrou dados locais (hasLocalData === true), não bloqueia
@@ -276,7 +284,14 @@ const AppShell: React.FC = () => {
             {currentTab === 'courses' && <CoursesScreen />}
             {currentTab === 'ru' && <RuScreen />}
             {currentTab === 'wallet' && isMobile && <WalletScreen />}
-            {currentTab === 'grade' && <GradeBuilderScreen />}
+            {currentTab === 'grade' && (
+              <GradeBuilderScreen
+                onRegisterLeaveGuard={(guard) => {
+                  leaveGuardRef.current = guard;
+                }}
+                onConfirmNavigate={(nextTab) => setCurrentTab(nextTab)}
+              />
+            )}
             {currentTab === 'calendar' && <CalendarScreen />}
             {currentTab === 'my-course' && <MyCourseScreen onOpenSettings={() => setCurrentTab('settings')} />}
             {currentTab === 'evaluations' && <ProfessorEvaluationsScreen />}
