@@ -1299,36 +1299,44 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
     let unlistenRuTick: (() => void) | undefined;
 
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-      void import("@tauri-apps/api/event").then(({ listen }) => {
-        void listen("request-sync", () => {
-          void syncAllRef.current();
-        }).then((fn) => {
-          if (disposed) fn();
-          else unlistenManual = fn;
-        });
+      void import("@tauri-apps/api/event")
+        .then(({ listen }) => {
+          void listen("request-sync", () => {
+            void syncAllRef.current();
+          })
+            .then((fn) => {
+              if (disposed) fn();
+              else unlistenManual = fn;
+            })
+            .catch(() => {});
 
-        void listen("request-auto-sync", () => {
-          const isBgEnabled =
-            localStorage.getItem("sarue_background_run_enabled") !== "false";
-          const last = localStorage.getItem(STORAGE_KEYS.LAST_SYNCED_AT);
-          if (!shouldTriggerPeriodicSync(last, Date.now(), isBgEnabled)) {
-            return;
-          }
-          void syncAllRef.current({ isAutoSync: true });
-        }).then((fn) => {
-          if (disposed) fn();
-          else unlistenAuto = fn;
-        });
+          void listen("request-auto-sync", () => {
+            const isBgEnabled =
+              localStorage.getItem("sarue_background_run_enabled") !== "false";
+            const last = localStorage.getItem(STORAGE_KEYS.LAST_SYNCED_AT);
+            if (!shouldTriggerPeriodicSync(last, Date.now(), isBgEnabled)) {
+              return;
+            }
+            void syncAllRef.current({ isAutoSync: true });
+          })
+            .then((fn) => {
+              if (disposed) fn();
+              else unlistenAuto = fn;
+            })
+            .catch(() => {});
 
-        void listen("check-ru-notifications", () => {
-          if (!isOnboardingNotificationsBlocked()) {
-            void checkDueRuMenuNotification();
-          }
-        }).then((fn) => {
-          if (disposed) fn();
-          else unlistenRuTick = fn;
-        });
-      });
+          void listen("check-ru-notifications", () => {
+            if (!isOnboardingNotificationsBlocked()) {
+              void checkDueRuMenuNotification();
+            }
+          })
+            .then((fn) => {
+              if (disposed) fn();
+              else unlistenRuTick = fn;
+            })
+            .catch(() => {});
+        })
+        .catch(() => {});
     }
 
     // Checagem silenciosa de atualizações do app na abertura (no-op no mobile e MS Store)
@@ -1364,10 +1372,12 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       try {
         const calendars =
           await useCasesRef.current.getAcademicCalendar.execute();
+        if (disposed) return;
         const currentCal =
           calendars.find((c) => c.isCurrent) ?? calendars[0] ?? null;
         const disabledBySemesterEnd =
           await checkAndDisableRuNotificationsOnSemesterEnd(currentCal);
+        if (disposed) return;
         if (disabledBySemesterEnd) {
           toast.add({
             title: "Período de aulas encerrado",

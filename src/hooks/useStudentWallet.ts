@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useContainer } from '../context/ContainerContext';
 import {
   loadCachedStudentWallet,
@@ -89,13 +89,26 @@ export function useStudentWallet() {
     () => cachedWalletState === null,
   );
 
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const loadLocal = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    const isCurrent = () => mountedRef.current && requestId === requestIdRef.current;
     try {
       const [profile, creds, cached] = await Promise.all([
         useCases.manageAcademicProfile.getProfile(),
         useCases.getCredentials.getAllCredentials(),
         loadCachedStudentWallet(),
       ]);
+      if (!isCurrent()) return;
 
       let renderedCardDataUrl = cached.payload?.renderedCardDataUrl ?? null;
       let renderedFullPageDataUrl =
@@ -127,6 +140,8 @@ export function useStudentWallet() {
         normalizeCpfDigits(cached.payload?.cpf) ??
         normalizeCpfDigits(profile?.cpf) ??
         normalizeCpfDigits(creds.aprender3?.cpf);
+
+      if (!isCurrent()) return;
 
       setWallet((prev) => {
         const nextStudentName =
@@ -214,15 +229,24 @@ export function useStudentWallet() {
     } catch (e) {
       console.warn('[useStudentWallet] Erro ao carregar dados locais:', e);
     } finally {
-      setIsLoading(false);
+      if (isCurrent()) {
+        setIsLoading(false);
+      }
     }
   }, [useCases]);
 
   useEffect(() => {
-    void loadLocal();
-    return subscribeToStudentWalletUpdates(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadLocal();
+    });
+    const unsubscribe = subscribeToStudentWalletUpdates(() => {
       void loadLocal();
     });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [loadLocal]);
 
   return {

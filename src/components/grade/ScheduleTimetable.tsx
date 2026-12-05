@@ -101,22 +101,18 @@ export const ScheduleTimetable = memo(
     ) => {
       const disableTooltips = useMediaQuery("(max-width: 767px), (hover: none)");
       const [confirmingClear, setConfirmingClear] = useState(false);
+      const effectiveConfirmingClear =
+        confirmingClear && selectedClasses.length > 0;
 
       useEffect(() => {
-        if (selectedClasses.length === 0) {
-          setConfirmingClear(false);
-        }
-      }, [selectedClasses.length]);
-
-      useEffect(() => {
-        if (!confirmingClear) return;
+        if (!effectiveConfirmingClear) return;
         const timer = window.setTimeout(() => setConfirmingClear(false), 3500);
         return () => window.clearTimeout(timer);
-      }, [confirmingClear]);
+      }, [effectiveConfirmingClear]);
 
       const handleClearClick = () => {
         if (selectedClasses.length === 0 || !onClearGrade) return;
-        if (!confirmingClear) {
+        if (!effectiveConfirmingClear) {
           setConfirmingClear(true);
           return;
         }
@@ -312,17 +308,19 @@ export const ScheduleTimetable = memo(
                 {editable && onClearGrade ? (
                   <Button
                     type="button"
-                    variant={confirmingClear ? "destructive" : "outline"}
+                    variant={effectiveConfirmingClear ? "destructive" : "outline"}
                     size="icon"
                     onClick={handleClearClick}
                     disabled={selectedClasses.length === 0}
                     aria-label={
-                      confirmingClear ? "Confirmar limpeza da grade" : "Limpar grade"
+                      effectiveConfirmingClear
+                        ? "Confirmar limpeza da grade"
+                        : "Limpar grade"
                     }
                     title={
                       disableTooltips
                         ? undefined
-                        : confirmingClear
+                        : effectiveConfirmingClear
                           ? "Clique novamente para limpar"
                           : "Limpar grade"
                     }

@@ -56,14 +56,13 @@ function Select<Value = unknown>({
   const isControlled = openProp !== undefined;
   const isOpen = isControlled ? openProp : uncontrolledOpen;
   const [portalOpen, setPortalOpen] = React.useState(isOpen);
-
-  React.useEffect(() => {
-    if (!isMobile) {
-      setPortalOpen(isOpen);
-    } else if (isOpen) {
+  const [prevIsOpen, setPrevIsOpen] = React.useState(isOpen);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (isMobile && isOpen) {
       setPortalOpen(true);
     }
-  }, [isMobile, isOpen]);
+  }
 
   const handleOpenChange = React.useCallback(
     (open: boolean, details?: unknown) => {

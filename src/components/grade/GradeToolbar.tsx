@@ -48,22 +48,18 @@ export const GradeToolbar: React.FC<GradeToolbarProps> = ({
   onClearGrade,
 }) => {
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const effectiveConfirmingClear =
+    confirmingClear && selectedCount > 0 && activeMode === "plan";
 
   useEffect(() => {
-    if (selectedCount === 0 || activeMode !== "plan") {
-      setConfirmingClear(false);
-    }
-  }, [selectedCount, activeMode]);
-
-  useEffect(() => {
-    if (!confirmingClear) return;
+    if (!effectiveConfirmingClear) return;
     const timer = window.setTimeout(() => setConfirmingClear(false), 3500);
     return () => window.clearTimeout(timer);
-  }, [confirmingClear]);
+  }, [effectiveConfirmingClear]);
 
   const handleClearClick = () => {
     if (selectedCount === 0) return;
-    if (!confirmingClear) {
+    if (!effectiveConfirmingClear) {
       setConfirmingClear(true);
       return;
     }
@@ -136,7 +132,10 @@ export const GradeToolbar: React.FC<GradeToolbarProps> = ({
           ariaLabel="Modo de visualização da grade"
           size="sm"
           value={activeMode}
-          onValueChange={onModeChange}
+          onValueChange={(mode) => {
+            if (mode !== "plan") setConfirmingClear(false);
+            onModeChange(mode);
+          }}
           className="w-full sm:w-auto shrink-0 [&>button]:whitespace-nowrap sm:[&>button]:px-3.5"
           options={[
             {
@@ -223,12 +222,12 @@ export const GradeToolbar: React.FC<GradeToolbarProps> = ({
 
             <Button
               type="button"
-              variant={confirmingClear ? "destructive" : "outline"}
+              variant={effectiveConfirmingClear ? "destructive" : "outline"}
               size="sm"
               onClick={handleClearClick}
               disabled={selectedCount === 0}
               aria-label={
-                confirmingClear
+                effectiveConfirmingClear
                   ? "Confirmar limpeza da grade"
                   : "Limpar turmas da grade"
               }

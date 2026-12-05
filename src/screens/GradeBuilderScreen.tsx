@@ -155,9 +155,18 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
   const scheduleGridRef = useRef<HTMLDivElement>(null);
   const currentScheduleGridRef = useRef<HTMLDivElement>(null);
 
-  // Beco sem saída do solver: estado persistente com próximo passo, não só toast
-  const [solverEmpty, setSolverEmpty] = useState(false);
-  const lastSolveSignatureRef = useRef("");
+  // Beco sem saída do solver: guarda a assinatura dos inputs que retornaram 0 opções
+  const [emptySolverSignature, setEmptySolverSignature] = useState<string | null>(null);
+  const currentSolveSignature = useMemo(
+    () =>
+      `${selectedClasses
+        .map((c) => c.id)
+        .sort()
+        .join("|")}#${Array.from(blockedSlots).sort().join(",")}#${Array.from(lockedClassIds).sort().join(",")}#${[...selectedShifts].sort().join("")}`,
+    [selectedClasses, blockedSlots, lockedClassIds, selectedShifts],
+  );
+  const solverEmpty =
+    emptySolverSignature !== null && emptySolverSignature === currentSolveSignature;
   const isMobile = useMediaQuery("(max-width: 767px)");
   // Bottom sheets mobile: Grade Horária montada + Prazos acadêmicos
   const [scheduleSheetOpen, setScheduleSheetOpen] = useState(false);
@@ -253,7 +262,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     ignoreBlockedSlots = false,
     ignoreLockedClasses = false,
   ) => {
-    lastSolveSignatureRef.current = `${selectedClasses
+    const solveSig = `${selectedClasses
       .map((c) => c.id)
       .sort()
       .join("|")}#${Array.from(blockedSlots).sort().join(",")}#${Array.from(lockedClassIds).sort().join(",")}#${[...shifts].sort().join("")}`;
@@ -261,18 +270,8 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       ignoreBlockedSlots,
       ignoreLockedClasses,
     });
-    setSolverEmpty(n === 0);
+    setEmptySolverSignature(n === 0 ? solveSig : null);
   };
-
-  // Limpa o beco sem saída quando o usuário mexe na grade, bloqueios, travas ou turnos
-  useEffect(() => {
-    if (!solverEmpty) return;
-    const sig = `${selectedClasses
-      .map((c) => c.id)
-      .sort()
-      .join("|")}#${Array.from(blockedSlots).sort().join(",")}#${Array.from(lockedClassIds).sort().join(",")}#${[...selectedShifts].sort().join("")}`;
-    if (sig !== lastSolveSignatureRef.current) setSolverEmpty(false);
-  }, [selectedClasses, blockedSlots, lockedClassIds, selectedShifts, solverEmpty]);
 
   const toggleExpand = useCallback((code: string) => {
     setExpandedDisciplines((prev) => ({

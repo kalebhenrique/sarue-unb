@@ -193,15 +193,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
     lastSyncedAt,
   );
   const showMoreSyncIcon = isContinuousMoreSpin || moreSyncPulse > 0;
-  const wasSyncingRef = React.useRef(false);
 
-  React.useEffect(() => {
-    const startedSync = isSyncing && !wasSyncingRef.current;
-    wasSyncingRef.current = isSyncing;
-    if (startedSync && !isContinuousMoreSpin) {
+  const [prevIsSyncing, setPrevIsSyncing] = React.useState(isSyncing);
+  if (isSyncing !== prevIsSyncing) {
+    setPrevIsSyncing(isSyncing);
+    if (isSyncing && !isContinuousMoreSpin) {
       setMoreSyncPulse((prev) => prev + 1);
     }
-  }, [isSyncing, isContinuousMoreSpin]);
+  }
+
+  const [prevTab, setPrevTab] = React.useState(currentTab);
+  if (currentTab !== prevTab) {
+    setPrevTab(currentTab);
+    setIsMoreOpen(false);
+  }
 
   React.useEffect(() => {
     if (moreSyncPulse === 0) return;
@@ -210,10 +215,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }, 2000);
     return () => window.clearTimeout(timer);
   }, [moreSyncPulse]);
-
-  React.useEffect(() => {
-    setIsMoreOpen(false);
-  }, [currentTab]);
 
   React.useEffect(() => {
     if (!isMoreOpen) return;

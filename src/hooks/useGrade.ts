@@ -186,7 +186,6 @@ export function useGrade() {
   const [semesters, setSemesters] = useState<SemesterOption[]>(() =>
     normalizeAndSortSemestersDesc(deriveDefaultSemesters()),
   );
-  const [allDisciplines, setAllDisciplines] = useState<ScrapedDiscipline[]>([]);
 
   // Preferência de turnos multi-select persiste entre visitas e filtra catálogo + solver
   const [selectedShifts, setSelectedShiftsState] = useState<ShiftCode[]>(readStoredShifts);
@@ -217,6 +216,8 @@ export function useGrade() {
 
   // Sempre abre em "Todos os departamentos" — sem persistir a escolha de departamento
   const [selectedDeptId, setSelectedDeptIdState] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
 
   const [year, setYearState] = useState<string>(
     () => getDefaultPlanningPeriod().year,
@@ -226,41 +227,28 @@ export function useGrade() {
     () => getDefaultPlanningPeriod().period,
   );
 
+  const initialCacheEntry = disciplinesCache.get(`all-${year}-${period}`);
+  const [allDisciplines, setAllDisciplines] = useState<ScrapedDiscipline[]>(
+    () => initialCacheEntry?.disciplines ?? [],
+  );
+
   const hasUserSelectedSemesterRef = useRef(false);
   const activeSemKeyRef = useRef(`${year}.${period}`);
   activeSemKeyRef.current = `${year}.${period}`;
 
-  // Assinatura da última grade salva + flag de edição explícita do usuário
+  // Estado da grade salva no SQLite (null = ainda não carregada ou inexistente no DB)
   const initialSemKey = `${year}.${period}`;
   const matchingCache =
     savedGradeCache && savedGradeCache.semester === initialSemKey ? savedGradeCache : null;
-  const savedSnapshotRef = useRef<ScrapedClass[]>(matchingCache?.selectedClasses ?? []);
-  const [savedSignature, setSavedSignature] = useState<string | null>(() =>
-    matchingCache ? gradeSignature(matchingCache.selectedClasses ?? []) : null,
+  const [savedGradeClasses, setSavedGradeClasses] = useState<ScrapedClass[] | null>(
+    () => (matchingCache ? (matchingCache.selectedClasses ?? []) : null),
   );
-  const [hasUserEdited, setHasUserEdited] = useState<boolean>(false);
-
-  const setSelectedDeptId = useCallback((id: string) => {
-    setSelectedDeptIdState(id);
-  }, []);
-
-  const [disciplines, setDisciplines] = useState<ScrapedDiscipline[]>(() => {
-    const initialKey = `all-${year}-${period}`;
-    const entry = disciplinesCache.get(initialKey);
-    if (entry) {
-      return selectedDeptId === 'ALL'
-        ? entry.disciplines
-        : entry.disciplines.filter((d) => d.departmentId === selectedDeptId);
-    }
-    return [];
-  });
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const deferredSearchQuery = useDeferredValue(searchQuery);
-
-  // Restaura instantaneamente apenas se o cache pertencer ao semestre ativo
-  const [selectedClasses, setSelectedClasses] = useState<ScrapedClass[]>(
+  const [hasLoadedSavedGrade, setHasLoadedSavedGrade] = useState<boolean>(() => Boolean(matchingCache));
+  const [editedClasses, setEditedClasses] = useState<ScrapedClass[]>(
     () => matchingCache?.selectedClasses ?? [],
   );
+  const [hasUserEdited, setHasUserEdited] = useState<boolean>(false);
+  const hasEditedGradeRef = useRef(false);
   const [conflicts, setConflicts] = useState<string[]>([]);
 
   const [scheduleOptions, setScheduleOptions] = useState<ScheduleOption[]>([]);
@@ -270,18 +258,33 @@ export function useGrade() {
   const [isSolving, setIsSolving] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [isUsingReferenceCatalog, setIsUsingReferenceCatalog] = useState<boolean>(false);
-  const [referenceSemesterLabel, setReferenceSemesterLabel] = useState<string | null>(null);
+  const [isUsingReferenceCatalog, setIsUsingReferenceCatalog] = useState<boolean>(
+    () => initialCacheEntry?.isReference ?? false,
+  );
+  const [referenceSemesterLabel, setReferenceSemesterLabel] = useState<string | null>(
+    () => initialCacheEntry?.referenceLabel ?? null,
+  );
   const [blockedDisciplineCodes, setBlockedDisciplineCodes] = useState<string[]>([]);
   const [shiftBlockedDisciplineCodes, setShiftBlockedDisciplineCodes] = useState<string[]>([]);
+
+  const setSelectedDeptId = useCallback((id: string) => {
+    setSelectedDeptIdState(id);
+  }, []);
+
+  const disciplines = useMemo(
+    () =>
+      selectedDeptId === 'ALL'
+        ? allDisciplines
+        : allDisciplines.filter((d) => d.departmentId === selectedDeptId),
+    [allDisciplines, selectedDeptId],
+  );
 
   const resetUnsavedTracking = useCallback(() => {
     hasEditedGradeRef.current = false;
     setHasUserEdited(false);
-    setSavedSignature(null);
-    savedSnapshotRef.current = [];
-    setSelectedClasses([]);
-    setConflicts([]);
+    setSavedGradeClasses(null);
+    setHasLoadedSavedGrade(false);
+    setEditedClasses([]);
     setScheduleOptions([]);
     setCurrentOptionIndex(0);
     setBlockedDisciplineCodes([]);
@@ -292,11 +295,9 @@ export function useGrade() {
     (nextYear: string, nextPeriod: string) => {
       hasUserSelectedSemesterRef.current = true;
       if (nextYear === year && nextPeriod === period) return;
-      hasSelectedCatalogTabRef.current = false;
       activeSemKeyRef.current = `${nextYear}.${nextPeriod}`;
       resetUnsavedTracking();
       setAllDisciplines([]);
-      setDisciplines([]);
       setYearState(nextYear);
       setPeriodState(nextPeriod);
       try {
@@ -314,12 +315,8 @@ export function useGrade() {
   const [calendar, setCalendar] = useState<AcademicCalendar | null>(null);
   const [currentSemesterCalendar, setCurrentSemesterCalendar] = useState<AcademicCalendar | null>(null);
   const [isSemesterStarted, setIsSemesterStarted] = useState<boolean>(true);
-  const [isCurrentSemesterMode, setIsCurrentSemesterMode] = useState<boolean>(false);
 
-  // Flag para detectar se o usuário já trocou a aba do catálogo manualmente
-  const hasSelectedCatalogTabRef = useRef(false);
-
-  // Horários bloqueados e turmas fixadas (cadeado) persistidos por semestre
+  // Horários bloqueados, turmas fixadas (cadeado) e seleção de aba do catálogo por semestre
   const semKey = `${year}.${period}`;
   const [blockedSlots, setBlockedSlots] = useState<Set<string>>(() => {
     const map = readSemesterStringMap(STORAGE_KEYS.GRADE_BLOCKED_SLOTS);
@@ -329,13 +326,17 @@ export function useGrade() {
     const map = readSemesterStringMap(STORAGE_KEYS.GRADE_LOCKED_CLASSES);
     return new Set(map[`${year}.${period}`] ?? []);
   });
+  const [userSelectedCatalogTab, setUserSelectedCatalogTab] = useState<CatalogTab | null>(null);
 
-  useEffect(() => {
+  const [prevSemKey, setPrevSemKey] = useState(semKey);
+  if (prevSemKey !== semKey) {
+    setPrevSemKey(semKey);
     const blockedMap = readSemesterStringMap(STORAGE_KEYS.GRADE_BLOCKED_SLOTS);
     setBlockedSlots(new Set(blockedMap[semKey] ?? []));
     const lockedMap = readSemesterStringMap(STORAGE_KEYS.GRADE_LOCKED_CLASSES);
     setLockedClassIds(new Set(lockedMap[semKey] ?? []));
-  }, [semKey]);
+    setUserSelectedCatalogTab(null);
+  }
 
   const updateBlockedSlots = useCallback(
     (updater: (prev: Set<string>) => Set<string>) => {
@@ -404,35 +405,9 @@ export function useGrade() {
     [updateBlockedSlots],
   );
 
-  const toggleBlockedTimeRow = useCallback(
-    (globalSlotIndex: number) => {
-      const hasSaturdayClass = selectedClasses.some((c) =>
-        c.scheduleSlots.some((s) => s.day === 7),
-      );
-      updateBlockedSlots((prev) => {
-        const next = new Set(prev);
-        const days = hasSaturdayClass ? [2, 3, 4, 5, 6, 7] : [2, 3, 4, 5, 6];
-        const allBlocked = days.every((d) => next.has(slotKey(d, globalSlotIndex)));
-        for (const d of days) {
-          const k = slotKey(d, globalSlotIndex);
-          if (allBlocked) next.delete(k);
-          else next.add(k);
-        }
-        return next;
-      });
-    },
-    [updateBlockedSlots, selectedClasses],
-  );
-
   const clearBlockedSlots = useCallback(() => {
     updateBlockedSlots(() => new Set());
   }, [updateBlockedSlots]);
-  // Assinatura das turmas matriculadas já aplicadas na grade + flag de edição manual.
-  // A auto-aplicação re-sincroniza quando os dados melhoram em ondas (feed do SIGAA
-  // chega antes do catálogo completo raspado da rede), mas para de intervir assim que
-  // o usuário edita a grade por conta própria.
-  const appliedEnrolledSignatureRef = useRef('');
-  const hasEditedGradeRef = useRef(false);
 
   // Disciplinas atualmente matriculadas no Meu Curso
   const enrolledDisciplines = useMemo(() => {
@@ -576,16 +551,12 @@ export function useGrade() {
   }, [semesters]);
 
   const hasEnrolledDisciplines = enrolledDisciplines.length > 0;
-  const [activeMode, setActiveMode] = useState<GradeViewMode>(() =>
-    hasEnrolledDisciplines ? 'current' : 'plan',
-  );
-  const hasAutoSelectedModeRef = useRef(hasEnrolledDisciplines);
-  useEffect(() => {
-    if (!hasAutoSelectedModeRef.current && hasEnrolledDisciplines) {
-      hasAutoSelectedModeRef.current = true;
-      setActiveMode('current');
-    }
-  }, [hasEnrolledDisciplines]);
+  const [modeOverride, setModeOverride] = useState<GradeViewMode | null>(null);
+  const activeMode: GradeViewMode =
+    modeOverride ?? (hasEnrolledDisciplines ? 'current' : 'plan');
+  const setActiveMode = useCallback((mode: GradeViewMode) => {
+    setModeOverride(mode);
+  }, []);
 
   // Carrega calendário acadêmico do semestre selecionado e do semestre corrente
   useEffect(() => {
@@ -622,65 +593,102 @@ export function useGrade() {
     [currentSemesterCalendar],
   );
 
-  const [enrolledConflicts, setEnrolledConflicts] = useState<string[]>([]);
-  useEffect(() => {
-    let isMounted = true;
-    if (currentEnrolledClasses.length < 2) {
-      setEnrolledConflicts([]);
-      return;
+  const isSelectedCurrentSemester =
+    year === currentSemesterInfo.year && period === currentSemesterInfo.period;
+
+  // Grade efetiva derivada: edição em curso > grade salva no SQLite > espelho das matrículas na janela extraordinária
+  const baselineClasses = useMemo<ScrapedClass[]>(() => {
+    if (savedGradeClasses !== null) return savedGradeClasses;
+    if (
+      !isCurrentSemesterLocked &&
+      isSelectedCurrentSemester &&
+      hasConnectedAccount &&
+      isMyCourseActive &&
+      currentEnrolledClasses.length > 0
+    ) {
+      return currentEnrolledClasses;
     }
+    return [];
+  }, [
+    savedGradeClasses,
+    isCurrentSemesterLocked,
+    isSelectedCurrentSemester,
+    hasConnectedAccount,
+    isMyCourseActive,
+    currentEnrolledClasses,
+  ]);
+
+  const selectedClasses = hasUserEdited ? editedClasses : baselineClasses;
+
+  const toggleBlockedTimeRow = useCallback(
+    (globalSlotIndex: number) => {
+      const hasSaturdayClass = selectedClasses.some((c) =>
+        c.scheduleSlots.some((s) => s.day === 7),
+      );
+      updateBlockedSlots((prev) => {
+        const next = new Set(prev);
+        const days = hasSaturdayClass ? [2, 3, 4, 5, 6, 7] : [2, 3, 4, 5, 6];
+        const allBlocked = days.every((d) => next.has(slotKey(d, globalSlotIndex)));
+        for (const d of days) {
+          const k = slotKey(d, globalSlotIndex);
+          if (allBlocked) next.delete(k);
+          else next.add(k);
+        }
+        return next;
+      });
+    },
+    [updateBlockedSlots, selectedClasses],
+  );
+
+  const savedSignature = useMemo(() => {
+    if (!hasLoadedSavedGrade && savedGradeClasses === null) {
+      return baselineClasses.length > 0 ? gradeSignature(baselineClasses) : null;
+    }
+    return gradeSignature(baselineClasses);
+  }, [hasLoadedSavedGrade, savedGradeClasses, baselineClasses]);
+
+  const isCurrentSemesterMode = useMemo(() => {
+    if (hasUserEdited || isCurrentSemesterLocked || !isSelectedCurrentSemester) {
+      return false;
+    }
+    if (currentEnrolledClasses.length === 0) return false;
+    if (savedGradeClasses === null) {
+      return hasConnectedAccount && isMyCourseActive;
+    }
+    return gradeSignature(savedGradeClasses) === gradeSignature(currentEnrolledClasses);
+  }, [
+    hasUserEdited,
+    isCurrentSemesterLocked,
+    isSelectedCurrentSemester,
+    currentEnrolledClasses,
+    savedGradeClasses,
+    hasConnectedAccount,
+    isMyCourseActive,
+  ]);
+
+  const [enrolledConflictsState, setEnrolledConflictsState] = useState<string[]>([]);
+  useEffect(() => {
+    if (currentEnrolledClasses.length < 2) return;
+    let isMounted = true;
     container.useCases.solveSchedule
       .checkConflicts(currentEnrolledClasses)
       .then((found) => {
-        if (isMounted) setEnrolledConflicts(found);
+        if (isMounted) setEnrolledConflictsState(found);
       })
       .catch(() => {
-        if (isMounted) setEnrolledConflicts([]);
+        if (isMounted) setEnrolledConflictsState([]);
       });
     return () => {
       isMounted = false;
     };
   }, [currentEnrolledClasses, container]);
-
-  // Na aba Grade Atual dentro da janela de matrícula extraordinária, permite
-  // espelhar as matrículas no planejamento se ainda não houve edição.
-  useEffect(() => {
-    if (isCurrentSemesterLocked) return;
-    if (!hasConnectedAccount || !isMyCourseActive) return;
-    if (currentEnrolledClasses.length === 0) return;
-    if (hasEditedGradeRef.current || hasUserEdited) return;
-    if (year !== currentSemesterInfo.year || period !== currentSemesterInfo.period) return;
-
-    const signature = currentEnrolledClasses
-      .map((c) => c.id)
-      .sort()
-      .join('|');
-
-    if (signature === appliedEnrolledSignatureRef.current) return;
-
-    appliedEnrolledSignatureRef.current = signature;
-    savedSnapshotRef.current = currentEnrolledClasses;
-    setSavedSignature(signature);
-    setSelectedClasses(currentEnrolledClasses);
-    setHasUserEdited(false);
-    setIsCurrentSemesterMode(true);
-  }, [
-    isCurrentSemesterLocked,
-    hasConnectedAccount,
-    isMyCourseActive,
-    currentEnrolledClasses,
-    hasUserEdited,
-    year,
-    period,
-    currentSemesterInfo.year,
-    currentSemesterInfo.period,
-  ]);
+  const enrolledConflicts = currentEnrolledClasses.length < 2 ? [] : enrolledConflictsState;
 
   const hasSemesterAlert = Boolean(
     hasConnectedAccount && isMyCourseActive && isSemesterStarted && enrolledDisciplines.length > 0
   );
 
-  // Carrega departamentos, semestres e grade salva no início
+  // Carrega departamentos e semestres na montagem
   useEffect(() => {
     let isMounted = true;
 
@@ -704,9 +712,11 @@ export function useGrade() {
             // preservando a escolha se o usuário já trocou manualmente.
             if (!hasUserSelectedSemesterRef.current && sortedSems[0]) {
               const latest = sortedSems[0];
-              if (latest.year !== year || latest.period !== period) {
-                activeSemKeyRef.current = `${latest.year}.${latest.period}`;
+              const latestKey = `${latest.year}.${latest.period}`;
+              if (activeSemKeyRef.current !== latestKey) {
+                activeSemKeyRef.current = latestKey;
                 resetUnsavedTracking();
+                setAllDisciplines([]);
                 setYearState(latest.year);
                 setPeriodState(latest.period);
                 try {
@@ -717,7 +727,6 @@ export function useGrade() {
             }
           }
         }
-
       } catch {
         // Inicialização com degradação elegante
       }
@@ -728,62 +737,25 @@ export function useGrade() {
     return () => {
       isMounted = false;
     };
-    // Effect roda apenas na montagem: ler year/period aqui é só para não
-    // sobrescrever escolha manual do usuário; reexecutar reiniciaria a
-    // inicialização inteira a cada troca de semestre.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [container]);
+  }, [container, resetUnsavedTracking]);
 
-  // Carrega a grade salva do semestre ao alternar de semestre
+  // Carrega a grade salva do semestre apenas quando muda o semestre (ou há atualização externa)
   useEffect(() => {
     let isMounted = true;
-    const semKey = `${year}.${period}`;
+    const targetSemKey = `${year}.${period}`;
 
     async function loadSemesterGrade() {
       try {
-        const saved = await container.useCases.manageGrade.get(semKey);
-        if (!isMounted || activeSemKeyRef.current !== semKey) return;
+        const saved = await container.useCases.manageGrade.get(targetSemKey);
+        if (!isMounted || activeSemKeyRef.current !== targetSemKey) return;
         savedGradeCache = saved;
-        hasEditedGradeRef.current = false;
-        setHasUserEdited(false);
-        if (saved) {
-          const savedList = saved.selectedClasses ?? [];
-          const savedSig = gradeSignature(savedList);
-          const sameAsEnrolled =
-            currentEnrolledClasses.length > 0 &&
-            savedSig === gradeSignature(currentEnrolledClasses);
-          savedSnapshotRef.current = savedList;
-          setSavedSignature(savedSig);
-          setSelectedClasses(savedList);
-          if (sameAsEnrolled) {
-            appliedEnrolledSignatureRef.current = savedSig;
-            setIsCurrentSemesterMode(true);
-          } else {
-            setIsCurrentSemesterMode(false);
-          }
-          setScheduleOptions([]);
-          setCurrentOptionIndex(0);
-        } else {
-          const isCurrentSem =
-            year === currentSemesterInfo.year && period === currentSemesterInfo.period;
-          if (
-            !isCurrentSemesterLocked &&
-            isCurrentSem &&
-            currentEnrolledClasses.length > 0
-          ) {
-            savedSnapshotRef.current = currentEnrolledClasses;
-            setSavedSignature(gradeSignature(currentEnrolledClasses));
-            setSelectedClasses(currentEnrolledClasses);
-            setIsCurrentSemesterMode(true);
-          } else {
-            savedSnapshotRef.current = [];
-            setSavedSignature('');
-            setSelectedClasses([]);
-            setIsCurrentSemesterMode(false);
-            setScheduleOptions([]);
-            setCurrentOptionIndex(0);
-          }
+        setHasLoadedSavedGrade(true);
+        setSavedGradeClasses(saved ? (saved.selectedClasses ?? []) : null);
+        if (!hasEditedGradeRef.current) {
+          setHasUserEdited(false);
         }
+        setScheduleOptions([]);
+        setCurrentOptionIndex(0);
       } catch (e) {
         console.warn('Erro ao carregar grade do semestre:', e);
       }
@@ -793,10 +765,12 @@ export function useGrade() {
 
     const listener = () => {
       const blockedMap = readSemesterStringMap(STORAGE_KEYS.GRADE_BLOCKED_SLOTS);
-      setBlockedSlots(new Set(blockedMap[semKey] ?? []));
+      setBlockedSlots(new Set(blockedMap[targetSemKey] ?? []));
       const lockedMap = readSemesterStringMap(STORAGE_KEYS.GRADE_LOCKED_CLASSES);
-      setLockedClassIds(new Set(lockedMap[semKey] ?? []));
+      setLockedClassIds(new Set(lockedMap[targetSemKey] ?? []));
       setSelectedShiftsState(readStoredShifts());
+      hasEditedGradeRef.current = false;
+      setHasUserEdited(false);
       loadSemesterGrade();
     };
     gradeUpdateListeners.add(listener);
@@ -805,15 +779,7 @@ export function useGrade() {
       isMounted = false;
       gradeUpdateListeners.delete(listener);
     };
-  }, [
-    year,
-    period,
-    container,
-    currentSemesterInfo.year,
-    currentSemesterInfo.period,
-    isCurrentSemesterLocked,
-    currentEnrolledClasses,
-  ]);
+  }, [year, period, container]);
 
   // Mapa de departamentos para lookup O(1) de nomes
   const departmentsMap = useMemo(() => {
@@ -825,10 +791,12 @@ export function useGrade() {
   }, [departments]);
 
   // Coleta todas as turmas da UnB com suporte a cache global em memória por semestre
-  const loadedSemesterKeyRef = useRef<string | null>(null);
+  const loadedSemesterKeyRef = useRef<string | null>(
+    initialCacheEntry ? `${year}-${period}` : null,
+  );
 
   const fetchClasses = useCallback(
-    async (deptId = selectedDeptId, y = year, p = period, force = false) => {
+    async (y = year, p = period, force = false) => {
       const allKey = `all-${y}-${p}`;
 
       if (!force && disciplinesCache.has(allKey)) {
@@ -837,11 +805,6 @@ export function useGrade() {
         setIsUsingReferenceCatalog(entry.isReference);
         setReferenceSemesterLabel(entry.referenceLabel);
         setAllDisciplines(entry.disciplines);
-        const deptList =
-          deptId === 'ALL'
-            ? entry.disciplines
-            : entry.disciplines.filter((d) => d.departmentId === deptId);
-        setDisciplines(deptList);
         return;
       }
 
@@ -885,9 +848,6 @@ export function useGrade() {
         setIsUsingReferenceCatalog(usedRef);
         setReferenceSemesterLabel(refLabel);
         setAllDisciplines(result);
-        const deptList =
-          deptId === 'ALL' ? result : result.filter((d) => d.departmentId === deptId);
-        setDisciplines(deptList);
       } catch (err) {
         if (activeSemKeyRef.current !== `${y}.${p}`) {
           return;
@@ -905,33 +865,23 @@ export function useGrade() {
         }
       }
     },
-    [container, selectedDeptId, year, period, currentSemesterInfo.year, currentSemesterInfo.period]
+    [container, year, period, currentSemesterInfo.year, currentSemesterInfo.period]
   );
 
-  // Atualiza ou carrega disciplinas ao alterar departamento ou semestre
+  // Carrega disciplinas ao alterar o semestre (filtro por departamento é derivado via useMemo)
   useEffect(() => {
     const currentSemKey = `${year}-${period}`;
-    if (loadedSemesterKeyRef.current === currentSemKey && allDisciplines.length > 0) {
-      const deptList =
-        selectedDeptId === 'ALL'
-          ? allDisciplines
-          : allDisciplines.filter((d) => d.departmentId === selectedDeptId);
-      setDisciplines(deptList);
-    } else if (loadedSemesterKeyRef.current !== currentSemKey) {
-      fetchClasses(selectedDeptId, year, period, false);
+    if (loadedSemesterKeyRef.current !== currentSemKey) {
+      fetchClasses(year, period, false);
     }
-  }, [selectedDeptId, year, period, allDisciplines, fetchClasses]);
+  }, [year, period, fetchClasses]);
 
   // Recalcula conflitos sempre que as turmas selecionadas mudarem
   useEffect(() => {
+    if (selectedClasses.length < 2) return;
     let isMounted = true;
 
     async function checkCurrentConflicts() {
-      if (selectedClasses.length < 2) {
-        if (isMounted) setConflicts([]);
-        return;
-      }
-
       try {
         const found = await container.useCases.solveSchedule.checkConflicts(selectedClasses);
         if (isMounted) setConflicts(found);
@@ -946,6 +896,10 @@ export function useGrade() {
       isMounted = false;
     };
   }, [selectedClasses, container]);
+  const effectiveConflicts = useMemo(
+    () => (selectedClasses.length < 2 ? [] : conflicts),
+    [selectedClasses.length, conflicts],
+  );
 
   // Executa busca ativa (ao pressionar Enter ou clicar no botão Buscar)
   const resetSearch = useCallback(() => {
@@ -1021,20 +975,16 @@ export function useGrade() {
   }, [flowchartData, curriculum, profile]);
 
   const hasCourseProfile = curriculumMetaByCode.size > 0;
-  const [catalogTab, setCatalogTabState] = useState<CatalogTab>(() =>
-    curriculumMetaByCode.size > 0 ? 'mandatory' : 'all',
-  );
 
   const setCatalogTab = useCallback((tab: CatalogTab) => {
-    hasSelectedCatalogTabRef.current = true;
-    setCatalogTabState(tab);
+    setUserSelectedCatalogTab(tab);
   }, []);
 
-  // Listas filtradas por turno(s) escolhido(s) e aba do catálogo (Obrigatórias | Optativas | Toda a UnB)
-  const { filteredDisciplines, mandatoryCount, electiveCount } = useMemo(() => {
+  // Contagens e partições do catálogo (independentes da aba ativa)
+  const { mandatoryList, electiveList, mandatoryCount, electiveCount, pool } = useMemo(() => {
     const rawPool = allDisciplines.length > 0 ? allDisciplines : disciplines;
     const allowedShiftSet = new Set<ShiftCode>(selectedShifts);
-    const pool: ScrapedDiscipline[] =
+    const nextPool: ScrapedDiscipline[] =
       allowedShiftSet.size > 0 && allowedShiftSet.size < 3
         ? rawPool.reduce<ScrapedDiscipline[]>((acc, disc) => {
             const matchingClasses = disc.classes.filter((cls) =>
@@ -1046,17 +996,9 @@ export function useGrade() {
             return acc;
           }, [])
         : rawPool;
-    const q = normalizeText(deferredSearchQuery);
 
-    const statusWeight: Record<CurriculumDisciplineMeta['status'], number> = {
-      available: 0,
-      in_progress: 1,
-      locked: 2,
-      completed: 3,
-    };
-
-    const mandatoryList: ScrapedDiscipline[] = [];
-    const electiveList: ScrapedDiscipline[] = [];
+    const nextMandatoryList: ScrapedDiscipline[] = [];
+    const nextElectiveList: ScrapedDiscipline[] = [];
     let totalMandatoryCount = 0;
     let totalElectiveCount = 0;
 
@@ -1068,16 +1010,53 @@ export function useGrade() {
         else totalMandatoryCount++;
       }
 
-      for (const d of pool) {
+      for (const d of nextPool) {
         const meta = curriculumMetaByCode.get(d.code.toUpperCase());
         if (!meta || meta.status === 'completed') continue;
         if (meta.isElective) {
-          electiveList.push(d);
+          nextElectiveList.push(d);
         } else {
-          mandatoryList.push(d);
+          nextMandatoryList.push(d);
         }
       }
     }
+
+    return {
+      mandatoryList: nextMandatoryList,
+      electiveList: nextElectiveList,
+      mandatoryCount: totalMandatoryCount,
+      electiveCount: totalElectiveCount,
+      pool: nextPool,
+    };
+  }, [allDisciplines, disciplines, hasCourseProfile, curriculumMetaByCode, selectedShifts]);
+
+  // Aba derivada automaticamente quando o usuário ainda não escolheu uma manualmente
+  // (evita abrir "Obrigatórias (0)" em semestres de férias como 2026.4)
+  const catalogTab: CatalogTab = useMemo(() => {
+    if (userSelectedCatalogTab) return userSelectedCatalogTab;
+    if (!hasCourseProfile) return 'all';
+    if (isScraping || allDisciplines.length === 0) return 'mandatory';
+    if (mandatoryCount > 0) return 'mandatory';
+    if (electiveCount > 0) return 'elective';
+    return 'all';
+  }, [
+    userSelectedCatalogTab,
+    hasCourseProfile,
+    isScraping,
+    allDisciplines.length,
+    mandatoryCount,
+    electiveCount,
+  ]);
+
+  // Lista filtrada pela aba do catálogo e busca
+  const filteredDisciplines = useMemo(() => {
+    const q = normalizeText(deferredSearchQuery);
+    const statusWeight: Record<CurriculumDisciplineMeta['status'], number> = {
+      available: 0,
+      in_progress: 1,
+      locked: 2,
+      completed: 3,
+    };
 
     const sortMandatory = (list: ScrapedDiscipline[]) =>
       [...list].sort((a, b) => {
@@ -1102,67 +1081,38 @@ export function useGrade() {
         return a.name.localeCompare(b.name, 'pt-BR');
       });
 
-    let activeList: ScrapedDiscipline[] = [];
     if (catalogTab === 'mandatory') {
       const base = q ? mandatoryList.filter((d) => matchesDiscipline(d, q)) : mandatoryList;
-      activeList = sortMandatory(base);
-    } else if (catalogTab === 'elective') {
-      const base = q ? electiveList.filter((d) => matchesDiscipline(d, q)) : electiveList;
-      activeList = sortElective(base);
-    } else {
-      const scoped =
-        selectedDeptId === 'ALL' ? pool : pool.filter((d) => d.departmentId === selectedDeptId);
-      if (!q) {
-        activeList = selectedDeptId === 'ALL' ? scoped.slice(0, 50) : scoped;
-      } else {
-        const inScope = scoped.filter((d) => matchesDiscipline(d, q));
-        activeList =
-          inScope.length > 0 || selectedDeptId === 'ALL'
-            ? inScope
-            : pool.filter((d) => matchesDiscipline(d, q));
-      }
+      return sortMandatory(base);
     }
-
-    return {
-      filteredDisciplines: activeList,
-      mandatoryCount: totalMandatoryCount,
-      electiveCount: totalElectiveCount,
-    };
+    if (catalogTab === 'elective') {
+      const base = q ? electiveList.filter((d) => matchesDiscipline(d, q)) : electiveList;
+      return sortElective(base);
+    }
+    const scoped =
+      selectedDeptId === 'ALL' ? pool : pool.filter((d) => d.departmentId === selectedDeptId);
+    if (!q) {
+      return selectedDeptId === 'ALL' ? scoped.slice(0, 50) : scoped;
+    }
+    const inScope = scoped.filter((d) => matchesDiscipline(d, q));
+    return inScope.length > 0 || selectedDeptId === 'ALL'
+      ? inScope
+      : pool.filter((d) => matchesDiscipline(d, q));
   }, [
-    allDisciplines,
-    disciplines,
-    hasCourseProfile,
-    curriculumMetaByCode,
     catalogTab,
+    mandatoryList,
+    electiveList,
+    pool,
+    curriculumMetaByCode,
     deferredSearchQuery,
     selectedDeptId,
-    selectedShifts,
   ]);
-
-  // Escolhe automaticamente a aba mais útil para o semestre carregado
-  // (evita abrir "Obrigatórias (0)" em semestres de férias como 2026.4)
-  useEffect(() => {
-    if (hasSelectedCatalogTabRef.current || isScraping) return;
-    if (loadedSemesterKeyRef.current !== `${year}-${period}`) return;
-    if (!hasCourseProfile) {
-      setCatalogTabState('all');
-      return;
-    }
-    if (mandatoryCount > 0) {
-      setCatalogTabState('mandatory');
-    } else if (electiveCount > 0) {
-      setCatalogTabState('elective');
-    } else {
-      setCatalogTabState('all');
-    }
-  }, [hasCourseProfile, isScraping, year, period, mandatoryCount, electiveCount]);
 
   // Adiciona ou remove turma
   const toggleClass = useCallback(
     (cls: ScrapedClass) => {
       hasEditedGradeRef.current = true;
       setHasUserEdited(true);
-      setIsCurrentSemesterMode(false);
 
       // Se já existe outra turma da mesma disciplina, esta escolha a substitui —
       // a troca é explícita, nunca silenciosa.
@@ -1193,15 +1143,11 @@ export function useGrade() {
         });
       }
 
-      setSelectedClasses((prev) => {
-        const exists = prev.some((c) => c.id === cls.id);
-        if (exists) {
-          return prev.filter((c) => c.id !== cls.id);
-        } else {
-          const filtered = prev.filter((c) => c.disciplineCode !== cls.disciplineCode);
-          return [...filtered, cls];
-        }
-      });
+      const exists = selectedClasses.some((c) => c.id === cls.id);
+      const next = exists
+        ? selectedClasses.filter((c) => c.id !== cls.id)
+        : [...selectedClasses.filter((c) => c.disciplineCode !== cls.disciplineCode), cls];
+      setEditedClasses(next);
     },
     [selectedClasses, updateLockedClassIds],
   );
@@ -1210,25 +1156,22 @@ export function useGrade() {
     (classId: string) => {
       hasEditedGradeRef.current = true;
       setHasUserEdited(true);
-      setIsCurrentSemesterMode(false);
       updateLockedClassIds((prev) => {
         if (!prev.has(classId)) return prev;
         const next = new Set(prev);
         next.delete(classId);
         return next;
       });
-      setSelectedClasses((prev) => prev.filter((c) => c.id !== classId));
+      setEditedClasses(selectedClasses.filter((c) => c.id !== classId));
     },
-    [updateLockedClassIds],
+    [selectedClasses, updateLockedClassIds],
   );
 
   const clearGrade = useCallback(() => {
     hasEditedGradeRef.current = true;
     setHasUserEdited(true);
-    setIsCurrentSemesterMode(false);
     clearLockedClasses();
-    setSelectedClasses([]);
-    setConflicts([]);
+    setEditedClasses([]);
     setScheduleOptions([]);
     setCurrentOptionIndex(0);
   }, [clearLockedClasses]);
@@ -1236,7 +1179,6 @@ export function useGrade() {
   const discardChanges = useCallback(() => {
     hasEditedGradeRef.current = false;
     setHasUserEdited(false);
-    setSelectedClasses(savedSnapshotRef.current);
     setScheduleOptions([]);
     setCurrentOptionIndex(0);
     setBlockedDisciplineCodes([]);
@@ -1356,7 +1298,7 @@ export function useGrade() {
         if (best.length > 0) {
           hasEditedGradeRef.current = true;
           setHasUserEdited(true);
-          setSelectedClasses(best[0].classes);
+          setEditedClasses(best[0].classes);
           toast.add({
             description:
               best.length === 1
@@ -1391,7 +1333,7 @@ export function useGrade() {
         hasEditedGradeRef.current = true;
         setHasUserEdited(true);
         setCurrentOptionIndex(index);
-        setSelectedClasses(scheduleOptions[index].classes);
+        setEditedClasses(scheduleOptions[index].classes);
       }
     },
     [scheduleOptions]
@@ -1417,13 +1359,14 @@ export function useGrade() {
 
       await container.useCases.manageGrade.save(grade);
       savedGradeCache = grade;
-      savedSnapshotRef.current = selectedClasses;
-      setSavedSignature(gradeSignature(selectedClasses));
+      hasEditedGradeRef.current = false;
+      setHasLoadedSavedGrade(true);
+      setSavedGradeClasses(selectedClasses);
       setHasUserEdited(false);
-      if (conflicts.length > 0) {
+      if (effectiveConflicts.length > 0) {
         toast.add({
           title: 'Grade salva com conflitos',
-          description: `${conflicts.length} ${conflicts.length === 1 ? 'conflito segue' : 'conflitos seguem'} na grade — resolva antes da matrícula se possível.`,
+          description: `${effectiveConflicts.length} ${effectiveConflicts.length === 1 ? 'conflito segue' : 'conflitos seguem'} na grade — resolva antes da matrícula se possível.`,
           type: 'warning',
           timeout: 6000,
         });
@@ -1447,7 +1390,7 @@ export function useGrade() {
     } finally {
       setIsSaving(false);
     }
-  }, [container, selectedClasses, year, period, conflicts]);
+  }, [container, selectedClasses, year, period, effectiveConflicts]);
 
   // Envia disciplina para a grade do semestre adequado
   const sendDisciplineToGrade = useCallback(
@@ -1475,7 +1418,7 @@ export function useGrade() {
     setSearchQuery,
     resetSearch,
     selectedClasses,
-    conflicts,
+    conflicts: effectiveConflicts,
     scheduleOptions,
     currentOptionIndex,
     isScraping,

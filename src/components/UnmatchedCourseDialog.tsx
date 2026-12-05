@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import type { Course, Discipline } from "@/core";
 import {
   Badge,
@@ -45,11 +45,11 @@ export const UnmatchedCourseDialog: React.FC<UnmatchedCourseDialogProps> = ({
   const [selectedDisciplineId, setSelectedDisciplineId] = useState<string>(
     () => disciplines[0]?.id ?? OTHERS_VALUE,
   );
-
-  // Reseta a seleção sempre que outra turma pendente entra em foco
-  useEffect(() => {
+  const [prevCourseId, setPrevCourseId] = useState<string | undefined>(course?.id);
+  if (course?.id !== prevCourseId) {
+    setPrevCourseId(course?.id);
     setSelectedDisciplineId(disciplines[0]?.id ?? OTHERS_VALUE);
-  }, [course?.id, disciplines]);
+  }
 
   const selectedLabel = useMemo(() => {
     if (selectedDisciplineId === OTHERS_VALUE) {

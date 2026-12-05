@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useContainer } from '../context/ContainerContext';
 import { humanizeError } from '@/lib/error-messages';
 import type {
@@ -27,10 +27,15 @@ export function useCredentials() {
   const [isLoading, setIsLoading] = useState<boolean>(cachedHasCredentials === null);
   const [error, setError] = useState<string | null>(null);
 
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const loadAll = useCallback(async () => {
-    if (cachedHasCredentials === null) {
-      setIsLoading(true);
-    }
     try {
       if (!sharedLoadPromise) {
         sharedLoadPromise = (async () => {
@@ -45,26 +50,35 @@ export function useCredentials() {
         })();
       }
       await sharedLoadPromise;
+      if (!mountedRef.current) return;
       setHasCredentials(cachedHasCredentials);
       setAllCredentials(cachedAllCredentials);
     } catch (err: unknown) {
       console.error('Erro ao verificar credenciais:', err);
-      setHasCredentials(false);
+      if (mountedRef.current) {
+        setHasCredentials(false);
+      }
     } finally {
       sharedLoadPromise = null;
-      setIsLoading(false);
+      if (mountedRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [useCases]);
 
   useEffect(() => {
-    loadAll();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadAll();
+    });
 
     const listener = () => {
-      loadAll();
+      void loadAll();
     };
     listeners.add(listener);
 
     return () => {
+      active = false;
       listeners.delete(listener);
     };
   }, [loadAll]);

@@ -40,15 +40,18 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { UnmatchedCourseDialog } from "../components/UnmatchedCourseDialog";
 import {
   AbsenceSection,
+  GradeFormulaSection,
   readAbsenceOverride,
+  renderGradeSummaryBadge,
   writeAbsenceOverride,
 } from "../components/course";
-import { GradeFormulaSection } from "../components/course";
 import { FeedList } from "../components/feed/FeedList";
 import { FeedToolbar } from "../components/feed/FeedToolbar";
 import { useFeedSelection } from "../hooks/useFeedSelection";
 import {
+  DEFAULT_GRADE_FORMULA,
   getDefaultAcademicSemester,
+  getDisciplineGradeData,
   calculateAbsenceRisk,
   convertSigaaHoursToClassAbsences,
   isDisciplineUserDataHydrated,
@@ -92,12 +95,13 @@ export const CoursesScreen: React.FC = () => {
   const [absenceSheetOpen, setAbsenceSheetOpen] = useState(false);
   const [detailsSheetOpen, setDetailsSheetOpen] = useState(false);
   // Ajuste manual de faltas da disciplina aberta no drill-down (null = usar valor do SIGAA).
-  // Persistido em localStorage para sobreviver aos re-syncs do SIGAA.
-  const [absenceOverride, setAbsenceOverride] = useState<number | null>(null);
-  // Incrementa a cada ajuste para recomputar badges/notificações da lista que dependem do override
+  // Incrementa a cada ajuste/hidratação para recomputar overrides e resumos lidos do store
   const [absenceOverridesVersion, setAbsenceOverridesVersion] = useState(0);
-  const [gradeSummaryBadge, setGradeSummaryBadge] =
-    useState<React.ReactNode>(null);
+  const [liveGradeDraft, setLiveGradeDraft] = useState<{
+    disciplineId: string;
+    formula: string;
+    grades: Record<string, number | null>;
+  } | null>(null);
   const [drillSearchQuery, setDrillSearchQuery] = useState<string>("");
   const [drillCategory, setDrillCategory] = useState<FeedItemType | "all">(
     "all",
@@ -110,23 +114,35 @@ export const CoursesScreen: React.FC = () => {
   const DRILL_PAGE_SIZE = 25;
 
   const [drillPage, setDrillPage] = useState(1);
-  useEffect(() => {
-    setDrillPage(1);
-  }, [
-    selectedDiscipline,
-    drillSearchQuery,
-    drillCategory,
-    drillPlatform,
-    showArchived,
-  ]);
 
-  // Trocou de disciplina: filtro de plataforma volta para "Todas" e fecha sheets mobile
-  useEffect(() => {
+  const selectDiscipline = (discipline: Discipline | null) => {
+    setSelectedDiscipline(discipline);
+    setDrillPage(1);
     setDrillPlatform("all");
     setGradeSheetOpen(false);
     setAbsenceSheetOpen(false);
     setDetailsSheetOpen(false);
-  }, [selectedDiscipline]);
+  };
+
+  const updateDrillSearchQuery = (q: string) => {
+    setDrillSearchQuery(q);
+    setDrillPage(1);
+  };
+
+  const updateDrillCategory = (cat: FeedItemType | "all") => {
+    setDrillCategory(cat);
+    setDrillPage(1);
+  };
+
+  const updateDrillPlatform = (plat: PlatformType | "all") => {
+    setDrillPlatform(plat);
+    setDrillPage(1);
+  };
+
+  const toggleShowArchived = () => {
+    setShowArchived(!showArchived);
+    setDrillPage(1);
+  };
 
   // Hidrata notas e ajustes de faltas do SQLite ao montar a tela de disciplinas
   useEffect(() => {
@@ -139,12 +155,24 @@ export const CoursesScreen: React.FC = () => {
     return unsubscribe;
   }, []);
 
-  // Trocou de disciplina ou hidratou do SQLite: carrega o ajuste manual de faltas
-  useEffect(() => {
-    setAbsenceOverride(
-      selectedDiscipline ? readAbsenceOverride(selectedDiscipline) : null,
-    );
+  // Ajuste manual de faltas derivado do store/localStorage
+  const absenceOverride = useMemo(() => {
+    void absenceOverridesVersion;
+    return selectedDiscipline ? readAbsenceOverride(selectedDiscipline) : null;
   }, [selectedDiscipline, absenceOverridesVersion]);
+
+  const gradeSummaryBadge = useMemo(() => {
+    if (!selectedDiscipline) return null;
+    if (liveGradeDraft && liveGradeDraft.disciplineId === selectedDiscipline.id) {
+      return renderGradeSummaryBadge(liveGradeDraft.formula, liveGradeDraft.grades);
+    }
+    void absenceOverridesVersion;
+    const stored = getDisciplineGradeData(selectedDiscipline);
+    return renderGradeSummaryBadge(
+      stored.formula || DEFAULT_GRADE_FORMULA,
+      stored.values,
+    );
+  }, [selectedDiscipline, liveGradeDraft, absenceOverridesVersion]);
 
   // Ajuste manual editado: persiste e invalida os badges/notificações da lista
   const handleAbsenceOverrideChange = (value: number | null) => {
@@ -152,7 +180,6 @@ export const CoursesScreen: React.FC = () => {
       writeAbsenceOverride(selectedDiscipline, value);
       setAbsenceOverridesVersion((v) => v + 1);
     }
-    setAbsenceOverride(value);
   };
 
   // Faltas efetivas de uma disciplina: ajuste manual (em aulas) > SIGAA convertido de horas-falta para aulas > undefined
@@ -373,16 +400,12 @@ export const CoursesScreen: React.FC = () => {
     });
   };
 
-  // Exibe a modal automaticamente no máximo uma vez por sessão se houver turma não associada
-  useEffect(() => {
-    if (
-      !dismissedAutoUnmatchedSession &&
-      unmatchedCourses.length > 0 &&
-      !resolvingCourse
-    ) {
-      setResolvingCourse(unmatchedCourses[0]);
-    }
-  }, [unmatchedCourses, resolvingCourse]);
+  const [dismissedAutoUnmatched, setDismissedAutoUnmatched] = useState(
+    () => dismissedAutoUnmatchedSession,
+  );
+  const activeResolvingCourse =
+    resolvingCourse ??
+    (!dismissedAutoUnmatched ? (unmatchedCourses[0] ?? null) : null);
 
   if (isLoading && !hasLoadedOnce && !selectedDiscipline) {
     return (
@@ -456,14 +479,10 @@ export const CoursesScreen: React.FC = () => {
     ].filter((part): part is string => Boolean(part));
 
     const handleBackToCourses = () => {
-      setSelectedDiscipline(null);
+      selectDiscipline(null);
       setDrillSearchQuery("");
       setDrillCategory("all");
-      setDrillPlatform("all");
       setShowArchived(false);
-      setGradeSheetOpen(false);
-      setAbsenceSheetOpen(false);
-      setDetailsSheetOpen(false);
     };
 
     const hasAbsencesData =
@@ -501,7 +520,7 @@ export const CoursesScreen: React.FC = () => {
               />
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
-                  onClick={() => setShowArchived(!showArchived)}
+                  onClick={toggleShowArchived}
                 >
                   <Archive className="w-4 h-4 stroke-[2.5]" />
                   {showArchived ? "Ver itens ativos" : "Ver Arquivados"}
@@ -636,7 +655,12 @@ export const CoursesScreen: React.FC = () => {
                   embedded
                   forceExpanded
                   hideHeader
-                  onSummaryChange={setGradeSummaryBadge}
+                  onDraftChange={(draft) =>
+                    setLiveGradeDraft({
+                      disciplineId: selectedDiscipline.id,
+                      ...draft,
+                    })
+                  }
                 />
               </div>
             </BottomSheet>
@@ -802,7 +826,12 @@ export const CoursesScreen: React.FC = () => {
               key={selectedDiscipline.id}
               discipline={selectedDiscipline}
               embedded
-              onSummaryChange={setGradeSummaryBadge}
+              onDraftChange={(draft) =>
+                setLiveGradeDraft({
+                  disciplineId: selectedDiscipline.id,
+                  ...draft,
+                })
+              }
             />
 
             {/* Seção de Controle de Faltas com ajuste manual (override persistido) */}
@@ -819,15 +848,15 @@ export const CoursesScreen: React.FC = () => {
         {/* Barra de Filtros e Busca da Disciplina (expande para baixo no modo Selecionar) */}
         <FeedToolbar
           searchQuery={drillSearchQuery}
-          onSearchChange={setDrillSearchQuery}
+          onSearchChange={updateDrillSearchQuery}
           searchPlaceholder="Buscar por título da tarefa, aviso ou conteúdo..."
           searchAriaLabel="Buscar no feed da disciplina"
           showPlatformFilter={drillPlatforms.length > 1}
           platformValue={drillPlatform}
-          onPlatformChange={setDrillPlatform}
+          onPlatformChange={updateDrillPlatform}
           platformOptions={drillPlatformOptions}
           categoryValue={drillCategory}
-          onCategoryChange={setDrillCategory}
+          onCategoryChange={updateDrillCategory}
           hasActiveFilters={
             Boolean(drillSearchQuery) ||
             drillCategory !== "all" ||
@@ -837,9 +866,10 @@ export const CoursesScreen: React.FC = () => {
             setDrillSearchQuery("");
             setDrillCategory("all");
             setDrillPlatform("all");
+            setDrillPage(1);
           }}
           showArchived={showArchived}
-          onToggleArchived={() => setShowArchived(!showArchived)}
+          onToggleArchived={toggleShowArchived}
           selectionMode={isSelecting}
           selectedCount={selectedCount}
           selectedTaskCount={selectedTaskCount}
@@ -1013,14 +1043,14 @@ export const CoursesScreen: React.FC = () => {
             return (
               <Card
                 key={discipline.id}
-                onClick={() => setSelectedDiscipline(discipline)}
+                onClick={() => selectDiscipline(discipline)}
                 role="button"
                 tabIndex={0}
                 aria-label={`Ver feed da disciplina ${discipline.name}`}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    setSelectedDiscipline(discipline);
+                    selectDiscipline(discipline);
                   }
                 }}
                 className="cursor-pointer bg-paper rounded-lg p-5 shadow-neo-sm md:shadow-neo hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-neo-sm active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
@@ -1168,7 +1198,7 @@ export const CoursesScreen: React.FC = () => {
               <Card
                 key={oc.id}
                 onClick={() => {
-                  setSelectedDiscipline({
+                  selectDiscipline({
                     id: oc.id,
                     code: oc.code,
                     name: oc.name,
@@ -1189,7 +1219,7 @@ export const CoursesScreen: React.FC = () => {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    setSelectedDiscipline({
+                    selectDiscipline({
                       id: oc.id,
                       code: oc.code,
                       name: oc.name,
@@ -1257,9 +1287,9 @@ export const CoursesScreen: React.FC = () => {
 
       {/* Modal de associação para turmas do Aprender 3 / Teams sem correspondência */}
       <UnmatchedCourseDialog
-        course={resolvingCourse}
+        course={activeResolvingCourse}
         disciplines={disciplines}
-        isOpen={Boolean(resolvingCourse)}
+        isOpen={Boolean(activeResolvingCourse)}
         pendingTotal={unmatchedCourses.length}
         onAssociate={async (aprenderId, sigaaId) => {
           await associateCourse(aprenderId, sigaaId, false);
@@ -1273,6 +1303,7 @@ export const CoursesScreen: React.FC = () => {
         }}
         onClose={() => {
           dismissedAutoUnmatchedSession = true;
+          setDismissedAutoUnmatched(true);
           setResolvingCourse(null);
         }}
       />

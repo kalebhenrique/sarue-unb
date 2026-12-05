@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, List } from "lucide-react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import {
@@ -143,12 +143,6 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(year);
 
-  useEffect(() => {
-    if (monthPickerOpen) {
-      setPickerYear(year);
-    }
-  }, [monthPickerOpen, year]);
-
   const now = new Date();
   const currentActualYear = now.getFullYear();
   const currentActualMonth = now.getMonth();
@@ -193,7 +187,10 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
             </button>
             <PopoverPrimitive.Root
               open={monthPickerOpen}
-              onOpenChange={setMonthPickerOpen}
+              onOpenChange={(nextOpen) => {
+                if (nextOpen) setPickerYear(year);
+                setMonthPickerOpen(nextOpen);
+              }}
             >
               <PopoverPrimitive.Trigger
                 type="button"

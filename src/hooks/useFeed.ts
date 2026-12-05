@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useDeferredValue } from "react";
+import { useState, useEffect, useCallback, useDeferredValue, useRef } from "react";
 import { useContainer } from "../context/ContainerContext";
 import type {
   FeedItem,
@@ -77,10 +77,18 @@ export function useFeed() {
   const debouncedSearchQuery = useDeferredValue(searchQuery);
   const [showArchived, setShowArchived] = useState<boolean>(false);
 
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const loadFeed = useCallback(async () => {
-    if (!cachedFeedSnapshot) {
-      setIsLoading(true);
-    }
+    const requestId = ++requestIdRef.current;
     try {
       const [feedItems, absoluteItems, courseList, disciplinesResult] =
         await Promise.all([
@@ -96,6 +104,7 @@ export function useFeed() {
           useCases.getCourses.execute(),
           useCases.getCourses.getDisciplines(),
         ]);
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
       setItems(feedItems);
       setHasLoadedOnce(true);
@@ -122,7 +131,9 @@ export function useFeed() {
     } catch (err) {
       console.error("Erro ao carregar dados do feed e disciplinas:", err);
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [
     useCases,
@@ -132,18 +143,30 @@ export function useFeed() {
     showArchived,
   ]);
 
+  const loadFeedRef = useRef(loadFeed);
   useEffect(() => {
-    loadFeed();
+    loadFeedRef.current = loadFeed;
+  }, [loadFeed]);
 
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadFeed();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadFeed]);
+
+  useEffect(() => {
     const listener = () => {
-      loadFeed();
+      void loadFeedRef.current();
     };
     feedListeners.add(listener);
-
     return () => {
       feedListeners.delete(listener);
     };
-  }, [loadFeed]);
+  }, []);
 
   const sync = async (platforms?: PlatformType[]) => {
     setIsSyncing(true);

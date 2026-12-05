@@ -56,9 +56,9 @@ export const TranscriptImportDropzone: React.FC<
 }) => {
   const { useCases } = useContainer();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [profile, setProfile] = useState<StudentAcademicProfile | null>(
-    initialProfile,
-  );
+  const [localProfile, setLocalProfile] =
+    useState<StudentAcademicProfile | null>(null);
+  const profile = localProfile ?? initialProfile;
   const [fileName, setFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
@@ -66,18 +66,12 @@ export const TranscriptImportDropzone: React.FC<
   const isParsingRef = useRef(false);
   isParsingRef.current = isParsing;
 
-  React.useEffect(() => {
-    if (initialProfile) {
-      setProfile(initialProfile);
-    }
-  }, [initialProfile]);
-
   const finishImport = React.useCallback(
     (result: TranscriptImportResult, name: string) => {
       resetMyCourseCache();
       notifyMyCourseListeners();
 
-      setProfile(result.profile);
+      setLocalProfile(result.profile);
       setFileName(name);
       onImported?.(result);
 
@@ -139,6 +133,9 @@ export const TranscriptImportDropzone: React.FC<
     [finishImport, onBusyChange, reportImportError, useCases.manageAcademicProfile],
   );
 
+  const processFilePathRef = useRef(processFilePath);
+  processFilePathRef.current = processFilePath;
+
   // Drag-and-drop nativo do Tauri 2 (macOS Finder, Windows Explorer, Linux):
   // no Tauri, arquivos arrastados do SO chegam via Webview.onDragDropEvent.
   // Mantém o listener ativo mesmo após o 1º import para permitir trocar arquivo arrastando.
@@ -163,7 +160,7 @@ export const TranscriptImportDropzone: React.FC<
             setIsDragging(false);
             const firstPath = event.payload.paths?.[0];
             if (firstPath) {
-              void processFilePath(firstPath);
+              void processFilePathRef.current(firstPath);
             }
           }
         }),
@@ -181,7 +178,7 @@ export const TranscriptImportDropzone: React.FC<
       cancelled = true;
       unlisten?.();
     };
-  }, [variant, processFilePath]);
+  }, [variant]);
 
   const openFilePicker = () => {
     if (isParsing) return;

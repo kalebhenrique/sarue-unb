@@ -1,12 +1,12 @@
-import React, { useRef } from 'react';
+import React, { useImperativeHandle, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Lock } from 'lucide-react';
 import { PlatformAccountsAccordion } from './PlatformAccountsAccordion';
 
 export interface CredentialsStepProps {
   onSuccess: () => void;
-  /** Registra no wizard a ação de concluir (o botão Entrar vive no footer do wizard) */
-  registerFinish?: (finish: () => Promise<void>) => void;
+  /** Referência imperativa da ação de concluir (o botão Entrar vive no footer do wizard) */
+  finishActionRef?: React.Ref<{ finish: () => Promise<void> }>;
   /** Estado do passo para o chrome do wizard: há conta conectada? está ocupado? */
   onActiveChange?: (state: { connected: boolean; busy: boolean }) => void;
 }
@@ -16,11 +16,18 @@ export interface CredentialsStepProps {
  */
 export const CredentialsStep: React.FC<CredentialsStepProps> = ({
   onSuccess,
-  registerFinish,
+  finishActionRef,
   onActiveChange,
 }) => {
   const reduced = useReducedMotion();
-  const finishRef = useRef<() => Promise<void>>(async () => {});
+  const accordionFinishRef = useRef<{ finish: () => Promise<void> } | null>(null);
+
+  useImperativeHandle(finishActionRef, () => ({
+    finish: async () => {
+      await accordionFinishRef.current?.finish();
+      onSuccess();
+    },
+  }));
 
   return (
     <div className="w-full">
@@ -42,14 +49,7 @@ export const CredentialsStep: React.FC<CredentialsStepProps> = ({
         showTeams={false}
         closeWhenAllConnected
         preSyncOnConnect
-        registerFinish={(finish) => {
-          finishRef.current = finish;
-          // A ação de concluir do wizard salva o que falta e entra no app
-          registerFinish?.(async () => {
-            await finishRef.current();
-            onSuccess();
-          });
-        }}
+        finishActionRef={accordionFinishRef}
         onActiveChange={onActiveChange}
       />
     </div>

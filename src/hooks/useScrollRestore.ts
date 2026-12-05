@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 export function useScrollRestore() {
   const savedTopRef = useRef(0);
@@ -25,5 +25,8 @@ export function useScrollRestore() {
     savedTopRef.current = 0;
   }, []);
 
-  return { save, restore, reset, savedTopRef };
+  return useMemo(
+    () => ({ save, restore, reset, savedTopRef }),
+    [save, restore, reset],
+  );
 }

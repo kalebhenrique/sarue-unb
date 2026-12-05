@@ -38,16 +38,24 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [hasLoadedOnce, setHasLoadedOnce] = useState<boolean>(false);
   const hasLoadedOnceRef = useRef(false);
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
-    if (!hasLoadedOnceRef.current) {
-      setIsLoading(true);
-    }
+    const requestId = ++requestIdRef.current;
     try {
       const [result, disciplinesResult] = await Promise.all([
         useCases.evaluateDeadlines.execute(),
         useCases.getCourses.getDisciplines().catch(() => null),
       ]);
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
       setEntries(result.entries);
       setBadgeCount(result.badgeCount);
       if (disciplinesResult) {
@@ -56,19 +64,29 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (err) {
       console.error('Erro ao avaliar prazos:', err);
     } finally {
-      hasLoadedOnceRef.current = true;
-      setHasLoadedOnce(true);
-      setIsLoading(false);
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        hasLoadedOnceRef.current = true;
+        setHasLoadedOnce(true);
+        setIsLoading(false);
+      }
     }
   }, [useCases]);
 
   useEffect(() => {
-    refresh();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void refresh();
+    });
 
-    const unsubscribeFeed = subscribeToFeedUpdates(refresh);
-    const unsubscribeSync = subscribeToSyncComplete(refresh);
+    const unsubscribeFeed = subscribeToFeedUpdates(() => {
+      void refresh();
+    });
+    const unsubscribeSync = subscribeToSyncComplete(() => {
+      void refresh();
+    });
 
     return () => {
+      active = false;
       unsubscribeFeed();
       unsubscribeSync();
     };

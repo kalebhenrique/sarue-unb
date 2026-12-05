@@ -332,7 +332,7 @@ function FlowMinimap({
       el.removeEventListener("scroll", sync);
       ro?.disconnect();
     };
-  }, [scrollRef, layout]);
+  }, [scrollRef]);
 
   if (!bounds) return null;
 

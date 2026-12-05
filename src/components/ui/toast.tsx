@@ -39,7 +39,6 @@ function useIsMobileViewport() {
     }
     const mediaQuery = window.matchMedia("(min-width: 48rem)");
     const update = () => setIsMobile(!mediaQuery.matches);
-    update();
     mediaQuery.addEventListener("change", update);
     return () => mediaQuery.removeEventListener("change", update);
   }, []);

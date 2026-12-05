@@ -48,15 +48,28 @@ export const CurriculumSelectorDialog: React.FC<
   onSelect,
   onLoadAllCurricula,
 }) => {
-  const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
-  const [isLoadingAll, setIsLoadingAll] = useState(false);
+  const [courseOverride, setCourseOverride] = useState<string | null | undefined>(
+    undefined,
+  );
+  const [loadDone, setLoadDone] = useState(false);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (!isOpen) {
+      setCourseOverride(undefined);
+      setLoadDone(false);
+    }
+  }
 
   // Normalização de texto sem acentos
-  const norm = (s: string) =>
-    (s || "")
-      .toUpperCase()
-      .normalize("NFD")
-      .replace(/[^A-Z0-9 ]/g, "");
+  const norm = React.useCallback(
+    (s: string) =>
+      (s || "")
+        .toUpperCase()
+        .normalize("NFD")
+        .replace(/[^A-Z0-9 ]/g, ""),
+    [],
+  );
 
   // Agrupa todas as matrizes disponíveis por curso
   const coursesMap = useMemo(() => {
@@ -117,27 +130,33 @@ export const CurriculumSelectorDialog: React.FC<
     [coursesList]
   );
 
-  // Ao abrir o modal, define o curso selecionado inicial (se houver perfil) ou deixa nulo
-  useEffect(() => {
-    if (isOpen) {
-      if (initialCourseName && initialCourseName.trim()) {
-        const normInit = norm(initialCourseName);
-        const match = coursesList.find(
-          (c) => norm(c.name) === normInit || normInit.includes(norm(c.name))
-        );
-        setSelectedCourse(match ? match.name : initialCourseName);
-      } else {
-        setSelectedCourse(null);
-      }
+  const resolvedInitialCourse = useMemo(() => {
+    if (!initialCourseName || !initialCourseName.trim()) return null;
+    const normInit = norm(initialCourseName);
+    const match = coursesList.find(
+      (c) => norm(c.name) === normInit || normInit.includes(norm(c.name)),
+    );
+    return match ? match.name : initialCourseName;
+  }, [initialCourseName, coursesList, norm]);
 
-      // Se há poucas matrizes carregadas (apenas do curso anterior), carrega catálogo completo
-      if (curricula.length < 50 && onLoadAllCurricula) {
-        setIsLoadingAll(true);
-        onLoadAllCurricula().finally(() => setIsLoadingAll(false));
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  const selectedCourse =
+    courseOverride !== undefined ? courseOverride : resolvedInitialCourse;
+
+  const shouldLoadAll =
+    isOpen && Boolean(onLoadAllCurricula) && curricula.length < 50 && !loadDone;
+  const isLoadingAll = shouldLoadAll;
+
+  // Se há poucas matrizes carregadas (apenas do curso anterior), carrega catálogo completo
+  useEffect(() => {
+    if (!shouldLoadAll || !onLoadAllCurricula) return;
+    let active = true;
+    void onLoadAllCurricula().finally(() => {
+      if (active) setLoadDone(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [shouldLoadAll, onLoadAllCurricula]);
 
   // Matrizes do curso selecionado, ordenadas
   const selectedCourseStructures = useMemo(() => {
@@ -161,7 +180,7 @@ export const CurriculumSelectorDialog: React.FC<
         return a.status === "Ativa" ? -1 : 1;
       return (b.createdYear || "").localeCompare(a.createdYear || "");
     });
-  }, [selectedCourse, coursesMap, coursesList, currentCurriculumCode, currentCurriculumId]);
+  }, [selectedCourse, coursesMap, coursesList, currentCurriculumCode, currentCurriculumId, norm]);
 
   const handleSelectStructure = (structure: CurriculumStructure) => {
     onSelect(structure);
@@ -215,7 +234,7 @@ export const CurriculumSelectorDialog: React.FC<
           <CourseSelect
             courses={courseOptions}
             value={selectedCourse}
-            onChange={(name) => setSelectedCourse(name)}
+            onChange={(name) => setCourseOverride(name)}
             placeholder="Selecione seu curso da UnB..."
           />
         </div>

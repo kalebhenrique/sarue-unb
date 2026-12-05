@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   getSyncOnlyOnWifiSetting,
   persistSyncOnlyOnWifiToSqlite,
@@ -35,9 +35,17 @@ export function useSyncOnlyOnWifi() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [networkStatus, setNetworkStatus] = useState<NetworkStatus | null>(null);
 
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const refreshNetworkStatus = useCallback(async () => {
     const status = await queryNetworkStatus();
-    if (status) {
+    if (status && mountedRef.current) {
       setNetworkStatus(status);
     }
   }, []);

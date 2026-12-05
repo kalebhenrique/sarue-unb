@@ -71,10 +71,7 @@ export const FeedbackWidget: React.FC<FeedbackWidgetProps> = ({
   // canto (janela curta ou canvas rolado), o adesivo sobe e ancora acima dele.
   const [liftBottom, setLiftBottom] = React.useState<number | null>(null);
   React.useEffect(() => {
-    if (screen !== "Meu Curso") {
-      setLiftBottom(null);
-      return;
-    }
+    if (screen !== "Meu Curso") return;
     const check = () => {
       const minimap = document.querySelector(`[title="${MINIMAP_TITLE}"]`);
       if (!minimap) {
@@ -96,6 +93,7 @@ export const FeedbackWidget: React.FC<FeedbackWidgetProps> = ({
       window.removeEventListener("resize", check);
     };
   }, [screen]);
+  const effectiveLiftBottom = screen === "Meu Curso" ? liftBottom : null;
 
   const resetForm = () => {
     setKind("feedback");
@@ -148,7 +146,7 @@ export const FeedbackWidget: React.FC<FeedbackWidgetProps> = ({
   const floatingTriggerProps = {
     type: "button" as const,
     "aria-label": "Enviar feedback",
-    style: liftBottom !== null ? { bottom: liftBottom } : undefined,
+    style: effectiveLiftBottom !== null ? { bottom: effectiveLiftBottom } : undefined,
     className: cn(
       "cursor-pointer fixed bottom-4 right-4 z-40 hidden md:flex h-10 w-10 items-center justify-center select-none",
       "rounded-xl border-2 border-ink bg-paper dark:bg-btn-raise text-black",

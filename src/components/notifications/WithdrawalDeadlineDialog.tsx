@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CalendarClock } from 'lucide-react';
 import {
   Dialog,
@@ -24,14 +24,23 @@ interface DeadlineAlertItem {
   storageKey: string;
 }
 
+function isStorageDismissed(storageKey: string): boolean {
+  try {
+    return localStorage.getItem(storageKey) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export const WithdrawalDeadlineDialog: React.FC<WithdrawalDeadlineDialogProps> = ({
   calendar,
 }) => {
-  const [open, setOpen] = useState(false);
-  const [activeAlerts, setActiveAlerts] = useState<DeadlineAlertItem[]>([]);
+  const [dismissedVersion, setDismissedVersion] = useState(0);
+  const [dismissedSessionKey, setDismissedSessionKey] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!calendar) return;
+  const activeAlerts = useMemo<DeadlineAlertItem[]>(() => {
+    void dismissedVersion;
+    if (!calendar) return [];
 
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -45,18 +54,14 @@ export const WithdrawalDeadlineDialog: React.FC<WithdrawalDeadlineDialogProps> =
       const days = Math.round((limiteDate.getTime() - today.getTime()) / 86_400_000);
       const storageKey = `sarue_withdrawal_dismissed_${sem}_parcial`;
 
-      if (days >= 0 && days <= 7) {
-        try {
-          if (localStorage.getItem(storageKey) !== 'true') {
-            candidates.push({
-              type: 'parcial',
-              title: 'Trancamento Parcial de Disciplinas',
-              deadlineRaw: calendar.periodoTrancamentoParcial.raw || `Até ${d}/${m}/${y}`,
-              daysLeft: days,
-              storageKey,
-            });
-          }
-        } catch {}
+      if (days >= 0 && days <= 7 && !isStorageDismissed(storageKey)) {
+        candidates.push({
+          type: 'parcial',
+          title: 'Trancamento Parcial de Disciplinas',
+          deadlineRaw: calendar.periodoTrancamentoParcial.raw || `Até ${d}/${m}/${y}`,
+          daysLeft: days,
+          storageKey,
+        });
       }
     }
 
@@ -67,26 +72,22 @@ export const WithdrawalDeadlineDialog: React.FC<WithdrawalDeadlineDialogProps> =
       const days = Math.round((limiteDate.getTime() - today.getTime()) / 86_400_000);
       const storageKey = `sarue_withdrawal_dismissed_${sem}_geral`;
 
-      if (days >= 0 && days <= 7) {
-        try {
-          if (localStorage.getItem(storageKey) !== 'true') {
-            candidates.push({
-              type: 'geral',
-              title: 'Trancamento Geral (Total)',
-              deadlineRaw: calendar.periodoTrancamentoGeral.raw || `Até ${d}/${m}/${y}`,
-              daysLeft: days,
-              storageKey,
-            });
-          }
-        } catch {}
+      if (days >= 0 && days <= 7 && !isStorageDismissed(storageKey)) {
+        candidates.push({
+          type: 'geral',
+          title: 'Trancamento Geral (Total)',
+          deadlineRaw: calendar.periodoTrancamentoGeral.raw || `Até ${d}/${m}/${y}`,
+          daysLeft: days,
+          storageKey,
+        });
       }
     }
 
-    if (candidates.length > 0) {
-      setActiveAlerts(candidates);
-      setOpen(true);
-    }
-  }, [calendar]);
+    return candidates;
+  }, [calendar, dismissedVersion]);
+
+  const alertSessionKey = activeAlerts.map((a) => a.storageKey).join('|');
+  const open = activeAlerts.length > 0 && dismissedSessionKey !== alertSessionKey;
 
   const handleDismiss = () => {
     // Marca todos os alertas ativos como dispensados
@@ -95,13 +96,20 @@ export const WithdrawalDeadlineDialog: React.FC<WithdrawalDeadlineDialogProps> =
         localStorage.setItem(item.storageKey, 'true');
       } catch {}
     }
-    setOpen(false);
+    setDismissedVersion((v) => v + 1);
   };
 
-  if (!open || activeAlerts.length === 0) return null;
+  if (!open) return null;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          setDismissedSessionKey(alertSessionKey);
+        }
+      }}
+    >
       <DialogContent showCloseButton={true} className="sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 export interface UseSimulatedSyncProgressOptions {
   /** Sincronização atualmente em execução. */
@@ -79,32 +79,31 @@ export function useSimulatedSyncProgress({
     subStageProgress,
   );
 
-  const [displayPercent, setDisplayPercent] = useState<number>(() =>
-    isSyncing ? floor : isCompleted ? 100 : 0,
-  );
-  const wasSyncingRef = useRef(isSyncing);
+  const [displayPercent, setDisplayPercent] = useState<number>(() => floor);
+  const [prevIsSyncing, setPrevIsSyncing] = useState(isSyncing);
+
+  if (isSyncing !== prevIsSyncing) {
+    setPrevIsSyncing(isSyncing);
+    if (isSyncing) {
+      setDisplayPercent(floor);
+    }
+  }
 
   useEffect(() => {
-    if (!isSyncing) {
-      wasSyncingRef.current = false;
-      setDisplayPercent(isCompleted ? 100 : 0);
-      return;
-    }
-
-    const startedNewSync = !wasSyncingRef.current;
-    wasSyncingRef.current = true;
-
-    setDisplayPercent((prev) => {
-      if (startedNewSync) return floor;
-      return Math.max(prev, floor);
-    });
+    if (!isSyncing) return;
 
     const intervalId = window.setInterval(() => {
-      setDisplayPercent((prev) => stepSimulatedProgress(Math.max(prev, floor), ceiling));
+      setDisplayPercent((prev) =>
+        stepSimulatedProgress(Math.max(prev, floor), ceiling),
+      );
     }, 400);
 
     return () => window.clearInterval(intervalId);
-  }, [isSyncing, isCompleted, floor, ceiling]);
+  }, [isSyncing, floor, ceiling]);
 
-  return Math.round(displayPercent);
+  if (!isSyncing) {
+    return isCompleted ? 100 : 0;
+  }
+
+  return Math.round(Math.max(displayPercent, floor));
 }
