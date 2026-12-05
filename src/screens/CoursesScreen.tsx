@@ -63,6 +63,9 @@ const PLATFORM_LABELS: Record<PlatformType, string> = {
   teams: "Teams",
 };
 
+// Evita que a abertura automática da modal de associação reabra em loop ao clicar no X
+let dismissedAutoUnmatchedSession = false;
+
 export const CoursesScreen: React.FC = () => {
   const {
     disciplines,
@@ -370,9 +373,13 @@ export const CoursesScreen: React.FC = () => {
     });
   };
 
-  // Exibe a modal automaticamente se houver turma não associada do Aprender 3
+  // Exibe a modal automaticamente no máximo uma vez por sessão se houver turma não associada
   useEffect(() => {
-    if (unmatchedCourses.length > 0 && !resolvingCourse) {
+    if (
+      !dismissedAutoUnmatchedSession &&
+      unmatchedCourses.length > 0 &&
+      !resolvingCourse
+    ) {
       setResolvingCourse(unmatchedCourses[0]);
     }
   }, [unmatchedCourses, resolvingCourse]);
@@ -471,7 +478,7 @@ export const CoursesScreen: React.FC = () => {
     );
 
     return (
-      <PageContainer className={isSelecting ? "pb-24 md:pb-12" : undefined}>
+      <PageContainer>
         {/* Título Padronizado da Página com Nome da Disciplina e Ação de Voltar */}
         <PageHeader
           icon={GraduationCap}
@@ -863,7 +870,7 @@ export const CoursesScreen: React.FC = () => {
             }
           />
         ) : (
-          <div className="space-y-4">
+          <div className={isSelecting ? "space-y-4 pb-40 md:pb-0" : "space-y-4"}>
             <Card className="p-0 overflow-hidden">
               {/* Contador do filtro: some quando não há filtro ativo */}
               {drillSearchQuery ||
@@ -1248,20 +1255,26 @@ export const CoursesScreen: React.FC = () => {
         </div>
       ) : null}
 
-      {/* Modal Neobrutalista para turmas do Aprender 3 sem correspondência */}
+      {/* Modal de associação para turmas do Aprender 3 / Teams sem correspondência */}
       <UnmatchedCourseDialog
         course={resolvingCourse}
         disciplines={disciplines}
         isOpen={Boolean(resolvingCourse)}
+        pendingTotal={unmatchedCourses.length}
         onAssociate={async (aprenderId, sigaaId) => {
           await associateCourse(aprenderId, sigaaId, false);
-          setResolvingCourse(null);
+          const remaining = unmatchedCourses.filter((c) => c.id !== aprenderId);
+          setResolvingCourse(remaining[0] ?? null);
         }}
         onIgnore={async (aprenderId) => {
           await associateCourse(aprenderId, null, true);
+          const remaining = unmatchedCourses.filter((c) => c.id !== aprenderId);
+          setResolvingCourse(remaining[0] ?? null);
+        }}
+        onClose={() => {
+          dismissedAutoUnmatchedSession = true;
           setResolvingCourse(null);
         }}
-        onClose={() => setResolvingCourse(null)}
       />
     </PageContainer>
   );
