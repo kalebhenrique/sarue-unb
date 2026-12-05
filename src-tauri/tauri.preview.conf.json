@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Saruê UnB (Preview)",
+  "identifier": "br.unb.sarue.preview",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Saruê UnB (Preview)"
+      }
+    ]
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "icon": [
+      "icons/macos-preview/32x32.png",
+      "icons/macos-preview/128x128.png",
+      "icons/macos-preview/128x128@2x.png",
+      "icons/macos-preview/icon.png",
+      "icons/macos-preview/icon.icns",
+      "icons/macos-preview/icon.ico"
+    ]
+  }
+}

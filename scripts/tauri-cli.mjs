@@ -25,14 +25,16 @@ const rootDir = path.resolve(__dirname, '..');
 
 const rawArgs = process.argv.slice(2);
 const isPreview = rawArgs.includes('--preview') || process.env.SARUE_ANDROID_PREVIEW === '1';
+const isExplicitDev = rawArgs.includes('--dev') || process.env.SARUE_ANDROID_DEV === '1';
 const shouldInstall = rawArgs.includes('--install');
 if (isPreview) {
   process.env.SARUE_ANDROID_PREVIEW = '1';
 }
-const args = rawArgs.filter((arg) => arg !== '--preview' && arg !== '--install');
+const args = rawArgs.filter((arg) => arg !== '--preview' && arg !== '--dev' && arg !== '--install');
 
 const isDev = args[0] === 'dev';
 const isAndroidDev = args[0] === 'android' && args[1] === 'dev';
+const androidVariant = isPreview ? 'preview' : (isAndroidDev || isExplicitDev) ? 'dev' : 'prod';
 const isAndroidStudioScript = args[0] === 'android' && args[1] === 'android-studio-script';
 const hasConfig = args.includes('-c') || args.includes('--config');
 
@@ -194,18 +196,29 @@ function ensureAndroidPortraitOrientation() {
   }
 }
 
-function configureAndroidVariant(preview) {
+function configureAndroidVariant(variant) {
   const androidAppDir = path.join(rootDir, 'src-tauri', 'gen', 'android', 'app');
   if (!fs.existsSync(androidAppDir)) return;
 
-  const appId = preview ? 'br.unb.sarue.preview' : 'br.unb.sarue';
-  const appName = preview ? 'Saruê UnB (Preview)' : 'Saruê UnB';
-  const iconsSourceDir = path.join(
-    rootDir,
-    'src-tauri',
-    'icons',
-    preview ? 'android-preview' : 'android'
-  );
+  const variants = {
+    prod: {
+      appId: 'br.unb.sarue',
+      appName: 'Saruê UnB',
+      iconsDir: 'android',
+    },
+    preview: {
+      appId: 'br.unb.sarue.preview',
+      appName: 'Saruê UnB (Preview)',
+      iconsDir: 'android-preview',
+    },
+    dev: {
+      appId: 'br.unb.sarue.dev',
+      appName: 'Saruê UnB (Dev)',
+      iconsDir: 'android-dev',
+    },
+  };
+  const { appId, appName, iconsDir } = variants[variant] ?? variants.prod;
+  const iconsSourceDir = path.join(rootDir, 'src-tauri', 'icons', iconsDir);
 
   const gradlePath = path.join(androidAppDir, 'build.gradle.kts');
   if (fs.existsSync(gradlePath)) {
@@ -270,7 +283,7 @@ if (args.includes('android')) {
   setupAndroidEnvironment();
   ensureAndroidPortraitOrientation();
   if (!isAndroidStudioScript) {
-    configureAndroidVariant(isPreview);
+    configureAndroidVariant(androidVariant);
   }
 
   if (isAndroidDev) {
