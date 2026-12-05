@@ -1,5 +1,5 @@
-import * as React from 'react';
-import { cn } from '@/lib/utils';
+import * as React from "react";
+import { cn } from "@/lib/utils";
 
 export interface PageContainerProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
@@ -11,7 +11,13 @@ export const PageContainer: React.FC<PageContainerProps> = ({
   ...props
 }) => {
   return (
-    <div className={cn('w-full max-w-6xl mx-auto space-y-4 md:space-y-6 pb-4 md:pb-12', className)} {...props}>
+    <div
+      className={cn(
+        "w-full max-w-6xl mx-auto space-y-4 md:space-y-6",
+        className,
+      )}
+      {...props}
+    >
       {children}
     </div>
   );
