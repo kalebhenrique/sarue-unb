@@ -49,10 +49,7 @@ import {
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useRuMenu } from "../hooks/useRuMenu";
-import {
-  useStudentWallet,
-  formatCurrencyBrl,
-} from "../hooks/useStudentWallet";
+import { useStudentWallet, formatCurrencyBrl } from "../hooks/useStudentWallet";
 import { useCredentials } from "../hooks/useCredentials";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -388,7 +385,9 @@ export const RuScreen: React.FC = () => {
     () => cleanRuStatement(wallet.statement),
     [wallet.statement],
   );
-  const isGroupIsento = Boolean(wallet.ruGroup?.startsWith(RU_EXEMPT_GROUP_PREFIX));
+  const isGroupIsento = Boolean(
+    wallet.ruGroup?.startsWith(RU_EXEMPT_GROUP_PREFIX),
+  );
   const [selectedMeal, setSelectedMeal] = useState<RuMealType>(
     initialSelection.meal,
   );
@@ -1138,7 +1137,10 @@ export const RuScreen: React.FC = () => {
             card={cardModalOpen ? "ru" : null}
             wallet={
               isPlaceholderWallet
-                ? { ...wallet, renderedCardDataUrl: "/placeholder-student-card.png" }
+                ? {
+                    ...wallet,
+                    renderedCardDataUrl: "/placeholder-student-card.png",
+                  }
                 : wallet
             }
             onClose={() => setCardModalOpen(false)}
