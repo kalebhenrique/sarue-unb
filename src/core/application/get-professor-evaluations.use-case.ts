@@ -133,13 +133,19 @@ export class GetProfessorEvaluationsUseCase {
       });
     };
 
+    const availableSemesters = this.gradeRepo.getSemesters
+      ? await this.gradeRepo.getSemesters().catch(() => [])
+      : [];
+    const currentSem =
+      availableSemesters.find((s) => s.isCurrent) ?? SIGAA_CURRENT_SEMESTER;
+
     const [disciplines, professors, departments] = await Promise.all([
       withDeadline(
         this.gradeRepo
           .scrapeDepartmentClasses(
             "ALL",
-            SIGAA_CURRENT_SEMESTER.year,
-            SIGAA_CURRENT_SEMESTER.period,
+            currentSem.year,
+            currentSem.period,
           )
           .catch(() => []),
         [],

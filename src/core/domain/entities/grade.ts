@@ -1,8 +1,51 @@
 /**
- * Semestre corrente usado nos cruzamentos com o SIGAA (ex.: enriquecimento de
- * avaliações de docentes). Fonte única no app — atualize aqui ao virar o semestre.
+ * Semestre corrente usado nos cruzamentos com o SIGAA quando `semesters.json` ainda
+ * não está disponível em memória.
  */
-export const SIGAA_CURRENT_SEMESTER = { year: "2026", period: "2" } as const;
+export function deriveDefaultSemesters(
+  refDate: Date = new Date(),
+): SemesterOption[] {
+  const y = refDate.getFullYear();
+  const isFirstHalf = refDate.getMonth() < 6;
+
+  const currentYear = String(y);
+  const currentPeriod = isFirstHalf ? "1" : "2";
+  const nextYear = String(isFirstHalf ? y : y + 1);
+  const nextPeriod = isFirstHalf ? "2" : "1";
+
+  return [
+    {
+      value: `${currentYear}-${currentPeriod}`,
+      year: currentYear,
+      period: currentPeriod,
+      label: `${currentYear} • ${currentPeriod}º semestre`,
+      isCurrent: true,
+    },
+    {
+      value: `${nextYear}-${nextPeriod}`,
+      year: nextYear,
+      period: nextPeriod,
+      label: `${nextYear} • ${nextPeriod}º semestre`,
+      isCurrent: false,
+    },
+  ];
+}
+
+export function normalizeAndSortSemestersDesc(
+  list: SemesterOption[],
+): SemesterOption[] {
+  return [...list]
+    .filter((s) => s.period === "1" || s.period === "2" || s.period === "4")
+    .sort(
+      (a, b) => Number(b.year) - Number(a.year) || Number(b.period) - Number(a.period),
+    );
+}
+
+const _initialCurrentSemester = deriveDefaultSemesters()[0];
+export const SIGAA_CURRENT_SEMESTER = {
+  year: _initialCurrentSemester.year,
+  period: _initialCurrentSemester.period,
+};
 
 export interface Department {
   id: string;
