@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       year:
-        description: 'Ano letivo específico (vazio = raspa semestre atual + próximo)'
+        description: 'Ano letivo específico (vazio = raspa todos os semestres ofertados no SIGAA)'
         required: false
         default: ''
       period:
-        description: 'Período letivo específico (1 ou 2; vazio = raspa semestre atual + próximo)'
+        description: 'Período letivo específico (1, 2 ou 4 — férias de verão; vazio = raspa todos os semestres ofertados)'
         required: false
         default: ''
 

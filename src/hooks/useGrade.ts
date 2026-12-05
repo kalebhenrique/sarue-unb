@@ -76,14 +76,17 @@ export const ALL_DEPARTMENTS_ITEM: Department = {
 };
 
 // Período ativo da Grade, lido por outras telas sem montar o hook.
-// Aceita apenas períodos válidos (1 ou 2); corrige seleções legadas como '3' ou '4'.
+// Aceita apenas períodos válidos (1, 2 ou 4 — férias de verão); corrige seleções legadas como '3'.
 export function getActiveGradePeriod(): { year: string; period: string } {
   try {
     const storedYear = localStorage.getItem('unb_grade_year');
     const storedPeriod = localStorage.getItem('unb_grade_period');
     return {
       year: storedYear && /^\d{4}$/.test(storedYear) ? storedYear : '2026',
-      period: storedPeriod === '1' || storedPeriod === '2' ? storedPeriod : '2',
+      period:
+        storedPeriod === '1' || storedPeriod === '2' || storedPeriod === '4'
+          ? storedPeriod
+          : '2',
     };
   } catch {
     return { year: '2026', period: '2' };

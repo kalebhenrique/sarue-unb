@@ -258,40 +258,64 @@ export class GradeScraper {
     // Na UnB:
     // - Semestres regulares são apenas 1 e 2.
     // - Semestre 3 NÃO existe na instituição.
-    // - Semestre 4 (férias de verão) só entra quando divulgado e ativo.
-    // - Regra: sempre exibir o semestre atual e o próximo se possível (ex: 2026 • 2º semestre e 2027 • 1º semestre).
-    const currentPeriod =
-      selectedPeriod === "1" || selectedPeriod === "2" ? selectedPeriod : "2";
+    // - Semestre 4 (férias de verão / turmas de versão) entra quando divulgado e ativo no SIGAA.
+    // - Regra: exibir todas as opções válidas do select do SIGAA (1, 2 e 4 quando ofertados)
+    //   e sempre garantir o próximo semestre regular (ex: 2026 • 2, 2026 • 4 e 2027 • 1).
+    const validPeriods = new Set(["1", "2", "4"]);
+    const semesters: SemesterOption[] = [];
 
-    const currentOption: SemesterOption = {
-      value: `${currentYear}-${currentPeriod}`,
-      year: currentYear,
-      period: currentPeriod,
-      label: `${currentYear} • ${currentPeriod}º semestre`,
-      is_current: true,
-    };
-
-    let nextOption: SemesterOption;
-    if (currentPeriod === "1") {
-      nextOption = {
-        value: `${currentYear}-2`,
-        year: currentYear,
-        period: "2",
-        label: `${currentYear} • 2º semestre`,
-        is_current: false,
-      };
-    } else {
-      const nextYear = String(yNum + 1);
-      nextOption = {
-        value: `${nextYear}-1`,
-        year: nextYear,
-        period: "1",
-        label: `${nextYear} • 1º semestre`,
-        is_current: false,
-      };
+    if (periodoMatch) {
+      const optRegex = /<option[^>]+value="([^"]+)"([^>]*)>([^<]*)<\/option>/g;
+      let m: RegExpExecArray | null;
+      while ((m = optRegex.exec(periodoMatch[1])) !== null) {
+        const period = m[1].trim();
+        if (!validPeriods.has(period)) continue;
+        semesters.push({
+          value: `${currentYear}-${period}`,
+          year: currentYear,
+          period,
+          label: `${currentYear} • ${period}º semestre`,
+          is_current: period === selectedPeriod,
+        });
+      }
     }
 
-    return [currentOption, nextOption];
+    // Fallback quando o select não é parseável: assume o par atual + próximo regular
+    const currentPeriod =
+      selectedPeriod === "1" || selectedPeriod === "2" ? selectedPeriod : "2";
+    if (semesters.length === 0) {
+      semesters.push({
+        value: `${currentYear}-${currentPeriod}`,
+        year: currentYear,
+        period: currentPeriod,
+        label: `${currentYear} • ${currentPeriod}º semestre`,
+        is_current: true,
+      });
+    } else if (!semesters.some((s) => s.is_current)) {
+      const current = semesters.find((s) => s.period === currentPeriod);
+      if (current) current.is_current = true;
+    }
+
+    const nextPeriod: { year: string; period: string } =
+      currentPeriod === "1"
+        ? { year: currentYear, period: "2" }
+        : { year: String(yNum + 1), period: "1" };
+    const nextValue = `${nextPeriod.year}-${nextPeriod.period}`;
+    if (!semesters.some((s) => s.value === nextValue)) {
+      semesters.push({
+        value: nextValue,
+        year: nextPeriod.year,
+        period: nextPeriod.period,
+        label: `${nextPeriod.year} • ${nextPeriod.period}º semestre`,
+        is_current: false,
+      });
+    }
+
+    // Ordem cronológica estável no dropdown (2026-1, 2026-2, 2026-4, 2027-1)
+    return semesters.sort(
+      (a, b) =>
+        Number(a.year) - Number(b.year) || Number(a.period) - Number(b.period),
+    );
   }
 
   async scrapeDepartment(
@@ -857,7 +881,7 @@ async function main() {
     is_current: scrapeAllSemesters,
   };
   const filteredSemesters = semesters.filter(
-    (s) => s.period === "1" || s.period === "2",
+    (s) => s.period === "1" || s.period === "2" || s.period === "4",
   );
   const targetSemesters: SemesterOption[] = scrapeAllSemesters
     ? filteredSemesters.length > 0

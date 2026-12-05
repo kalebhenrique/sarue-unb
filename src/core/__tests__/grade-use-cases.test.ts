@@ -206,7 +206,7 @@ describe('Clean Architecture Grade & Web Scraping Use Cases', () => {
     }
   });
 
-  it('deve extrair semestres no scraper garantindo apenas semestre atual e o próximo', async () => {
+  it('deve extrair semestres do scraper incluindo o 4 (férias de verão) e o próximo regular', async () => {
     const { GradeScraper } = await import('../../scrapers/grade-scraper');
     const scraper = new GradeScraper();
 
@@ -221,15 +221,23 @@ describe('Clean Architecture Grade & Web Scraping Use Cases', () => {
     `;
 
     const options = scraper.parseSemesters(mockHtml);
-    expect(options).toHaveLength(2);
-    expect(options[0]).toEqual({
-      value: '2026-2',
+    // 2026-1, 2026-2 (atual), 2026-4 (férias) e o próximo regular 2027-1
+    expect(options).toHaveLength(4);
+    expect(options.map((s) => s.value)).toEqual([
+      '2026-1',
+      '2026-2',
+      '2026-4',
+      '2027-1',
+    ]);
+    expect(options[1].is_current).toBe(true);
+    expect(options[2]).toEqual({
+      value: '2026-4',
       year: '2026',
-      period: '2',
-      label: '2026 • 2º semestre',
-      is_current: true,
+      period: '4',
+      label: '2026 • 4º semestre',
+      is_current: false,
     });
-    expect(options[1]).toEqual({
+    expect(options[3]).toEqual({
       value: '2027-1',
       year: '2027',
       period: '1',
