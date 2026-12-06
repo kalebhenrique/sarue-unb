@@ -1,7 +1,11 @@
+import { isMobileDevice } from '@/lib/platform';
 import type {
   IOSNotifier,
   OSNotificationPayload,
 } from '../domain/interfaces/os-notifier.interface';
+
+export const ANDROID_NOTIFICATION_ICON = 'ic_stat_sarue';
+export const ANDROID_NOTIFICATION_COLOR = '#2563EB';
 
 let onboardingNotificationsBlocked = false;
 const onboardingGateListeners = new Set<(blocked: boolean) => void>();
@@ -121,7 +125,15 @@ export class TauriOSNotifier implements IOSNotifier {
         '@tauri-apps/plugin-notification'
       );
       if (await isPermissionGranted()) {
-        await sendNotification(payload);
+        await sendNotification(
+          isMobileDevice()
+            ? {
+                ...payload,
+                icon: ANDROID_NOTIFICATION_ICON,
+                iconColor: ANDROID_NOTIFICATION_COLOR,
+              }
+            : payload,
+        );
       }
     } catch (e) {
       console.warn('Falha ao enviar notificação do sistema:', e);

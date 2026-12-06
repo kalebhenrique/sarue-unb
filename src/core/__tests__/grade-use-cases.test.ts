@@ -303,5 +303,139 @@ describe('Clean Architecture Grade & Web Scraping Use Cases', () => {
     expect(await container.useCases.manageGrade.get('2026.2')).toBeNull();
     expect(await container.useCases.manageGrade.get('2027.1')).not.toBeNull();
   });
+
+  it('deve evitar horários bloqueados com cadeado ao gerar combinações e identificar disciplinas impedidas', async () => {
+    const { findBlockedDisciplines, slotKey } = await import('../application/solve-schedule.use-case');
+
+    const classA1: ScrapedClass = {
+      id: 'CIC0004-01',
+      disciplineCode: 'CIC0004',
+      disciplineName: 'APC',
+      classCode: '01',
+      teachers: ['Prof. Carla'],
+      classroom: 'PJC BT 110',
+      scheduleCode: '24M12',
+      scheduleSlots: [
+        { day: 2, dayName: 'Seg', shift: 'M', period: 1, timeRange: '08:00 - 08:55', globalSlotIndex: 0 },
+      ],
+    };
+
+    const classA2: ScrapedClass = {
+      id: 'CIC0004-02',
+      disciplineCode: 'CIC0004',
+      disciplineName: 'APC',
+      classCode: '02',
+      teachers: ['Prof. Vinicius'],
+      classroom: 'ICC SUL',
+      scheduleCode: '35T23',
+      scheduleSlots: [
+        { day: 3, dayName: 'Ter', shift: 'T', period: 2, timeRange: '14:00 - 14:55', globalSlotIndex: 6 },
+      ],
+    };
+
+    // Bloqueia Segunda M1 (day=2, slot=0): solver deve escolher apenas a turma 02
+    const blockedMorning = new Set([slotKey(2, 0)]);
+    const options = await container.useCases.solveSchedule.execute(
+      [classA1, classA2],
+      undefined,
+      blockedMorning,
+    );
+    expect(options).toHaveLength(1);
+    expect(options[0].classes[0].id).toBe('CIC0004-02');
+
+    // Bloqueia ambos os horários: disciplina fica impedida e solver retorna []
+    const blockedAll = new Set([slotKey(2, 0), slotKey(3, 6)]);
+    expect(findBlockedDisciplines([classA1, classA2], blockedAll)).toEqual(['CIC0004']);
+    const emptyOptions = await container.useCases.solveSchedule.execute(
+      [classA1, classA2],
+      undefined,
+      blockedAll,
+    );
+    expect(emptyOptions).toHaveLength(0);
+
+    // Filtro multi-select de turnos: combinando Manhã + Tarde exclui turma apenas noturna
+    const classA3: ScrapedClass = {
+      id: 'CIC0004-03',
+      disciplineCode: 'CIC0004',
+      disciplineName: 'APC',
+      classCode: '03',
+      teachers: ['Prof. Marcos'],
+      classroom: 'BSA',
+      scheduleCode: '24N12',
+      scheduleSlots: [
+        { day: 2, dayName: 'Seg', shift: 'N', period: 1, timeRange: '19:00 - 19:50', globalSlotIndex: 11 },
+      ],
+    };
+
+    const mtOptions = await container.useCases.solveSchedule.execute(
+      [classA1, classA2, classA3],
+      ['M', 'T'],
+    );
+    expect(mtOptions.map((o) => o.classes[0].id).sort()).toEqual(['CIC0004-01', 'CIC0004-02']);
+
+    const nightOnly = await container.useCases.solveSchedule.execute(
+      [classA1, classA2],
+      ['N'],
+    );
+    expect(nightOnly).toHaveLength(0);
+
+    // Fixar turma com cadeado: trava CIC0004-03 enquanto outras disciplinas variam livremente
+    const classB1: ScrapedClass = {
+      id: 'MAT0025-01',
+      disciplineCode: 'MAT0025',
+      disciplineName: 'Cálculo 1',
+      classCode: '01',
+      teachers: ['Prof. Ana'],
+      classroom: 'ICC',
+      scheduleCode: '24M12',
+      scheduleSlots: [
+        { day: 2, dayName: 'Seg', shift: 'M', period: 1, timeRange: '08:00 - 08:55', globalSlotIndex: 0 },
+      ],
+    };
+    const classB2: ScrapedClass = {
+      id: 'MAT0025-02',
+      disciplineCode: 'MAT0025',
+      disciplineName: 'Cálculo 1',
+      classCode: '02',
+      teachers: ['Prof. Pedro'],
+      classroom: 'BSA',
+      scheduleCode: '35T23',
+      scheduleSlots: [
+        { day: 3, dayName: 'Ter', shift: 'T', period: 2, timeRange: '14:00 - 14:55', globalSlotIndex: 6 },
+      ],
+    };
+
+    const pinnedOptions = await container.useCases.solveSchedule.execute(
+      [classA1, classA2, classA3, classB1, classB2],
+      undefined,
+      undefined,
+      new Set(['CIC0004-03']),
+    );
+    expect(pinnedOptions).toHaveLength(2);
+    for (const opt of pinnedOptions) {
+      expect(opt.classes.some((c) => c.id === 'CIC0004-03')).toBe(true);
+    }
+  });
+
+  it('deve detectar quando o período de matrícula extraordinária já encerrou', async () => {
+    const { isCalendarPastExtraordinaryEnrollment } = await import('../application/get-academic-calendar.use-case');
+
+    const calendar = {
+      semester: '2026.2',
+      year: '2026',
+      period: '2',
+      label: '2026 • 2º semestre',
+      periodoMatriculaExtraordinaria: {
+        inicio: '2026-08-07',
+        fim: '2026-08-14',
+        raw: '07/08 a 14/08/2026',
+      },
+    };
+
+    expect(isCalendarPastExtraordinaryEnrollment(calendar, new Date('2026-08-10T15:00:00Z'))).toBe(false);
+    expect(isCalendarPastExtraordinaryEnrollment(calendar, new Date('2026-08-14T15:00:00Z'))).toBe(false);
+    expect(isCalendarPastExtraordinaryEnrollment(calendar, new Date('2026-08-15T15:00:00Z'))).toBe(true);
+    expect(isCalendarPastExtraordinaryEnrollment(null)).toBe(false);
+  });
 });
 

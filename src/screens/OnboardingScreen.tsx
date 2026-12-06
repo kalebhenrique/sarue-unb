@@ -25,6 +25,7 @@ import {
   TooltipContent,
 } from "@/components/ui";
 import { useTheme } from "../context/ThemeContext";
+import { useCredentials } from "../hooks/useCredentials";
 import { CredentialsStep } from "@/components/onboarding/CredentialsStep";
 import { TranscriptImportDropzone } from "@/components/onboarding/TranscriptImportDropzone";
 import type { StudentAcademicProfile } from "@/core";
@@ -47,9 +48,12 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [step, setStep] = useState(1);
   const [step2View, setStep2View] = useState<Step2View>("credentials");
   const { resolvedTheme, setThemeMode } = useTheme();
+  const { hasCredentials, isLoading: isCredentialsLoading } = useCredentials();
   const reduced = useReducedMotion();
-  const finishRef = useRef<() => void | Promise<void>>(() => {});
+  const finishActionRef = useRef<{ finish: () => Promise<void> } | null>(null);
   const [credState, setCredState] = useState({ connected: false, busy: false });
+  const isCredentialsConnected = credState.connected || hasCredentials;
+  const isCredentialsBusy = credState.busy || isCredentialsLoading;
   const [importedProfile, setImportedProfile] =
     useState<StudentAcademicProfile | null>(null);
   const [isImportingPdf, setIsImportingPdf] = useState(false);
@@ -376,14 +380,12 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 <motion.div variants={itemVariants}>
                   <CredentialsStep
                     onSuccess={onComplete}
-                    registerFinish={(fn) => {
-                      finishRef.current = fn;
-                    }}
+                    finishActionRef={finishActionRef}
                     onActiveChange={setCredState}
                   />
                 </motion.div>
 
-                {!credState.connected && (
+                {!isCredentialsConnected && (
                   <motion.div variants={itemVariants}>
                     <div
                       className="flex items-center gap-3 my-3.5"
@@ -398,7 +400,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
                     <button
                       type="button"
-                      disabled={credState.busy}
+                      disabled={isCredentialsBusy}
                       onClick={() => setStep2View("transcript")}
                       className="cursor-pointer w-full min-h-[56px] flex items-center justify-between gap-3 rounded-lg border-2 border-ink bg-paper px-3.5 py-2.5 text-left shadow-neo-sm transition-[transform,box-shadow,background-color] duration-150 ease-out hover:bg-neutral-50 dark:hover:bg-neutral-100 hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_0px_var(--neo-shadow)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none"
                     >
@@ -500,12 +502,12 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           {step === 2 && step2View === "credentials" && (
             <Button
               size="md"
-              disabled={!credState.connected || credState.busy}
+              disabled={!isCredentialsConnected || isCredentialsBusy}
               isLoading={isEntering}
               onClick={async () => {
                 setIsEntering(true);
                 try {
-                  await finishRef.current();
+                  await finishActionRef.current?.finish();
                 } finally {
                   setIsEntering(false);
                 }

@@ -23,6 +23,7 @@ rqrr = "0.8"
 tauri = { version = "2", features = ["image-png"] }
 tauri-plugin-brightness = { path = "plugins/tauri-plugin-brightness" }
 tauri-plugin-share = { path = "plugins/tauri-plugin-share" }
+tauri-plugin-vault = { path = "plugins/tauri-plugin-vault" }
 tauri-plugin-opener = "2"
 tauri-plugin-stronghold = "2"
 tauri-plugin-sql = { version = "2", features = ["sqlite"] }

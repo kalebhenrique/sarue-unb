@@ -84,11 +84,23 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
   } = useProfessorEvaluations();
   const { useCases, repos } = useContainer();
   const isMobile = useMediaQuery("(max-width: 767px)");
-  const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
-  const hasAutoOpenedAboutRef = useRef(false);
+  const [aboutDialogOverride, setAboutDialogOverride] = useState<boolean | null>(
+    null,
+  );
+  const [initiallyMobile] = useState(() => isMobile);
+  const [hasSeenAbout] = useState(() => {
+    try {
+      return (
+        window.localStorage.getItem(STORAGE_KEYS.EVALUATIONS_ABOUT_SEEN) ===
+        "true"
+      );
+    } catch {
+      return false;
+    }
+  });
 
   const handleAboutDialogOpenChange = useCallback((open: boolean) => {
-    setAboutDialogOpen(open);
+    setAboutDialogOverride(open);
     if (!open) {
       try {
         window.localStorage.setItem(STORAGE_KEYS.EVALUATIONS_ABOUT_SEEN, "true");
@@ -96,26 +108,12 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
     }
   }, []);
 
-  // Na primeira visita em dispositivos mobile, exibe automaticamente o aviso
-  // "Sobre os relatos" (no desktop o Alert amarelo já fica visível na página).
-  useEffect(() => {
-    if (
-      hasAutoOpenedAboutRef.current ||
-      !isMobile ||
-      (isLoading && !hasLoadedOnce) ||
-      (error && !hasLoadedOnce)
-    ) {
-      return;
-    }
-    try {
-      if (window.localStorage.getItem(STORAGE_KEYS.EVALUATIONS_ABOUT_SEEN) === "true") {
-        hasAutoOpenedAboutRef.current = true;
-        return;
-      }
-    } catch {}
-    hasAutoOpenedAboutRef.current = true;
-    setAboutDialogOpen(true);
-  }, [isMobile, isLoading, hasLoadedOnce, error]);
+  const isCatalogReady =
+    !(isLoading && !hasLoadedOnce) && !(error && !hasLoadedOnce);
+  const aboutDialogOpen =
+    aboutDialogOverride !== null
+      ? aboutDialogOverride
+      : initiallyMobile && isCatalogReady && !hasSeenAbout;
 
   // Valor inicial vem do localStorage; o setter grava a escolha para as
   // próximas visitas. Sem preferência salva (ou storage bloqueado), liga.
@@ -141,10 +139,23 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
 
   const [hasCourseProfile, setHasCourseProfile] = useState(false);
   const [courseCodes, setCourseCodes] = useState<Set<string>>(new Set());
+  const mountedRef = useRef(true);
+  const courseScopeReqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadCourseScope = useCallback(async () => {
+    const reqId = ++courseScopeReqRef.current;
+    const isCurrent = () =>
+      mountedRef.current && reqId === courseScopeReqRef.current;
     try {
       const profile = await useCases.manageAcademicProfile.getProfile();
+      if (!isCurrent()) return;
       if (!profile) {
         setHasCourseProfile(false);
         setCourseCodes(new Set());
@@ -156,12 +167,14 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
         profile,
         repos.gradeRepo,
       );
+      if (!isCurrent()) return;
       if (!courseId) {
         setCourseCodes(new Set());
         return;
       }
       const curricula =
         await useCases.manageAcademicProfile.getCurriculaForCourse(courseId);
+      if (!isCurrent()) return;
       if (!curricula.length) {
         setCourseCodes(new Set());
         return;
@@ -213,13 +226,19 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
   }, [useCases, repos]);
 
   useEffect(() => {
-    void loadCourseScope();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadCourseScope();
+    });
     // Reexecuta quando uma sincronização termina: o perfil pode ter acabado
     // de ser criado (primeiro login) ou mudado de curso.
     const unsubscribe = subscribeToSyncComplete(() => {
       void loadCourseScope();
     });
-    return unsubscribe;
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [loadCourseScope]);
 
   const [viewMode, setViewMode] = useState<EvaluationViewMode>(
@@ -287,24 +306,43 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
     );
   }, [selectedDiscipline, unfilteredSummaries]);
 
+  const [page, setPage] = useState(1);
+
+  const resetCatalogPagination = useCallback(() => {
+    catalogScroll.reset();
+    setPage(1);
+  }, [catalogScroll]);
+
   const switchViewMode = (mode: EvaluationViewMode) => {
     cachedEvaluationViewMode = mode;
     setViewMode(mode);
+    resetCatalogPagination();
   };
 
-  const [page, setPage] = useState(1);
+  const handleSearchChange = (q: string) => {
+    setSearchQuery(q);
+    resetCatalogPagination();
+  };
 
-  useEffect(() => {
-    catalogScroll.reset();
-    setPage(1);
-  }, [
-    catalogScroll,
-    searchQuery,
-    selectedCampus,
-    selectedDifficulty,
-    sortBy,
-    viewMode,
-  ]);
+  const handleCampusChange = (campus: typeof selectedCampus) => {
+    setSelectedCampus(campus);
+    resetCatalogPagination();
+  };
+
+  const handleDifficultyChange = (diff: typeof selectedDifficulty) => {
+    setSelectedDifficulty(diff);
+    resetCatalogPagination();
+  };
+
+  const handleSortByChange = (sort: typeof sortBy) => {
+    setSortBy(sort);
+    resetCatalogPagination();
+  };
+
+  const handleClearFilters = () => {
+    clearFilters();
+    resetCatalogPagination();
+  };
 
   const handleCatalogPageChange = (newPage: number) => {
     setPage(newPage);
@@ -477,7 +515,7 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
               }
             />
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setAboutDialogOpen(true)}>
+              <DropdownMenuItem onClick={() => setAboutDialogOverride(true)}>
                 <Info className="w-4 h-4 stroke-[2.5]" />
                 Sobre os relatos
               </DropdownMenuItem>
@@ -609,17 +647,17 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
       {/* Barra de Busca e Filtros */}
       <EvaluationsToolbar
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        onSearchChange={handleSearchChange}
         viewMode={viewMode}
         onViewModeChange={switchViewMode}
         selectedCampus={selectedCampus}
-        onCampusChange={setSelectedCampus}
+        onCampusChange={handleCampusChange}
         selectedDifficulty={selectedDifficulty}
-        onDifficultyChange={setSelectedDifficulty}
+        onDifficultyChange={handleDifficultyChange}
         sortBy={sortBy}
-        onSortByChange={setSortBy}
+        onSortByChange={handleSortByChange}
         hasActiveFilters={hasActiveFilters}
-        onClearFilters={clearFilters}
+        onClearFilters={handleClearFilters}
         hasCourseProfile={hasCourseProfile}
         filterByCourse={filterByCourse}
         onFilterByCourseChange={setFilterByCourse}

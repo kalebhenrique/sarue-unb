@@ -41,17 +41,21 @@ export const CourseSelect: React.FC<CourseSelectProps> = ({
   const [open, setOpen] = React.useState(false);
   const [portalOpen, setPortalOpen] = React.useState(false);
   const openRef = React.useRef(open);
-  React.useEffect(() => {
-    openRef.current = open;
-  }, [open]);
 
   const [query, setQuery] = React.useState('');
   const mobileSearchRef = React.useRef<HTMLInputElement>(null);
   // Navegação por setas: índice ativo da lista filtrável (padrão combobox)
   const [activeIndex, setActiveIndex] = React.useState(0);
-  React.useEffect(() => {
+
+  const updateOpen = React.useCallback((next: boolean) => {
+    openRef.current = next;
+    setOpen(next);
+  }, []);
+
+  const updateQuery = React.useCallback((next: string) => {
+    setQuery(next);
     setActiveIndex(0);
-  }, [query]);
+  }, []);
 
   const filtered = React.useMemo(() => {
     const q = normalizeText(query);
@@ -69,9 +73,9 @@ export const CourseSelect: React.FC<CourseSelectProps> = ({
   );
 
   const closeSheet = React.useCallback(() => {
-    setOpen(false);
-    setQuery('');
-  }, []);
+    updateOpen(false);
+    updateQuery('');
+  }, [updateOpen, updateQuery]);
 
   const pick = (name: string) => {
     onChange(name);
@@ -90,7 +94,7 @@ export const CourseSelect: React.FC<CourseSelectProps> = ({
         open={portalOpen}
         onOpenChange={(next) => {
           if (next) {
-            setOpen(true);
+            updateOpen(true);
             setPortalOpen(true);
           } else {
             closeSheet();
@@ -145,7 +149,7 @@ export const CourseSelect: React.FC<CourseSelectProps> = ({
                         ref={mobileSearchRef}
                         type="text"
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
+                        onChange={(e) => updateQuery(e.target.value)}
                         placeholder="Pesquisar curso…"
                         aria-label="Pesquisar curso"
                         className="w-full h-10 bg-paper pl-9 pr-9 text-sm font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue placeholder:text-neutral-500"
@@ -154,7 +158,7 @@ export const CourseSelect: React.FC<CourseSelectProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            setQuery('');
+                            updateQuery('');
                             mobileSearchRef.current?.focus();
                           }}
                           aria-label="Limpar busca de curso"
@@ -213,8 +217,8 @@ export const CourseSelect: React.FC<CourseSelectProps> = ({
     <Popover.Root
       open={open}
       onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setQuery('');
+        updateOpen(next);
+        if (!next) updateQuery('');
       }}
     >
       <Popover.Trigger
@@ -234,7 +238,7 @@ export const CourseSelect: React.FC<CourseSelectProps> = ({
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 stroke-[2.5]" />
                 <input
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => updateQuery(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'ArrowDown') {
                       e.preventDefault();

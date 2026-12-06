@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   BottomSheet,
   Button,
@@ -11,7 +13,7 @@ import { FilterSelect } from "@/components/ui/filter-select";
 import {
   Archive,
   ArchiveRestore,
-  CheckCircle,
+  CheckCircle2,
   ListChecks,
   Search,
   SlidersHorizontal,
@@ -39,7 +41,7 @@ export interface FeedToolbarProps {
   onClearFilters?: () => void;
   showArchived: boolean;
   onToggleArchived: () => void;
-  /** Modo Selecionar: a seção expande para baixo com as ações em lote. */
+  /** Modo Selecionar: substitui a linha de controles no mesmo espaço (zero layout shift). */
   selectionMode: boolean;
   selectedCount: number;
   selectedTaskCount: number;
@@ -69,8 +71,8 @@ const CATEGORY_OPTIONS: { value: FeedItemType | "all"; label: string }[] = [
 
 /**
  * Barra de filtros e busca do feed, em card próprio (Início e drill-down da
- * Disciplina). O botão Selecionar não troca a seção: ao entrar no modo, a
- * barra de ações em lote surge ABAIXO dos filtros, expandindo o card.
+ * Disciplina). Ao entrar no modo Selecionar, a barra de ações em lote
+ * substitui a linha de controles/filtros no mesmo espaço (zero layout shift).
  */
 export const FeedToolbar: React.FC<FeedToolbarProps> = ({
   searchQuery,
@@ -102,6 +104,7 @@ export const FeedToolbar: React.FC<FeedToolbarProps> = ({
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const mobileSearchInputRef = React.useRef<HTMLInputElement>(null);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
 
   const hasSheetFilters =
     (showPlatformFilter && (platformValue ?? "all") !== "all") ||
@@ -110,45 +113,47 @@ export const FeedToolbar: React.FC<FeedToolbarProps> = ({
 
   return (
     <>
-      {/* Mobile: Busca em 1 linha + botão de filtros + barra flutuante de seleção */}
+      {/* Mobile: busca textual + botão de filtros sempre no topo */}
       <div className="md:hidden space-y-2">
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 stroke-[2.5]" />
-            <input
-              ref={mobileSearchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={searchPlaceholder}
-              aria-label={searchAriaLabel}
-              className={`w-full h-10 pl-9 text-sm font-medium text-black border-2 border-ink rounded-xl focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[background-color,border-color] placeholder:text-neutral-500 shadow-neo-sm ${
-                searchQuery.trim() ? "bg-pastel-blue pr-9" : "bg-paper pr-3"
-              }`}
-            />
-            {searchQuery.trim() ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onSearchChange("");
-                  mobileSearchInputRef.current?.focus();
-                }}
-                aria-label="Limpar busca"
-                className="cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-500 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
-              >
-                <X className="w-4 h-4 stroke-[2.5]" />
-              </button>
-            ) : null}
-          </div>
+        <div className="min-h-[42px] flex items-center">
+          <div className="w-full flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 stroke-[2.5]" />
+              <input
+                ref={mobileSearchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder={searchPlaceholder}
+                aria-label={searchAriaLabel}
+                className={`w-full h-10 pl-9 text-sm font-medium text-black border-2 border-ink rounded-xl focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[background-color,border-color] placeholder:text-neutral-500 shadow-neo-sm ${
+                  searchQuery.trim() ? "bg-pastel-blue pr-9" : "bg-paper pr-3"
+                }`}
+              />
+              {searchQuery.trim() ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSearchChange("");
+                    mobileSearchInputRef.current?.focus();
+                  }}
+                  aria-label="Limpar busca"
+                  className="cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-500 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
+                >
+                  <X className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              ) : null}
+            </div>
 
-          <HeaderIconButton
-            aria-label="Filtros"
-            hasActiveIndicator={hasSheetFilters}
-            active={filterSheetOpen || hasSheetFilters}
-            onClick={() => setFilterSheetOpen(true)}
-          >
-            <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
-          </HeaderIconButton>
+            <HeaderIconButton
+              aria-label="Filtros"
+              hasActiveIndicator={hasSheetFilters}
+              active={filterSheetOpen || hasSheetFilters}
+              onClick={() => setFilterSheetOpen(true)}
+            >
+              <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
+            </HeaderIconButton>
+          </div>
         </div>
 
         {showArchived ? (
@@ -261,271 +266,288 @@ export const FeedToolbar: React.FC<FeedToolbarProps> = ({
         </div>
       </BottomSheet>
 
-      {/* Barra flutuante de ações em lote no mobile */}
-      {selectionMode ? (
-        <div
-          role="region"
-          aria-label="Ações em lote"
-          className="md:hidden fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 bg-paper border-2 border-ink rounded-xl shadow-[0_4px_0_0_var(--neo-shadow)] p-2.5 space-y-2"
-        >
-          <div className="flex items-center justify-between gap-2 text-xs font-bold">
-            <span className="text-neutral-700">
-              <span className="text-blue-ink font-extrabold">{selectedCount}</span>{" "}
-              {selectedCount === 1 ? "selecionado" : "selecionados"}
-            </span>
-            <button
-              type="button"
-              onClick={onToggleAllSelection}
-              className="cursor-pointer underline text-neutral-600 hover:text-black"
-            >
-              {allSelected ? "Limpar tudo" : "Selecionar tudo"}
-            </button>
-          </div>
+      {/* Desktop: card de busca + linha de controles que alterna in-place para seleção (zero layout shift) */}
+      <div className="hidden md:block bg-paper border-2 border-ink rounded-lg shadow-(--neo-card-shadow) p-4 space-y-4">
+        {/* Busca textual */}
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500 stroke-[2.5]" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={searchPlaceholder}
+            aria-label={searchAriaLabel}
+            className={`w-full pl-10 py-2.5 text-sm font-medium text-black border-2 border-ink rounded-xl focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[transform,box-shadow,background-color,border-color] placeholder:text-neutral-500 shadow-none ${
+              searchQuery.trim() ? "bg-pastel-blue pr-10" : "bg-paper pr-4"
+            }`}
+          />
 
-          <div className="flex items-center gap-2">
-            {!showArchived ? (
-              <Button
-                type="button"
-                variant="accent"
-                size="sm"
-                className="flex-1"
-                disabled={selectedTaskCount === 0}
-                onClick={onBatchComplete}
-              >
-                <CheckCircle className="w-3.5 h-3.5 stroke-[2.5]" />
-                Concluir
-              </Button>
-            ) : null}
-
-            {showArchived ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="flex-1"
-                disabled={selectedCount === 0}
-                onClick={onBatchRestore}
-              >
-                <ArchiveRestore className="w-3.5 h-3.5 stroke-[2.5]" />
-                Desarquivar
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="flex-1"
-                disabled={selectedCount === 0}
-                onClick={onBatchArchive}
-              >
-                <Archive className="w-3.5 h-3.5 stroke-[2.5]" />
-                Arquivar
-              </Button>
-            )}
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onExitSelection}
-              aria-label="Cancelar seleção"
-            >
-              <X className="w-4 h-4 stroke-[2.5]" />
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Desktop: card completo de busca, filtros e expansão de seleção */}
-      <div className="hidden md:block bg-paper border-2 border-ink rounded-lg shadow-(--neo-card-shadow)">
-        <div className="space-y-3 p-4">
-          {/* Busca textual */}
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500 stroke-[2.5]" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={searchPlaceholder}
-              aria-label={searchAriaLabel}
-              className={`w-full pl-10 py-2.5 text-sm font-medium text-black border-2 border-ink rounded-xl focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[transform,box-shadow,background-color,border-color] placeholder:text-neutral-500 shadow-none ${
-                searchQuery.trim() ? "bg-pastel-blue pr-10" : "bg-paper pr-4"
-              }`}
-            />
-
-            {/* Limpar busca: só existe com busca engajada; devolve o foco ao campo */}
-            {searchQuery.trim() ? (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSearchChange("");
-                        searchInputRef.current?.focus();
-                      }}
-                      aria-label="Limpar busca"
-                      className="cursor-pointer absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-500 hover:text-black hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue transition-colors duration-150"
-                    >
-                      <X className="w-4 h-4 stroke-[2.5]" />
-                    </button>
-                  }
-                />
-                <TooltipContent>Limpar busca</TooltipContent>
-              </Tooltip>
-            ) : null}
-          </div>
-
-          {/* Filtros e Arquivados à esquerda; modo Selecionar à direita */}
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex flex-wrap items-end gap-3">
-              {showPlatformFilter && onPlatformChange ? (
-                <FilterSelect
-                  label="Plataformas:"
-                  value={platformValue ?? "all"}
-                  options={platformOptions ?? PLATFORM_OPTIONS}
-                  active={(platformValue ?? "all") !== "all"}
-                  onChange={(value) =>
-                    onPlatformChange(value as PlatformType | "all")
-                  }
-                />
-              ) : null}
-
-              <FilterSelect
-                label="Categoria:"
-                value={categoryValue}
-                options={CATEGORY_OPTIONS}
-                active={categoryValue !== "all"}
-                onChange={(value) => onCategoryChange(value as FeedItemType | "all")}
-              />
-
-              {hasActiveFilters && onClearFilters ? (
-                <button
-                  type="button"
-                  onClick={onClearFilters}
-                  className="cursor-pointer rounded-xs pb-2 text-xs font-bold text-neutral-500 hover:text-black underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
-                >
-                  Limpar filtros
-                </button>
-              ) : null}
-            </div>
-
-            {/* Arquivados ao lado esquerdo do modo Selecionar */}
-            <div className="flex flex-wrap items-end gap-3">
-              <ArchivedToggleButton
-                showArchived={showArchived}
-                onToggle={onToggleArchived}
-              />
-              {canSelect ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-[34px]"
-                  aria-pressed={selectionMode}
-                  onClick={selectionMode ? onExitSelection : onEnterSelection}
-                  title={
-                    selectionMode
-                      ? "Sai do modo de seleção (Esc)"
-                      : "Selecionar vários itens para concluir ou arquivar em lote"
-                  }
-                >
-                  <ListChecks className="w-3.5 h-3.5 stroke-[2.5]" />
-                  Selecionar
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        </div>
-
-        {/* Modo Selecionar: expansão de altura animada (0fr→1fr), sem esconder
-            filtros nem busca; inerte ao foco quando recolhida */}
-        <div
-          className={`grid transition-[grid-template-rows] duration-150 ease-out ${
-            selectionMode ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-          }`}
-          aria-hidden={!selectionMode}
-          inert={!selectionMode}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <div className="border-t-2 border-ink/10 px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {/* Estado da seleção: contagem + alternar todos */}
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-xs font-bold text-neutral-600">
-                    <span className="text-blue-ink">{selectedCount}</span>{" "}
-                    {selectedCount === 1
-                      ? "item selecionado"
-                      : "itens selecionados"}
-                  </span>
+          {searchQuery.trim() ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
                   <button
                     type="button"
-                    onClick={onToggleAllSelection}
-                    className="cursor-pointer rounded-xs text-xs font-bold text-neutral-500 hover:text-black underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
+                    onClick={() => {
+                      onSearchChange("");
+                      searchInputRef.current?.focus();
+                    }}
+                    aria-label="Limpar busca"
+                    className="cursor-pointer absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-500 hover:text-black hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue transition-colors duration-150"
                   >
-                    {allSelected ? "Limpar tudo" : "Selecionar tudo"}
+                    <X className="w-4 h-4 stroke-[2.5]" />
                   </button>
-                </div>
+                }
+              />
+              <TooltipContent>Limpar busca</TooltipContent>
+            </Tooltip>
+          ) : null}
+        </div>
 
-                {/* Ações em lote: principal, secundária, sair — contagem já está à esquerda */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {!showArchived ? (
-                    <Button
-                      type="button"
-                      variant="accent"
-                      size="sm"
-                      disabled={selectedTaskCount === 0}
-                      onClick={onBatchComplete}
-                      title="Marca as tarefas selecionadas como concluídas (avisos não se concluem)"
-                    >
-                      <CheckCircle className="w-3.5 h-3.5 stroke-[2.5]" />
-                      Concluir
-                    </Button>
-                  ) : null}
+        {/* Linha 2: mesma altura mínima (42px) — controles normais OU ações em lote */}
+        <div className="min-h-[42px] flex items-center">
+          {selectionMode ? (
+            <div
+              role="region"
+              aria-label="Ações em lote"
+              className="w-full min-h-[42px] flex flex-wrap items-center justify-between gap-2 px-3 py-1 rounded-xl bg-pastel-blue/80 dark:bg-neo-blue/15 border-2 border-ink/15 dark:border-neo-blue/35"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="text-xs font-bold text-neutral-700 tabular-nums">
+                  <span className="text-blue-ink font-extrabold">
+                    {selectedCount}
+                  </span>{" "}
+                  {selectedCount === 1 ? "selecionado" : "selecionados"}
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleAllSelection}
+                  className="cursor-pointer rounded-xs text-xs font-bold text-neutral-600 hover:text-black underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
+                >
+                  {allSelected ? "Limpar seleção" : "Selecionar tudo"}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {!showArchived ? (
+                  <Button
+                    type="button"
+                    variant="accent"
+                    size="sm"
+                    className="h-9"
+                    disabled={selectedTaskCount === 0}
+                    onClick={onBatchComplete}
+                    title="Marca as tarefas selecionadas como concluídas (avisos não se concluem)"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Concluir
+                  </Button>
+                ) : null}
+
+                {showArchived ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9"
+                    disabled={selectedCount === 0}
+                    onClick={onBatchRestore}
+                    title="Devolve os itens selecionados ao feed ativo"
+                  >
+                    <ArchiveRestore className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Desarquivar
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9"
+                    disabled={selectedCount === 0}
+                    onClick={onBatchArchive}
+                    title="Move os itens selecionados para os Arquivados"
+                  >
+                    <Archive className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Arquivar
+                  </Button>
+                )}
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-9"
+                  onClick={onExitSelection}
+                  title="Sai do modo de seleção e limpa a escolha (Esc)"
+                >
+                  <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                {canSelect ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9"
+                    aria-pressed={false}
+                    onClick={onEnterSelection}
+                    title="Selecionar vários itens para concluir ou arquivar em lote"
+                  >
+                    <ListChecks className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Selecionar
+                  </Button>
+                ) : null}
+                <ArchivedToggleButton
+                  showArchived={showArchived}
+                  onToggle={onToggleArchived}
+                  className="h-9"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                {hasActiveFilters && onClearFilters ? (
+                  <button
+                    type="button"
+                    onClick={onClearFilters}
+                    className="cursor-pointer rounded-xs px-1 text-xs font-bold text-neutral-500 hover:text-black underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
+                  >
+                    Limpar filtros
+                  </button>
+                ) : null}
+
+                {showPlatformFilter && onPlatformChange ? (
+                  <FilterSelect
+                    label="Plataforma:"
+                    value={platformValue ?? "all"}
+                    options={resolvedPlatformOptions}
+                    active={(platformValue ?? "all") !== "all"}
+                    inlineLabel
+                    triggerClassName="h-9"
+                    onChange={(value) =>
+                      onPlatformChange(value as PlatformType | "all")
+                    }
+                  />
+                ) : null}
+
+                <FilterSelect
+                  label="Categoria:"
+                  value={categoryValue}
+                  options={CATEGORY_OPTIONS}
+                  active={categoryValue !== "all"}
+                  inlineLabel
+                  triggerClassName="h-9"
+                  onChange={(value) =>
+                    onCategoryChange(value as FeedItemType | "all")
+                  }
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile: pill/card flutuante acima da tapbar para ações em lote */}
+      {typeof document !== "undefined"
+        ? createPortal(
+            <AnimatePresence>
+              {selectionMode ? (
+                <motion.div
+                  key="feed-mobile-selection-bar"
+                  role="region"
+                  aria-label="Ações em lote"
+                  initial={
+                    shouldReduceMotion
+                      ? { opacity: 0 }
+                      : { y: 24, opacity: 0, scale: 0.98 }
+                  }
+                  animate={{ y: 0, opacity: 1, scale: 1 }}
+                  exit={
+                    shouldReduceMotion
+                      ? { opacity: 0 }
+                      : { y: 24, opacity: 0, scale: 0.98 }
+                  }
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 md:hidden bg-canvas border-2 border-ink rounded-2xl p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-bold text-neutral-700 tabular-nums whitespace-nowrap">
+                      <span className="text-blue-ink font-black">
+                        {selectedCount}
+                      </span>{" "}
+                      {selectedCount === 1 ? "selecionado" : "selecionados"}
+                    </span>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={onToggleAllSelection}
+                        className="cursor-pointer inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border-2 border-ink bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-200 dark:hover:bg-neutral-300 text-xs font-extrabold text-black transition-colors whitespace-nowrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
+                      >
+                        <ListChecks className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                        {allSelected ? "Limpar seleção" : "Selecionar tudo"}
+                      </button>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 rounded-xl"
+                        onClick={onExitSelection}
+                        aria-label="Cancelar seleção"
+                      >
+                        <X className="w-4 h-4 stroke-[2.5]" />
+                      </Button>
+                    </div>
+                  </div>
 
                   {showArchived ? (
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
+                      className="h-11 w-full text-sm"
                       disabled={selectedCount === 0}
                       onClick={onBatchRestore}
-                      title="Devolve os itens selecionados ao feed ativo"
                     >
-                      <ArchiveRestore className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <ArchiveRestore className="w-4 h-4 stroke-[2.5]" />
                       Desarquivar
                     </Button>
                   ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={selectedCount === 0}
-                      onClick={onBatchArchive}
-                      title="Move os itens selecionados para os Arquivados"
-                    >
-                      <Archive className="w-3.5 h-3.5 stroke-[2.5]" />
-                      Arquivar
-                    </Button>
-                  )}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Button
+                        type="button"
+                        variant="accent"
+                        className="h-11 w-full text-sm"
+                        disabled={selectedTaskCount === 0}
+                        onClick={onBatchComplete}
+                      >
+                        <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
+                        Concluir
+                      </Button>
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={onExitSelection}
-                    title="Sai do modo de seleção e limpa a escolha (Esc)"
-                  >
-                    <X className="w-3.5 h-3.5 stroke-[2.5]" />
-                    Cancelar
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 w-full text-sm"
+                        disabled={selectedCount === 0}
+                        onClick={onBatchArchive}
+                      >
+                        <Archive className="w-4 h-4 stroke-[2.5]" />
+                        Arquivar
+                      </Button>
+                    </div>
+                  )}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>,
+            document.body,
+          )
+        : null}
     </>
   );
 };

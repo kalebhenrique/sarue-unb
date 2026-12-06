@@ -22,7 +22,7 @@ android {
     namespace = "br.unb.sarue"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "br.unb.sarue"
+        applicationId = "br.unb.sarue.preview"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

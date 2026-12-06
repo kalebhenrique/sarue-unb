@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useImperativeHandle, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import {
   Button,
@@ -43,8 +43,8 @@ export interface PlatformAccountsAccordionProps {
   /** Título opcional do bloco (o onboarding usa; a Settings tem PageHeader próprio) */
   title?: string;
   subtitle?: string;
-  /** Registra a ação de concluir (usado pelo footer do wizard no onboarding) */
-  registerFinish?: (finish: () => Promise<void>) => void;
+  /** Referência imperativa para disparar a ação de concluir pelo footer do wizard no onboarding */
+  finishActionRef?: React.Ref<{ finish: () => Promise<void> }>;
   /** Estado para o chrome do wizard: há conta conectada? está ocupado? */
   onActiveChange?: (state: { connected: boolean; busy: boolean }) => void;
   /** Animação de entrada dos adesivos (onboarding sim; Settings não) */
@@ -78,7 +78,7 @@ export const PlatformAccountsAccordion: React.FC<
 > = ({
   title,
   subtitle,
-  registerFinish,
+  finishActionRef,
   onActiveChange,
   animated = true,
   initialOpenPlatform = "sigaa",
@@ -127,21 +127,44 @@ export const PlatformAccountsAccordion: React.FC<
     null,
   );
 
-  // Teams
-  const [teamsConnected, setTeamsConnected] = useState(() =>
-    Boolean(allCredentials.teams?.isConnected),
-  );
+  // Teams: derivado diretamente da fonte de verdade em useCredentials()
+  const teamsConnected = Boolean(allCredentials.teams?.isConnected);
   const [teamsSuccessMsg, setTeamsSuccessMsg] = useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (allCredentials.teams?.isConnected !== undefined) {
-      setTeamsConnected(Boolean(allCredentials.teams.isConnected));
-    }
-  }, [allCredentials.teams]);
 
   // Feedback comum
   const [formError, setFormError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
+
+  const activeSnapshotRef = React.useRef({
+    sigaa: Boolean(allCredentials.sigaa),
+    aprender3: Boolean(allCredentials.aprender3),
+    teams: Boolean(allCredentials.teams?.isConnected),
+    verifying: false,
+  });
+
+  const emitActiveState = (patch: Partial<typeof activeSnapshotRef.current>) => {
+    const next = { ...activeSnapshotRef.current, ...patch };
+    activeSnapshotRef.current = next;
+    onActiveChange?.({
+      connected: next.sigaa || next.aprender3 || next.teams,
+      busy: next.verifying,
+    });
+  };
+
+  const updateSigaaSaved = (val: boolean) => {
+    setSigaaSaved(val);
+    emitActiveState({ sigaa: val });
+  };
+
+  const updateAprenderSaved = (val: boolean) => {
+    setAprenderSaved(val);
+    emitActiveState({ aprender3: val });
+  };
+
+  const updateVerifying = (val: boolean) => {
+    setIsVerifying(val);
+    emitActiveState({ verifying: val });
+  };
   // Diálogo de desconexão do SIGAA: com outras contas conectadas, derruba todas
   const [isSigaaDisconnectDialogOpen, setIsSigaaDisconnectDialogOpen] =
     useState(false);
@@ -180,7 +203,7 @@ export const PlatformAccountsAccordion: React.FC<
     resetGradeCache();
     resetMyCourseCache();
     resetStudentWalletCache();
-    setSigaaSaved(true);
+    updateSigaaSaved(true);
     setSigaaSuccessMsg(
       "Modo de teste ativado: dados fictícios para avaliação do app.",
     );
@@ -196,14 +219,14 @@ export const PlatformAccountsAccordion: React.FC<
   };
 
   const executeConnectSigaa = async (replaceImportedTranscript: boolean) => {
-    setIsVerifying(true);
+    updateVerifying(true);
     try {
       const res = await saveSigaa({
         matricula: sigaaMatricula.trim(),
         senha: sigaaSenha,
       });
       if (res.success) {
-        setSigaaSaved(true);
+        updateSigaaSaved(true);
         setSigaaSuccessMsg(res.detail || "Conectado ao SIGAA com sucesso!");
         setIsReplaceTranscriptDialogOpen(false);
         // Login real encerra o Modo Demonstração: limpa os dados fictícios
@@ -240,7 +263,7 @@ export const PlatformAccountsAccordion: React.FC<
                 : "sigaa",
         );
       } else {
-        setSigaaSaved(false);
+        updateSigaaSaved(false);
         setSigaaSuccessMsg(null);
         setIsReplaceTranscriptDialogOpen(false);
         setFormError(
@@ -249,7 +272,7 @@ export const PlatformAccountsAccordion: React.FC<
         );
       }
     } finally {
-      setIsVerifying(false);
+      updateVerifying(false);
     }
   };
 
@@ -271,11 +294,11 @@ export const PlatformAccountsAccordion: React.FC<
       !aprenderSaved &&
       !teamsConnected
     ) {
-      setIsVerifying(true);
+      updateVerifying(true);
       try {
         await enterDemoViaSigaaForm();
       } finally {
-        setIsVerifying(false);
+        updateVerifying(false);
       }
       return;
     }
@@ -308,17 +331,17 @@ export const PlatformAccountsAccordion: React.FC<
       setIsSigaaDisconnectDialogOpen(true);
       return;
     }
-    setIsVerifying(true);
+    updateVerifying(true);
     try {
       if (preSyncOnConnect) {
         syncContext?.cancelSync();
       }
       await clearPlatform("sigaa");
-      setSigaaSaved(false);
+      updateSigaaSaved(false);
     } catch {
       setFormError("Não foi possível desconectar do SIGAA.");
     } finally {
-      setIsVerifying(false);
+      updateVerifying(false);
     }
   };
 
@@ -335,8 +358,8 @@ export const PlatformAccountsAccordion: React.FC<
       if (teamsConnected) await clearPlatform("teams");
       await clearPlatform("sigaa");
       setAprenderSaved(false);
-      setTeamsConnected(false);
       setSigaaSaved(false);
+      emitActiveState({ sigaa: false, aprender3: false, teams: false });
       setAprenderSuccessMsg(null);
       setTeamsSuccessMsg(null);
       setSigaaSuccessMsg(null);
@@ -359,14 +382,14 @@ export const PlatformAccountsAccordion: React.FC<
       setFormError("Informe sua senha do Aprender 3.");
       return;
     }
-    setIsVerifying(true);
+    updateVerifying(true);
     try {
       const res = await saveAprender3({
         cpf: aprenderCpf.trim(),
         senha: aprenderSenha,
       });
       if (res.success) {
-        setAprenderSaved(true);
+        updateAprenderSaved(true);
         setAprenderSuccessMsg(
           res.detail || "Conectado ao Aprender 3 com sucesso!",
         );
@@ -381,7 +404,7 @@ export const PlatformAccountsAccordion: React.FC<
               : "aprender3",
         );
       } else {
-        setAprenderSaved(false);
+        updateAprenderSaved(false);
         setAprenderSuccessMsg(null);
         setFormError(
           res.error ||
@@ -389,24 +412,24 @@ export const PlatformAccountsAccordion: React.FC<
         );
       }
     } finally {
-      setIsVerifying(false);
+      updateVerifying(false);
     }
   };
 
   const handleDisconnectAprender3 = async () => {
     setFormError(null);
     setAprenderSuccessMsg(null);
-    setIsVerifying(true);
+    updateVerifying(true);
     try {
       if (preSyncOnConnect) {
         syncContext?.cancelOnboardingAprender3Sync();
       }
       await clearPlatform("aprender3");
-      setAprenderSaved(false);
+      updateAprenderSaved(false);
     } catch {
       setFormError("Não foi possível desconectar do Aprender 3.");
     } finally {
-      setIsVerifying(false);
+      updateVerifying(false);
     }
   };
 
@@ -414,16 +437,16 @@ export const PlatformAccountsAccordion: React.FC<
     setFormError(null);
     setTeamsSuccessMsg(null);
     if (teamsConnected) {
-      setTeamsConnected(false);
       await clearPlatform("teams");
+      emitActiveState({ teams: false });
     } else {
-      setIsVerifying(true);
+      updateVerifying(true);
       try {
         const res = await saveTeams({
           isConnected: true,
         });
         if (res.success) {
-          setTeamsConnected(true);
+          emitActiveState({ teams: true });
           setTeamsSuccessMsg(
             res.detail || "Microsoft Teams conectado com sucesso!",
           );
@@ -438,7 +461,7 @@ export const PlatformAccountsAccordion: React.FC<
           setFormError(res.error || "Falha ao autenticar no Microsoft Teams.");
         }
       } finally {
-        setIsVerifying(false);
+        updateVerifying(false);
       }
     }
   };
@@ -467,15 +490,15 @@ export const PlatformAccountsAccordion: React.FC<
         !aprenderSaved &&
         !teamsConnected
       ) {
-        setIsVerifying(true);
+        updateVerifying(true);
         try {
           await enterDemoViaSigaaForm();
         } finally {
-          setIsVerifying(false);
+          updateVerifying(false);
         }
         return;
       }
-      setIsVerifying(true);
+      updateVerifying(true);
       try {
         const res = await saveSigaa({
           matricula: sigaaMatricula.trim(),
@@ -485,12 +508,12 @@ export const PlatformAccountsAccordion: React.FC<
           setFormError(res.error || "Falha ao autenticar no SIGAA.");
           return;
         }
-        setSigaaSaved(true);
+        updateSigaaSaved(true);
         if (preSyncOnConnect) {
           syncContext?.startOnboardingSigaaSync();
         }
       } finally {
-        setIsVerifying(false);
+        updateVerifying(false);
       }
     } else if (
       openPlatform === "aprender3" &&
@@ -505,7 +528,7 @@ export const PlatformAccountsAccordion: React.FC<
         setFormError("Informe sua senha do Aprender 3.");
         return;
       }
-      setIsVerifying(true);
+      updateVerifying(true);
       try {
         const res = await saveAprender3({
           cpf: aprenderCpf.trim(),
@@ -515,30 +538,19 @@ export const PlatformAccountsAccordion: React.FC<
           setFormError(res.error || "Falha ao autenticar no Aprender 3.");
           return;
         }
-        setAprenderSaved(true);
+        updateAprenderSaved(true);
         if (preSyncOnConnect) {
           syncContext?.startOnboardingAprender3Sync();
         }
       } finally {
-        setIsVerifying(false);
+        updateVerifying(false);
       }
     }
   };
 
-  const anyConnected = sigaaSaved || aprenderSaved || teamsConnected;
-
-  // Estado sobe para o footer do wizard (botão Entrar no Saruê)
-  React.useEffect(() => {
-    onActiveChange?.({
-      connected: anyConnected,
-      busy: isLoading || isVerifying,
-    });
-  }, [anyConnected, isLoading, isVerifying, onActiveChange]);
-
-  // Ação de concluir registrada a cada render (fecha sobre o estado atual)
-  React.useEffect(() => {
-    registerFinish?.(handleFinish);
-  });
+  useImperativeHandle(finishActionRef, () => ({
+    finish: handleFinish,
+  }));
 
   const platformRows: {
     id: PlatformType;

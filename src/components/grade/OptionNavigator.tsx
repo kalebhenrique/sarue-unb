@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui';
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export interface OptionNavigatorProps {
   optionsCount: number;
@@ -26,25 +26,16 @@ export const OptionNavigator: React.FC<OptionNavigatorProps> = ({
         inSheet ? 'shadow-none' : 'shadow-(--neo-card-shadow)'
       }`}
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <div
-          className={`p-1.5 bg-paper dark:bg-neo-yellow border-2 border-ink rounded-lg shrink-0 ${
-            inSheet ? 'shadow-none' : 'shadow-[2px_2px_0px_0px_var(--neo-shadow)]'
-          }`}
-        >
-          <Sparkles className="w-4 h-4 stroke-[2.5] text-blue-ink dark:text-ink" />
-        </div>
-        <div className="min-w-0" aria-live="polite">
-          <p className="text-xs font-extrabold text-black tracking-tight">
-            {optionsCount}{" "}
-            {optionsCount === 1
-              ? "opção sem conflito gerada"
-              : "opções sem conflito geradas"}
-          </p>
-          <p className="text-[11px] font-semibold text-neutral-800 mt-0.5">
-            Navegue entre as opções — a grade abaixo atualiza na hora.
-          </p>
-        </div>
+      <div className="min-w-0" aria-live="polite">
+        <p className="text-xs font-extrabold text-black tracking-tight">
+          {optionsCount}{" "}
+          {optionsCount === 1
+            ? "opção sem conflito gerada"
+            : "opções sem conflito geradas"}
+        </p>
+        <p className="text-[11px] font-semibold text-neutral-800 mt-0.5">
+          Navegue entre as opções — a grade abaixo atualiza na hora.
+        </p>
       </div>
 
       <div

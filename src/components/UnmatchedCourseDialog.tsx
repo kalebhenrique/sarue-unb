@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import type { Course, Discipline } from "@/core";
 import {
   Badge,
@@ -14,15 +14,20 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Link2, EyeOff, BookOpen, AlertCircle } from "lucide-react";
+import { Link2, EyeOff, BookOpen } from "lucide-react";
+
+const OTHERS_VALUE = "__others__";
 
 export interface UnmatchedCourseDialogProps {
   course: Course | null;
   disciplines: Discipline[];
   isOpen: boolean;
+  /** Total de turmas externas pendentes de associação (exibe contador quando > 1). */
+  pendingTotal?: number;
   onAssociate: (aprenderCourseId: string, sigaaCourseId: string) => void;
   onIgnore: (aprenderCourseId: string) => void;
   onClose: () => void;
@@ -32,19 +37,36 @@ export const UnmatchedCourseDialog: React.FC<UnmatchedCourseDialogProps> = ({
   course,
   disciplines,
   isOpen,
+  pendingTotal = 1,
   onAssociate,
   onIgnore,
   onClose,
 }) => {
-  const [selectedDisciplineId, setSelectedDisciplineId] = useState<string>("");
+  const [selectedDisciplineId, setSelectedDisciplineId] = useState<string>(
+    () => disciplines[0]?.id ?? OTHERS_VALUE,
+  );
+  const [prevCourseId, setPrevCourseId] = useState<string | undefined>(course?.id);
+  if (course?.id !== prevCourseId) {
+    setPrevCourseId(course?.id);
+    setSelectedDisciplineId(disciplines[0]?.id ?? OTHERS_VALUE);
+  }
 
-  useEffect(() => {
-    if (disciplines.length > 0 && !selectedDisciplineId) {
-      setSelectedDisciplineId(disciplines[0].id);
+  const selectedLabel = useMemo(() => {
+    if (selectedDisciplineId === OTHERS_VALUE) {
+      return "Outros (monitorias, projetos e equipes)";
     }
+    const found = disciplines.find((d) => d.id === selectedDisciplineId);
+    if (!found) return "Selecione uma disciplina";
+    return found.code && found.code !== found.name
+      ? `${found.code} - ${found.name}`
+      : found.name;
   }, [disciplines, selectedDisciplineId]);
 
   if (!course) return null;
+
+  const platformName =
+    course.platform === "teams" ? "Microsoft Teams" : "Aprender 3";
+  const platformShort = course.platform === "teams" ? "Teams" : "Aprender 3";
 
   const handleAssociate = () => {
     if (!selectedDisciplineId) return;
@@ -62,101 +84,111 @@ export const UnmatchedCourseDialog: React.FC<UnmatchedCourseDialogProps> = ({
         if (!open) onClose();
       }}
     >
-      <DialogContent showCloseButton={true} className="sm:max-w-md">
-        <DialogHeader>
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-8 h-8 rounded-lg bg-neo-yellow border-2 border-ink flex items-center justify-center shadow-[2px_2px_0px_0px_var(--neo-shadow)]">
-              <AlertCircle className="w-4 h-4 stroke-[2.5] text-ink" />
+      <DialogContent showCloseButton={true} className="sm:max-w-lg">
+        <DialogHeader className="pr-10">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-neo-yellow border-2 border-ink flex items-center justify-center text-ink shrink-0">
+              <Link2 className="w-4 h-4 stroke-[2.5]" />
             </div>
-            <DialogTitle>
-              Associar Turma (
-              {course.platform === "teams" ? "Microsoft Teams" : "Aprender 3"})
-            </DialogTitle>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <DialogTitle>Associar turma externa</DialogTitle>
+                {pendingTotal > 1 ? (
+                  <Badge variant="yellow" size="sm">
+                    {pendingTotal} pendentes
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
           </div>
           <DialogDescription>
-            Esta turma do{" "}
-            {course.platform === "teams" ? "Microsoft Teams" : "Aprender 3"} não
-            pôde ser associada automaticamente a nenhuma disciplina do seu
-            semestre no SIGAA.
+            Esta turma do {platformName} não foi vinculada automaticamente a
+            nenhuma disciplina do seu semestre no SIGAA.
           </DialogDescription>
         </DialogHeader>
 
-        {/* Card de Destaque da Turma */}
-        <div className="bg-canvas border-2 border-ink rounded-lg p-3.5 space-y-2 shadow-(--neo-card-shadow)">
-          <div className="flex items-center justify-between gap-2">
-            <Badge variant={course.platform}>
-              {course.platform === "teams" ? "Teams" : "Aprender 3"}
-            </Badge>
-            {course.code ? (
-              <span className="text-[11px] font-bold bg-paper px-2 py-0.5 border border-ink rounded-md">
-                {course.code}
-              </span>
-            ) : null}
+        {/* Card de destaque da turma externa (bg-paper sobre bg-canvas do Dialog, sem sombra) */}
+        <div className="bg-paper border-2 border-ink rounded-lg p-4 space-y-2">
+          <div>
+            <Badge variant={course.platform}>{platformShort}</Badge>
           </div>
-          <p className="text-xs font-bold text-black leading-snug">
+          <p className="text-sm font-black text-black leading-snug">
             {course.name}
           </p>
+          {course.code && course.code !== course.name ? (
+            <p className="text-xs font-medium text-neutral-600 truncate">
+              {course.code}
+            </p>
+          ) : null}
         </div>
 
-        {/* Seleção de Disciplina Destino ou Outros */}
-        <div className="space-y-1.5 pt-1">
+        {/* Seleção de disciplina destino ou Outros */}
+        <div className="space-y-1.5">
           <label
             htmlFor="discipline-select"
-            className="text-xs font-bold text-black flex items-center gap-1.5"
+            className="text-xs font-black uppercase tracking-wider text-neutral-700 flex items-center gap-1.5"
           >
-            <BookOpen className="w-3.5 h-3.5 stroke-[2.5] text-blue-ink" />
-            <span>Associar a:</span>
+            <BookOpen className="w-3.5 h-3.5 stroke-[2.5] text-blue-ink shrink-0" />
+            <span>Associar à disciplina</span>
           </label>
           <Select
             value={selectedDisciplineId}
-            onValueChange={(value) => setSelectedDisciplineId(String(value))}
+            onValueChange={(value) => {
+              if (value) setSelectedDisciplineId(String(value));
+            }}
           >
-            <SelectTrigger
-              id="discipline-select"
-              className="bg-canvas shadow-none"
-            >
-              <SelectValue />
+            <SelectTrigger id="discipline-select" className="h-12 md:h-10 bg-paper">
+              <SelectValue>{selectedLabel}</SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent
+              sheetTitle="Associar disciplina"
+              sheetIcon={
+                <BookOpen className="w-4 h-4 stroke-[2.5] text-neo-blue shrink-0" />
+              }
+            >
               {disciplines.map((d) => (
                 <SelectItem key={d.id} value={d.id}>
-                  Disciplina: {d.name}{" "}
-                  {d.code && d.code !== d.name ? `(${d.code})` : ""}
+                  {d.code && d.code !== d.name
+                    ? `${d.code} - ${d.name}`
+                    : d.name}
                 </SelectItem>
               ))}
-              <SelectItem value="__others__">Outros</SelectItem>
+              {disciplines.length > 0 ? <SelectSeparator /> : null}
+              <SelectItem value={OTHERS_VALUE}>
+                Outros (monitorias, projetos e equipes)
+              </SelectItem>
             </SelectContent>
           </Select>
-          <p className="text-[11px] font-medium text-neutral-500">
-            {selectedDisciplineId === "__others__"
-              ? "Esta turma será exibida na seção Outros (ideal para monitorias e projetos)."
-              : "Os avisos e tarefas desta turma aparecerão no feed exclusivo desta disciplina."}
+          <p className="text-xs font-medium text-neutral-600 leading-relaxed">
+            {selectedDisciplineId === OTHERS_VALUE
+              ? "Esta turma aparecerá na seção Outros (ideal para monitorias, projetos e equipes)."
+              : "Os avisos e tarefas desta turma aparecerão no feed exclusivo da disciplina escolhida."}
           </p>
         </div>
 
-        {/* Ações do Rodapé */}
-        <DialogFooter className="gap-2">
+        {/* Ações do rodapé no padrão DESIGN.md */}
+        <DialogFooter className="gap-2 pt-2">
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="md"
             onClick={handleIgnore}
-            className="cursor-pointer flex items-center gap-1.5 text-xs text-neutral-700 hover:text-black"
+            className="w-full sm:w-auto"
           >
-            <EyeOff className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Ignorar Turma</span>
+            <EyeOff className="w-4 h-4 stroke-[2.5]" />
+            <span>Ignorar turma</span>
           </Button>
 
           <Button
             type="button"
-            variant="default"
-            size="sm"
+            variant="primary"
+            size="md"
             onClick={handleAssociate}
             disabled={!selectedDisciplineId}
-            className="cursor-pointer flex items-center gap-1.5 text-xs bg-neo-blue text-white hover:bg-neo-blueHover"
+            className="w-full sm:w-auto"
           >
-            <Link2 className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Associar Agora</span>
+            <Link2 className="w-4 h-4 stroke-[2.5]" />
+            <span>Associar turma</span>
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -15,9 +15,10 @@ import { AppBootSkeleton } from './components/boot/AppBootSkeleton';
 import { TooltipProvider, Toaster, ErrorBoundary } from '@/components/ui';
 import { useCredentials } from './hooks/useCredentials';
 import { useUpdateAvailable } from './hooks/useAppUpdater';
+import { useVaultSync } from './hooks/useVaultSync';
 import { useDesktopRuSidebar } from './hooks/useDesktopRuSidebar';
 import { useMediaQuery } from './hooks/useMediaQuery';
-import { SyncProvider, useSync } from './context/SyncContext';
+import { SyncProvider, useSync, subscribeToSyncComplete } from './context/SyncContext';
 import { DeadlineProvider } from './context/DeadlineContext';
 import { WelcomeSyncDialog } from './components/onboarding/WelcomeSyncDialog';
 import { FeedbackWidget } from './components/feedback/FeedbackWidget';
@@ -41,7 +42,7 @@ const SCREEN_LABELS: Record<NavTab, string> = {
   courses: 'Disciplinas',
   ru: 'Cardápio RU',
   wallet: 'Carteirinha',
-  grade: 'Montar Grade',
+  grade: 'Minha Grade',
   calendar: 'Calendário',
   evaluations: 'Docentes',
   'my-course': 'Meu Curso',
@@ -69,11 +70,12 @@ const AppShell: React.FC = () => {
     allCredentials.teams?.isConnected ? 'Microsoft Teams' : null,
   ].filter((p): p is string => Boolean(p));
 
-  const [step, setStep] = useState<AppStep>('onboarding');
+  const [step, setStep] = useState<AppStep | null>(null);
   const isMobile = useMediaQuery('(max-width: 767px)');
   const { isHidden: isRuHiddenInDesktop } = useDesktopRuSidebar();
   const [currentTab, setCurrentTab] = useState<NavTab>('home');
   const mainRef = React.useRef<HTMLElement | null>(null);
+  const leaveGuardRef = React.useRef<((nextTab: NavTab) => boolean) | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [currentCalendar, setCurrentCalendar] = useState<AcademicCalendar | null>(null);
   // Indica se o app já foi usado antes: perfil acadêmico salvo ou cursos no
@@ -91,23 +93,54 @@ const AppShell: React.FC = () => {
   // (fast-path de dados locais) para o badge da Sidebar e o banner de Settings.
   const [isDemoMode, setIsDemoMode] = useState(() => isDemoModeActive());
 
+  // Sincronização automática opcional com o Vault local (pasta escolhida pelo usuário)
+  useVaultSync(step === 'main' && !isDemoMode);
+
   // Inicializa o feedback sonoro de cliques mecânicos
   React.useEffect(() => {
     return initSoundEffectsListener();
   }, []);
 
+  const transitionStep = React.useCallback((nextStep: AppStep) => {
+    setOnboardingNotificationsBlocked(nextStep === 'onboarding');
+    setStep(nextStep);
+  }, []);
+
+  // Usuário recorrente pula o onboarding na abertura do app: credenciais salvas
+  // ou dados locais de uso anterior entram direto em 'main' usando o cache do
+  // SQLite, sem forçar sync imediato (confia no ciclo de 6h e no botão manual).
+  // Fast-path Tauri 2: se o SQLite já confirmou dados locais (hasLocalData === true),
+  // entra em 'main' imediatamente sem ficar preso no AppBootSkeleton esperando o
+  // Argon2id do Stronghold terminar. A decisão ocorre no primeiro render elegível,
+  // antes de sair do AppBootSkeleton — sem flash de OnboardingScreen e sem efeito.
+  if (step === null) {
+    if (hasLocalData === true) {
+      setStep('main');
+    } else if (hasLocalData === false && !isCheckingAuth) {
+      setStep(hasCredentials ? 'main' : 'onboarding');
+    }
+  }
+
+  React.useEffect(() => {
+    if (step !== null) {
+      setOnboardingNotificationsBlocked(step === 'onboarding');
+    }
+  }, [step]);
+
   React.useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const calendars = await useCases.getAcademicCalendar.execute();
-        if (!cancelled && calendars.length > 0) {
+        const [calendars, profile] = await Promise.all([
+          useCases.getAcademicCalendar.execute(),
+          repos.academicProfileRepo.getProfile(),
+        ]);
+        if (cancelled) return;
+        if (calendars.length > 0) {
           const current = calendars.find((c) => c.isCurrent) || calendars[0];
           setCurrentCalendar(current);
         }
 
-        const profile = await repos.academicProfileRepo.getProfile();
-        if (cancelled) return;
         if (profile) {
           setHasLocalData(true);
           return;
@@ -124,52 +157,18 @@ const AppShell: React.FC = () => {
   }, [repos, useCases.getAcademicCalendar]);
 
   React.useEffect(() => {
-    setOnboardingNotificationsBlocked(step === 'onboarding');
-  }, [step]);
-
-  React.useEffect(() => {
-    if (isFirstConnectionSync && !isSyncing) {
+    if (!isFirstConnectionSync) return;
+    return subscribeToSyncComplete(() => {
       setIsFirstConnectionSync(false);
-    }
-  }, [isFirstConnectionSync, isSyncing]);
+    });
+  }, [isFirstConnectionSync]);
 
   // Carteirinha é exclusiva do mobile; Cardápio RU pode ser ocultado na sidebar desktop
-  React.useEffect(() => {
-    if (!isMobile && currentTab === 'wallet') {
-      setCurrentTab('home');
-    } else if (!isMobile && isRuHiddenInDesktop && currentTab === 'ru') {
-      setCurrentTab('home');
-    }
-  }, [isMobile, isRuHiddenInDesktop, currentTab]);
-
-  // Usuário recorrente pula o onboarding na abertura do app: credenciais salvas
-  // ou dados locais de uso anterior entram direto em 'main' usando o cache do
-  // SQLite, sem forçar sync imediato (confia no ciclo de 6h e no botão manual).
-  // Roda uma vez no boot apenas: conectar uma plataforma durante o onboarding
-  // não deve ejectar o usuário para o app principal no meio do wizard.
-  // Fast-path Tauri 2: se o SQLite já confirmou dados locais (hasLocalData === true),
-  // entra em 'main' imediatamente sem ficar preso no AppBootSkeleton esperando o
-  // Argon2id do Stronghold terminar.
-  // useLayoutEffect: a decisão de entrar em 'main' precisa acontecer antes do
-  // paint. Com useEffect, o frame em que hasLocalData vira false (mas
-  // hasCredentials ainda é true) pintaria o OnboardingScreen por um instante
-  // (flick) antes do efeito rodar.
-  const bootstrapped = React.useRef(false);
-  React.useLayoutEffect(() => {
-    if (bootstrapped.current) return;
-    if (hasLocalData === true) {
-      bootstrapped.current = true;
-      setOnboardingNotificationsBlocked(false);
-      setStep('main');
-      return;
-    }
-    if (isCheckingAuth || hasLocalData === null) return;
-    bootstrapped.current = true;
-    if (hasCredentials) {
-      setOnboardingNotificationsBlocked(false);
-      setStep('main');
-    }
-  }, [isCheckingAuth, hasLocalData, hasCredentials]);
+  const effectiveTab: NavTab =
+    !isMobile &&
+    (currentTab === 'wallet' || (isRuHiddenInDesktop && currentTab === 'ru'))
+      ? 'home'
+      : currentTab;
 
   // Reseta o scroll do container <main> antes do paint sempre que a aba muda
   React.useLayoutEffect(() => {
@@ -177,17 +176,20 @@ const AppShell: React.FC = () => {
       mainRef.current.scrollTop = 0;
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [currentTab, step]);
+  }, [effectiveTab, step]);
 
   const handleSelectTab = React.useCallback(
     (tab: NavTab) => {
-      if (tab === currentTab) {
+      if (tab === effectiveTab) {
         mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (leaveGuardRef.current && !leaveGuardRef.current(tab)) {
         return;
       }
       setCurrentTab(tab);
     },
-    [currentTab],
+    [effectiveTab],
   );
 
   // Navegação disparada por componentes fora da árvore de tabs (ex.: sino de prazos)
@@ -195,17 +197,28 @@ const AppShell: React.FC = () => {
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<{ tab: string }>).detail;
       if (detail?.tab) {
-        setCurrentTab(detail.tab as NavTab);
+        const nextTab = detail.tab as NavTab;
+        if (nextTab !== effectiveTab && leaveGuardRef.current && !leaveGuardRef.current(nextTab)) {
+          return;
+        }
+        setCurrentTab(nextTab);
       }
     };
     window.addEventListener(NAVIGATE_EVENT, handler);
     return () => window.removeEventListener(NAVIGATE_EVENT, handler);
-  }, []);
+  }, [effectiveTab]);
+
+  const registerLeaveGuard = React.useCallback(
+    (guard: ((nextTab: NavTab) => boolean) | null) => {
+      leaveGuardRef.current = guard;
+    },
+    [],
+  );
 
   // A tela de verificação existe só para o arranque do app. Com o fast-path,
   // se o SQLite já encontrou dados locais (hasLocalData === true), não bloqueia
   // esperando o Argon2id do Stronghold.
-  if (!bootstrapped.current && (hasLocalData === null || (hasLocalData === false && isCheckingAuth))) {
+  if (step === null) {
     return <AppBootSkeleton />;
   }
 
@@ -216,29 +229,26 @@ const AppShell: React.FC = () => {
     return (
       <OnboardingScreen
         onComplete={() => {
-          setOnboardingNotificationsBlocked(false);
           setIsDemoMode(isDemoModeActive());
           setIsFirstConnectionSync(true);
           setWelcomeMode('credentials');
-          setStep('main');
+          transitionStep('main');
           // Ritual pós-cadastro: dialog abre; no desktop o popover abre ao dispensar o dialog
           setWelcomeOpen(true);
           completeOnboardingSync();
         }}
         onCompleteWithTranscript={() => {
-          setOnboardingNotificationsBlocked(false);
           setIsDemoMode(false);
           setIsFirstConnectionSync(false);
           setWelcomeMode('transcript');
-          setStep('main');
+          transitionStep('main');
           setWelcomeOpen(true);
         }}
         onExplore={() => {
-          setOnboardingNotificationsBlocked(false);
           setIsDemoMode(isDemoModeActive());
           setIsFirstConnectionSync(false);
           setWelcomeMode('explore');
-          setStep('main');
+          transitionStep('main');
           setWelcomeOpen(true);
         }}
       />
@@ -252,12 +262,12 @@ const AppShell: React.FC = () => {
     <div className="flex flex-col md:flex-row h-full bg-canvas bg-grid overflow-hidden">
       {/* Sidebar Colapsável com Botão de Sincronização no Canto Inferior */}
       <Sidebar
-        currentTab={currentTab}
+        currentTab={effectiveTab}
         onSelectTab={handleSelectTab}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         isSyncing={isSyncing}
-        isInitialSync={isFirstConnectionSync}
+        isInitialSync={isFirstConnectionSync && isSyncing}
         isSlowConnection={isSlowConnection}
         onSync={syncAll}
         lastSyncedAt={lastSyncedAt}
@@ -271,25 +281,29 @@ const AppShell: React.FC = () => {
       {/* Área Central de Conteúdo (Sem Header global, títulos direto no corpo) */}
       <div className="order-1 md:order-none flex-1 flex flex-col min-h-0 overflow-hidden">
         <main ref={mainRef} className="flex-1 overflow-y-auto px-2.5 pt-3 pb-6 md:px-4 md:py-8">
-          <ErrorBoundary key={currentTab} onReset={() => setCurrentTab('home')}>
-            {currentTab === 'home' && <DashboardScreen />}
-            {currentTab === 'courses' && <CoursesScreen />}
-            {currentTab === 'ru' && <RuScreen />}
-            {currentTab === 'wallet' && isMobile && <WalletScreen />}
-            {currentTab === 'grade' && <GradeBuilderScreen />}
-            {currentTab === 'calendar' && <CalendarScreen />}
-            {currentTab === 'my-course' && <MyCourseScreen onOpenSettings={() => setCurrentTab('settings')} />}
-            {currentTab === 'evaluations' && <ProfessorEvaluationsScreen />}
-            {currentTab === 'notifications' && <NotificationsScreen />}
-            {currentTab === 'settings' && (
+          <ErrorBoundary key={effectiveTab} onReset={() => setCurrentTab('home')}>
+            {effectiveTab === 'home' && <DashboardScreen />}
+            {effectiveTab === 'courses' && <CoursesScreen />}
+            {effectiveTab === 'ru' && <RuScreen />}
+            {effectiveTab === 'wallet' && isMobile && <WalletScreen />}
+            {effectiveTab === 'grade' && (
+              <GradeBuilderScreen
+                onRegisterLeaveGuard={registerLeaveGuard}
+                onConfirmNavigate={(nextTab) => setCurrentTab(nextTab)}
+              />
+            )}
+            {effectiveTab === 'calendar' && <CalendarScreen />}
+            {effectiveTab === 'my-course' && <MyCourseScreen onOpenSettings={() => setCurrentTab('settings')} />}
+            {effectiveTab === 'evaluations' && <ProfessorEvaluationsScreen />}
+            {effectiveTab === 'notifications' && <NotificationsScreen />}
+            {effectiveTab === 'settings' && (
               <SettingsScreen
                 onResetCredentials={() => {
-                  setOnboardingNotificationsBlocked(true);
                   setSyncPopoverOpen(false);
                   setWelcomeOpen(false);
                   setIsFirstConnectionSync(false);
                   setIsDemoMode(isDemoModeActive());
-                  setStep('onboarding');
+                  transitionStep('onboarding');
                   setCurrentTab('home');
                 }}
               />
@@ -298,7 +312,7 @@ const AppShell: React.FC = () => {
         </main>
       </div>
       {/* Feedback flutuante: adesivo de ação no canto inferior direito */}
-      <FeedbackWidget screen={SCREEN_LABELS[currentTab]} />
+      <FeedbackWidget screen={SCREEN_LABELS[effectiveTab]} />
       <WelcomeSyncDialog
         open={welcomeOpen}
         onOpenChange={(open) => {

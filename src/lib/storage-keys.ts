@@ -24,8 +24,13 @@ export const STORAGE_KEYS = {
   DISCIPLINE_GRADES: 'sarue_discipline_grades_v2',
   GRADE_YEAR: 'unb_grade_year',
   GRADE_PERIOD: 'unb_grade_period',
+  GRADE_FILTER_BY_COURSE: 'sarue_grade_filter_by_course',
+  GRADE_BLOCKED_SLOTS: 'sarue_grade_blocked_slots_v1',
+  GRADE_LOCKED_CLASSES: 'sarue_grade_locked_classes_v1',
   FLOWCHART_OPEN_SEMESTERS: 'unb_flowchart_open_semesters',
   ONBOARDING_EXPLORED: 'unb_onboarding_explored',
   VAULT_CLEARED: 'unb_vault_cleared_v1',
+  VAULT_CONFIG: 'sarue_vault_config_v1',
+  VAULT_SYNC_STATE: 'sarue_vault_sync_state_v1',
   DEMO_MODE: 'sarue_demo_mode_v1',
 } as const;

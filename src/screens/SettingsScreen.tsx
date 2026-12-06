@@ -36,12 +36,11 @@ import {
   PersonStanding,
   Triangle,
   Sun,
-  Moon,
   Monitor,
   Bell,
   Coffee,
   Utensils,
-  Soup,
+  Moon,
 } from "lucide-react";
 import { useAppUpdater } from "../hooks/useAppUpdater";
 import { useAutostart } from "../hooks/useAutostart";
@@ -297,6 +296,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           STORAGE_KEYS.DISCIPLINE_GRADES,
           STORAGE_KEYS.GRADE_YEAR,
           STORAGE_KEYS.GRADE_PERIOD,
+          STORAGE_KEYS.GRADE_BLOCKED_SLOTS,
+          STORAGE_KEYS.GRADE_LOCKED_CLASSES,
+          "sarue_grade_shifts",
+          "sarue_grade_shift",
           STORAGE_KEYS.FLOWCHART_OPEN_SEMESTERS,
           STORAGE_KEYS.ONBOARDING_EXPLORED,
           STORAGE_KEYS.DEMO_MODE,
@@ -322,6 +325,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           }
         }
         keysToRemove.forEach((k) => localStorage.removeItem(k));
+        resetGradeCache();
         void syncRuMenuNotifications();
       } catch {}
       // 8. Fecha o diálogo e redireciona imediatamente para o onboarding
@@ -628,7 +632,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                             ? Coffee
                             : meal === "lunch"
                               ? Utensils
-                              : Soup;
+                              : Moon;
                         return (
                           <label
                             key={meal}
@@ -748,16 +752,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         </SettingsSection>
 
-        {/* Backup e Dados: exportação e importação local */}
+        {/* Atualizações do Aplicativo (Desktop e Android APK; oculto em builds .aab da Play Store) */}
+        <AppUpdaterCard />
+
+        {/* Backup e Dados: Vault de sincronização + exportação e importação manual */}
         <DataBackupSection
           appVersion={appVersion}
           onSettingsRestored={handleSettingsRestored}
         />
 
-        {/* Atualizações do Aplicativo (Desktop e Android APK; oculto em builds .aab da Play Store) */}
-        <AppUpdaterCard />
-
-        {/* Zona de Perigo — logo após Atualizações, com respiro maior antes */}
+        {/* Zona de Perigo — logo após Backup e Dados, com respiro maior antes */}
         <div className="pt-6">
           {/* No escuro: sombra Vermelho Profundo sob placa Vermelho Sangue —
               a tinta tingida escurece junto com o tema, o degrau continua

@@ -42,9 +42,10 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
   const mobileSearchRef = React.useRef<HTMLInputElement>(null);
   // Navegação por setas: índice ativo da lista filtrável (padrão combobox)
   const [activeIndex, setActiveIndex] = React.useState(0);
-  React.useEffect(() => {
+  const updateQuery = React.useCallback((next: string) => {
+    setQuery(next);
     setActiveIndex(0);
-  }, [query]);
+  }, []);
   const allDepts = React.useMemo(() => {
     if (departments.some((d) => d.id === 'ALL')) return departments;
     return [{ id: 'ALL', name: 'Todos os departamentos (UnB Geral)' }, ...departments];
@@ -63,8 +64,8 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
 
   const closeSheet = React.useCallback(() => {
     setOpen(false);
-    setQuery('');
-  }, []);
+    updateQuery('');
+  }, [updateQuery]);
 
   const pick = (id: string) => {
     onChange(id);
@@ -118,7 +119,7 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
                   ref={mobileSearchRef}
                   type="text"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => updateQuery(e.target.value)}
                   placeholder="Pesquisar departamento…"
                   aria-label="Pesquisar departamento"
                   className="w-full h-10 bg-paper pl-9 pr-9 text-sm font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue placeholder:text-neutral-500"
@@ -127,7 +128,7 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      setQuery('');
+                      updateQuery('');
                       mobileSearchRef.current?.focus();
                     }}
                     aria-label="Limpar busca de departamento"
@@ -176,7 +177,7 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
   }
 
   return (
-    <Popover.Root open={open} onOpenChange={(next) => { setOpen(next); if (!next) setQuery(''); }}>
+    <Popover.Root open={open} onOpenChange={(next) => { setOpen(next); if (!next) updateQuery(''); }}>
       <Popover.Trigger className={triggerClasses}>
         <span className="truncate text-left">{selectedName ?? 'Selecione o departamento'}</span>
         <ChevronDown className={`w-4 h-4 stroke-[2.5] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -191,7 +192,7 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 stroke-[2.5]" />
                 <input
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => updateQuery(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'ArrowDown') {
                       e.preventDefault();

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   CAMPUS_STORAGE_KEY,
   getNotificationSettings,
@@ -40,8 +40,22 @@ export function useRuMenu() {
     }
   }, []);
 
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const loadForCampus = useCallback(async (targetCampus: RuCampus) => {
+    const requestId = ++requestIdRef.current;
+    const isCurrent = () => mountedRef.current && requestId === requestIdRef.current;
+
     const cached = await loadCachedRuMenus(targetCampus);
+    if (!isCurrent()) return;
     const todayIso = getBrasiliaTodayIso();
     const hasCurrentOrFutureMenu = cached.menus.some((m) => m.date >= todayIso);
 
@@ -61,8 +75,10 @@ export function useRuMenu() {
             menus: fresh.menus,
             lastUpdatedAt: fresh.updatedAt,
           });
-          setMenus(fresh.menus);
-          setLastUpdatedAt(fresh.updatedAt);
+          if (isCurrent()) {
+            setMenus(fresh.menus);
+            setLastUpdatedAt(fresh.updatedAt);
+          }
           if (getNotificationSettings().ruMenu.enabled) {
             void syncRuMenuNotifications({ campus: targetCampus });
           }
@@ -81,23 +97,31 @@ export function useRuMenu() {
         menus: fresh.menus,
         lastUpdatedAt: fresh.updatedAt,
       });
+      if (!isCurrent()) return;
       setMenus(fresh.menus);
       setLastUpdatedAt(fresh.updatedAt);
       if (getNotificationSettings().ruMenu.enabled) {
         void syncRuMenuNotifications({ campus: targetCampus });
       }
     } catch (e) {
+      if (!isCurrent()) return;
       const msg = e instanceof Error ? e.message : String(e);
       setError(msg || 'Cardápio indisponível offline. Sincronize quando estiver conectado.');
     } finally {
-      setIsLoading(false);
+      if (isCurrent()) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void loadForCampus(campus);
-    return subscribeToRuWalletUpdates(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadForCampus(campus);
+    });
+    const unsubscribe = subscribeToRuWalletUpdates(() => {
       void loadCachedRuMenus(campus).then((cached) => {
+        if (!active) return;
         if (cached.menus.length > 0) {
           setMenus(cached.menus);
           setLastUpdatedAt(cached.lastUpdatedAt);
@@ -105,6 +129,10 @@ export function useRuMenu() {
         }
       });
     });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [campus, loadForCampus]);
 
   return {

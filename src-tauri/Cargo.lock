@@ -4724,6 +4724,7 @@ dependencies = [
  "tauri-plugin-sql",
  "tauri-plugin-stronghold",
  "tauri-plugin-updater",
+ "tauri-plugin-vault",
  "tauri-plugin-window-state",
  "tauri-specta",
  "tokio",
@@ -6121,6 +6122,17 @@ dependencies = [
  "url",
  "windows-sys 0.61.2",
  "zip 4.6.1",
+]
+
+[[package]]
+name = "tauri-plugin-vault"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

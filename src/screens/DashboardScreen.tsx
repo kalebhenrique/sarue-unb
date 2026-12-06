@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { FeedList } from "../components/feed/FeedList";
 import { FeedListSkeleton } from "../components/feed/FeedListSkeleton";
 import { FeedToolbar } from "../components/feed/FeedToolbar";
+import { SemesterOverviewCard } from "../components/dashboard/SemesterOverviewCard";
 import { useFeed } from "../hooks/useFeed";
 import { useFeedSelection } from "../hooks/useFeedSelection";
 import {
@@ -155,7 +156,7 @@ export const DashboardScreen: React.FC = () => {
     searchQuery.trim().length > 0;
 
   return (
-    <PageContainer className={isSelecting ? "pb-24 md:pb-12" : undefined}>
+    <PageContainer>
       {/* Título Padronizado da Página com marca no mobile e contagem de resultados */}
       <PageHeader
         icon={Home}
@@ -231,6 +232,9 @@ export const DashboardScreen: React.FC = () => {
         }
       />
 
+      {/* Countdown do semestre e próximos eventos */}
+      <SemesterOverviewCard />
+
       {/* Barra de Filtros e Busca (card próprio; expande para baixo no modo Selecionar) */}
       <FeedToolbar
         searchQuery={searchQuery}
@@ -297,7 +301,7 @@ export const DashboardScreen: React.FC = () => {
           }
         />
       ) : (
-        <div className="space-y-4">
+        <div className={isSelecting ? "space-y-4 pb-40 md:pb-0" : "space-y-4"}>
           <Card className="p-0 overflow-hidden">
             {/* Contador do filtro: some quando não há filtro ativo */}
             {hasActiveFilters ? (

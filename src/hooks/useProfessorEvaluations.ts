@@ -63,10 +63,21 @@ export function useProfessorEvaluations() {
     "recommendation_desc",
   );
 
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const loadData = useCallback(
     async (forceRefresh = false) => {
+      const requestId = ++requestIdRef.current;
       const needsBaseLoad = forceRefresh || !hasLoadedOnceRef.current;
-      if (needsBaseLoad) {
+      if (needsBaseLoad && forceRefresh) {
         setIsLoading(true);
       }
 
@@ -101,6 +112,7 @@ export function useProfessorEvaluations() {
               false,
             ),
           ]);
+          if (!mountedRef.current || requestId !== requestIdRef.current) return false;
           setSummaries(summaryList);
           setDisciplineSummaries(disciplineSummaryList);
           setUnfilteredSummaries(unfilteredSummaryList);
@@ -120,6 +132,7 @@ export function useProfessorEvaluations() {
               false,
             ),
           ]);
+          if (!mountedRef.current || requestId !== requestIdRef.current) return false;
           setSummaries(summaryList);
           setDisciplineSummaries(disciplineSummaryList);
         }
@@ -130,23 +143,40 @@ export function useProfessorEvaluations() {
         return true;
       } catch (err) {
         console.error("Erro ao carregar avaliações de professores:", err);
-        setError(true);
+        if (mountedRef.current && requestId === requestIdRef.current) {
+          setError(true);
+        }
         return false;
       } finally {
-        setIsLoading(false);
+        if (mountedRef.current && requestId === requestIdRef.current) {
+          setIsLoading(false);
+        }
       }
     },
     [useCases, debouncedQuery, selectedCampus, selectedDifficulty, sortBy],
   );
 
+  const loadDataRef = useRef(loadData);
   useEffect(() => {
-    void loadData(false);
-    const unsubscribe = subscribeToSyncComplete(() => {
-      hasLoadedOnceRef.current = false;
-      void loadData(false);
-    });
-    return unsubscribe;
+    loadDataRef.current = loadData;
   }, [loadData]);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadData(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadData]);
+
+  useEffect(() => {
+    return subscribeToSyncComplete(() => {
+      hasLoadedOnceRef.current = false;
+      void loadDataRef.current(false);
+    });
+  }, []);
 
   const clearFilters = useCallback(() => {
     setSearchQuery("");

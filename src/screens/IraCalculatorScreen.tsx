@@ -54,9 +54,20 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
   const { profile, curriculum, isLoading } = useMyCourse();
   const { useCases } = useContainer();
 
-  const [scenario, setScenario] = useState<IraScenario | null>(cachedIraScenario);
+  const [scenario, setScenarioState] = useState<IraScenario | null>(cachedIraScenario);
+  const setScenario = React.useCallback(
+    (next: React.SetStateAction<IraScenario | null>) => {
+      setScenarioState((prev) => {
+        const resolved = typeof next === 'function' ? next(prev) : next;
+        cachedIraScenario = resolved;
+        return resolved;
+      });
+    },
+    [],
+  );
   const [hydrated, setHydrated] = useState(false);
   const [hasSavedScenario, setHasSavedScenario] = useState(false);
+  const hasSavedScenarioRef = React.useRef(false);
   const [bootstrapped, setBootstrapped] = useState(false);
 
   // Carrega o cenário salvo uma única vez; sem cenário salvo, monta o cenário
@@ -78,6 +89,7 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
           saved.profileSignature === scenarioProfileSignature(profile)
         ) {
           setScenario(saved);
+          hasSavedScenarioRef.current = true;
           setHasSavedScenario(true);
         } else if (profile) {
           setScenario(useCases.buildIraScenario.execute(profile, curriculum));
@@ -101,7 +113,7 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
     return () => {
       cancelled = true;
     };
-  }, [bootstrapped, isLoading, profile, curriculum, useCases]);
+  }, [bootstrapped, isLoading, profile, curriculum, useCases, setScenario]);
 
   // Cenário real do perfil — referência para detectar edição e restaurar.
   const realScenario = React.useMemo(() => {
@@ -121,18 +133,20 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
   React.useEffect(() => {
     if (!hydrated || !scenario) return;
     if (!isSimulation) {
-      if (hasSavedScenario) {
+      if (hasSavedScenarioRef.current) {
         useCases.manageIraScenario.clear();
+        hasSavedScenarioRef.current = false;
         setHasSavedScenario(false);
       }
       return;
     }
     const t = setTimeout(() => {
       useCases.manageIraScenario.save(scenario);
+      hasSavedScenarioRef.current = true;
       setHasSavedScenario(true);
     }, 600);
     return () => clearTimeout(t);
-  }, [scenario, hydrated, isSimulation, hasSavedScenario, useCases]);
+  }, [scenario, hydrated, isSimulation, useCases]);
 
   // Fator de correção baseado no IRA oficial do discente que veio do histórico do SIGAA
   const correctionOffset = React.useMemo(() => {
@@ -156,18 +170,13 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
   const futureCount = scenario?.semesters.filter((s) => s.kind === 'future').length ?? 0;
   const canAddFutureSemester = futureCount < MAX_FUTURE_SEMESTERS;
 
-  // Cache de sessão sempre espelha o cenário atual.
-  React.useEffect(() => {
-    cachedIraScenario = scenario;
-  }, [scenario]);
-
   // --- Handlers do cenário (atualizações imutáveis) ---
 
   const updateScenario = React.useCallback(
     (updater: (prev: IraScenario) => IraScenario) => {
       setScenario((prev) => (prev ? updater(prev) : prev));
     },
-    [],
+    [setScenario],
   );
 
   const handleMentionChange = React.useCallback(
@@ -277,13 +286,14 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
     setScenario(null);
     setHydrated(false);
     setBootstrapped(false);
-  }, []);
+  }, [setScenario]);
 
   const handleRestore = React.useCallback(async () => {
     await useCases.manageIraScenario.clear();
     setScenario(useCases.buildIraScenario.execute(profile!, curriculum));
+    hasSavedScenarioRef.current = false;
     setHasSavedScenario(false);
-  }, [useCases, profile, curriculum]);
+  }, [useCases, profile, curriculum, setScenario]);
 
   // --- Render ---
 

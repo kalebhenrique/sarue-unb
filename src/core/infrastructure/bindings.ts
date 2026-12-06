@@ -65,6 +65,13 @@ export const commands = {
 	apkDownloadUrl: string,
 	releasePageUrl: string,
 } | null, string>(__TAURI_INVOKE("check_apk_release_update")),
+	pickVaultDirectory: () => typedError<{
+	location: string,
+	displayName: string,
+} | null, string>(__TAURI_INVOKE("pick_vault_directory")),
+	validateVaultDirectory: (location: string) => typedError<VaultValidationDto, string>(__TAURI_INVOKE("validate_vault_directory", { location })),
+	readVaultFiles: (location: string, filenames: string[]) => typedError<VaultFileDto[], string>(__TAURI_INVOKE("read_vault_files", { location, filenames })),
+	writeVaultFile: (location: string, filename: string, content: string) => typedError<null, string>(__TAURI_INVOKE("write_vault_file", { location, filename, content })),
 };
 
 /* Types */
@@ -177,6 +184,11 @@ export type FileExportResult = {
 export type NetworkStatus = {
 	connectionType: ConnectionType,
 	isMetered: boolean,
+};
+
+export type PickedVaultDirDto = {
+	location: string,
+	displayName: string,
 };
 
 export type PlatformType = "sigaa" | "aprender3" | "teams";
@@ -305,10 +317,20 @@ export type TeamsCreds = {
 	email: string | null,
 };
 
+export type VaultFileDto = {
+	filename: string,
+	content: string,
+};
+
 export type VaultStatus = {
 	status: string,
 	encryption: string,
 	zeroTelemetry: boolean,
+};
+
+export type VaultValidationDto = {
+	valid: boolean,
+	reason: string | null,
 };
 
 /* Tauri Specta runtime */

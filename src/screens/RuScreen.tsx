@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Utensils,
   Coffee,
@@ -49,10 +49,7 @@ import {
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useRuMenu } from "../hooks/useRuMenu";
-import {
-  useStudentWallet,
-  formatCurrencyBrl,
-} from "../hooks/useStudentWallet";
+import { useStudentWallet, formatCurrencyBrl } from "../hooks/useStudentWallet";
 import { useCredentials } from "../hooks/useCredentials";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
@@ -388,15 +385,14 @@ export const RuScreen: React.FC = () => {
     () => cleanRuStatement(wallet.statement),
     [wallet.statement],
   );
-  const isGroupIsento = Boolean(wallet.ruGroup?.startsWith(RU_EXEMPT_GROUP_PREFIX));
+  const isGroupIsento = Boolean(
+    wallet.ruGroup?.startsWith(RU_EXEMPT_GROUP_PREFIX),
+  );
   const [selectedMeal, setSelectedMeal] = useState<RuMealType>(
     initialSelection.meal,
   );
-  const [selectedDate, setSelectedDate] = useState<string>(
-    initialSelection.targetDateIso,
-  );
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [dayPickerOpen, setDayPickerOpen] = useState(false);
-  const hasSnappedInitialDateRef = React.useRef(false);
   const [statementExpanded, setStatementExpanded] = useState(false);
 
   // Agrupa os dias disponíveis em semanas de até 7 dias (Seg..Dom)
@@ -424,36 +420,32 @@ export const RuScreen: React.FC = () => {
     return chunks;
   }, [menus]);
 
-  useEffect(() => {
-    if (menus.length === 0 || hasSnappedInitialDateRef.current) return;
-    hasSnappedInitialDateRef.current = true;
-    const hasSelected = menus.some((m) => m.date === selectedDate);
-    if (hasSelected) return;
-
-    const target = initialSelection.targetDateIso;
-    const exactMatch = menus.find((m) => m.date === target);
-    if (exactMatch) {
-      setSelectedDate(exactMatch.date);
-      return;
+  const effectiveSelectedDate = useMemo(() => {
+    if (selectedDate && menus.some((m) => m.date === selectedDate)) {
+      return selectedDate;
     }
-
-    const nextAvailable = menus.find((m) => m.date >= target);
-    setSelectedDate(
-      nextAvailable ? nextAvailable.date : menus[menus.length - 1].date,
+    if (menus.length === 0) return initialSelection.targetDateIso;
+    const target = initialSelection.targetDateIso;
+    return (
+      menus.find((m) => m.date === target)?.date ??
+      menus.find((m) => m.date >= target)?.date ??
+      menus[menus.length - 1].date
     );
   }, [menus, selectedDate, initialSelection.targetDateIso]);
 
   const activeWeekIndex = useMemo(() => {
     if (weeks.length <= 1) return 0;
-    const idx = weeks.findIndex((w) => w.some((d) => d.date === selectedDate));
+    const idx = weeks.findIndex((w) =>
+      w.some((d) => d.date === effectiveSelectedDate),
+    );
     return idx >= 0 ? idx : 0;
-  }, [weeks, selectedDate]);
+  }, [weeks, effectiveSelectedDate]);
 
   const activeWeekDays = weeks[activeWeekIndex] ?? menus;
 
   const currentDayMenu = useMemo(
-    () => menus.find((m) => m.date === selectedDate) ?? null,
-    [menus, selectedDate],
+    () => menus.find((m) => m.date === effectiveSelectedDate) ?? null,
+    [menus, effectiveSelectedDate],
   );
 
   const formattedMeal = useMemo(() => {
@@ -546,7 +538,7 @@ export const RuScreen: React.FC = () => {
 
   const activeDateMeta = currentDayMenu
     ? formatDayMeta(currentDayMenu.date)
-    : formatDayMeta(selectedDate);
+    : formatDayMeta(effectiveSelectedDate);
 
   const weekRangeLabel = useMemo(() => {
     if (activeWeekDays.length === 0) return "";
@@ -1138,7 +1130,10 @@ export const RuScreen: React.FC = () => {
             card={cardModalOpen ? "ru" : null}
             wallet={
               isPlaceholderWallet
-                ? { ...wallet, renderedCardDataUrl: "/placeholder-student-card.png" }
+                ? {
+                    ...wallet,
+                    renderedCardDataUrl: "/placeholder-student-card.png",
+                  }
                 : wallet
             }
             onClose={() => setCardModalOpen(false)}

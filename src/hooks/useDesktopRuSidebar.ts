@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { STORAGE_KEYS } from '@/lib/storage-keys';
 
 const listeners = new Set<() => void>();
@@ -23,19 +23,21 @@ export function setRuHiddenInDesktopSidebar(hidden: boolean): void {
   listeners.forEach((fn) => fn());
 }
 
-export function useDesktopRuSidebar() {
-  const [isHidden, setIsHidden] = useState<boolean>(isRuHiddenInDesktopSidebar);
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
-  useEffect(() => {
-    const sync = () => setIsHidden(isRuHiddenInDesktopSidebar());
-    listeners.add(sync);
-    return () => {
-      listeners.delete(sync);
-    };
-  }, []);
+export function useDesktopRuSidebar() {
+  const isHidden = useSyncExternalStore(
+    subscribe,
+    isRuHiddenInDesktopSidebar,
+    () => true,
+  );
 
   const setHidden = useCallback((next: boolean) => {
-    setIsHidden(next);
     setRuHiddenInDesktopSidebar(next);
   }, []);
 

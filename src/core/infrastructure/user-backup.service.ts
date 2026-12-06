@@ -504,6 +504,66 @@ function sanitizeSettings(raw: unknown): UserBackupSettings | undefined {
   return Object.keys(settings).length > 0 ? settings : undefined;
 }
 
+/**
+ * Remove preferências específicas de dispositivo/hardware (zoom, autostart,
+ * execução em segundo plano, sidebar desktop, sync só no Wi-Fi) para
+ * sincronização limpa entre Desktop e Android no Vault.
+ */
+export function filterPortableBackupSettings(
+  settings: UserBackupSettings | undefined,
+): UserBackupSettings | undefined {
+  if (!settings) return undefined;
+  const portable: UserBackupSettings = {};
+  if (settings.theme !== undefined) portable.theme = settings.theme;
+  if (settings.reduceAnimations !== undefined) {
+    portable.reduceAnimations = settings.reduceAnimations;
+  }
+  if (settings.soundEffects !== undefined) {
+    portable.soundEffects = settings.soundEffects;
+  }
+  if (settings.ruCampus !== undefined) portable.ruCampus = settings.ruCampus;
+  if (settings.notificationSettings !== undefined) {
+    portable.notificationSettings = settings.notificationSettings;
+  }
+  if (settings.evaluationsFilterByCourse !== undefined) {
+    portable.evaluationsFilterByCourse = settings.evaluationsFilterByCourse;
+  }
+  if (settings.gradeShift !== undefined) {
+    portable.gradeShift = settings.gradeShift;
+  }
+  if (settings.flowchartOpenSemesters !== undefined) {
+    portable.flowchartOpenSemesters = settings.flowchartOpenSemesters;
+  }
+  return Object.keys(portable).length > 0 ? portable : undefined;
+}
+
+/**
+ * Sanitiza os dados de uma categoria individual (reaproveitado pelo Vault).
+ */
+export function sanitizeBackupCategoryData<K extends BackupCategoryKey>(
+  category: K,
+  raw: unknown,
+): UserBackupData[K] {
+  switch (category) {
+    case 'curriculum':
+      return sanitizeCurriculum(raw) as UserBackupData[K];
+    case 'disciplineGrades':
+      return sanitizeDisciplineUserDataMap(raw) as UserBackupData[K];
+    case 'calendarEvents':
+      return sanitizeCalendarEvents(raw) as UserBackupData[K];
+    case 'savedGrades':
+      return sanitizeSavedGrades(raw) as UserBackupData[K];
+    case 'iraScenario':
+      return (raw ? parseIraScenarioJson(JSON.stringify(raw)) : null) as UserBackupData[K];
+    case 'courseAssociations':
+      return sanitizeCourseAssociations(raw) as UserBackupData[K];
+    case 'feedStates':
+      return sanitizeFeedStates(raw) as UserBackupData[K];
+    case 'settings':
+      return sanitizeSettings(raw) as UserBackupData[K];
+  }
+}
+
 function countDistinctDisciplineEntries(map: DisciplineUserDataMap): number {
   return Object.keys(map).length;
 }
@@ -1042,6 +1102,9 @@ export async function clearAllLocalUserData(
       window.localStorage.removeItem('sarue_user_calendar_events');
       window.localStorage.removeItem(CAMPUS_STORAGE_KEY);
       window.localStorage.removeItem(GRADE_SHIFT_STORAGE_KEY);
+      window.localStorage.removeItem('sarue_grade_shifts');
+      window.localStorage.removeItem(STORAGE_KEYS.GRADE_BLOCKED_SLOTS);
+      window.localStorage.removeItem(STORAGE_KEYS.GRADE_LOCKED_CLASSES);
     } catch {}
   }
 }

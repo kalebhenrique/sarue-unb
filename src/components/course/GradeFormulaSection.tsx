@@ -30,8 +30,8 @@ interface GradeFormulaSectionProps {
   /** Força expansão inicial/permanente e oculta o cabeçalho do acordeão (BottomSheet mobile) */
   forceExpanded?: boolean;
   hideHeader?: boolean;
-  /** Notifica o componente pai sobre a badge de resumo calculada (para exibição no topo do Card) */
-  onSummaryChange?: (badge: React.ReactNode) => void;
+  /** Notifica o componente pai ao vivo quando fórmula ou notas mudam */
+  onDraftChange?: (draft: { formula: string; grades: Record<string, number | null> }) => void;
 }
 
 const formatGrade = (val: number, decimals: number = 1): string => {
@@ -41,12 +41,76 @@ const formatGrade = (val: number, decimals: number = 1): string => {
   }).format(val);
 };
 
+export function renderGradeSummaryBadge(
+  formula: string,
+  grades: Record<string, number | null>,
+): React.ReactNode {
+  const validation = validateFormula(formula);
+  if (!validation.isValid) {
+    return (
+      <Badge variant="urgent" size="sm" className="font-black">
+        Fórmula inválida
+      </Badge>
+    );
+  }
+
+  const calculation = calculateApprovalRequirements(formula, grades);
+  if (!calculation) return null;
+
+  if (
+    calculation.isFullyGraded &&
+    calculation.finalGrade !== null &&
+    calculation.finalMention
+  ) {
+    return (
+      <Badge
+        variant={calculation.finalMention.passed ? "success" : "urgent"}
+        size="sm"
+        className="font-black"
+      >
+        Média: {formatGrade(calculation.finalGrade, 1)} (
+        {calculation.finalMention.mention}) —{" "}
+        {calculation.finalMention.passed ? "Aprovado" : "Reprovado"}
+      </Badge>
+    );
+  }
+
+  const mmReq = calculation.requirements.MM;
+  if (mmReq.isAlreadyAchieved) {
+    return (
+      <Badge variant="success" size="sm" className="font-black">
+        Aprovação (MM) garantida!
+      </Badge>
+    );
+  }
+
+  if (!mmReq.isAchievable) {
+    return (
+      <Badge variant="urgent" size="sm" className="font-black">
+        MM inatingível (Máx: {formatGrade(calculation.maxPossibleGrade, 1)})
+      </Badge>
+    );
+  }
+
+  if (mmReq.requiredGrade !== null) {
+    return (
+      <Badge variant="yellow" size="sm" className="font-black">
+        {calculation.pendingVariables.length === 1
+          ? `Precisa de ${formatGrade(mmReq.requiredGrade, 1)} na ${calculation.pendingVariables[0]} (MM)`
+          : `Média de ${formatGrade(mmReq.requiredGrade, 1)} restante (MM)`}
+      </Badge>
+    );
+  }
+
+  return null;
+}
+
 export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
   discipline,
   embedded = false,
   forceExpanded = false,
   hideHeader = false,
-  onSummaryChange,
+  onDraftChange,
 }) => {
   const expandedStorageKey = `sarue:discipline_grades:${discipline.id}:expanded`;
 
@@ -61,6 +125,7 @@ export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
   });
 
   const dirtyRef = React.useRef(false);
+  const saveTimerRef = React.useRef<number | null>(null);
   const pendingSaveRef = React.useRef<{
     discipline: Discipline;
     formula: string;
@@ -68,6 +133,10 @@ export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
   } | null>(null);
 
   const flushPendingSave = React.useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
     const pending = pendingSaveRef.current;
     if (!pending) return;
     pendingSaveRef.current = null;
@@ -78,30 +147,71 @@ export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
     });
   }, []);
 
+  const scheduleSave = React.useCallback(
+    (nextFormula: string, nextGrades: Record<string, number | null>) => {
+      pendingSaveRef.current = {
+        discipline,
+        formula: nextFormula,
+        grades: nextGrades,
+      };
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+      saveTimerRef.current = window.setTimeout(() => {
+        flushPendingSave();
+      }, 200);
+    },
+    [discipline, flushPendingSave],
+  );
+
+  const [lastValid, setLastValid] = useState<{
+    variables: string[];
+    calculation: CalculationResult | null;
+  }>(() => {
+    const initialFormula =
+      getDisciplineGradeData(discipline).formula || DEFAULT_GRADE_FORMULA;
+    const initialGrades = getDisciplineGradeData(discipline).values;
+    if (!validateFormula(initialFormula).isValid) {
+      return { variables: [], calculation: null };
+    }
+    return {
+      variables: extractVariables(initialFormula),
+      calculation: calculateApprovalRequirements(initialFormula, initialGrades),
+    };
+  });
+
+  const applyEdit = React.useCallback(
+    (nextFormula: string, nextGrades: Record<string, number | null>) => {
+      dirtyRef.current = true;
+      setFormulaState(nextFormula);
+      setGradesState(nextGrades);
+      if (validateFormula(nextFormula).isValid) {
+        setLastValid({
+          variables: extractVariables(nextFormula),
+          calculation: calculateApprovalRequirements(nextFormula, nextGrades),
+        });
+      }
+      onDraftChange?.({ formula: nextFormula, grades: nextGrades });
+      scheduleSave(nextFormula, nextGrades);
+    },
+    [onDraftChange, scheduleSave],
+  );
+
   const setFormula = React.useCallback(
     (next: React.SetStateAction<string>) => {
-      dirtyRef.current = true;
-      setFormulaState(next);
+      const nextFormula = typeof next === "function" ? next(formula) : next;
+      applyEdit(nextFormula, grades);
     },
-    [],
+    [applyEdit, formula, grades],
   );
 
   const setGrades = React.useCallback(
     (next: React.SetStateAction<Record<string, number | null>>) => {
-      dirtyRef.current = true;
-      setGradesState(next);
+      const nextGrades = typeof next === "function" ? next(grades) : next;
+      applyEdit(formula, nextGrades);
     },
-    [],
+    [applyEdit, formula, grades],
   );
-
-  // Recarrega estado ao trocar de disciplina (fazendo flush de edição pendente antes)
-  useEffect(() => {
-    flushPendingSave();
-    dirtyRef.current = false;
-    const initial = getDisciplineGradeData(discipline);
-    setFormulaState(initial.formula || DEFAULT_GRADE_FORMULA);
-    setGradesState(initial.values);
-  }, [discipline, flushPendingSave]);
 
   // Hidrata do SQLite assim que disponível (sem sobrescrever edições em curso)
   useEffect(() => {
@@ -109,8 +219,18 @@ export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
       if (dirtyRef.current) return;
       const stored = getDisciplineGradeData(discipline);
       if (stored.found) {
-        setFormulaState(stored.formula || DEFAULT_GRADE_FORMULA);
+        const nextFormula = stored.formula || DEFAULT_GRADE_FORMULA;
+        setFormulaState(nextFormula);
         setGradesState(stored.values);
+        if (validateFormula(nextFormula).isValid) {
+          setLastValid({
+            variables: extractVariables(nextFormula),
+            calculation: calculateApprovalRequirements(
+              nextFormula,
+              stored.values,
+            ),
+          });
+        }
       }
     };
     const unsubscribe = subscribeToDisciplineUserData(syncFromStore);
@@ -132,18 +252,6 @@ export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
   });
 
   const [isFormulaFocused, setIsFormulaFocused] = useState(false);
-
-  // Persiste fórmula e notas no SQLite + localStorage apenas quando houve edição do usuário
-  useEffect(() => {
-    if (!dirtyRef.current) return;
-    pendingSaveRef.current = { discipline, formula, grades };
-    const timer = window.setTimeout(() => {
-      flushPendingSave();
-    }, 200);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [discipline, formula, grades, flushPendingSave]);
 
   // Garante flush imediato ao desmontar se houver edição pendente
   useEffect(() => {
@@ -172,19 +280,10 @@ export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
     return calculateApprovalRequirements(formula, grades);
   }, [formula, grades, validation.isValid]);
 
-  const lastValidRef = React.useRef<{
-    variables: string[];
-    calculation: CalculationResult | null;
-  }>({ variables: [], calculation: null });
-  if (validation.isValid) {
-    lastValidRef.current = { variables, calculation };
-  }
   const isFormulaInvalid = !validation.isValid;
-  const displayVariables = isFormulaInvalid
-    ? lastValidRef.current.variables
-    : variables;
+  const displayVariables = isFormulaInvalid ? lastValid.variables : variables;
   const displayCalculation = isFormulaInvalid
-    ? lastValidRef.current.calculation
+    ? lastValid.calculation
     : calculation;
   const pausedClassName = isFormulaInvalid
     ? "opacity-45 pointer-events-none transition-opacity duration-150"
@@ -208,70 +307,6 @@ export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
   const handleApplyPreset = (presetFormula: string) => {
     setFormula(presetFormula);
   };
-
-  // Resumo para o cabeçalho (visível mesmo colapsado)
-  const headerSummaryBadge = useMemo(() => {
-    if (!validation.isValid) {
-      return (
-        <Badge variant="urgent" size="sm" className="font-black">
-          Fórmula inválida
-        </Badge>
-      );
-    }
-
-    if (!calculation) return null;
-
-    if (
-      calculation.isFullyGraded &&
-      calculation.finalGrade !== null &&
-      calculation.finalMention
-    ) {
-      return (
-        <Badge
-          variant={calculation.finalMention.passed ? "success" : "urgent"}
-          size="sm"
-          className="font-black"
-        >
-          Média: {formatGrade(calculation.finalGrade, 1)} (
-          {calculation.finalMention.mention}) —{" "}
-          {calculation.finalMention.passed ? "Aprovado" : "Reprovado"}
-        </Badge>
-      );
-    }
-
-    const mmReq = calculation.requirements.MM;
-    if (mmReq.isAlreadyAchieved) {
-      return (
-        <Badge variant="success" size="sm" className="font-black">
-          Aprovação (MM) garantida!
-        </Badge>
-      );
-    }
-
-    if (!mmReq.isAchievable) {
-      return (
-        <Badge variant="urgent" size="sm" className="font-black">
-          MM inatingível (Máx: {formatGrade(calculation.maxPossibleGrade, 1)})
-        </Badge>
-      );
-    }
-
-    if (mmReq.requiredGrade !== null) {
-      return (
-        <Badge variant="yellow" size="sm" className="font-black">
-          {calculation.pendingVariables.length === 1
-            ? `Precisa de ${formatGrade(mmReq.requiredGrade, 1)} na ${calculation.pendingVariables[0]} (MM)`
-            : `Média de ${formatGrade(mmReq.requiredGrade, 1)} restante (MM)`}
-        </Badge>
-      );
-    }
-
-    return null;
-  }, [validation.isValid, calculation]);
-
-  useEffect(() => {
-    onSummaryChange?.(headerSummaryBadge);
-  }, [headerSummaryBadge, onSummaryChange]);
 
   const effectiveExpanded = forceExpanded || isExpanded;
 

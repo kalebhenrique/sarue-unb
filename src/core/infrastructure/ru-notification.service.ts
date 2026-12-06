@@ -25,7 +25,11 @@ import {
   getSavedRuCampus,
   loadCachedRuMenus,
 } from './ru-wallet.service';
-import { isOnboardingNotificationsBlocked } from './tauri-os-notifier';
+import {
+  ANDROID_NOTIFICATION_COLOR,
+  ANDROID_NOTIFICATION_ICON,
+  isOnboardingNotificationsBlocked,
+} from './tauri-os-notifier';
 
 const RU_NOTIFICATION_CHANNEL_ID = 'ru-menu';
 const RU_STALE_FETCH_COOLDOWN_MS = 30 * 60 * 1000;
@@ -218,6 +222,8 @@ async function notifyDueRuMealsNow(
         ...(isMobile
           ? {
               channelId: RU_NOTIFICATION_CHANNEL_ID,
+              icon: ANDROID_NOTIFICATION_ICON,
+              iconColor: ANDROID_NOTIFICATION_COLOR,
               largeBody: item.payload.largeBody,
               autoCancel: true,
             }
@@ -330,6 +336,8 @@ export async function syncRuMenuNotifications(
               return {
                 id: item.id,
                 channelId: RU_NOTIFICATION_CHANNEL_ID,
+                icon: ANDROID_NOTIFICATION_ICON,
+                iconColor: ANDROID_NOTIFICATION_COLOR,
                 title: item.payload.title,
                 body: item.payload.body,
                 largeBody: item.payload.largeBody,
@@ -373,6 +381,8 @@ export async function syncRuMenuNotifications(
                   sendNotification({
                     id: item.id,
                     channelId: RU_NOTIFICATION_CHANNEL_ID,
+                    icon: ANDROID_NOTIFICATION_ICON,
+                    iconColor: ANDROID_NOTIFICATION_COLOR,
                     title: item.payload.title,
                     body: item.payload.body,
                     largeBody: item.payload.largeBody,
@@ -515,6 +525,8 @@ export async function checkAndDisableRuNotificationsOnSemesterEnd(
           ...(isMobile
             ? {
                 channelId: RU_NOTIFICATION_CHANNEL_ID,
+                icon: ANDROID_NOTIFICATION_ICON,
+                iconColor: ANDROID_NOTIFICATION_COLOR,
                 largeBody: body,
                 autoCancel: true,
               }

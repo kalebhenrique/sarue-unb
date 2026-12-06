@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useContainer } from '../context/ContainerContext';
 import { useCredentials } from './useCredentials';
 import { toast } from '@/components/ui';
@@ -63,9 +63,21 @@ export function useMyCourse() {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
 
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const loadData = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     try {
       const currentProfile = await useCases.manageAcademicProfile.getProfile();
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
       // Baixa matrizes específicas do curso quando logado
       let curricula: CurriculumStructure[] = [];
@@ -109,6 +121,7 @@ export function useMyCourse() {
       cachedCurricula = curricula;
       cachedCurriculaScope = curriculaScope;
       cachedProfile = currentProfile;
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
       setAllCurricula(curricula);
 
       if (currentProfile && curricula.length > 0) {
@@ -208,6 +221,7 @@ export function useMyCourse() {
 
         if (healed) {
           await useCases.manageAcademicProfile.saveProfile(currentProfile);
+          if (!mountedRef.current || requestId !== requestIdRef.current) return;
         }
 
         setProfile(currentProfile);
@@ -279,13 +293,16 @@ export function useMyCourse() {
         }
 
         cachedSelectedCurriculum = matched || curricula[0];
+        if (!mountedRef.current || requestId !== requestIdRef.current) return;
         setSelectedCurriculum(cachedSelectedCurriculum);
       } else {
+        if (!mountedRef.current || requestId !== requestIdRef.current) return;
         setProfile(currentProfile);
         cachedSelectedCurriculum = null;
         setSelectedCurriculum(null);
       }
     } catch (e) {
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
       console.error('[useMyCourse] Erro ao carregar dados:', e);
       toast.add({
         title: 'Erro ao carregar dados',
@@ -293,19 +310,25 @@ export function useMyCourse() {
         type: 'error',
       });
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [useCases, repos]);
 
   useEffect(() => {
-    loadData();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadData();
+    });
 
     const listener = () => {
-      loadData();
+      void loadData();
     };
     myCourseListeners.add(listener);
 
     return () => {
+      active = false;
       myCourseListeners.delete(listener);
     };
   }, [loadData]);

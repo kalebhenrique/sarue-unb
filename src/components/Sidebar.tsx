@@ -28,6 +28,7 @@ import { useDeadlines } from "../context/DeadlineContext";
 import { useUpdateAvailable } from "../hooks/useAppUpdater";
 import { useDesktopRuSidebar } from "../hooks/useDesktopRuSidebar";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useSimulatedSyncProgress } from "../hooks/useSimulatedSyncProgress";
 import type { SyncStepInfo } from "../context/SyncContext";
 
 export type NavTab =
@@ -157,7 +158,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navItems = [
     { id: "home" as NavTab, label: "Home", icon: Home },
     { id: "courses" as NavTab, label: "Disciplinas", icon: BookOpen },
-    { id: "grade" as NavTab, label: "Montar Grade", icon: SquareKanban },
+    { id: "grade" as NavTab, label: "Minha Grade", icon: SquareKanban },
     { id: "calendar" as NavTab, label: "Calendário", icon: CalendarDays },
     {
       id: "evaluations" as NavTab,
@@ -174,7 +175,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const moreNavItems = [
     { id: "wallet" as NavTab, label: "Carteirinha", icon: IdCard },
     { id: "calendar" as NavTab, label: "Calendário", icon: CalendarDays },
-    { id: "grade" as NavTab, label: "Montar Grade", icon: SquareKanban },
+    { id: "grade" as NavTab, label: "Minha Grade", icon: SquareKanban },
     {
       id: "evaluations" as NavTab,
       label: "Docentes",
@@ -192,15 +193,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
     lastSyncedAt,
   );
   const showMoreSyncIcon = isContinuousMoreSpin || moreSyncPulse > 0;
-  const wasSyncingRef = React.useRef(false);
 
-  React.useEffect(() => {
-    const startedSync = isSyncing && !wasSyncingRef.current;
-    wasSyncingRef.current = isSyncing;
-    if (startedSync && !isContinuousMoreSpin) {
+  const [prevIsSyncing, setPrevIsSyncing] = React.useState(isSyncing);
+  if (isSyncing !== prevIsSyncing) {
+    setPrevIsSyncing(isSyncing);
+    if (isSyncing && !isContinuousMoreSpin) {
       setMoreSyncPulse((prev) => prev + 1);
     }
-  }, [isSyncing, isContinuousMoreSpin]);
+  }
+
+  const [prevTab, setPrevTab] = React.useState(currentTab);
+  if (currentTab !== prevTab) {
+    setPrevTab(currentTab);
+    setIsMoreOpen(false);
+  }
 
   React.useEffect(() => {
     if (moreSyncPulse === 0) return;
@@ -209,10 +215,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }, 2000);
     return () => window.clearTimeout(timer);
   }, [moreSyncPulse]);
-
-  React.useEffect(() => {
-    setIsMoreOpen(false);
-  }, [currentTab]);
 
   React.useEffect(() => {
     if (!isMoreOpen) return;
@@ -288,7 +290,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       return {
         total,
         completed: lastSyncedAt ? total : 0,
-        percent: lastSyncedAt ? 100 : 0,
+        subStageProgress: 0,
+        isCurrentlySyncing: isSyncing,
+        isCompleted: Boolean(lastSyncedAt),
       };
     }
 
@@ -308,30 +312,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
       return {
         total,
         completed: allDone ? total : 0,
-        percent: allDone ? 100 : 0,
+        subStageProgress: 0,
+        isCurrentlySyncing: false,
+        isCompleted: allDone,
       };
     }
 
     // Cada check exige que o anterior já tenha concluído (progresso contínuo sem pular checks)
-    const stage1 = isDone("sigaa") && isDone("aprender3");
+    const sigaaDone = isDone("sigaa");
+    const aprenderDone = isDone("aprender3");
+    const stage1 = sigaaDone && aprenderDone;
     const stage2 = stage1 && isDone("myCourse");
     const stage3 = stage2 && isDone("ghPages");
     const stage4 = stage3 && isDone("planilha");
 
     const completed = [stage1, stage2, stage3, stage4].filter(Boolean).length;
-    const stepSize = 100 / total; // 25% por etapa
-    // Enquanto sincroniza a próxima etapa, avança parcialmente (+10%) sem nunca ultrapassar o próximo check
-    const percent =
-      completed >= total
-        ? 100
-        : Math.round(completed * stepSize + stepSize * 0.4);
+    const subStageProgress =
+      completed === 0 && (sigaaDone || aprenderDone) ? 0.5 : 0;
 
     return {
       total,
       completed,
-      percent,
+      subStageProgress,
+      isCurrentlySyncing: true,
+      isCompleted: completed >= total,
     };
   }, [syncSteps, isSyncing, activeSyncStep, lastSyncedAt]);
+
+  const simulatedSyncPercent = useSimulatedSyncProgress({
+    isSyncing: syncProgressInfo.isCurrentlySyncing,
+    completedSteps: syncProgressInfo.completed,
+    totalSteps: syncProgressInfo.total,
+    subStageProgress: syncProgressInfo.subStageProgress,
+    isCompleted: syncProgressInfo.isCompleted,
+  });
 
   // Painel do popover: status das plataformas + ação de sincronizar
   // (o status mudou de tooltip no hover para popover no clique — persiste até clique fora)
@@ -638,9 +652,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className="cursor-pointer block w-full text-left rounded-xl px-1.5 py-1 hover:bg-black/5 active:bg-black/10 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
             >
               <Progress
-                value={syncProgressInfo.percent}
+                value={simulatedSyncPercent}
                 stepsCount={syncProgressInfo.total}
                 completedSteps={syncProgressInfo.completed}
+                isActive={syncProgressInfo.isCurrentlySyncing}
                 aria-label="Progresso da sincronização"
               />
               <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-neutral-600 mt-0.5 px-0.5">

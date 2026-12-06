@@ -12,8 +12,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export function useFeedSelection(pageIds: string[], resetKey: string) {
   const [isSelecting, setIsSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
+    setIsSelecting(false);
+    setSelectedIds(new Set());
+  }
 
-  // pageIds muda a cada página/filtro: ref evita resinscrever os atalhos de teclado
+  // pageIds muda a cada página/filtro: ref evita reinscrever os atalhos de teclado
   const pageIdsRef = useRef(pageIds);
   pageIdsRef.current = pageIds;
 
@@ -25,12 +31,6 @@ export function useFeedSelection(pageIds: string[], resetKey: string) {
     setIsSelecting(false);
     setSelectedIds(new Set());
   }, []);
-
-  // Troca de filtro, página, disciplina ou sync: modo e seleção zeram
-  useEffect(() => {
-    setIsSelecting(false);
-    setSelectedIds(new Set());
-  }, [resetKey]);
 
   const enter = useCallback(() => {
     setIsSelecting(true);

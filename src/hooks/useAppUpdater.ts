@@ -71,6 +71,7 @@ function getSnapshot(): UpdaterStore {
 let versionLoading = false;
 let versionLoaded = false;
 let playStoreCheckLoaded = false;
+let playStoreCheckPromise: Promise<boolean> | null = null;
 
 export async function detectPlayStoreInstall(): Promise<boolean> {
   if (
@@ -85,20 +86,27 @@ export async function detectPlayStoreInstall(): Promise<boolean> {
 
   if (!isMobileDevice()) return false;
   if (playStoreCheckLoaded) return store.isPlayStoreBuild;
+  if (playStoreCheckPromise) return playStoreCheckPromise;
 
   if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
-    try {
-      const { commands } = await import('../core/infrastructure/bindings');
-      if (typeof commands.isPlayStoreInstall === 'function') {
-        const res = await commands.isPlayStoreInstall();
-        playStoreCheckLoaded = true;
-        const isPlay = res.status === 'ok' && Boolean(res.data);
-        setStore({ isPlayStoreBuild: isPlay });
-        return isPlay;
+    playStoreCheckPromise = (async () => {
+      try {
+        const { commands } = await import('../core/infrastructure/bindings');
+        if (typeof commands.isPlayStoreInstall === 'function') {
+          const res = await commands.isPlayStoreInstall();
+          playStoreCheckLoaded = true;
+          const isPlay = res.status === 'ok' && Boolean(res.data);
+          setStore({ isPlayStoreBuild: isPlay });
+          return isPlay;
+        }
+      } catch {
+        // Fallback: assume .apk sideloaded se não foi instalado via Play Store
+      } finally {
+        playStoreCheckPromise = null;
       }
-    } catch {
-      // Fallback: assume .apk sideloaded se não foi instalado via Play Store
-    }
+      return store.isPlayStoreBuild;
+    })();
+    return playStoreCheckPromise;
   }
   return store.isPlayStoreBuild;
 }

@@ -9,6 +9,8 @@ export interface ProgressProps
   stepsCount?: number;
   /** Quantidade de etapas concluídas sequencialmente (da esquerda para a direita). */
   completedSteps?: number;
+  /** Indica que o processo está em andamento (suaviza feedback visual na barra). */
+  isActive?: boolean;
 }
 
 /**
@@ -21,9 +23,11 @@ function Progress({
   value,
   stepsCount,
   completedSteps = 0,
+  isActive = false,
   ...props
 }: ProgressProps) {
   const clamped = Math.max(0, Math.min(100, value ?? 0));
+  const showTipBorder = clamped > 0 && clamped < 100;
 
   return (
     <ProgressPrimitive.Root
@@ -39,7 +43,11 @@ function Progress({
         >
           <ProgressPrimitive.Indicator
             data-slot="progress-indicator"
-            className="h-full w-full flex-1 bg-neo-green border-r-2 border-ink transition-transform duration-300 ease-out"
+            className={cn(
+              "h-full w-full flex-1 bg-neo-green transition-transform duration-500 ease-out",
+              showTipBorder && "border-r-2 border-ink",
+              isActive && showTipBorder && "motion-safe:animate-pulse",
+            )}
             style={{
               transform: `translateX(-${100 - clamped}%)`,
               width: "100%",

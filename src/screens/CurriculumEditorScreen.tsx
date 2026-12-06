@@ -233,17 +233,20 @@ const CatalogDisciplineSelect: React.FC<{
   const [open, setOpen] = useState(false);
   const [portalOpen, setPortalOpen] = useState(false);
   const openRef = React.useRef(open);
-  useEffect(() => {
-    openRef.current = open;
-  }, [open]);
 
   const [query, setQuery] = useState("");
   const mobileSearchRef = React.useRef<HTMLInputElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  useEffect(() => {
+  const updateOpen = React.useCallback((next: boolean) => {
+    openRef.current = next;
+    setOpen(next);
+  }, []);
+
+  const updateQuery = (next: string) => {
+    setQuery(next);
     setActiveIndex(0);
-  }, [query]);
+  };
 
   const filtered = useMemo(() => {
     const q = normalizeText(query);
@@ -258,9 +261,9 @@ const CatalogDisciplineSelect: React.FC<{
   }, [items, query]);
 
   const closeSheet = React.useCallback(() => {
-    setOpen(false);
-    setQuery("");
-  }, []);
+    updateOpen(false);
+    updateQuery("");
+  }, [updateOpen]);
 
   const pick = (item: CatalogItem) => {
     onPick(item);
@@ -288,7 +291,7 @@ const CatalogDisciplineSelect: React.FC<{
         onOpenChange={(next) => {
           if (next) {
             if (status !== "ready") return;
-            setOpen(true);
+            updateOpen(true);
             setPortalOpen(true);
           } else {
             closeSheet();
@@ -346,7 +349,7 @@ const CatalogDisciplineSelect: React.FC<{
                         ref={mobileSearchRef}
                         type="text"
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
+                        onChange={(e) => updateQuery(e.target.value)}
                         placeholder="Pesquisar disciplina…"
                         aria-label="Pesquisar disciplina"
                         className="w-full h-10 bg-paper pl-9 pr-9 text-sm font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue placeholder:text-neutral-500"
@@ -355,7 +358,7 @@ const CatalogDisciplineSelect: React.FC<{
                         <button
                           type="button"
                           onClick={() => {
-                            setQuery("");
+                            updateQuery("");
                             mobileSearchRef.current?.focus();
                           }}
                           aria-label="Limpar busca de disciplina"
@@ -433,8 +436,8 @@ const CatalogDisciplineSelect: React.FC<{
     <Popover.Root
       open={open}
       onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setQuery("");
+        updateOpen(next);
+        if (!next) updateQuery("");
       }}
     >
       <Popover.Trigger
@@ -463,7 +466,7 @@ const CatalogDisciplineSelect: React.FC<{
                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none text-neutral-500 stroke-[2.5]" />
                 <input
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => updateQuery(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "ArrowDown") {
                       e.preventDefault();
@@ -564,26 +567,73 @@ export const CurriculumEditorScreen: React.FC<CurriculumEditorScreenProps> = ({
     resetCustomCurriculum,
   } = useMyCourse();
 
+  if (!curriculum) {
+    return (
+      <PageContainer>
+        <PageHeader
+          title="Gerenciar Currículo"
+          icon={BookOpen}
+          onBack={onBack}
+          backLabel="Voltar para Meu Curso"
+        />
+        <EmptyState
+          title="Nenhum currículo carregado"
+          description="Carregue ou selecione uma matriz curricular antes de editar."
+        />
+      </PageContainer>
+    );
+  }
+
+  return (
+    <CurriculumEditorContent
+      key={curriculum.id}
+      initialCurriculum={curriculum}
+      originalCurriculum={originalCurriculum}
+      hasCustomCurriculum={hasCustomCurriculum}
+      allCurricula={allCurricula}
+      saveCustomCurriculum={saveCustomCurriculum}
+      resetCustomCurriculum={resetCustomCurriculum}
+      onBack={onBack}
+    />
+  );
+};
+
+interface CurriculumEditorContentProps {
+  initialCurriculum: CurriculumStructure;
+  originalCurriculum: CurriculumStructure | null;
+  hasCustomCurriculum: boolean;
+  allCurricula: CurriculumStructure[];
+  saveCustomCurriculum: (curriculum: CurriculumStructure) => Promise<boolean>;
+  resetCustomCurriculum: () => Promise<void>;
+  onBack: () => void;
+}
+
+const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
+  initialCurriculum,
+  originalCurriculum,
+  hasCustomCurriculum,
+  allCurricula,
+  saveCustomCurriculum,
+  resetCustomCurriculum,
+  onBack,
+}) => {
   const { useCases } = useContainer();
 
   // Cópia local de trabalho da matriz (as três listas do domínio)
-  const [draft, setDraft] = useState<CurriculumStructure | null>(null);
+  const [draft, setDraft] = useState<CurriculumStructure>(() =>
+    JSON.parse(JSON.stringify(initialCurriculum)),
+  );
   const [hasChanges, setHasChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    if (curriculum) {
-      setDraft(JSON.parse(JSON.stringify(curriculum)));
-    }
-  }, [curriculum]);
-
-  // Catálogo geral de disciplinas para o preenchimento rápido
-  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  // Catálogo geral de disciplinas para o preenchimento rápido (fetch isolado de allCurricula)
+  const [scrapedClasses, setScrapedClasses] = useState<
+    Array<{ code: string; name: string }>
+  >([]);
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>("loading");
 
   useEffect(() => {
     let isMounted = true;
-    setCatalogStatus("loading");
     (async () => {
       try {
         const { year: catalogYear, period: catalogPeriod } =
@@ -594,49 +644,7 @@ export const CurriculumEditorScreen: React.FC<CurriculumEditorScreenProps> = ({
           catalogPeriod,
         );
         if (!isMounted) return;
-        const list: CatalogItem[] = [];
-        const byCode = new Map<string, CatalogItem>();
-
-        for (const d of classes) {
-          if (!byCode.has(d.code)) {
-            const item = { code: d.code, name: d.name };
-            byCode.set(d.code, item);
-            list.push(item);
-          }
-        }
-
-        // Disciplinas das matrizes carregadas complementam o catálogo com pré-requisitos.
-        // Lookup por Map: allCurricula traz TODAS as matrizes da UnB (600+), e um
-        // find() O(n) dentro deste loop travava a main thread por minutos.
-        for (const curr of allCurricula) {
-          for (const d of [
-            ...(curr.mandatoryDisciplines || []),
-            ...(curr.electiveDisciplines || []),
-            ...(curr.complementaryDisciplines || []),
-          ]) {
-            const existing = byCode.get(d.code);
-            if (!existing) {
-              const item = {
-                code: d.code,
-                name: d.name,
-                hours: d.workloadHours,
-                prerequisites: d.prerequisites,
-                prerequisitesRaw: d.prerequisitesRaw,
-                equivalences: d.equivalences,
-              };
-              byCode.set(d.code, item);
-              list.push(item);
-            } else if ((!existing.prerequisites || existing.prerequisites.length === 0) && d.prerequisites?.length) {
-              existing.prerequisites = d.prerequisites;
-              existing.prerequisitesRaw = d.prerequisitesRaw;
-              existing.equivalences = d.equivalences;
-              if (!existing.hours) existing.hours = d.workloadHours;
-            }
-          }
-        }
-
-        if (!isMounted) return;
-        setCatalog(list);
+        setScrapedClasses(classes.map((d) => ({ code: d.code, name: d.name })));
         setCatalogStatus("ready");
       } catch (e) {
         if (!isMounted) return;
@@ -648,7 +656,55 @@ export const CurriculumEditorScreen: React.FC<CurriculumEditorScreenProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [useCases, allCurricula]);
+  }, [useCases]);
+
+  const catalog = useMemo(() => {
+    const list: CatalogItem[] = [];
+    const byCode = new Map<string, CatalogItem>();
+
+    for (const d of scrapedClasses) {
+      if (!byCode.has(d.code)) {
+        const item = { code: d.code, name: d.name };
+        byCode.set(d.code, item);
+        list.push(item);
+      }
+    }
+
+    // Disciplinas das matrizes carregadas complementam o catálogo com pré-requisitos.
+    // Lookup por Map: allCurricula traz TODAS as matrizes da UnB (600+), e um
+    // find() O(n) dentro deste loop travava a main thread por minutos.
+    for (const curr of allCurricula) {
+      for (const d of [
+        ...(curr.mandatoryDisciplines || []),
+        ...(curr.electiveDisciplines || []),
+        ...(curr.complementaryDisciplines || []),
+      ]) {
+        const existing = byCode.get(d.code);
+        if (!existing) {
+          const item: CatalogItem = {
+            code: d.code,
+            name: d.name,
+            hours: d.workloadHours,
+            prerequisites: d.prerequisites,
+            prerequisitesRaw: d.prerequisitesRaw,
+            equivalences: d.equivalences,
+          };
+          byCode.set(d.code, item);
+          list.push(item);
+        } else if (
+          (!existing.prerequisites || existing.prerequisites.length === 0) &&
+          d.prerequisites?.length
+        ) {
+          existing.prerequisites = d.prerequisites;
+          existing.prerequisitesRaw = d.prerequisitesRaw;
+          existing.equivalences = d.equivalences;
+          if (!existing.hours) existing.hours = d.workloadHours;
+        }
+      }
+    }
+
+    return list;
+  }, [scrapedClasses, allCurricula]);
 
   // Formulário único: adicionar e editar compartilham o mesmo estado
   const [form, setForm] = useState<DisciplineFormState>(EMPTY_FORM);

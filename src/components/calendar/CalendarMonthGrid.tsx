@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Plus } from 'lucide-react';
 import type { CalendarDayCell } from '@/hooks/useCalendar';
 import type { UnifiedCalendarEvent } from '@/core';
@@ -44,6 +44,21 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
   const [dragStart, setDragStart] = useState<string | null>(null);
   const [dragHover, setDragHover] = useState<string | null>(null);
 
+  const dragRef = useRef({
+    dragStart,
+    dragHover,
+    onAddEventOnDate,
+    onSelectDate,
+  });
+  useEffect(() => {
+    dragRef.current = {
+      dragStart,
+      dragHover,
+      onAddEventOnDate,
+      onSelectDate,
+    };
+  }, [dragStart, dragHover, onAddEventOnDate, onSelectDate]);
+
   // Intervalo ativo sendo selecionado pelo usuário
   const activeDragRange = useMemo(() => {
     if (!isDragging || !dragStart || !dragHover) return null;
@@ -57,13 +72,15 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
     if (!isDragging) return;
 
     const handleMouseUp = () => {
-      if (dragStart && dragHover) {
-        if (dragStart !== dragHover) {
-          const start = dragStart <= dragHover ? dragStart : dragHover;
-          const end = dragStart <= dragHover ? dragHover : dragStart;
-          onAddEventOnDate(start, end);
+      const { dragStart: startCell, dragHover: hoverCell, onAddEventOnDate: addEvent, onSelectDate: selectDate } =
+        dragRef.current;
+      if (startCell && hoverCell) {
+        if (startCell !== hoverCell) {
+          const start = startCell <= hoverCell ? startCell : hoverCell;
+          const end = startCell <= hoverCell ? hoverCell : startCell;
+          addEvent(start, end);
         } else {
-          onSelectDate(dragStart);
+          selectDate(startCell);
         }
       }
       setIsDragging(false);
@@ -85,7 +102,7 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
       window.removeEventListener('mouseup', handleMouseUp);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isDragging, dragStart, dragHover, onAddEventOnDate, onSelectDate]);
+  }, [isDragging]);
 
   // Agrupa as 42 células em 6 semanas de 7 dias
   const weeks = useMemo(() => {

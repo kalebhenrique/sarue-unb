@@ -41,9 +41,10 @@ export const TIME_ROWS = [
   { shift: 'N', period: 4, range: '21:40–22:30', globalIndex: 14 },
 ];
 
-export const SHIFT_OPTIONS: { value: string; label: string }[] = [
-  { value: 'ALL', label: 'Todos' },
-  { value: 'M', label: 'Manhã' },
-  { value: 'T', label: 'Tarde' },
-  { value: 'N', label: 'Noite' },
+export type ShiftCode = 'M' | 'T' | 'N';
+
+export const SHIFT_OPTIONS: { value: ShiftCode; label: string; shortLabel: string }[] = [
+  { value: 'M', label: 'Manhã', shortLabel: 'M' },
+  { value: 'T', label: 'Tarde', shortLabel: 'T' },
+  { value: 'N', label: 'Noite', shortLabel: 'N' },
 ];

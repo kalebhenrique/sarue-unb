@@ -1,50 +1,81 @@
-import React, { useState, useRef, useMemo } from "react";
+import React, {
+  useState,
+  useRef,
+  useMemo,
+  useEffect,
+  useCallback,
+} from "react";
 import { useGrade } from "../hooks/useGrade";
+import type { NavTab } from "../components/Sidebar";
 import {
-  PageContainer,
-  PageHeader,
-  toast,
   Alert,
   BottomSheet,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  EmptyState,
   FloatingActionButton,
-  HeaderIconButton,
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
+  PageContainer,
+  PageHeader,
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
   DialogDescription,
   DialogFooter,
-  EmptyState,
+  DialogHeader,
+  DialogTitle,
+  toast,
 } from "@/components/ui";
 import {
   SquareKanban,
-  RotateCcw,
-  PlusCircle,
   Info,
   AlertTriangle,
   RefreshCw,
-  Calendar,
-  MoreVertical,
+  Lock,
+  ArrowRight,
 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { isMobileDevice } from "@/lib/platform";
 import type { ScrapedClass } from "@/core";
-import { GradeFilters } from "../components/grade/GradeFilters";
-import { SelectedClassesCard } from "../components/grade/SelectedClassesCard";
 import { DisciplineCatalog } from "../components/grade/DisciplineCatalog";
 import { ScheduleTimetable } from "../components/grade/ScheduleTimetable";
 import { OptionNavigator } from "../components/grade/OptionNavigator";
-import { DISCIPLINE_COLORS } from "../components/grade/types";
+import { GradeToolbar } from "../components/grade/GradeToolbar";
+import { DISCIPLINE_COLORS, type ShiftCode } from "../components/grade/types";
 
-export const GradeBuilderScreen: React.FC = () => {
+export interface GradeBuilderScreenProps {
+  onRegisterLeaveGuard?: (guard: ((nextTab: NavTab) => boolean) | null) => void;
+  onConfirmNavigate?: (nextTab: NavTab) => void;
+}
+
+type PendingLeaveAction =
+  | { type: "tab"; nextTab: NavTab }
+  | { type: "mode"; nextMode: "current" | "plan" }
+  | { type: "semester"; year: string; period: string };
+
+function buildDisciplineColorMap(classes: ScrapedClass[]) {
+  const map = new Map<string, (typeof DISCIPLINE_COLORS)[0]>();
+  const uniqueCodes = Array.from(new Set(classes.map((c) => c.disciplineCode)));
+  uniqueCodes.forEach((code, index) => {
+    map.set(code, DISCIPLINE_COLORS[index % DISCIPLINE_COLORS.length]);
+  });
+  return map;
+}
+
+function buildSlotOccupancy(classes: ScrapedClass[]) {
+  const map = new Map<string, ScrapedClass[]>();
+  for (const c of classes) {
+    for (const slot of c.scheduleSlots) {
+      const key = `${slot.day}-${slot.globalSlotIndex}`;
+      const existing = map.get(key) || [];
+      existing.push(c);
+      map.set(key, existing);
+    }
+  }
+  return map;
+}
+
+export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
+  onRegisterLeaveGuard,
+  onConfirmNavigate,
+}) => {
   const {
     departments,
     departmentsMap,
@@ -52,18 +83,13 @@ export const GradeBuilderScreen: React.FC = () => {
     selectedDeptId,
     setSelectedDeptId,
     year,
-    setYear,
     period,
-    setPeriod,
+    setSemester,
     filteredDisciplines,
+    mandatoryCount,
+    electiveCount,
     searchQuery,
     setSearchQuery,
-    hasSearched,
-    activeSearchQuery,
-    activeDeptId,
-    isFallbackSearch,
-    executeSearch,
-    resetSearch,
     fetchClasses,
     selectedClasses,
     conflicts,
@@ -80,145 +106,189 @@ export const GradeBuilderScreen: React.FC = () => {
     generateCombinations,
     applyOption,
     saveGrade,
-    calendar,
-    hasSemesterAlert,
-    isCurrentSemesterMode,
+    discardChanges,
+    currentSemesterInfo,
+    activeMode,
+    setActiveMode,
+    hasEnrolledDisciplines,
+    enrolledConflicts,
+    hasCourseProfile,
+    catalogTab,
+    setCatalogTab,
+    isUsingReferenceCatalog,
+    referenceSemesterLabel,
+    blockedSlots,
+    toggleBlockedSlot,
+    toggleBlockedDay,
+    toggleBlockedTimeRow,
+    clearBlockedSlots,
+    lockedClassIds,
+    toggleLockedClass,
+    clearLockedClasses,
+    selectedShifts,
+    setSelectedShifts,
+    toggleShift,
+    blockedDisciplineCodes,
+    shiftBlockedDisciplineCodes,
     currentEnrolledClasses,
-    enrolledCount,
-    restoreEnrolledClasses,
-    startNewPlanning,
+    currentEnrolledTotalHours,
   } = useGrade();
 
   const [expandedDisciplines, setExpandedDisciplines] = useState<
     Record<string, boolean>
   >({});
-  // Preferência de turno persiste entre visitas (como ano e período persistem)
-  const [shiftFilter, setShiftFilterState] = useState<"ALL" | "M" | "T" | "N">(
-    () => {
-      try {
-        const stored = localStorage.getItem("sarue_grade_shift");
-        return stored === "M" || stored === "T" || stored === "N"
-          ? (stored as "M" | "T" | "N")
-          : "ALL";
-      } catch {
-        return "ALL";
-      }
-    },
-  );
-
-  const setShiftFilter = (shift: "ALL" | "M" | "T" | "N") => {
-    setShiftFilterState(shift);
-    try {
-      localStorage.setItem("sarue_grade_shift", shift);
-    } catch {
-      // localStorage indisponível: preferência vive só nesta sessão
-    }
-  };
 
   const [isExportingPng, setIsExportingPng] = useState(false);
   const scheduleGridRef = useRef<HTMLDivElement>(null);
+  const currentScheduleGridRef = useRef<HTMLDivElement>(null);
 
-  // Beco sem saída do solver: estado persistente com próximo passo, não só toast
-  const [solverEmpty, setSolverEmpty] = useState(false);
-  const lastSolveSignatureRef = useRef("");
+  // Beco sem saída do solver: guarda a assinatura dos inputs que retornaram 0 opções
+  const [emptySolverSignature, setEmptySolverSignature] = useState<string | null>(null);
+  const currentSolveSignature = useMemo(
+    () =>
+      `${selectedClasses
+        .map((c) => c.id)
+        .sort()
+        .join("|")}#${Array.from(blockedSlots).sort().join(",")}#${Array.from(lockedClassIds).sort().join(",")}#${[...selectedShifts].sort().join("")}`,
+    [selectedClasses, blockedSlots, lockedClassIds, selectedShifts],
+  );
+  const solverEmpty =
+    emptySolverSignature !== null && emptySolverSignature === currentSolveSignature;
   const isMobile = useMediaQuery("(max-width: 767px)");
-  // Bottom sheets mobile: Grade Horária montada + Prazos acadêmicos
+  // Bottom sheet mobile: Grade Horária montada
   const [scheduleSheetOpen, setScheduleSheetOpen] = useState(false);
-  const [deadlinesSheetOpen, setDeadlinesSheetOpen] = useState(false);
 
-  // Diálogo de confirmação do "Novo planejamento"
-  const [newPlanningOpen, setNewPlanningOpen] = useState(false);
+  // Confirmação ao sair sem salvar
+  const [pendingLeave, setPendingLeave] = useState<PendingLeaveAction | null>(
+    null,
+  );
+  const skipNextGuardRef = useRef(false);
 
-  // Roda o solver com a preferência atual e registra o estado de "nenhuma opção"
-  const runSolver = async (shift: "ALL" | "M" | "T" | "N") => {
-    lastSolveSignatureRef.current = selectedClasses
-      .map((c) => c.id)
-      .sort()
-      .join("|");
-    const n = await generateCombinations(shift === "ALL" ? undefined : shift);
-    setSolverEmpty(n === 0);
+  const hasUnsavedChanges = activeMode === "plan" && isDirty;
+
+  // Registra guard de navegação para Sidebar / Tapbar / NAVIGATE_EVENT
+  useEffect(() => {
+    if (!onRegisterLeaveGuard) return;
+    onRegisterLeaveGuard((nextTab: NavTab) => {
+      if (skipNextGuardRef.current) {
+        skipNextGuardRef.current = false;
+        return true;
+      }
+      if (!hasUnsavedChanges) return true;
+      setPendingLeave({ type: "tab", nextTab });
+      return false;
+    });
+    return () => onRegisterLeaveGuard(null);
+  }, [onRegisterLeaveGuard, hasUnsavedChanges]);
+
+  // Alerta nativo do navegador/janela ao fechar com alterações pendentes
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  const executePendingLeave = useCallback(
+    (action: PendingLeaveAction) => {
+    if (action.type === "tab") {
+        skipNextGuardRef.current = true;
+        onConfirmNavigate?.(action.nextTab);
+      } else if (action.type === "mode") {
+        discardChanges();
+        setActiveMode(action.nextMode);
+      } else if (action.type === "semester") {
+        setSemester(action.year, action.period);
+      }
+    },
+    [onConfirmNavigate, setActiveMode, setSemester, discardChanges],
+  );
+
+  const handleModeChange = (nextMode: "current" | "plan") => {
+    if (nextMode === activeMode) return;
+    if (activeMode === "plan" && isDirty) {
+      setPendingLeave({ type: "mode", nextMode });
+      return;
+    }
+    setActiveMode(nextMode);
   };
 
-  // Limpa o beco sem saída quando o usuário mexe na grade após o solver falhar
-  React.useEffect(() => {
-    if (!solverEmpty) return;
-    const sig = selectedClasses.map((c) => c.id).sort().join("|");
-    if (sig !== lastSolveSignatureRef.current) setSolverEmpty(false);
-  }, [selectedClasses, solverEmpty]);
+  const handleSemesterChange = (nextYear: string, nextPeriod: string) => {
+    if (nextYear === year && nextPeriod === period) return;
+    if (isDirty) {
+      setPendingLeave({
+        type: "semester",
+        year: nextYear,
+        period: nextPeriod,
+      });
+      return;
+    }
+    setSemester(nextYear, nextPeriod);
+  };
 
-  const toggleExpand = React.useCallback((code: string) => {
+  // Roda o solver com os turnos, bloqueios e turmas fixadas atuais
+  const runSolver = async (
+    shifts: ShiftCode[] = selectedShifts,
+    ignoreBlockedSlots = false,
+    ignoreLockedClasses = false,
+  ) => {
+    const solveSig = `${selectedClasses
+      .map((c) => c.id)
+      .sort()
+      .join("|")}#${Array.from(blockedSlots).sort().join(",")}#${Array.from(lockedClassIds).sort().join(",")}#${[...shifts].sort().join("")}`;
+    const n = await generateCombinations(shifts, {
+      ignoreBlockedSlots,
+      ignoreLockedClasses,
+    });
+    setEmptySolverSignature(n === 0 ? solveSig : null);
+  };
+
+  const toggleExpand = useCallback((code: string) => {
     setExpandedDisciplines((prev) => ({
       ...prev,
       [code]: !prev[code],
     }));
   }, []);
 
-  // Mapeia disciplinas para cores distintas no grid
-  const disciplineColorMap = useMemo(() => {
-    const map = new Map<string, (typeof DISCIPLINE_COLORS)[0]>();
-    const uniqueCodes = Array.from(
-      new Set(selectedClasses.map((c) => c.disciplineCode)),
-    );
-    uniqueCodes.forEach((code, index) => {
-      map.set(code, DISCIPLINE_COLORS[index % DISCIPLINE_COLORS.length]);
-    });
-    return map;
-  }, [selectedClasses]);
+  // Cores e ocupação da grade planejada (Montar Grade)
+  const disciplineColorMap = useMemo(
+    () => buildDisciplineColorMap(selectedClasses),
+    [selectedClasses],
+  );
+  const slotOccupancy = useMemo(
+    () => buildSlotOccupancy(selectedClasses),
+    [selectedClasses],
+  );
 
-  // Monta mapa de ocupação por slot: `dia-globalIndex` -> ScrapedClass[]
-  const slotOccupancy = useMemo(() => {
-    const map = new Map<string, ScrapedClass[]>();
-    for (const c of selectedClasses) {
-      for (const slot of c.scheduleSlots) {
-        const key = `${slot.day}-${slot.globalSlotIndex}`;
-        const existing = map.get(key) || [];
-        existing.push(c);
-        map.set(key, existing);
-      }
-    }
-    return map;
-  }, [selectedClasses]);
-
-  // Contagem regressiva até o último dia letivo do semestre (calendário acadêmico)
-  const daysLeftInSemester = useMemo(() => {
-    const fim = calendar?.periodoLetivo?.fim;
-    if (!fim) return null;
-
-    // Parse "YYYY-MM-DD" como data local — evita off-by-one de timezone (UTC)
-    const [fy, fm, fd] = fim.split("-").map(Number);
-    const fimDate = new Date(fy, fm - 1, fd);
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const days = Math.round((fimDate.getTime() - today.getTime()) / 86_400_000);
-
-    // Semestre acabou → sem contador
-    return days < 0 ? null : days;
-  }, [calendar]);
-
+  // Cores e ocupação da grade atual (Grade Atual)
+  const enrolledColorMap = useMemo(
+    () => buildDisciplineColorMap(currentEnrolledClasses),
+    [currentEnrolledClasses],
+  );
+  const enrolledSlotOccupancy = useMemo(
+    () => buildSlotOccupancy(currentEnrolledClasses),
+    [currentEnrolledClasses],
+  );
 
   // Exportar grade horária para imagem PNG em alta resolução (2x retina)
-  // No mobile, abre a folha nativa de compartilhamento (Share Sheet); no desktop, baixa o PNG.
-  const handleDownloadPng = async () => {
-    const node = scheduleGridRef.current;
-    if (!node) return;
+  const handleDownloadPng = async (
+    targetNode: HTMLDivElement | null,
+    targetYear: string,
+    targetPeriod: string,
+  ) => {
+    if (!targetNode) return;
     let exportHost: HTMLDivElement | null = null;
     try {
       setIsExportingPng(true);
 
-      const gridEl = node.querySelector<HTMLElement>("[data-timetable-grid]");
-      const exportWidth = Math.max(
-        760,
-        node.clientWidth,
-        (gridEl?.scrollWidth ?? 0) + 48,
-      );
+      const exportWidth = 760;
 
       const isDark = document.documentElement.classList.contains("dark");
       const exportBg = isDark ? "#111622" : "#FFFFFF";
 
-      // Monta um estágio fora da viewport (exportHost) contendo um wrapper estático
-      // (exportInner) na largura desktop completa: como passamos exportInner — e não
-      // exportHost — para toPng, o clone NÃO herda `left: -99999px` dentro do SVG
-      // foreignObject, evitando imagem sólida em branco.
       exportHost = document.createElement("div");
       exportHost.style.position = "fixed";
       exportHost.style.left = "-99999px";
@@ -235,21 +305,42 @@ export const GradeBuilderScreen: React.FC = () => {
       exportInner.style.backgroundColor = exportBg;
       exportInner.style.boxSizing = "border-box";
 
-      const exportClone = node.cloneNode(true) as HTMLElement;
+      const exportClone = targetNode.cloneNode(true) as HTMLElement;
       exportClone.style.width = "100%";
       exportClone.style.maxWidth = "none";
+      exportClone.style.padding = "12px";
       exportClone.style.boxShadow = "none";
       exportClone.querySelectorAll(".no-export").forEach((el) => el.remove());
-      exportClone.querySelectorAll<HTMLElement>(".export-only").forEach((el) => {
-        el.classList.remove("hidden");
-        el.style.display = "inline-block";
-      });
+      exportClone
+        .querySelectorAll<HTMLElement>(".export-only-block")
+        .forEach((el) => {
+          el.classList.remove("hidden");
+          el.style.display = "block";
+        });
+      exportClone
+        .querySelectorAll<HTMLElement>(".export-only")
+        .forEach((el) => {
+          el.classList.remove("hidden");
+          el.style.display = "inline-block";
+        });
 
       const cloneGrid = exportClone.querySelector<HTMLElement>(
         "[data-timetable-grid]",
       );
       if (cloneGrid) {
         cloneGrid.style.width = "100%";
+        const dayCount = Number(cloneGrid.dataset.days || "5");
+        const headerRow = cloneGrid.firstElementChild as HTMLElement | null;
+        if (headerRow) {
+          headerRow.style.gridTemplateColumns = `66px repeat(${dayCount}, minmax(0, 1fr))`;
+        }
+        const rowsContainer = headerRow?.nextElementSibling as HTMLElement | null;
+        if (rowsContainer) {
+          Array.from(rowsContainer.children).forEach((row) => {
+            (row as HTMLElement).style.gridTemplateColumns =
+              `66px repeat(${dayCount}, minmax(0, 1fr))`;
+          });
+        }
         const scrollWrap = cloneGrid.parentElement;
         if (scrollWrap) {
           scrollWrap.style.overflow = "visible";
@@ -260,13 +351,19 @@ export const GradeBuilderScreen: React.FC = () => {
         }
       }
 
+      const cloneLegend = exportClone.querySelector<HTMLElement>(
+        "[data-timetable-legend]",
+      );
+      if (cloneLegend) {
+        cloneLegend.style.gridTemplateColumns = "minmax(0, 1fr)";
+        cloneLegend.style.gap = "6px";
+      }
+
       exportInner.appendChild(exportClone);
       exportHost.appendChild(exportInner);
       document.body.appendChild(exportHost);
 
-      // Converte imagens (ex.: /sarue-logo.png) em data URL direto dos pixels já
-      // decodificados para não depender de fetch/cacheBust no WebView do Android.
-      const origImgs = Array.from(node.querySelectorAll("img"));
+      const origImgs = Array.from(targetNode.querySelectorAll("img"));
       const cloneImgs = Array.from(exportClone.querySelectorAll("img"));
       await Promise.all(
         cloneImgs.map(async (cloneImg, idx) => {
@@ -297,8 +394,7 @@ export const GradeBuilderScreen: React.FC = () => {
                 const blob = await res.blob();
                 imgDataUrl = await new Promise<string>((resolve, reject) => {
                   const reader = new FileReader();
-                  reader.onloadend = () =>
-                    resolve(String(reader.result || ""));
+                  reader.onloadend = () => resolve(String(reader.result || ""));
                   reader.onerror = reject;
                   reader.readAsDataURL(blob);
                 });
@@ -325,15 +421,14 @@ export const GradeBuilderScreen: React.FC = () => {
       const { toPng } = await import("html-to-image");
       const dataUrl = await toPng(exportInner, {
         pixelRatio: 2,
-        // A exportação segue o tema ativo: base de corte escura exporta fundo escuro.
         backgroundColor: exportBg,
       });
 
       exportHost.remove();
       exportHost = null;
 
-      const filename = `grade-unb-${year}-${period}.png`;
-      const shareTitle = `Grade Horária ${year}.${period} • UnB`;
+      const filename = `grade-unb-${targetYear}-${targetPeriod}.png`;
+      const shareTitle = `Grade Horária ${targetYear}.${targetPeriod} • UnB`;
 
       if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
         const { commands } = await import("@/core/infrastructure/bindings");
@@ -349,10 +444,17 @@ export const GradeBuilderScreen: React.FC = () => {
           });
         }
         return;
-      } else if (isMobileDevice() && typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      } else if (
+        isMobileDevice() &&
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function"
+      ) {
         const blob = await (await fetch(dataUrl)).blob();
         const file = new File([blob], filename, { type: "image/png" });
-        if (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] })) {
+        if (
+          typeof navigator.canShare !== "function" ||
+          navigator.canShare({ files: [file] })
+        ) {
           await navigator.share({ files: [file], title: shareTitle });
           return;
         }
@@ -370,7 +472,8 @@ export const GradeBuilderScreen: React.FC = () => {
       }
       toast.add({
         title: "Exportação da grade",
-        description: "Não foi possível gerar ou compartilhar a imagem. Tente novamente.",
+        description:
+          "Não foi possível gerar ou compartilhar a imagem. Tente novamente.",
         type: "error",
       });
     } finally {
@@ -379,7 +482,7 @@ export const GradeBuilderScreen: React.FC = () => {
     }
   };
 
-  const renderScheduleContent = (inSheet: boolean) => (
+  const renderPlanScheduleContent = (inSheet: boolean) => (
     <>
       {conflicts.length > 0 && selectedClasses.length > 0 ? (
         <Alert
@@ -407,7 +510,7 @@ export const GradeBuilderScreen: React.FC = () => {
               variant="outline"
               size="sm"
               className={inSheet ? "shadow-none!" : undefined}
-              onClick={() => runSolver(shiftFilter)}
+              onClick={() => runSolver(selectedShifts)}
             >
               Gerar combinações
             </Button>
@@ -427,23 +530,81 @@ export const GradeBuilderScreen: React.FC = () => {
       {solverEmpty && !isSolving && selectedClasses.length > 0 ? (
         <EmptyState
           title="Nenhuma combinação sem conflito"
-          description={`As turmas disponíveis sempre colidem entre si. Remova uma disciplina, escolha outra turma manualmente no catálogo, ou aceite os conflitos e salve mesmo assim.`}
+          description={
+            blockedDisciplineCodes.length > 0
+              ? `As disciplinas ${blockedDisciplineCodes.join(", ")} não têm nenhuma turma fora dos horários bloqueados.`
+              : shiftBlockedDisciplineCodes.length > 0
+                ? `As disciplinas ${shiftBlockedDisciplineCodes.join(", ")} não têm turmas ofertadas apenas nos turnos selecionados.`
+                : lockedClassIds.size > 0
+                  ? `Não há combinação sem conflito mantendo as turmas fixadas com cadeado. Destrave alguma turma ou ajuste a seleção.`
+                  : `As turmas disponíveis sempre colidem entre si. Remova uma disciplina, ajuste os turnos, ou aceite os conflitos e salve mesmo assim.`
+          }
           action={
-            shiftFilter !== "ALL" ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                className={inSheet ? "shadow-none!" : undefined}
-                onClick={() => {
-                  setShiftFilter("ALL");
-                  runSolver("ALL");
-                }}
-              >
-                <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
-                Tentar sem preferência de turno
-              </Button>
-            ) : undefined
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {blockedDisciplineCodes.length > 0 ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => runSolver(selectedShifts, true)}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Gerar ignorando bloqueios
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={clearBlockedSlots}
+                  >
+                    <Lock className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Limpar bloqueios
+                  </Button>
+                </>
+              ) : selectedShifts.length < 3 && shiftBlockedDisciplineCodes.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    const all: ShiftCode[] = ["M", "T", "N"];
+                    setSelectedShifts(all);
+                    runSolver(all);
+                  }}
+                >
+                  <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
+                  Tentar com todos os turnos
+                </Button>
+              ) : lockedClassIds.size > 0 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    clearLockedClasses();
+                    runSolver(selectedShifts, false, true);
+                  }}
+                >
+                  <Lock className="w-3.5 h-3.5 stroke-[2.5]" />
+                  Destravar turmas e tentar de novo
+                </Button>
+              ) : selectedShifts.length < 3 ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    const all: ShiftCode[] = ["M", "T", "N"];
+                    setSelectedShifts(all);
+                    runSolver(all);
+                  }}
+                >
+                  <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
+                  Tentar com todos os turnos
+                </Button>
+              ) : null}
+            </div>
           }
         />
       ) : null}
@@ -456,413 +617,249 @@ export const GradeBuilderScreen: React.FC = () => {
         year={year}
         period={period}
         conflicts={conflicts}
-        onDownloadPng={handleDownloadPng}
+        onDownloadPng={() =>
+          handleDownloadPng(scheduleGridRef.current, year, period)
+        }
         isExportingPng={isExportingPng}
         inSheet={inSheet}
+        editable
+        blockedSlots={blockedSlots}
+        onToggleBlockedSlot={toggleBlockedSlot}
+        onToggleBlockedDay={toggleBlockedDay}
+        onToggleBlockedTimeRow={toggleBlockedTimeRow}
+        lockedClassIds={lockedClassIds}
+        onToggleLockedClass={toggleLockedClass}
+        selectedShifts={selectedShifts}
+        onGenerateCombinations={() => runSolver(selectedShifts)}
+        isSolving={isSolving}
+        onSaveGrade={saveGrade}
+        isSaving={isSaving}
+        onClearGrade={clearGrade}
+        onRemoveClass={removeClass}
       />
     </>
   );
 
+  const activeCount =
+    activeMode === "current"
+      ? currentEnrolledClasses.length
+      : selectedClasses.length;
+
+  const currentSemLabel = `${currentSemesterInfo.year}.${currentSemesterInfo.period}`;
+
   return (
     <PageContainer>
-      {/* Título Padronizado da Página com Ícone da Sidebar */}
+      {/* Cabeçalho padronizado no estilo Calendário / Docentes */}
       <PageHeader
         icon={SquareKanban}
-        title="Montar Grade Horária"
-        count={selectedClasses.length > 0 ? selectedClasses.length : null}
-        mobileActions={
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <HeaderIconButton
-                  aria-label="Mais ações da grade horária"
-                  hasActiveIndicator={conflicts.length > 0}
+        title="Minha Grade"
+        count={activeCount > 0 ? activeCount : null}
+      />
+
+      {/* Toolbar unificada abaixo do título (padrão Calendário / Docentes) */}
+      <GradeToolbar
+        activeMode={activeMode}
+        onModeChange={handleModeChange}
+        currentSemesterLabel={currentSemLabel}
+        currentEnrolledCount={currentEnrolledClasses.length}
+        currentEnrolledTotalHours={currentEnrolledTotalHours}
+        semesters={semesters}
+        year={year}
+        period={period}
+        onSelectSemester={handleSemesterChange}
+        selectedShifts={selectedShifts}
+        onToggleShift={toggleShift}
+        selectedCount={selectedClasses.length}
+        isDirty={isDirty}
+        isSolving={isSolving}
+        isSaving={isSaving}
+        onGenerateCombinations={() => runSolver(selectedShifts)}
+        onSaveGrade={saveGrade}
+        onClearGrade={clearGrade}
+      />
+
+      {/* ABA 1: GRADE ATUAL (semestre corrente) */}
+      {activeMode === "current" ? (
+        <div className="space-y-4">
+          {!hasEnrolledDisciplines && currentEnrolledClasses.length === 0 ? (
+            <EmptyState
+              title="Nenhuma turma matriculada no semestre atual"
+              description="Conecte seu SIGAA ou importe seu histórico para visualizar sua grade atual aqui. Você também pode montar um planejamento na aba Montar Grade."
+              action={
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={() => setActiveMode("plan")}
                 >
-                  <MoreVertical className="w-4 h-4 stroke-[2.5]" />
-                </HeaderIconButton>
+                  <span>Ir para Montar Grade</span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                </Button>
               }
             />
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setNewPlanningOpen(true)}>
-                <PlusCircle className="w-4 h-4 stroke-[2.5]" />
-                Novo planejamento
-              </DropdownMenuItem>
-              {!isCurrentSemesterMode && currentEnrolledClasses.length > 0 ? (
-                <DropdownMenuItem onClick={restoreEnrolledClasses}>
-                  <RotateCcw className="w-4 h-4 stroke-[2.5]" />
-                  Restaurar matriculadas ({enrolledCount})
-                </DropdownMenuItem>
-              ) : null}
-              {hasSemesterAlert ? (
-                <DropdownMenuItem onClick={() => setDeadlinesSheetOpen(true)}>
-                  <Info className="w-4 h-4 stroke-[2.5]" />
-                  Prazos acadêmicos • {year}.{period}
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        }
-      />
-
-      {/* Barra de status compacta em 1 linha no mobile + Alert completo no desktop */}
-      {hasSemesterAlert && (
-        <>
-          <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
-            <span className="min-w-0 truncate">
-              Semestre {year}.{period} em andamento
-              {daysLeftInSemester !== null
-                ? ` (${daysLeftInSemester} ${daysLeftInSemester === 1 ? "dia" : "dias"})`
-                : ""}
-            </span>
-            <button
-              type="button"
-              onClick={() => setDeadlinesSheetOpen(true)}
-              aria-label="Ver prazos acadêmicos"
-              className="cursor-pointer shrink-0 inline-flex items-center gap-1 underline font-black hover:text-blue-ink"
-            >
-              <Info className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Prazos</span>
-            </button>
-          </div>
-
-          <Alert
-            variant="yellow"
-            title={`Semestre ${year}.${period} em andamento`}
-            description={
-              <div className="space-y-2.5 mt-1">
-                {/* Frase única; prazos acadêmicos sob demanda no tooltip do ícone */}
-                <p className="flex flex-wrap items-center gap-1.5">
-                  <span>
-                    {isCurrentSemesterMode
-                      ? "Suas turmas matriculadas estão na grade."
-                      : "Restaure suas turmas matriculadas ou comece um novo planejamento."}
-                  </span>
-                  <Tooltip>
-                    <TooltipTrigger
-                      aria-label="Prazos acadêmicos deste semestre"
-                      className="inline-flex h-5 w-5 items-center justify-center cursor-help rounded-md text-neutral-600 hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-1"
-                    >
-                      <Info className="w-3.5 h-3.5 stroke-[2.5]" />
-                    </TooltipTrigger>
-                    <TooltipContent
-                      side="bottom"
-                      align="start"
-                      className="max-w-[300px] text-left space-y-1"
-                    >
-                      <p className="font-bold text-black">
-                        Prazos acadêmicos • {year}.{period}
-                      </p>
-                      <ul className="list-disc pl-4 space-y-0.5">
-                        {calendar?.periodoAulas && (
-                          <li>Aulas: {calendar.periodoAulas.raw}</li>
-                        )}
-                        {calendar?.periodoRetirada && (
-                          <li>Retirada: {calendar.periodoRetirada.raw}</li>
-                        )}
-                        {calendar?.periodoTrancamentoParcial && (
-                          <li>
-                            Trancamento parcial:{" "}
-                            {calendar.periodoTrancamentoParcial.raw}
-                          </li>
-                        )}
-                        {calendar?.periodoTrancamentoGeral && (
-                          <li>
-                            Trancamento geral:{" "}
-                            {calendar.periodoTrancamentoGeral.raw}
-                          </li>
-                        )}
-                      </ul>
-                    </TooltipContent>
-                  </Tooltip>
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {!isCurrentSemesterMode &&
-                    currentEnrolledClasses.length > 0 && (
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        onClick={restoreEnrolledClasses}
-                        className="dark:bg-neo-yellow dark:text-ink dark:hover:bg-neo-yellowHover"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
-                        <span>
-                          Restaurar turmas matriculadas ({enrolledCount})
-                        </span>
-                      </Button>
-                    )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setNewPlanningOpen(true)}
-                    className="dark:bg-neo-yellow dark:text-ink dark:hover:bg-neo-yellowHover"
-                  >
-                    <PlusCircle className="w-3.5 h-3.5 stroke-[2.5]" />
-                    <span>Novo planejamento</span>
-                  </Button>
-                </div>
-              </div>
-            }
-            aside={
-              daysLeftInSemester !== null ? (
-                <div className="flex flex-col items-end gap-1 text-right">
-                  <span className="text-5xl font-black tracking-tight leading-none text-black tabular-nums">
-                    {daysLeftInSemester}
-                  </span>
-                  <span className="text-xs font-medium text-black leading-snug max-w-[10rem]">
-                    {daysLeftInSemester === 1
-                      ? "dia para acabar o semestre"
-                      : "dias para acabar o semestre"}
-                  </span>
-                </div>
-              ) : undefined
-            }
-            className="hidden md:flex mb-4"
-          />
-        </>
-      )}
-
-      {/* Seção de busca: parâmetros e busca de turmas */}
-      <GradeFilters
-        departments={departments}
-        semesters={semesters}
-        selectedDeptId={selectedDeptId}
-        onSelectDeptId={setSelectedDeptId}
-        year={year}
-        onSelectYear={setYear}
-        period={period}
-        onSelectPeriod={setPeriod}
-        searchQuery={searchQuery}
-        onSearchQueryChange={setSearchQuery}
-        onSearch={() => executeSearch()}
-        hasSearched={hasSearched}
-        resultCount={filteredDisciplines.length}
-        onResetSearch={resetSearch}
-      />
-
-      {/* Grid Principal: filtros acima; catálogo à esquerda (5/12) e resultado à direita (7/12) a partir de lg */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Coluna Esquerda: montar a grade (5 colunas) */}
-        <div className="lg:col-span-5 space-y-4">
-          <DisciplineCatalog
-            filteredDisciplines={filteredDisciplines}
-            selectedClasses={selectedClasses}
-            expandedDisciplines={expandedDisciplines}
-            onToggleExpand={toggleExpand}
-            onToggleClass={toggleClass}
-            hasSearched={hasSearched}
-            activeSearchQuery={activeSearchQuery}
-            activeDeptId={activeDeptId}
-            isFallbackSearch={isFallbackSearch}
-            isScraping={isScraping}
-            catalogError={catalogError}
-            onRetryCatalog={() => fetchClasses()}
-            departmentsMap={departmentsMap}
-            onSearchAllUnb={() => executeSearch(activeSearchQuery, "ALL")}
-          />
-
-          <div className="hidden md:block">
-            <SelectedClassesCard
-              selectedClasses={selectedClasses}
-              disciplineColorMap={disciplineColorMap}
-              onClearGrade={clearGrade}
-              onRemoveClass={removeClass}
-              shiftFilter={shiftFilter}
-              onShiftFilterChange={setShiftFilter}
-              onGenerateCombinations={() => runSolver(shiftFilter)}
-              onSaveGrade={saveGrade}
-              isSolving={isSolving}
-              isSaving={isSaving}
-              isDirty={isDirty}
+          ) : (
+            <ScheduleTimetable
+              ref={currentScheduleGridRef}
+              selectedClasses={currentEnrolledClasses}
+              slotOccupancy={enrolledSlotOccupancy}
+              disciplineColorMap={enrolledColorMap}
+              year={currentSemesterInfo.year}
+              period={currentSemesterInfo.period}
+              conflicts={enrolledConflicts}
+              onDownloadPng={() =>
+                handleDownloadPng(
+                  currentScheduleGridRef.current,
+                  currentSemesterInfo.year,
+                  currentSemesterInfo.period,
+                )
+              }
+              isExportingPng={isExportingPng}
+              editable={false}
             />
+          )}
+        </div>
+      ) : (
+        /* ABA 2: MONTAR GRADE (catálogo orientado ao currículo + grade com ações unificadas) */
+        <div className="space-y-4">
+          {isUsingReferenceCatalog && referenceSemesterLabel ? (
+            <div className="px-3.5 py-2.5 rounded-lg border-2 border-ink bg-pastel-blue text-xs font-bold text-black flex items-center gap-2">
+              <Info className="w-4 h-4 stroke-[2.5] text-blue-ink shrink-0" />
+              <span>
+                Oferta oficial de {year}.{period} ainda não publicada — usando
+                as turmas de {referenceSemesterLabel} como referência para o seu
+                planejamento.
+              </span>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-5">
+              <DisciplineCatalog
+                filteredDisciplines={filteredDisciplines}
+                selectedClasses={selectedClasses}
+                expandedDisciplines={expandedDisciplines}
+                onToggleExpand={toggleExpand}
+                onToggleClass={toggleClass}
+                catalogTab={catalogTab}
+                onCatalogTabChange={setCatalogTab}
+                mandatoryCount={mandatoryCount}
+                electiveCount={electiveCount}
+                hasCourseProfile={hasCourseProfile}
+                searchQuery={searchQuery}
+                onSearchQueryChange={setSearchQuery}
+                departments={departments}
+                selectedDeptId={selectedDeptId}
+                onSelectDeptId={setSelectedDeptId}
+                departmentsMap={departmentsMap}
+                blockedSlots={blockedSlots}
+                isScraping={isScraping}
+                catalogError={catalogError}
+                onRetryCatalog={() => fetchClasses()}
+              />
+            </div>
+
+            {!isMobile ? (
+              <div className="lg:col-span-7 space-y-4 sticky top-6">
+                {renderPlanScheduleContent(false)}
+              </div>
+            ) : null}
           </div>
         </div>
+      )}
 
-        {/* Coluna Direita (Desktop/Tablet): Grade Horária montada */}
-        {!isMobile ? (
-          <div className="lg:col-span-7 space-y-4 sticky top-6">
-            {renderScheduleContent(false)}
-          </div>
-        ) : null}
-      </div>
-
-      {/* Confirmação de novo planejamento quando há turmas na grade */}
+      {/* Confirmação ao sair sem salvar alterações do planejamento */}
       <Dialog
-        open={newPlanningOpen}
-        onOpenChange={(open) => setNewPlanningOpen(open)}
+        open={Boolean(pendingLeave)}
+        onOpenChange={(open) => {
+          if (!open) setPendingLeave(null);
+        }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Começar novo planejamento?</DialogTitle>
+            <DialogTitle>Sair sem salvar a grade?</DialogTitle>
             <DialogDescription>
-              Isso limpa as {selectedClasses.length}{" "}
-              {selectedClasses.length === 1 ? "turma" : "turmas"} da grade
-              atual. Suas turmas matriculadas continuam salvas no Meu Curso —
-              dá para restaurá-las depois neste banner.
+              Você fez alterações no planejamento de {year}.{period} que ainda
+              não foram salvas. Deseja salvar antes de sair?
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
+          <DialogFooter className="gap-2">
             <Button
+              type="button"
               variant="outline"
-              onClick={() => setNewPlanningOpen(false)}
+              onClick={() => setPendingLeave(null)}
             >
               Cancelar
             </Button>
             <Button
+              type="button"
               variant="destructive"
               onClick={() => {
-                startNewPlanning();
-                setNewPlanningOpen(false);
+                if (!pendingLeave) return;
+                const action = pendingLeave;
+                setPendingLeave(null);
+                executePendingLeave(action);
               }}
             >
-              Limpar e planejar
+              Descartar e sair
+            </Button>
+            <Button
+              type="button"
+              variant="accent"
+              isLoading={isSaving}
+              onClick={async () => {
+                if (!pendingLeave) return;
+                const action = pendingLeave;
+                const ok = await saveGrade();
+                if (ok) {
+                  setPendingLeave(null);
+                  executePendingLeave(action);
+                }
+              }}
+            >
+              Salvar e sair
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Bottom Sheet de Prazos Acadêmicos no mobile */}
-      <BottomSheet
-        open={deadlinesSheetOpen}
-        onClose={() => setDeadlinesSheetOpen(false)}
-        role="dialog"
-        aria-label="Prazos acadêmicos"
-        backdrop
-        backdropClassName="z-40 md:hidden"
-        className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-        portal
-        dragOnlyOnHandle
-      >
-        <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
-          <div className="flex items-center gap-2 pb-2 border-b-2 border-ink/10">
-            <Info className="w-5 h-5 text-blue-ink stroke-[2.5] shrink-0" />
-            <h2 className="text-base font-black text-black">
-              Prazos acadêmicos • {year}.{period}
-            </h2>
-          </div>
-          <p className="text-xs font-semibold text-neutral-700">
-            {isCurrentSemesterMode
-              ? "Suas turmas matriculadas estão carregadas na grade."
-              : "Restaure suas turmas matriculadas ou comece um novo planejamento."}
-            {daysLeftInSemester !== null
-              ? ` Restam ${daysLeftInSemester} ${daysLeftInSemester === 1 ? "dia" : "dias"} para o fim do semestre.`
-              : ""}
-          </p>
-          <ul className="space-y-1.5 text-xs font-medium text-neutral-700 list-disc pl-4">
-            {calendar?.periodoAulas ? (
-              <li>Aulas: {calendar.periodoAulas.raw}</li>
-            ) : null}
-            {calendar?.periodoRetirada ? (
-              <li>Retirada: {calendar.periodoRetirada.raw}</li>
-            ) : null}
-            {calendar?.periodoTrancamentoParcial ? (
-              <li>
-                Trancamento parcial: {calendar.periodoTrancamentoParcial.raw}
-              </li>
-            ) : null}
-            {calendar?.periodoTrancamentoGeral ? (
-              <li>
-                Trancamento geral: {calendar.periodoTrancamentoGeral.raw}
-              </li>
-            ) : null}
-          </ul>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {!isCurrentSemesterMode && currentEnrolledClasses.length > 0 ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  restoreEnrolledClasses();
-                  setDeadlinesSheetOpen(false);
-                }}
-              >
-                <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
-                Restaurar matriculadas ({enrolledCount})
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setDeadlinesSheetOpen(false);
-                setNewPlanningOpen(true);
-              }}
-            >
-              <PlusCircle className="w-3.5 h-3.5 stroke-[2.5]" />
-              Novo planejamento
-            </Button>
-          </div>
-        </div>
-      </BottomSheet>
-
-      {/* Bottom Sheet da Grade Horária montada no mobile */}
-      {isMobile ? (
-        <BottomSheet
-          open={scheduleSheetOpen}
-          onClose={() => setScheduleSheetOpen(false)}
-          role="dialog"
-          aria-label="Grade horária montada"
-          backdrop
-          backdropClassName="z-40 md:hidden"
-          className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-          portal
-          dragOnlyOnHandle
-        >
-          <div className="px-4 max-h-[calc(88dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-ink/10">
-              <div className="flex items-center gap-2 min-w-0">
-                <Calendar className="w-5 h-5 text-blue-ink stroke-[2.5] shrink-0" />
-                <h2 className="text-base font-black text-black truncate">
-                  Grade Horária • {year}.{period}
-                </h2>
-              </div>
-              <span className="shrink-0 text-xs font-extrabold px-2 py-0.5 rounded-full border-2 border-ink bg-pastel-yellow text-black">
-                {selectedClasses.length}{" "}
-                {selectedClasses.length === 1 ? "turma" : "turmas"}
-              </span>
-            </div>
-
-            {renderScheduleContent(true)}
-
-            <SelectedClassesCard
-              selectedClasses={selectedClasses}
-              disciplineColorMap={disciplineColorMap}
-              onClearGrade={clearGrade}
-              onRemoveClass={removeClass}
-              shiftFilter={shiftFilter}
-              onShiftFilterChange={setShiftFilter}
-              onGenerateCombinations={() => runSolver(shiftFilter)}
-              onSaveGrade={saveGrade}
-              isSolving={isSolving}
-              isSaving={isSaving}
-              isDirty={isDirty}
-              inSheet
-            />
-          </div>
-        </BottomSheet>
-      ) : null}
-
-      {/* FAB para abrir a Grade Horária sem perder o catálogo no mobile */}
-      <FloatingActionButton
-        variant="primary"
-        aria-label={`Visualizar grade horária (${selectedClasses.length} ${selectedClasses.length === 1 ? "turma" : "turmas"})`}
-        title="Visualizar Grade Horária"
-        onClick={() => setScheduleSheetOpen(true)}
-        className="md:hidden"
-      >
-        <Calendar className="w-6 h-6 stroke-[2.5]" />
-        {selectedClasses.length > 0 ? (
-          <span
-            aria-hidden="true"
-            className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1 rounded-full bg-neo-yellow text-ink border-2 border-ink text-[11px] font-black flex items-center justify-center shadow-neo-xs tabular-nums"
+      {/* Bottom Sheet da Grade Horária montada no mobile (aba Montar Grade) */}
+      {isMobile && activeMode === "plan" ? (
+        <>
+          <BottomSheet
+            open={scheduleSheetOpen}
+            onClose={() => setScheduleSheetOpen(false)}
+            role="dialog"
+            aria-label="Grade horária montada"
+            backdrop
+            backdropClassName="z-40 md:hidden"
+            className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
+            portal
+            dragOnlyOnHandle
           >
-            {selectedClasses.length}
-          </span>
-        ) : null}
-      </FloatingActionButton>
+            <div className="px-3 max-h-[calc(90dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
+              {renderPlanScheduleContent(true)}
+            </div>
+          </BottomSheet>
+
+          <FloatingActionButton
+            variant="primary"
+            aria-label={`Visualizar grade horária (${selectedClasses.length} ${selectedClasses.length === 1 ? "turma" : "turmas"})`}
+            title="Visualizar Grade Horária"
+            onClick={() => setScheduleSheetOpen(true)}
+            className="md:hidden"
+          >
+            <SquareKanban className="w-6 h-6 stroke-[2.5]" />
+            {selectedClasses.length > 0 ? (
+              <span
+                aria-hidden="true"
+                className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1 rounded-full bg-neo-yellow text-ink border-2 border-ink text-[11px] font-black flex items-center justify-center shadow-neo-xs tabular-nums"
+              >
+                {selectedClasses.length}
+              </span>
+            ) : null}
+          </FloatingActionButton>
+        </>
+      ) : null}
     </PageContainer>
   );
 };

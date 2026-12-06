@@ -1601,6 +1601,157 @@ pub async fn check_apk_release_update(
     }))
 }
 
+// ─── Vault local de sincronização (Desktop std::fs + Android SAF) ────────────
+
+#[command]
+#[specta::specta]
+pub async fn pick_vault_directory(
+    app: AppHandle,
+) -> Result<Option<crate::vault::PickedVaultDirDto>, String> {
+    #[cfg(desktop)]
+    {
+        crate::vault::pick_desktop_vault_directory(&app).await
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_vault::VaultExt;
+        let picked = app.vault().pick_directory().map_err(|e| e.to_string())?;
+        Ok(picked.map(|d| crate::vault::PickedVaultDirDto {
+            location: d.location,
+            display_name: d.display_name,
+        }))
+    }
+
+    #[cfg(not(any(desktop, target_os = "android")))]
+    {
+        let _ = app;
+        Err("Vault local não suportado nesta plataforma.".to_string())
+    }
+}
+
+#[command]
+#[specta::specta]
+pub async fn validate_vault_directory(
+    app: AppHandle,
+    location: String,
+) -> Result<crate::vault::VaultValidationDto, String> {
+    #[cfg(desktop)]
+    {
+        let _ = app;
+        tokio::task::spawn_blocking(move || {
+            crate::vault::validate_desktop_vault_directory(std::path::Path::new(&location))
+        })
+        .await
+        .map_err(|e| format!("Falha ao validar pasta do Vault: {e}"))
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_vault::VaultExt;
+        let res = app
+            .vault()
+            .validate_directory(location)
+            .map_err(|e| e.to_string())?;
+        Ok(crate::vault::VaultValidationDto {
+            valid: res.valid,
+            reason: res.reason,
+        })
+    }
+
+    #[cfg(not(any(desktop, target_os = "android")))]
+    {
+        let _ = (app, location);
+        Ok(crate::vault::VaultValidationDto {
+            valid: false,
+            reason: Some("Vault local não suportado nesta plataforma.".to_string()),
+        })
+    }
+}
+
+#[command]
+#[specta::specta]
+pub async fn read_vault_files(
+    app: AppHandle,
+    location: String,
+    filenames: Vec<String>,
+) -> Result<Vec<crate::vault::VaultFileDto>, String> {
+    for name in &filenames {
+        crate::vault::validate_vault_filename(name)?;
+    }
+
+    #[cfg(desktop)]
+    {
+        let _ = app;
+        tokio::task::spawn_blocking(move || {
+            crate::vault::read_desktop_vault_files(std::path::Path::new(&location), &filenames)
+        })
+        .await
+        .map_err(|e| format!("Falha ao ler arquivos do Vault: {e}"))?
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_vault::VaultExt;
+        let files = app
+            .vault()
+            .read_files(location, filenames)
+            .map_err(|e| e.to_string())?;
+        Ok(files
+            .into_iter()
+            .map(|f| crate::vault::VaultFileDto {
+                filename: f.filename,
+                content: f.content,
+            })
+            .collect())
+    }
+
+    #[cfg(not(any(desktop, target_os = "android")))]
+    {
+        let _ = (app, location, filenames);
+        Err("Vault local não suportado nesta plataforma.".to_string())
+    }
+}
+
+#[command]
+#[specta::specta]
+pub async fn write_vault_file(
+    app: AppHandle,
+    location: String,
+    filename: String,
+    content: String,
+) -> Result<(), String> {
+    crate::vault::validate_vault_filename(&filename)?;
+
+    #[cfg(desktop)]
+    {
+        let _ = app;
+        tokio::task::spawn_blocking(move || {
+            crate::vault::write_desktop_vault_file_atomic(
+                std::path::Path::new(&location),
+                &filename,
+                &content,
+            )
+        })
+        .await
+        .map_err(|e| format!("Falha ao gravar arquivo no Vault: {e}"))?
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_vault::VaultExt;
+        app.vault()
+            .write_file(location, filename, content)
+            .map_err(|e| e.to_string())
+    }
+
+    #[cfg(not(any(desktop, target_os = "android")))]
+    {
+        let _ = (app, location, filename, content);
+        Err("Vault local não suportado nesta plataforma.".to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

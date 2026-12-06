@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useContainer } from '@/context/ContainerContext';
 import {
   type UnifiedCalendarEvent,
@@ -39,6 +39,7 @@ interface CalendarSessionSnapshot {
   courses: Course[];
   disciplines: Discipline[];
   academicCalendar: AcademicCalendar | null;
+  academicCalendars: AcademicCalendar[];
 }
 
 let cachedCalendarSnapshot: CalendarSessionSnapshot | null = null;
@@ -71,6 +72,9 @@ export function useCalendar() {
   const [academicCalendar, setAcademicCalendar] = useState<AcademicCalendar | null>(
     () => cachedCalendarSnapshot?.academicCalendar ?? null,
   );
+  const [academicCalendars, setAcademicCalendars] = useState<AcademicCalendar[]>(
+    () => cachedCalendarSnapshot?.academicCalendars ?? [],
+  );
   const [isLoading, setIsLoading] = useState(() => cachedCalendarSnapshot === null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -85,10 +89,18 @@ export function useCalendar() {
   // Modal de exclusão
   const [eventToDelete, setEventToDelete] = useState<UnifiedCalendarEvent | null>(null);
 
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const loadData = useCallback(async () => {
-    if (!cachedCalendarSnapshot) {
-      setIsLoading(true);
-    }
+    const requestId = ++requestIdRef.current;
     try {
       const [allEvents, disciplinesResult, calendars] = await Promise.all([
         useCases.getUnifiedCalendarEvents.execute({
@@ -99,6 +111,7 @@ export function useCalendar() {
         useCases.getCourses.getDisciplines(),
         useCases.getAcademicCalendar.execute(),
       ]);
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
       // Constrói mapa de turmas associadas (Aprender 3 / Teams) -> Disciplina oficial (SIGAA)
       const aliasToDiscipline = new Map<string, { code: string; name: string }>();
@@ -153,6 +166,7 @@ export function useCalendar() {
       setCourses(unifiedCourses);
 
       let resolvedCalendar: AcademicCalendar | null = null;
+      setAcademicCalendars(calendars);
       if (calendars.length > 0) {
         resolvedCalendar = calendars.find((c) => c.isCurrent) || calendars[0];
         setAcademicCalendar(resolvedCalendar);
@@ -163,8 +177,10 @@ export function useCalendar() {
         courses: unifiedCourses,
         disciplines: disciplinesResult.disciplines,
         academicCalendar: resolvedCalendar,
+        academicCalendars: calendars,
       };
     } catch (err) {
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
       console.error('Falha ao carregar dados do calendário:', err);
       toast.add({
         title: 'Erro ao carregar calendário',
@@ -172,15 +188,24 @@ export function useCalendar() {
         type: 'error',
       });
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [useCases]);
 
   useEffect(() => {
-    loadData();
-    return subscribeToFeedUpdates(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadData();
+    });
+    const unsubscribe = subscribeToFeedUpdates(() => {
       void loadData();
     });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [loadData]);
 
   // Navegação no tempo
@@ -476,6 +501,7 @@ export function useCalendar() {
     filteredEvents,
     eventsForSelectedDate,
     academicCalendar,
+    academicCalendars,
     courses,
     monthGridDays,
     isLoading,
