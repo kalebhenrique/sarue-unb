@@ -22,6 +22,24 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.6.0",
+    date: "05/12/2026",
+    title: "Montar Grade 2.0, Resumo do Semestre e Fluxograma Aprimorado",
+    items: [
+      "Montar Grade totalmente reformulado: abas para a grade atual e a grade que está sendo montada.",
+      "Fluxograma do Curso reformulado: organizado por semestres e com setas de pré-requisitos (obrigado @marqueswill).",
+      "Solver de grade com turmas fixas e bloqueios de horário, respeitando suas restrições.",
+      "Dashboard: novo card de resumo do semestre.",
+      "Sincronização com vault local: seus dados ficam protegidos e em sincronia.",
+      "Sincronização no mobile com indicador de progresso contínuo.",
+      "Feed: seleção em lote de itens sem salto de layout.",
+      "Turmas não associadas ficam em fila para associação posterior.",
+      "Novos selects inline e bottom sheets no mobile para uma navegação mais fluida.",
+      "Android: ícone do mascote nas notificações e controle de permissões otimizado.",
+      "Correção da seleção de texto no modo escuro.",
+    ],
+  },
+  {
     version: "0.5.3",
     date: "28/11/2026",
     title: "Importação de Histórico em PDF, Exportar Dados e Muitas Correções",
