@@ -87,8 +87,10 @@ export interface FlowchartMetrics {
   chObrigatoriaTotal?: number;
   chObrigatoriaPendente?: number;
   chOptativaPendente?: number;
+  chOptativaTotal?: number;
   chTotalCurriculo?: number;
   chComplementarPendente?: number;
+  chComplementarTotal?: number;
   percentualIntegralizado?: number;
   isSimulated?: boolean;
   isAlternativeCurriculum?: boolean;

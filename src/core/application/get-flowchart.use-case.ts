@@ -459,6 +459,21 @@ export class GetFlowchartUseCase {
 
     const totalCompletedHours = completedMandatoryHours + completedElectiveHours;
 
+    // Totais exigidos por categoria (exibição do detalhamento de integralização)
+    const chComplementarPendenteValue = isNativeCurriculum
+      ? profile.chComplementarPendente
+      : (curriculum.minComplementaryHours || 0);
+    const chComplementarTotal = Math.max(
+      curriculum.minComplementaryHours ?? 0,
+      chComplementarPendenteValue ?? 0,
+    );
+    const chOptativaRequired = Math.max(
+      hasExplicitCurriculumElectives
+        ? curriculum.minElectiveHours!
+        : Math.max(0, officialTotalHours - chObrigatoriaTotal - chComplementarTotal),
+      effectiveChOptativaPendente,
+    );
+
     const effectiveRemainingHours =
       isNativeCurriculum && profile.chTotalCurriculo && profile.chObrigatoriaPendente != null && profile.chOptativaPendente != null
         ? effectiveChObrigatoriaPendente + (effectiveChOptativaPendente ?? 0) + (profile.chComplementarPendente || 0)
@@ -492,8 +507,10 @@ export class GetFlowchartUseCase {
       chObrigatoriaTotal,
       chObrigatoriaPendente: effectiveChObrigatoriaPendente,
       chOptativaPendente: effectiveChOptativaPendente,
+      chOptativaTotal: chOptativaRequired,
       chTotalCurriculo: officialTotalHours,
-      chComplementarPendente: isNativeCurriculum ? profile.chComplementarPendente : (curriculum.minComplementaryHours || 0),
+      chComplementarPendente: chComplementarPendenteValue,
+      chComplementarTotal,
       percentualIntegralizado: effectiveProgressPercentage,
       isSimulated: hasManualOverrides || isAlternativeCurriculum || profile.percentualIntegralizado == null,
       isAlternativeCurriculum,

@@ -396,6 +396,33 @@ Currículo: 1741/1
       expect(flowchart.metrics.completedMandatoryDisciplines).toBe(4); // CIC0004, MAT0025, IFD0173, CIC0090
       expect(flowchart.metrics.inProgressCount).toBe(1); // CIC0099
       expect(flowchart.metrics.availableCount).toBe(1); // MAT0026
+
+      // Totais por categoria: sem complementar, optativa = total - obrigatória
+      const m = flowchart.metrics;
+      expect(m.chComplementarTotal).toBe(0);
+      expect(m.chOptativaTotal).toBe(3600 - (m.chObrigatoriaTotal ?? 0));
+    });
+
+    it('deve expor totais exigidos por categoria com carga complementar e optativa mínima', () => {
+      const profile: StudentAcademicProfile = {
+        matricula: '',
+        courseName: 'ENGENHARIA DE COMPUTAÇÃO',
+        level: 'GRADUAÇÃO',
+        admissionYear: '2022.1',
+        completedDisciplines: [],
+        manualCompletedCodes: [],
+        manualUncompletedCodes: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      const flowchart = flowchartUseCase.execute(
+        { ...MOCK_CURRICULUM, minElectiveHours: 480, minComplementaryHours: 120 },
+        profile,
+      );
+
+      expect(flowchart.metrics.chOptativaTotal).toBe(480);
+      expect(flowchart.metrics.chComplementarTotal).toBe(120);
+      expect(flowchart.metrics.chComplementarPendente).toBe(120);
     });
 
     it('deve liberar disciplina quando pelo menos um pré-requisito com OU for satisfeito', () => {
