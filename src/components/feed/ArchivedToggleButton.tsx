@@ -1,7 +1,7 @@
-import React from 'react';
-import { Button } from '@/components/ui';
-import { Archive, Inbox } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import React from "react";
+import { Button } from "@/components/ui";
+import { Archive, Inbox } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export interface ArchivedToggleButtonProps {
   showArchived: boolean;
@@ -17,16 +17,18 @@ export const ArchivedToggleButton: React.FC<ArchivedToggleButtonProps> = ({
 }) => (
   <Button
     type="button"
-    variant={showArchived ? 'default' : 'outline'}
+    variant={showArchived ? "default" : "outline"}
     size="sm"
     onClick={onToggle}
     aria-pressed={showArchived}
-    title={showArchived ? 'Voltar ao feed ativo' : 'Ver itens que você arquivou'}
+    title={
+      showArchived ? "Voltar ao feed ativo" : "Ver itens que você arquivou"
+    }
     className={cn(
-      'cursor-pointer flex items-center gap-1.5 text-xs font-bold h-[34px]',
+      "cursor-pointer flex items-center gap-1.5 text-xs font-bold h-[34px]",
       showArchived
-        ? 'bg-neutral-800 text-paper hover:bg-black dark:hover:bg-neutral-700'
-        : 'bg-paper text-neutral-700 hover:text-black',
+        ? "bg-neutral-800 text-paper hover:bg-black dark:hover:bg-neutral-700"
+        : "",
       className,
     )}
   >
