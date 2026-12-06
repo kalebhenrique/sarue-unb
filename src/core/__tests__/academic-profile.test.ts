@@ -425,6 +425,39 @@ Currículo: 1741/1
       expect(flowchart.metrics.chComplementarPendente).toBe(120);
     });
 
+    it('deve separar optativas da matriz de módulo livre e só contar as optativas', () => {
+      const profile: StudentAcademicProfile = {
+        matricula: '',
+        courseName: 'ENGENHARIA DE COMPUTAÇÃO',
+        level: 'GRADUAÇÃO',
+        admissionYear: '2022.1',
+        completedDisciplines: [
+          { code: 'CIC0201', name: 'Optativa X', workloadHours: 60, grade: 'MS', situation: 'APR', isCompleted: true },
+          { code: 'LET0001', name: 'Livre Y', workloadHours: 60, grade: 'SS', situation: 'APR', isCompleted: true },
+        ],
+        manualCompletedCodes: [],
+        manualUncompletedCodes: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      const flowchart = flowchartUseCase.execute(
+        {
+          ...MOCK_CURRICULUM,
+          minElectiveHours: 480,
+          electiveDisciplines: [
+            { code: 'CIC0201', name: 'OPTATIVA X', workloadHours: 60, nature: 'Optativa', prerequisites: [], equivalences: [] },
+          ],
+        },
+        profile,
+      );
+
+      const byCode = Object.fromEntries(
+        flowchart.electiveCompletedDisciplines.map((d) => [d.code, d.category]),
+      );
+      expect(byCode).toEqual({ CIC0201: 'optativa', LET0001: 'modulo_livre' });
+      expect(flowchart.metrics.chOptativaPendente).toBe(420);
+    });
+
     it('deve liberar disciplina quando pelo menos um pré-requisito com OU for satisfeito', () => {
       const curriculumComOu: CurriculumStructure = {
         ...MOCK_CURRICULUM,

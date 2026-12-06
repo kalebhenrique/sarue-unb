@@ -98,12 +98,19 @@ export interface FlowchartMetrics {
   nativeCurriculumCode?: string;
 }
 
+/** Classificação de componente cursado fora da grade obrigatória, contra a matriz atual. */
+export type ElectiveCategory = 'optativa' | 'modulo_livre';
+
+export type ElectiveCompletedDiscipline = CompletedDiscipline & {
+  category: ElectiveCategory;
+};
+
 export interface FlowchartData {
   profile: StudentAcademicProfile;
   curriculum: CurriculumStructure;
   semesters: FlowchartSemester[];
   metrics: FlowchartMetrics;
-  electiveCompletedDisciplines: CompletedDiscipline[];
+  electiveCompletedDisciplines: ElectiveCompletedDiscipline[];
   inProgressDisciplines?: FlowchartDiscipline[];
 }
 

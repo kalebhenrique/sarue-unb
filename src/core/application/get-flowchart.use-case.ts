@@ -4,6 +4,8 @@ import type {
   FlowchartMetrics,
   FlowchartSemester,
   StudentAcademicProfile,
+  ElectiveCategory,
+  ElectiveCompletedDiscipline,
 } from '../domain/entities/academic-profile';
 import type { CurriculumStructure, CurriculumDiscipline } from '../domain/entities/course';
 
@@ -320,8 +322,12 @@ export class GetFlowchartUseCase {
 
     const electiveCompletedDisciplines = (profile.completedDisciplines || [])
       .filter((d) => d.isCompleted && !gradeCodeSet.has(d.code))
-      .map((d) => {
-        if (d.name && d.name !== d.code) return d;
+      .map((d): ElectiveCompletedDiscipline => {
+        // Optativa/complementar da matriz atual conta; o resto é módulo livre.
+        const category: ElectiveCategory = electiveHoursByCode.has(d.code)
+          ? 'optativa'
+          : 'modulo_livre';
+        if (d.name && d.name !== d.code) return { ...d, category };
         let resolvedName = d.name;
         if (allCurricula) {
           for (const curr of allCurricula) {
@@ -336,7 +342,7 @@ export class GetFlowchartUseCase {
             }
           }
         }
-        return { ...d, name: resolvedName || d.code };
+        return { ...d, name: resolvedName || d.code, category };
       });
 
     for (const d of electiveCompletedDisciplines) {
