@@ -39,6 +39,7 @@ interface CalendarSessionSnapshot {
   courses: Course[];
   disciplines: Discipline[];
   academicCalendar: AcademicCalendar | null;
+  academicCalendars: AcademicCalendar[];
 }
 
 let cachedCalendarSnapshot: CalendarSessionSnapshot | null = null;
@@ -70,6 +71,9 @@ export function useCalendar() {
   );
   const [academicCalendar, setAcademicCalendar] = useState<AcademicCalendar | null>(
     () => cachedCalendarSnapshot?.academicCalendar ?? null,
+  );
+  const [academicCalendars, setAcademicCalendars] = useState<AcademicCalendar[]>(
+    () => cachedCalendarSnapshot?.academicCalendars ?? [],
   );
   const [isLoading, setIsLoading] = useState(() => cachedCalendarSnapshot === null);
   const [isSaving, setIsSaving] = useState(false);
@@ -162,6 +166,7 @@ export function useCalendar() {
       setCourses(unifiedCourses);
 
       let resolvedCalendar: AcademicCalendar | null = null;
+      setAcademicCalendars(calendars);
       if (calendars.length > 0) {
         resolvedCalendar = calendars.find((c) => c.isCurrent) || calendars[0];
         setAcademicCalendar(resolvedCalendar);
@@ -172,6 +177,7 @@ export function useCalendar() {
         courses: unifiedCourses,
         disciplines: disciplinesResult.disciplines,
         academicCalendar: resolvedCalendar,
+        academicCalendars: calendars,
       };
     } catch (err) {
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
@@ -495,6 +501,7 @@ export function useCalendar() {
     filteredEvents,
     eventsForSelectedDate,
     academicCalendar,
+    academicCalendars,
     courses,
     monthGridDays,
     isLoading,

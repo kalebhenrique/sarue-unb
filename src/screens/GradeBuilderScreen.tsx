@@ -11,18 +11,10 @@ import {
   Alert,
   BottomSheet,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   EmptyState,
   FloatingActionButton,
-  HeaderIconButton,
   PageContainer,
   PageHeader,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -38,7 +30,6 @@ import {
   RefreshCw,
   Lock,
   ArrowRight,
-  MoreVertical,
 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { isMobileDevice } from "@/lib/platform";
@@ -116,10 +107,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     applyOption,
     saveGrade,
     discardChanges,
-    calendar,
     currentSemesterInfo,
-    currentSemesterCalendar,
-    isCurrentSemesterLocked,
     activeMode,
     setActiveMode,
     hasEnrolledDisciplines,
@@ -142,7 +130,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     toggleShift,
     blockedDisciplineCodes,
     shiftBlockedDisciplineCodes,
-    hasSemesterAlert,
     currentEnrolledClasses,
     currentEnrolledTotalHours,
   } = useGrade();
@@ -168,9 +155,8 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
   const solverEmpty =
     emptySolverSignature !== null && emptySolverSignature === currentSolveSignature;
   const isMobile = useMediaQuery("(max-width: 767px)");
-  // Bottom sheets mobile: Grade Horária montada + Prazos acadêmicos
+  // Bottom sheet mobile: Grade Horária montada
   const [scheduleSheetOpen, setScheduleSheetOpen] = useState(false);
-  const [deadlinesSheetOpen, setDeadlinesSheetOpen] = useState(false);
 
   // Confirmação ao sair sem salvar
   const [pendingLeave, setPendingLeave] = useState<PendingLeaveAction | null>(
@@ -230,19 +216,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     setActiveMode(nextMode);
   };
 
-  const handlePlanNextSemester = () => {
-    const nextSem =
-      semesters.find(
-        (s) =>
-          s.year !== currentSemesterInfo.year ||
-          s.period !== currentSemesterInfo.period,
-      ) ?? semesters[0];
-    if (nextSem) {
-      setSemester(nextSem.year, nextSem.period);
-    }
-    setActiveMode("plan");
-  };
-
   const handleSemesterChange = (nextYear: string, nextPeriod: string) => {
     if (nextYear === year && nextPeriod === period) return;
     if (isDirty) {
@@ -299,22 +272,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     () => buildSlotOccupancy(currentEnrolledClasses),
     [currentEnrolledClasses],
   );
-
-  // Contagem regressiva até o último dia letivo do semestre corrente
-  const daysLeftInSemester = useMemo(() => {
-    const fim =
-      currentSemesterCalendar?.periodoLetivo?.fim ??
-      calendar?.periodoLetivo?.fim;
-    if (!fim) return null;
-
-    const [fy, fm, fd] = fim.split("-").map(Number);
-    const fimDate = new Date(fy, fm - 1, fd);
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const days = Math.round((fimDate.getTime() - today.getTime()) / 86_400_000);
-
-    return days < 0 ? null : days;
-  }, [currentSemesterCalendar, calendar]);
 
   // Exportar grade horária para imagem PNG em alta resolução (2x retina)
   const handleDownloadPng = async (
@@ -683,7 +640,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     </>
   );
 
-  const activeCal = currentSemesterCalendar ?? calendar;
   const activeCount =
     activeMode === "current"
       ? currentEnrolledClasses.length
@@ -698,28 +654,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
         icon={SquareKanban}
         title="Minha Grade"
         count={activeCount > 0 ? activeCount : null}
-        mobileActions={
-          hasSemesterAlert ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <HeaderIconButton
-                    aria-label="Mais ações da grade horária"
-                    hasActiveIndicator={conflicts.length > 0}
-                  >
-                    <MoreVertical className="w-4 h-4 stroke-[2.5]" />
-                  </HeaderIconButton>
-                }
-              />
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setDeadlinesSheetOpen(true)}>
-                  <Info className="w-4 h-4 stroke-[2.5]" />
-                  Prazos acadêmicos • {currentSemLabel}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : undefined
-        }
       />
 
       {/* Toolbar unificada abaixo do título (padrão Calendário / Docentes) */}
@@ -747,114 +681,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       {/* ABA 1: GRADE ATUAL (semestre corrente) */}
       {activeMode === "current" ? (
         <div className="space-y-4">
-          {hasSemesterAlert ? (
-            <>
-              <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
-                <span className="min-w-0 truncate">
-                  Semestre {currentSemLabel} em andamento
-                  {daysLeftInSemester !== null
-                    ? ` (${daysLeftInSemester} ${daysLeftInSemester === 1 ? "dia" : "dias"})`
-                    : ""}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setDeadlinesSheetOpen(true)}
-                  aria-label="Ver prazos acadêmicos"
-                  className="cursor-pointer shrink-0 inline-flex items-center gap-1 underline font-black hover:text-blue-ink"
-                >
-                  <Info className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Prazos</span>
-                </button>
-              </div>
-
-              <Alert
-                variant="yellow"
-                title={`Semestre ${currentSemLabel} em andamento`}
-                description={
-                  <div className="space-y-2 mt-1">
-                    <p className="flex flex-wrap items-center gap-1.5">
-                      <span>
-                        {isCurrentSemesterLocked
-                          ? "Período de matrícula extraordinária encerrado — grade oficial em modo visualização."
-                          : "Suas turmas matriculadas neste semestre estão carregadas abaixo."}
-                      </span>
-                      <Tooltip>
-                        <TooltipTrigger
-                          aria-label="Prazos acadêmicos deste semestre"
-                          className="inline-flex h-5 w-5 items-center justify-center cursor-help rounded-md text-neutral-600 hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-1"
-                        >
-                          <Info className="w-3.5 h-3.5 stroke-[2.5]" />
-                        </TooltipTrigger>
-                        <TooltipContent
-                          side="bottom"
-                          align="start"
-                          className="max-w-[300px] text-left space-y-1"
-                        >
-                          <p className="font-bold text-black">
-                            Prazos acadêmicos • {currentSemLabel}
-                          </p>
-                          <ul className="list-disc pl-4 space-y-0.5">
-                            {activeCal?.periodoAulas && (
-                              <li>Aulas: {activeCal.periodoAulas.raw}</li>
-                            )}
-                            {activeCal?.periodoMatriculaExtraordinaria && (
-                              <li>
-                                Matrícula extraordinária:{" "}
-                                {activeCal.periodoMatriculaExtraordinaria.raw}
-                              </li>
-                            )}
-                            {activeCal?.periodoRetirada && (
-                              <li>Retirada: {activeCal.periodoRetirada.raw}</li>
-                            )}
-                            {activeCal?.periodoTrancamentoParcial && (
-                              <li>
-                                Trancamento parcial:{" "}
-                                {activeCal.periodoTrancamentoParcial.raw}
-                              </li>
-                            )}
-                            {activeCal?.periodoTrancamentoGeral && (
-                              <li>
-                                Trancamento geral:{" "}
-                                {activeCal.periodoTrancamentoGeral.raw}
-                              </li>
-                            )}
-                          </ul>
-                        </TooltipContent>
-                      </Tooltip>
-                    </p>
-                    <div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handlePlanNextSemester}
-                        className="dark:bg-neo-yellow dark:text-ink dark:hover:bg-neo-yellowHover"
-                      >
-                        <span>Planejar próximo semestre</span>
-                        <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                      </Button>
-                    </div>
-                  </div>
-                }
-                aside={
-                  daysLeftInSemester !== null ? (
-                    <div className="flex flex-col items-end gap-1 text-right">
-                      <span className="text-5xl font-black tracking-tight leading-none text-black tabular-nums">
-                        {daysLeftInSemester}
-                      </span>
-                      <span className="text-xs font-medium text-black leading-snug max-w-[10rem]">
-                        {daysLeftInSemester === 1
-                          ? "dia para acabar o semestre"
-                          : "dias para acabar o semestre"}
-                      </span>
-                    </div>
-                  ) : undefined
-                }
-                className="hidden md:flex"
-              />
-            </>
-          ) : null}
-
           {!hasEnrolledDisciplines && currentEnrolledClasses.length === 0 ? (
             <EmptyState
               title="Nenhuma turma matriculada no semestre atual"
@@ -995,74 +821,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Bottom Sheet de Prazos Acadêmicos no mobile */}
-      <BottomSheet
-        open={deadlinesSheetOpen}
-        onClose={() => setDeadlinesSheetOpen(false)}
-        role="dialog"
-        aria-label="Prazos acadêmicos"
-        backdrop
-        backdropClassName="z-40 md:hidden"
-        className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-        portal
-        dragOnlyOnHandle
-      >
-        <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
-          <div className="flex items-center gap-2 pb-2 border-b-2 border-ink/10">
-            <Info className="w-5 h-5 text-blue-ink stroke-[2.5] shrink-0" />
-            <h2 className="text-base font-black text-black">
-              Prazos acadêmicos • {currentSemLabel}
-            </h2>
-          </div>
-          <p className="text-xs font-semibold text-neutral-700">
-            {isCurrentSemesterLocked
-              ? "Período de matrícula extraordinária encerrado — grade oficial em visualização."
-              : "Suas turmas matriculadas estão carregadas na grade."}
-            {daysLeftInSemester !== null
-              ? ` Restam ${daysLeftInSemester} ${daysLeftInSemester === 1 ? "dia" : "dias"} para o fim do semestre.`
-              : ""}
-          </p>
-          <ul className="space-y-1.5 text-xs font-medium text-neutral-700 list-disc pl-4">
-            {activeCal?.periodoAulas ? (
-              <li>Aulas: {activeCal.periodoAulas.raw}</li>
-            ) : null}
-            {activeCal?.periodoMatriculaExtraordinaria ? (
-              <li>
-                Matrícula extraordinária:{" "}
-                {activeCal.periodoMatriculaExtraordinaria.raw}
-              </li>
-            ) : null}
-            {activeCal?.periodoRetirada ? (
-              <li>Retirada: {activeCal.periodoRetirada.raw}</li>
-            ) : null}
-            {activeCal?.periodoTrancamentoParcial ? (
-              <li>
-                Trancamento parcial: {activeCal.periodoTrancamentoParcial.raw}
-              </li>
-            ) : null}
-            {activeCal?.periodoTrancamentoGeral ? (
-              <li>
-                Trancamento geral: {activeCal.periodoTrancamentoGeral.raw}
-              </li>
-            ) : null}
-          </ul>
-          <div className="pt-1">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setDeadlinesSheetOpen(false);
-                handlePlanNextSemester();
-              }}
-            >
-              Planejar próximo semestre
-              <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-            </Button>
-          </div>
-        </div>
-      </BottomSheet>
 
       {/* Bottom Sheet da Grade Horária montada no mobile (aba Montar Grade) */}
       {isMobile && activeMode === "plan" ? (

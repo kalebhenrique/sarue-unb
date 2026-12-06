@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { FeedList } from "../components/feed/FeedList";
 import { FeedListSkeleton } from "../components/feed/FeedListSkeleton";
 import { FeedToolbar } from "../components/feed/FeedToolbar";
+import { SemesterOverviewCard } from "../components/dashboard/SemesterOverviewCard";
 import { useFeed } from "../hooks/useFeed";
 import { useFeedSelection } from "../hooks/useFeedSelection";
 import {
@@ -230,6 +231,9 @@ export const DashboardScreen: React.FC = () => {
           </>
         }
       />
+
+      {/* Countdown do semestre e próximos eventos */}
+      <SemesterOverviewCard />
 
       {/* Barra de Filtros e Busca (card próprio; expande para baixo no modo Selecionar) */}
       <FeedToolbar
