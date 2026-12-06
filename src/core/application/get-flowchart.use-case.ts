@@ -4,6 +4,8 @@ import type {
   FlowchartMetrics,
   FlowchartSemester,
   StudentAcademicProfile,
+  ElectiveCategory,
+  ElectiveCompletedDiscipline,
 } from '../domain/entities/academic-profile';
 import type { CurriculumStructure, CurriculumDiscipline } from '../domain/entities/course';
 
@@ -320,8 +322,12 @@ export class GetFlowchartUseCase {
 
     const electiveCompletedDisciplines = (profile.completedDisciplines || [])
       .filter((d) => d.isCompleted && !gradeCodeSet.has(d.code))
-      .map((d) => {
-        if (d.name && d.name !== d.code) return d;
+      .map((d): ElectiveCompletedDiscipline => {
+        // Optativa/complementar da matriz atual conta; o resto é módulo livre.
+        const category: ElectiveCategory = electiveHoursByCode.has(d.code)
+          ? 'optativa'
+          : 'modulo_livre';
+        if (d.name && d.name !== d.code) return { ...d, category };
         let resolvedName = d.name;
         if (allCurricula) {
           for (const curr of allCurricula) {
@@ -336,7 +342,7 @@ export class GetFlowchartUseCase {
             }
           }
         }
-        return { ...d, name: resolvedName || d.code };
+        return { ...d, name: resolvedName || d.code, category };
       });
 
     for (const d of electiveCompletedDisciplines) {
@@ -459,6 +465,21 @@ export class GetFlowchartUseCase {
 
     const totalCompletedHours = completedMandatoryHours + completedElectiveHours;
 
+    // Totais exigidos por categoria (exibição do detalhamento de integralização)
+    const chComplementarPendenteValue = isNativeCurriculum
+      ? profile.chComplementarPendente
+      : (curriculum.minComplementaryHours || 0);
+    const chComplementarTotal = Math.max(
+      curriculum.minComplementaryHours ?? 0,
+      chComplementarPendenteValue ?? 0,
+    );
+    const chOptativaRequired = Math.max(
+      hasExplicitCurriculumElectives
+        ? curriculum.minElectiveHours!
+        : Math.max(0, officialTotalHours - chObrigatoriaTotal - chComplementarTotal),
+      effectiveChOptativaPendente,
+    );
+
     const effectiveRemainingHours =
       isNativeCurriculum && profile.chTotalCurriculo && profile.chObrigatoriaPendente != null && profile.chOptativaPendente != null
         ? effectiveChObrigatoriaPendente + (effectiveChOptativaPendente ?? 0) + (profile.chComplementarPendente || 0)
@@ -492,8 +513,10 @@ export class GetFlowchartUseCase {
       chObrigatoriaTotal,
       chObrigatoriaPendente: effectiveChObrigatoriaPendente,
       chOptativaPendente: effectiveChOptativaPendente,
+      chOptativaTotal: chOptativaRequired,
       chTotalCurriculo: officialTotalHours,
-      chComplementarPendente: isNativeCurriculum ? profile.chComplementarPendente : (curriculum.minComplementaryHours || 0),
+      chComplementarPendente: chComplementarPendenteValue,
+      chComplementarTotal,
       percentualIntegralizado: effectiveProgressPercentage,
       isSimulated: hasManualOverrides || isAlternativeCurriculum || profile.percentualIntegralizado == null,
       isAlternativeCurriculum,

@@ -128,6 +128,52 @@ export function extractMentionCode(token: string | undefined): string {
   return m ? m[1] : raw;
 }
 
+/**
+ * Extrai "Período Letivo Atual" e "Prazo para Conclusão (Padrão / Máximo)" do cabeçalho.
+ * Tenta primeiro rótulo seguido do valor (Rust/pdftotext); depois o formato do unpdf
+ * (navegador), que emite os rótulos num bloco e os valores em outro.
+ */
+export function extractCompletionDeadline(
+  fullText: string,
+  headerPortion: string,
+): { periodoAtual?: number; prazoPadrao?: string; prazoMaximo?: string } {
+  let periodoAtual: number | undefined;
+  const periodoMatch = fullText.match(/Per[íi]odo\s+Letivo\s+Atual\s*:\s*(\d{1,2})\b/i);
+  if (periodoMatch) {
+    periodoAtual = parseInt(periodoMatch[1], 10);
+  } else {
+    const labelMatch = /Per[íi]odo\s+Letivo\s+Atual\s*:/i.exec(headerPortion);
+    if (labelMatch) {
+      const following = headerPortion
+        .slice(labelMatch.index + labelMatch[0].length)
+        .split(/\r?\n/)
+        .slice(1, 13);
+      for (const line of following) {
+        const m = line.match(/^\s*(\d{1,2})\s*$/);
+        if (m) {
+          const value = parseInt(m[1], 10);
+          if (value >= 1 && value <= 30) periodoAtual = value;
+          break;
+        }
+      }
+    }
+  }
+
+  let prazoPadrao: string | undefined;
+  let prazoMaximo: string | undefined;
+  const prazoMatch = fullText.match(
+    /Prazo\s+para\s+Conclus[ãa]o\s*\(\s*Padr[ãa]o\s*\/\s*M[áa]ximo\s*\)\s*:?\s*(\d{4}\.[1-4])\s*\/\s*(\d{4}\.[1-4])/i
+  );
+  if (prazoMatch) {
+    [, prazoPadrao, prazoMaximo] = prazoMatch;
+  } else if (/Prazo\s+para\s+Conclus[ãa]o/i.test(headerPortion)) {
+    const pair = headerPortion.match(/(?:^|\n)\s*(\d{4}\.[1-4])\s*\/\s*(\d{4}\.[1-4])\s*(?=\r?\n|$)/);
+    if (pair) [, prazoPadrao, prazoMaximo] = pair;
+  }
+
+  return { periodoAtual, prazoPadrao, prazoMaximo };
+}
+
 export class ParseHistoricoUseCase {
   async execute(input: ParseHistoricoInput): Promise<ParseHistoricoResult> {
     let fullText = input.rawText || '';
@@ -206,6 +252,12 @@ export class ParseHistoricoUseCase {
     const mpMatch = fullText.match(/MP:\s*([\d.]+)/i);
     const ira = input.defaultProfile?.ira ?? (iraMatch ? parseFloat(iraMatch[1]) : undefined);
     const mp = input.defaultProfile?.mp ?? (mpMatch ? parseFloat(mpMatch[1]) : undefined);
+
+    // Semestre atual e prazos de conclusão
+    const { periodoAtual, prazoPadrao, prazoMaximo } = extractCompletionDeadline(fullText, headerPortion);
+    const periodoLetivoAtual = periodoAtual ?? input.defaultProfile?.periodoLetivoAtual;
+    const prazoConclusaoPadrao = prazoPadrao ?? input.defaultProfile?.prazoConclusaoPadrao;
+    const prazoConclusaoMaximo = prazoMaximo ?? input.defaultProfile?.prazoConclusaoMaximo;
 
     // 3. Extração das disciplinas cursadas e em andamento
     const completedMap = new Map<string, CompletedDiscipline>();
@@ -589,6 +641,9 @@ export class ParseHistoricoUseCase {
       chTotalCurriculo: input.defaultProfile?.chTotalCurriculo,
       chComplementarPendente: input.defaultProfile?.chComplementarPendente,
       percentualIntegralizado: input.defaultProfile?.percentualIntegralizado,
+      periodoLetivoAtual,
+      prazoConclusaoPadrao,
+      prazoConclusaoMaximo,
     };
 
     return {

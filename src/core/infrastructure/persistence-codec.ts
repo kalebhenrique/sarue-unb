@@ -152,6 +152,9 @@ export function parseAcademicProfileJson(json: string): StudentAcademicProfile |
       chTotalCurriculo: asOptionalNumber(p.chTotalCurriculo),
       chComplementarPendente: asOptionalNumber(p.chComplementarPendente),
       percentualIntegralizado: asOptionalNumber(p.percentualIntegralizado),
+      periodoLetivoAtual: asOptionalNumber(p.periodoLetivoAtual),
+      prazoConclusaoPadrao: asOptionalString(p.prazoConclusaoPadrao),
+      prazoConclusaoMaximo: asOptionalString(p.prazoConclusaoMaximo),
     };
   } catch {
     return null;

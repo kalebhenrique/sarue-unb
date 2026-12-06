@@ -10,6 +10,11 @@ import {
 import { IraCalculatorScreen } from "./IraCalculatorScreen";
 import { CurriculumEditorScreen } from "./CurriculumEditorScreen";
 import { useContainer } from "../context/ContainerContext";
+import type {
+  ElectiveCategory,
+  ElectiveCompletedDiscipline,
+} from "@/core";
+import { estimateCompletionSemester } from "@/core";
 
 const FlowchartDiagramLazy = React.lazy(() =>
   import("../components/course/FlowchartDiagram").then((m) => ({
@@ -371,6 +376,15 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
             {flowchartData ? (
               <FlowchartStats
                 metrics={flowchartData.metrics}
+                completionDeadline={{
+                  currentPeriod: profile.periodoLetivoAtual,
+                  estimate: estimateCompletionSemester(
+                    profile.completedDisciplines,
+                    flowchartData.metrics.remainingHours,
+                  ),
+                  standard: profile.prazoConclusaoPadrao,
+                  maximum: profile.prazoConclusaoMaximo,
+                }}
                 onOpenIraCalculator={() => setView("ira-calculator")}
                 canEditIntegralization={isConnectedWithTranscript}
                 hasCustomIntegralization={
@@ -701,41 +715,9 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               })()}
 
             {(flowchartData?.electiveCompletedDisciplines?.length || 0) > 0 && (
-              <div className="mt-8 bg-paper border-2 border-ink rounded-xl p-5 shadow-neo-sm md:shadow-neo">
-                <div className="flex items-center gap-2 mb-3">
-                  <BookOpen className="w-4 h-4 text-black stroke-[2.5]" />
-                  <h3 className="font-black text-sm text-black">
-                    Optativas & Componentes Fora da Grade Obrigatória (
-                    {flowchartData?.electiveCompletedDisciplines.length})
-                  </h3>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {flowchartData?.electiveCompletedDisciplines.map((d) => (
-                    <div
-                      key={d.code}
-                      className="bg-neutral-50 border-2 border-ink rounded-lg p-2.5 shadow-neo-sm flex items-center justify-between"
-                    >
-                      <div className="min-w-0 pr-2 space-y-0.5">
-                        <p
-                          className="text-sm font-medium leading-snug line-clamp-2 text-black"
-                          title={d.name}
-                        >
-                          {d.name}
-                        </p>
-                        <span className="text-xs font-medium text-neutral-600 block truncate">
-                          {d.code}
-                          {d.workloadHours ? ` • ${d.workloadHours}h` : ""}
-                        </span>
-                      </div>
-
-                      <span className="text-[11px] font-black px-1.5 py-0.5 bg-neo-green text-ink border border-ink rounded-md shrink-0">
-                        {d.grade || "AP"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <OutOfGradeCard
+                disciplines={flowchartData!.electiveCompletedDisciplines}
+              />
             )}
           </>
         )}
@@ -752,5 +734,91 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
         onLoadAllCurricula={loadAllCurricula}
       />
     </PageContainer>
+  );
+};
+
+const OUT_OF_GRADE_GROUPS: {
+  category: ElectiveCategory;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    category: "optativa",
+    label: "Optativas",
+    hint: "Contam para a integralização.",
+  },
+  {
+    category: "modulo_livre",
+    label: "Módulo Livre",
+    hint: "Fora da matriz do curso, não contabilizado na integralização.",
+  },
+];
+
+/** Componentes cursados fora da grade obrigatória, separados em optativas e módulo livre. */
+const OutOfGradeCard: React.FC<{
+  disciplines: ElectiveCompletedDiscipline[];
+}> = ({ disciplines }) => {
+  const groups = OUT_OF_GRADE_GROUPS.map((g) => ({
+    ...g,
+    items: disciplines
+      .filter((d) => d.category === g.category)
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+  })).filter((g) => g.items.length > 0);
+
+  return (
+    <div className="mt-8 bg-paper border-2 border-ink rounded-xl p-5 shadow-neo-sm md:shadow-neo">
+      <div className="flex items-center gap-2 mb-4">
+        <BookOpen className="w-4 h-4 text-black stroke-[2.5]" />
+        <h3 className="font-black text-sm text-black">
+          Fora da Grade Obrigatória ({disciplines.length})
+        </h3>
+      </div>
+
+      {groups.map((g, i) => (
+        <section
+          key={g.category}
+          aria-labelledby={`out-of-grade-${g.category}`}
+          className={i > 0 ? "mt-5 pt-5 border-t-2 border-black/10" : ""}
+        >
+          <div className="mb-3">
+            <h4
+              id={`out-of-grade-${g.category}`}
+              className="text-[11px] font-black uppercase tracking-wider text-black"
+            >
+              {g.label} ({g.items.length})
+            </h4>
+            <p className="text-xs font-medium text-neutral-600 mt-0.5">
+              {g.hint}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {g.items.map((d) => (
+              <div
+                key={d.code}
+                className="bg-neutral-50 border-2 border-ink rounded-lg p-2.5 shadow-neo-sm flex items-center justify-between"
+              >
+                <div className="min-w-0 pr-2 space-y-0.5">
+                  <p
+                    className="text-sm font-medium leading-snug line-clamp-2 text-black"
+                    title={d.name}
+                  >
+                    {d.name}
+                  </p>
+                  <span className="text-xs font-medium text-neutral-600 block truncate">
+                    {d.code}
+                    {d.workloadHours ? ` • ${d.workloadHours}h` : ""}
+                  </span>
+                </div>
+
+                <span className="text-[11px] font-black px-1.5 py-0.5 bg-neo-green text-ink border border-ink rounded-md shrink-0">
+                  {d.grade || "AP"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 };
