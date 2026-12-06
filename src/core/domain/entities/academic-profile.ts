@@ -49,6 +49,12 @@ export interface StudentAcademicProfile {
   chTotalCurriculo?: number;
   chComplementarPendente?: number;
   percentualIntegralizado?: number;
+  /** "Período Letivo Atual" do histórico: semestre em que o aluno está (ex.: 10). */
+  periodoLetivoAtual?: number;
+  /** Prazo padrão para conclusão do curso, no formato "AAAA.P" (ex.: "2027.2"). */
+  prazoConclusaoPadrao?: string;
+  /** Prazo máximo para conclusão do curso, no formato "AAAA.P" (ex.: "2031.1"). */
+  prazoConclusaoMaximo?: string;
 }
 
 export interface FlowchartDiscipline {

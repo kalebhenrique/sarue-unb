@@ -27,3 +27,79 @@ export function getDefaultAcademicSemester(now: Date = new Date()): AcademicSeme
     label: `${year} • ${period}º semestre`,
   };
 }
+
+const SEMESTER_RE = /^(\d{4})\.([12])$/;
+
+/** Soma `n` semestres regulares a um código "AAAA.P" (ex.: "2027.2" + 1 = "2028.1"). */
+export function addSemesters(semester: string, n: number): string {
+  const match = SEMESTER_RE.exec(semester);
+  if (!match) return semester;
+  const index = Number(match[1]) * 2 + (Number(match[2]) - 1) + n;
+  return `${Math.floor(index / 2)}.${(index % 2) + 1}`;
+}
+
+/** "AAAA.P" → número comparável (ano * 2 + período), ou undefined se inválido. */
+export function semesterOrdinal(semester?: string): number | undefined {
+  const match = semester ? SEMESTER_RE.exec(semester) : null;
+  return match ? Number(match[1]) * 2 + (Number(match[2]) - 1) : undefined;
+}
+
+interface EstimateDiscipline {
+  period?: string;
+  workloadHours?: number;
+  isCompleted: boolean;
+  situation?: string;
+}
+
+export interface CompletionEstimate {
+  /** Semestre provável de conclusão, "AAAA.P". */
+  semester: string;
+  /** Média de CH integralizada por semestre cursado. */
+  averageHours: number;
+}
+
+/**
+ * Estima o semestre de conclusão pela média de CH integralizada por semestre
+ * cursado. Assume que as disciplinas matriculadas agora (MATR) serão concluídas.
+ */
+export function estimateCompletionSemester(
+  disciplines: EstimateDiscipline[],
+  remainingHours: number,
+  now: Date = new Date(),
+): CompletionEstimate | undefined {
+  if (!(remainingHours > 0)) return undefined;
+
+  const pastPeriods = new Set<string>();
+  let completedHours = 0;
+  let enrolledHours = 0;
+  let enrolledPeriod: string | undefined;
+
+  for (const d of disciplines) {
+    const period = d.period && SEMESTER_RE.test(d.period) ? d.period : undefined;
+    if (!period) continue;
+    if (d.situation === 'MATR') {
+      enrolledHours += d.workloadHours ?? 0;
+      if (!enrolledPeriod || semesterOrdinal(period)! > semesterOrdinal(enrolledPeriod)!) {
+        enrolledPeriod = period;
+      }
+      continue;
+    }
+    pastPeriods.add(period);
+    if (d.isCompleted) completedHours += d.workloadHours ?? 0;
+  }
+
+  if (pastPeriods.size === 0 || completedHours <= 0) return undefined;
+  const averageHours = completedHours / pastPeriods.size;
+
+  const semester = enrolledPeriod
+    ? addSemesters(
+        enrolledPeriod,
+        Math.ceil(Math.max(0, remainingHours - enrolledHours) / averageHours),
+      )
+    : addSemesters(
+        getDefaultAcademicSemester(now).semester,
+        Math.ceil(remainingHours / averageHours) - 1,
+      );
+
+  return { semester, averageHours: Math.round(averageHours) };
+}

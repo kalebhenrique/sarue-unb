@@ -236,6 +236,71 @@ Componentes Curriculares Cursados/Cursando
       expect(diurno.matchedCurriculum?.id).toBe('15687684');
     });
 
+    it('deve extrair o período letivo atual e os prazos de conclusão (padrão e máximo)', async () => {
+      const comLayout = `
+Ano / Período Letivo Inicial:          2022.1                 Perfil Inicial: 0
+Período Letivo Atual:                  10                     Prazo para Conclusão (Padrão / Máximo): 2027.2 / 2031.1
+Suspensões:                            Nenhum
+`;
+      const semLayout = `
+Período Letivo Atual:
+
+10
+
+Perfil Inicial: 0
+Prazo para Conclusão (Padrão / Máximo): 2027.2 / 2031.1
+`;
+      // Formato do unpdf (navegador): rótulos num bloco, valores em outro
+      const unpdf = `
+Dados do Vínculo do(a) Discente
+ENGENHARIA DE COMPUTAÇÃO/CIC - BACHARELADO - DIURNO
+2027.2 / 2031.1
+-
+Curso:
+Currículo:
+Ano / Período Letivo Inicial:
+Forma de Ingresso:
+Prazo para Conclusão (Padrão / Máximo):
+Ano/Período de Integralização:
+1741/1 - 2016.1
+Status: ATIVO
+Período Letivo Atual:
+Prorrogações:
+Ano/Período Letivo de Saída:
+Tipo Saída:
+Data da Colação de Grau: -
+Perfil Inicial: 0
+10
+-
+-
+Matrícula: 202000000
+Componentes Curriculares Cursados/Cursando
+`;
+      for (const rawText of [comLayout, semLayout, unpdf]) {
+        const { profile } = await parseUseCase.execute({ rawText, curriculaCatalog: [] });
+        expect(profile.periodoLetivoAtual).toBe(10);
+        expect(profile.prazoConclusaoPadrao).toBe('2027.2');
+        expect(profile.prazoConclusaoMaximo).toBe('2031.1');
+      }
+
+      // Par AAAA.P / AAAA.P sem o rótulo de prazo no cabeçalho não vira prazo
+      const semRotulo = await parseUseCase.execute({
+        rawText: unpdf.replace('Prazo para Conclusão (Padrão / Máximo):\n', ''),
+        curriculaCatalog: [],
+      });
+      expect(semRotulo.profile.prazoConclusaoPadrao).toBeUndefined();
+      expect(semRotulo.profile.prazoConclusaoMaximo).toBeUndefined();
+
+      const semDados = await parseUseCase.execute({
+        rawText: MOCK_HISTORICO_TEXT,
+        defaultProfile: { periodoLetivoAtual: 4, prazoConclusaoPadrao: '2027.1', prazoConclusaoMaximo: '2030.1' },
+        curriculaCatalog: [],
+      });
+      expect(semDados.profile.periodoLetivoAtual).toBe(4);
+      expect(semDados.profile.prazoConclusaoPadrao).toBe('2027.1');
+      expect(semDados.profile.prazoConclusaoMaximo).toBe('2030.1');
+    });
+
     it('deve capturar disciplinas MATR com variações de espaço e traços', async () => {
       const historicoComVariacoes = `
 Histórico Escolar

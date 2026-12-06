@@ -13,6 +13,10 @@ ENGENHARIA DE COMPUTAÇÃO/CIC - BACHARELADO - DIURNO
 Curso:
 Currículo: 1741/1 - 2016.1
 Ano / Período Letivo Inicial: 2022.1
+Período Letivo Atual:
+
+10
+Prazo para Conclusão (Padrão / Máximo): 2026.2 / 2029.2
 Status: ATIVO
 Matrícula: 202000000
 Nome: Discente Demonstração
@@ -115,4 +119,7 @@ export const DEMO_STUDENT_PROFILE: StudentAcademicProfile = {
   chTotalCurriculo: 3600,
   chComplementarPendente: 60,
   percentualIntegralizado: 42.5,
+  periodoLetivoAtual: 10,
+  prazoConclusaoPadrao: '2026.2',
+  prazoConclusaoMaximo: '2029.2',
 };

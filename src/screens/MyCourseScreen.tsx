@@ -14,6 +14,7 @@ import type {
   ElectiveCategory,
   ElectiveCompletedDiscipline,
 } from "@/core";
+import { estimateCompletionSemester } from "@/core";
 
 const FlowchartDiagramLazy = React.lazy(() =>
   import("../components/course/FlowchartDiagram").then((m) => ({
@@ -375,6 +376,15 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
             {flowchartData ? (
               <FlowchartStats
                 metrics={flowchartData.metrics}
+                completionDeadline={{
+                  currentPeriod: profile.periodoLetivoAtual,
+                  estimate: estimateCompletionSemester(
+                    profile.completedDisciplines,
+                    flowchartData.metrics.remainingHours,
+                  ),
+                  standard: profile.prazoConclusaoPadrao,
+                  maximum: profile.prazoConclusaoMaximo,
+                }}
                 onOpenIraCalculator={() => setView("ira-calculator")}
                 canEditIntegralization={isConnectedWithTranscript}
                 hasCustomIntegralization={

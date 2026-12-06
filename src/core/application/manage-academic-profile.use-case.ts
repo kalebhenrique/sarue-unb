@@ -318,6 +318,11 @@ export class ManageAcademicProfileUseCase {
         }
       }
 
+      // Semestre atual e prazos só vêm do PDF: se a emissão falhou, mantém os anteriores
+      parseResult.profile.periodoLetivoAtual ??= currentProfile.periodoLetivoAtual;
+      parseResult.profile.prazoConclusaoPadrao ??= currentProfile.prazoConclusaoPadrao;
+      parseResult.profile.prazoConclusaoMaximo ??= currentProfile.prazoConclusaoMaximo;
+
       // Preserva matriz escolhida manualmente pelo discente
       if (currentProfile.userSelectedCurriculumCode) {
         parseResult.profile.userSelectedCurriculumCode = currentProfile.userSelectedCurriculumCode;
