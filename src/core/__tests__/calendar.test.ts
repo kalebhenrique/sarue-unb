@@ -70,6 +70,47 @@ describe('Academic Calendar Scraper Parsing & Use Case', () => {
       expect(parsed.periodoMatriculaExtraordinaria?.inicio).toBe('2026-08-07');
       expect(parsed.periodoMatriculaExtraordinaria?.fim).toBe('2026-08-14');
     });
+
+    it('deve resolver corretamente intervalos de virada de ano no período de verão (2026.4)', () => {
+      const mockVerao = `
+        CALENDÁRIO UNIVERSITÁRIO DE GRADUAÇÃO - 2026.4
+        Período para solicitação de matrícula 22/12 a 28/12/2026
+        Matrícula Extraordinária 04/01 a 08/01/2027
+        TRANCAMENTO PARCIAL DE MATRÍCULA AUTOMÁTICO Até 19/02/2027
+      `;
+      const parsed = parseCalendarText(mockVerao, '2026', '4');
+
+      expect(parsed.semester).toBe('2026.4');
+      expect(parsed.periodoMatricula?.inicio).toBe('2026-12-22');
+      expect(parsed.periodoMatricula?.fim).toBe('2026-12-28');
+      expect(parsed.periodoMatriculaExtraordinaria?.inicio).toBe('2027-01-04');
+      expect(parsed.periodoMatriculaExtraordinaria?.fim).toBe('2027-01-08');
+      expect(parsed.periodoTrancamentoParcial?.limite).toBe('2027-02-19');
+    });
+
+    it('deve tratar quebras de linha e virada de ano implícita (29/12 a 02/01/2027)', () => {
+      const mockCrossYear = `
+        Período para solicitação de matrícula 29/12/2023 a\n02/01/2024
+        Matrícula Extraordinária 29/12 a 02/01/2027
+      `;
+      const parsed = parseCalendarText(mockCrossYear, '2026', '4');
+
+      expect(parsed.periodoMatricula?.inicio).toBe('2023-12-29');
+      expect(parsed.periodoMatricula?.fim).toBe('2024-01-02');
+      expect(parsed.periodoMatriculaExtraordinaria?.inicio).toBe('2026-12-29');
+      expect(parsed.periodoMatriculaExtraordinaria?.fim).toBe('2027-01-02');
+    });
+
+    it('não deve atravessar o PDF e capturar datas de outras seções na Retirada de Disciplinas', () => {
+      const mockWithLaterRange = `
+        RETIRADA DE DISCIPLINA(S) Estudante 07/08 a 14/08/2026 Solicitação de Retirada de disciplina(s) de 14h do dia 07/08 até 23h59 do dia 14/08/2026 no SIGAA
+        OUTRA SEÇÃO COMPLETAMENTE DIFERENTE 27/07 a 14/12/2026
+      `;
+      const parsed = parseCalendarText(mockWithLaterRange, '2026', '2');
+
+      expect(parsed.periodoRetirada?.inicio).toBe('2026-08-07');
+      expect(parsed.periodoRetirada?.fim).toBe('2026-08-14');
+    });
   });
 
   describe('GetAcademicCalendarUseCase', () => {
@@ -142,6 +183,41 @@ describe('Academic Calendar Scraper Parsing & Use Case', () => {
       const duringDate = new Date('2026-10-15T12:00:00');
       const isStartedDuring = await useCase.isSemesterStarted('2026', '2', duringDate);
       expect(isStartedDuring).toBe(true);
+    });
+
+    it('deve sanitizar intervalos corrompidos de virada de ano e datas inválidas', async () => {
+      const sanitizedUseCase = new GetAcademicCalendarUseCase([
+        {
+          semester: '2026.4',
+          year: '2026',
+          period: '4',
+          label: '2026 • 4º semestre',
+          isCurrent: false,
+          periodoMatriculaExtraordinaria: {
+            inicio: '2026-01-04',
+            fim: '2027-01-08',
+            raw: '04/01 a 08/01/2027',
+          },
+          periodoMatricula: {
+            inicio: '29/12/2023 a\n02/01/2024',
+            fim: '29/12/2023 a\n02/01/2024',
+            raw: 'invalid',
+          },
+          periodoRetirada: {
+            inicio: '2026-07-27',
+            fim: '2026-12-14',
+            raw: '27/07 a 14/12/2026',
+          },
+        },
+      ]);
+
+      const list = await sanitizedUseCase.execute();
+      expect(list).toHaveLength(1);
+      expect(list[0].semester).toBe('2026.4');
+      expect(list[0].periodoMatriculaExtraordinaria?.inicio).toBe('2027-01-04');
+      expect(list[0].periodoMatriculaExtraordinaria?.fim).toBe('2027-01-08');
+      expect(list[0].periodoMatricula).toBeUndefined();
+      expect(list[0].periodoRetirada).toBeUndefined();
     });
   });
 });

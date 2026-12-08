@@ -1,6 +1,64 @@
-import type { AcademicCalendar } from '../domain/entities/academic-calendar';
+import type {
+  AcademicCalendar,
+  CalendarEventDeadline,
+  CalendarEventPeriod,
+} from '../domain/entities/academic-calendar';
 import { deriveDefaultSemesters } from '../domain/entities/grade';
 import { getBrasiliaTodayIso } from '../domain/utils/ru-menu-formatter';
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function sanitizePeriod(
+  period?: CalendarEventPeriod,
+  maxDurationDays?: number,
+): CalendarEventPeriod | undefined {
+  if (!period) return undefined;
+  let { inicio } = period;
+  const { fim } = period;
+  if (!ISO_DATE_RE.test(inicio) || !ISO_DATE_RE.test(fim)) {
+    return undefined;
+  }
+
+  // Corrige intervalos de virada de ano salvos com o ano do semestre em vez do ano final
+  // (ex: "04/01 a 08/01/2027" salvo como inicio="2026-01-04", fim="2027-01-08").
+  const [iniYear, iniMonth] = inicio.split('-').map(Number);
+  const [fimYear, fimMonth] = fim.split('-').map(Number);
+  if (fimYear === iniYear + 1 && iniMonth <= fimMonth) {
+    inicio = `${fimYear}-${inicio.slice(5)}`;
+  }
+
+  if (maxDurationDays !== undefined) {
+    const startMs = Date.parse(`${inicio}T00:00:00Z`);
+    const endMs = Date.parse(`${fim}T00:00:00Z`);
+    const diffDays = (endMs - startMs) / 86_400_000;
+    if (diffDays < 0 || diffDays > maxDurationDays) {
+      return undefined;
+    }
+  }
+
+  return inicio === period.inicio ? period : { ...period, inicio };
+}
+
+function sanitizeDeadline(deadline?: CalendarEventDeadline): CalendarEventDeadline | undefined {
+  if (!deadline || !ISO_DATE_RE.test(deadline.limite)) {
+    return undefined;
+  }
+  return deadline;
+}
+
+function sanitizeCalendar(cal: AcademicCalendar): AcademicCalendar {
+  return {
+    ...cal,
+    periodoLetivo: sanitizePeriod(cal.periodoLetivo),
+    periodoAulas: sanitizePeriod(cal.periodoAulas),
+    periodoMatricula: sanitizePeriod(cal.periodoMatricula, 45),
+    periodoRematricula: sanitizePeriod(cal.periodoRematricula, 45),
+    periodoMatriculaExtraordinaria: sanitizePeriod(cal.periodoMatriculaExtraordinaria, 45),
+    periodoRetirada: sanitizePeriod(cal.periodoRetirada, 45),
+    periodoTrancamentoParcial: sanitizeDeadline(cal.periodoTrancamentoParcial),
+    periodoTrancamentoGeral: sanitizeDeadline(cal.periodoTrancamentoGeral),
+  };
+}
 
 /**
  * Verifica de forma síncrona se a data de referência já ultrapassou o fim
@@ -21,12 +79,38 @@ export class GetAcademicCalendarUseCase {
 
   constructor(private fallbackCalendars: AcademicCalendar[] = []) {}
 
+  private isTauriRuntime(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      '__TAURI_INTERNALS__' in (window as unknown as Record<string, unknown>)
+    );
+  }
+
   /**
    * Obtém a lista completa de calendários acadêmicos disponíveis.
+   * No Tauri, busca o CDN (gh-pages) via comando Rust; em caso de falha ou fora do Tauri,
+   * faz fallback para o bundle local (/data/calendars.json).
    */
   async execute(): Promise<AcademicCalendar[]> {
     if (this.cache && this.cache.length > 0) {
       return this.cache;
+    }
+
+    if (this.isTauriRuntime()) {
+      try {
+        const { commands } = await import('../infrastructure/bindings');
+        const res = await commands.fetchAcademicCalendarsCdn();
+        if (res.status === 'ok') {
+          const list = JSON.parse(res.data) as AcademicCalendar[];
+          if (Array.isArray(list) && list.length > 0) {
+            const sanitized = list.map(sanitizeCalendar);
+            this.cache = sanitized;
+            return sanitized;
+          }
+        }
+      } catch {
+        // Fallback para /data/calendars.json embutido no app
+      }
     }
 
     if (typeof fetch !== 'undefined') {
@@ -35,8 +119,9 @@ export class GetAcademicCalendarUseCase {
         if (res.ok) {
           const list = (await res.json()) as AcademicCalendar[];
           if (Array.isArray(list) && list.length > 0) {
-            this.cache = list;
-            return list;
+            const sanitized = list.map(sanitizeCalendar);
+            this.cache = sanitized;
+            return sanitized;
           }
         }
       } catch {
@@ -45,8 +130,9 @@ export class GetAcademicCalendarUseCase {
     }
 
     if (this.fallbackCalendars.length > 0) {
-      this.cache = this.fallbackCalendars;
-      return this.fallbackCalendars;
+      const sanitized = this.fallbackCalendars.map(sanitizeCalendar);
+      this.cache = sanitized;
+      return sanitized;
     }
 
     // Semente institucional padrão

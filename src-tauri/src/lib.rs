@@ -83,6 +83,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::prepare_for_update,
         commands::cancel_prepare_for_update,
         commands::fetch_ru_menus_cdn,
+        commands::fetch_academic_calendars_cdn,
         commands::fetch_student_wallet,
         commands::set_max_brightness,
         commands::share_image,
