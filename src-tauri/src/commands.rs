@@ -525,45 +525,73 @@ const RU_MENUS_CDN_URLS: &[&str] = &[
     "https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/ru-menus.json",
 ];
 
-#[command]
-#[specta::specta]
-pub async fn fetch_ru_menus_cdn() -> Result<String, String> {
+const ACADEMIC_CALENDARS_CDN_URLS: &[&str] = &[
+    "https://kalebhenrique.github.io/sarue-unb/data/calendars.json",
+    "https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/calendars.json",
+];
+
+async fn fetch_cdn_json(
+    urls: &[&str],
+    resource_label: &str,
+    empty_err: &str,
+    fallback_err: &str,
+) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
-        .user_agent("Sarue-UnB/0.5.0 (Tauri)")
+        .user_agent("Sarue-UnB/0.6.0 (Tauri)")
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
 
     let mut last_err = String::new();
-    for url in RU_MENUS_CDN_URLS {
+    for url in urls {
         match client.get(*url).send().await {
             Ok(resp) if resp.status().is_success() => match resp.text().await {
                 Ok(text) if !text.trim().is_empty() => return Ok(text),
-                Ok(_) => {
-                    last_err = "O cardápio do RU está temporariamente indisponível.".to_string()
-                }
-                Err(e) => {
-                    last_err = crate::http_error::describe_reqwest_error("cardápio do RU", &e)
-                }
+                Ok(_) => last_err = empty_err.to_string(),
+                Err(e) => last_err = crate::http_error::describe_reqwest_error(resource_label, &e),
             },
             Ok(resp) => {
                 if let Err(msg) =
-                    crate::http_error::check_http_status("cardápio do RU", resp.status())
+                    crate::http_error::check_http_status(resource_label, resp.status())
                 {
                     last_err = msg;
                 }
             }
             Err(e) => {
-                last_err = crate::http_error::describe_reqwest_error("cardápio do RU", &e);
+                last_err = crate::http_error::describe_reqwest_error(resource_label, &e);
             }
         }
     }
 
     Err(if last_err.is_empty() {
-        "Não foi possível baixar o cardápio do RU pelo CDN.".to_string()
+        fallback_err.to_string()
     } else {
         last_err
     })
+}
+
+#[command]
+#[specta::specta]
+pub async fn fetch_ru_menus_cdn() -> Result<String, String> {
+    fetch_cdn_json(
+        RU_MENUS_CDN_URLS,
+        "cardápio do RU",
+        "O cardápio do RU está temporariamente indisponível.",
+        "Não foi possível baixar o cardápio do RU pelo CDN.",
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
+pub async fn fetch_academic_calendars_cdn() -> Result<String, String> {
+    fetch_cdn_json(
+        ACADEMIC_CALENDARS_CDN_URLS,
+        "calendário acadêmico",
+        "O calendário acadêmico está temporariamente indisponível.",
+        "Não foi possível baixar o calendário acadêmico pelo CDN.",
+    )
+    .await
 }
 
 #[command]

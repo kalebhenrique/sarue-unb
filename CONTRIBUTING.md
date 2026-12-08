@@ -93,18 +93,18 @@ Antes de começar, por favor leia nosso [Código de Conduta](CODE_OF_CONDUCT.md)
 
 O Saruê UnB oferece dois modos principais de desenvolvimento:
 
-- **Modo Navegador (Frontend Rápido)**:
-  Para prototipar interfaces e componentes sem precisar compilar o backend Rust, utilizando dados mockados e adapters em memória:
-
-  ```bash
-  pnpm dev
-  ```
-
 - **Modo Desktop Completo (Tauri + Rust)**:
   Para testar integrações com o cofre criptográfico, banco SQLite e comandos nativos em Rust:
 
   ```bash
-  pnpm tauri dev
+  pnpm dev # ou: pnpm tauri dev
+  ```
+
+- **Modo Navegador (Frontend Rápido)**:
+  Para prototipar interfaces e componentes sem precisar compilar o backend Rust, utilizando dados mockados e adapters em memória:
+
+  ```bash
+  pnpm web dev
   ```
 
 - **Modo Android (USB-C com HMR ou Emulador)**:
@@ -118,7 +118,7 @@ O Saruê UnB oferece dois modos principais de desenvolvimento:
   ```
 
 - **Popular Banco de Dados de Desenvolvimento**:
-  O projeto adota uma política de **isolamento estrito entre desenvolvimento e produção**. Para explorar o app com turmas, feed de avisos/tarefas, histórico escolar e simulação de IRA fictícios, **não é necessário rodar nenhum comando**: na tela de login, informe as credenciais de teste (`123456789` / `#SarueTest123@`) no campo SIGAA — o Modo Demonstração semeia os dados mockados automaticamente, no navegador (`pnpm dev`) e no app desktop/mobile.
+  O projeto adota uma política de **isolamento estrito entre desenvolvimento e produção**. Para explorar o app com turmas, feed de avisos/tarefas, histórico escolar e simulação de IRA fictícios, **não é necessário rodar nenhum comando**: na tela de login, informe as credenciais de teste (`123456789` / `#SarueTest123@`) no campo SIGAA — o Modo Demonstração semeia os dados mockados automaticamente, no navegador (`pnpm web dev`) e no app desktop/mobile.
 
 ---
 
