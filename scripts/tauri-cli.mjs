@@ -23,6 +23,31 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
+function loadDotEnv() {
+  const envPath = path.join(rootDir, '.env');
+  if (!fs.existsSync(envPath)) return;
+  const content = fs.readFileSync(envPath, 'utf8');
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIndex = line.indexOf('=');
+    if (eqIndex <= 0) continue;
+    const key = line.slice(0, eqIndex).trim();
+    let value = line.slice(eqIndex + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (key && !(key in process.env)) {
+      process.env[key] = value;
+    }
+  }
+}
+
+loadDotEnv();
+
 const rawArgs = process.argv.slice(2);
 const isPreview = rawArgs.includes('--preview') || process.env.SARUE_ANDROID_PREVIEW === '1';
 const isExplicitDev = rawArgs.includes('--dev') || process.env.SARUE_ANDROID_DEV === '1';
@@ -196,6 +221,42 @@ function ensureAndroidPortraitOrientation() {
   }
 }
 
+function ensureAndroidGoogleOAuthIntentFilter() {
+  const androidClientId = (process.env.SARUE_GOOGLE_ANDROID_CLIENT_ID || '').trim();
+  const manifestPath = path.join(
+    rootDir,
+    'src-tauri',
+    'gen',
+    'android',
+    'app',
+    'src',
+    'main',
+    'AndroidManifest.xml'
+  );
+  if (!fs.existsSync(manifestPath)) return;
+
+  let current = fs.readFileSync(manifestPath, 'utf8');
+  const markerRegex = /\s*<!-- SARUE_GOOGLE_OAUTH_START -->[\s\S]*?<!-- SARUE_GOOGLE_OAUTH_END -->/g;
+  current = current.replace(markerRegex, '');
+
+  if (androidClientId) {
+    const prefix = androidClientId.replace(/\.apps\.googleusercontent\.com$/i, '');
+    const scheme = `com.googleusercontent.apps.${prefix}`;
+    const snippet = `
+            <!-- SARUE_GOOGLE_OAUTH_START -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${scheme}" android:path="/oauth2redirect" />
+            </intent-filter>
+            <!-- SARUE_GOOGLE_OAUTH_END -->`;
+    current = current.replace('</activity>', `${snippet}\n        </activity>`);
+  }
+
+  fs.writeFileSync(manifestPath, current, 'utf8');
+}
+
 function configureAndroidVariant(variant) {
   const androidAppDir = path.join(rootDir, 'src-tauri', 'gen', 'android', 'app');
   if (!fs.existsSync(androidAppDir)) return;
@@ -282,6 +343,7 @@ function installAndroidApk() {
 if (args.includes('android')) {
   setupAndroidEnvironment();
   ensureAndroidPortraitOrientation();
+  ensureAndroidGoogleOAuthIntentFilter();
   if (!isAndroidStudioScript) {
     configureAndroidVariant(androidVariant);
   }
@@ -333,6 +395,7 @@ child.on('error', (err) => {
 child.on('exit', (code) => {
   if ((code ?? 0) === 0 && args.includes('android')) {
     ensureAndroidPortraitOrientation();
+    ensureAndroidGoogleOAuthIntentFilter();
     if (shouldInstall && !isAndroidStudioScript) {
       installAndroidApk();
     }
