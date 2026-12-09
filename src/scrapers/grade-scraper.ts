@@ -1041,13 +1041,18 @@ export class GradeScraper {
     const disciplinesUrl = `https://sigaa.unb.br/sigaa/public/docente/disciplinas.jsf?siape=${trimmed}`;
 
     const headers = { "User-Agent": USER_AGENT };
-    const profileResp = await fetchWithRetry(sigaaUrl, { headers }, 2, jar);
+    const profileResp = await fetchWithRetry(sigaaUrl, { headers }, 2);
     if (!profileResp.ok) return null;
+    jar.update(profileResp.headers);
     const profileHtml = await profileResp.text();
 
     let disciplinesHtml: string | undefined;
     try {
-      const discResp = await fetchWithRetry(disciplinesUrl, { headers }, 1, jar);
+      const cookieHeader = jar.header();
+      const discHeaders: Record<string, string> = cookieHeader
+        ? { ...headers, Cookie: cookieHeader }
+        : headers;
+      const discResp = await fetchWithRetry(disciplinesUrl, { headers: discHeaders }, 1);
       if (discResp.ok) {
         disciplinesHtml = await discResp.text();
       }
