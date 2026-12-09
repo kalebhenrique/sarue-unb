@@ -20,6 +20,7 @@ import {
   checkIsAutoSyncAllowed,
   fetchAndCacheRuMenus,
   fetchAndCacheStudentWallet,
+  getGoogleCalendarSyncPrefs,
   getNotificationSettings,
   getSavedRuCampus,
   isOnboardingNotificationsBlocked,
@@ -333,6 +334,19 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
     Promise.resolve(),
   );
   const useCasesRef = useRef(useCases);
+
+  // Sincronização automática silenciosa do Google Agenda após qualquer ciclo de sync do Feed
+  useEffect(() => {
+    return subscribeToSyncComplete(() => {
+      const prefs = getGoogleCalendarSyncPrefs();
+      if (!prefs.autoSync) return;
+      void useCasesRef.current.syncGoogleCalendar
+        .syncNow(prefs)
+        .catch((err) => {
+          console.warn("[GoogleCalendarSync] Falha na sincronização automática pós-sync:", err);
+        });
+    });
+  }, []);
   useCasesRef.current = useCases;
 
   const updateStep = useCallback(
