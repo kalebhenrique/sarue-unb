@@ -783,17 +783,14 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
 const OUT_OF_GRADE_GROUPS: {
   category: ElectiveCategory;
   label: string;
-  hint: string;
 }[] = [
   {
     category: "optativa",
     label: "Optativas",
-    hint: "Contam para a integralização.",
   },
   {
     category: "modulo_livre",
     label: "Módulo Livre",
-    hint: "Fora da matriz do curso, não contabilizado na integralização.",
   },
 ];
 
@@ -830,9 +827,6 @@ const OutOfGradeCard: React.FC<{
             >
               {g.label} ({g.items.length})
             </h4>
-            <p className="text-xs font-medium text-neutral-600 mt-0.5">
-              {g.hint}
-            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
