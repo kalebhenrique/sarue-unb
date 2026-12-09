@@ -34,7 +34,6 @@ import {
   Input,
   EmptyState,
   ErrorBoundary,
-  Badge,
   Alert,
   BottomSheet,
 } from "@/components/ui";
@@ -52,11 +51,51 @@ import {
   CircleDotDashed,
   MoreVertical,
   X,
+  Calculator,
 } from "lucide-react";
 
 type FilterType =
   "all" | "pending_mandatory" | "completed" | "in_progress" | "available";
 type ViewMode = "list" | "map";
+
+const LOWERCASE_PREPOSITIONS = new Set([
+  "a",
+  "ao",
+  "aos",
+  "as",
+  "com",
+  "como",
+  "da",
+  "das",
+  "de",
+  "do",
+  "dos",
+  "e",
+  "em",
+  "na",
+  "nas",
+  "no",
+  "nos",
+  "o",
+  "os",
+  "ou",
+  "para",
+  "por",
+]);
+
+function formatCourseTitle(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((word, index) => {
+      const lower = word.toLocaleLowerCase("pt-BR");
+      if (index > 0 && LOWERCASE_PREPOSITIONS.has(lower)) {
+        return lower;
+      }
+      return lower.charAt(0).toLocaleUpperCase("pt-BR") + lower.slice(1);
+    })
+    .join(" ");
+}
 
 // Modo de visualização persiste durante a sessão: voltar de outra aba não reseta
 let cachedViewMode: ViewMode = "list";
@@ -184,7 +223,10 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
     (profile?.manualCompletedCodes?.length || 0) +
     (profile?.manualUncompletedCodes?.length || 0);
 
-  const courseTitleText = curriculum?.courseName || profile?.courseName;
+  const rawCourseTitleText = curriculum?.courseName || profile?.courseName;
+  const courseTitleText = rawCourseTitleText
+    ? formatCourseTitle(rawCourseTitleText)
+    : undefined;
   const curriculumCode = curriculum?.code || profile?.curriculumCode;
   const mobileCourseTitle = courseTitleText
     ? curriculumCode
@@ -201,11 +243,18 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               <span className="md:hidden text-base leading-tight line-clamp-3">
                 {mobileCourseTitle}
               </span>
-              <span className="hidden md:inline">Meu Curso</span>
+              <span className="hidden md:inline">
+                {courseTitleText || "Meu Curso"}
+              </span>
             </>
           ) : (
             "Meu Curso"
           )
+        }
+        subtitle={
+          profile && curriculumCode ? (
+            <span className="hidden md:inline">Matriz {curriculumCode}</span>
+          ) : undefined
         }
         icon={GraduationCap}
         mobileActions={
@@ -222,6 +271,10 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                 }
               />
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setView("ira-calculator")}>
+                  <Calculator className="w-4 h-4 stroke-[2.5]" />
+                  Calculadora de IRA
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setView("curriculum-editor")}>
                   <BookOpen className="w-4 h-4 stroke-[2.5]" />
                   Gerenciar Currículo
@@ -254,6 +307,18 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               >
                 <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
                 Resetar ({overrideCount} alterações)
+              </Button>
+            )}
+
+            {profile && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setView("ira-calculator")}
+                title="Simular notas e calcular seu IRA"
+              >
+                <Calculator className="w-4 h-4 stroke-[2.5]" />
+                Calculadora de IRA
               </Button>
             )}
 
@@ -352,27 +417,6 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               />
             )}
 
-            <div className="hidden md:block bg-paper border-2 border-ink rounded-lg p-3.5 md:p-5 mb-3 md:mb-6 shadow-neo-sm md:shadow-neo">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center flex-wrap gap-2">
-                  <span className="text-lg font-black text-black tracking-tight">
-                    {curriculum?.courseName ||
-                      profile.courseName ||
-                      "Curso de Graduação"}
-                  </span>
-                  {curriculum?.code && (
-                    <Badge
-                      variant="neutral"
-                      size="sm"
-                      title={`Matriz ${curriculum.code}`}
-                    >
-                      {curriculum.code}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            </div>
-
             {flowchartData ? (
               <FlowchartStats
                 metrics={flowchartData.metrics}
@@ -385,7 +429,6 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                   standard: profile.prazoConclusaoPadrao,
                   maximum: profile.prazoConclusaoMaximo,
                 }}
-                onOpenIraCalculator={() => setView("ira-calculator")}
                 canEditIntegralization={isConnectedWithTranscript}
                 hasCustomIntegralization={
                   profile.percentualIntegralizado != null
