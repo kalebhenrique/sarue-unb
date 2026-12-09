@@ -63,18 +63,20 @@ export const Alert: React.FC<AlertProps> = ({
           <Icon className="w-4 h-4 stroke-[2.5]" />
         </div>
       ) : null}
-      <div className="flex flex-col flex-1 min-w-0">
-        <h4 className="text-sm font-bold tracking-tight text-black">{title}</h4>
-        {description ? (
-          typeof description === 'string' ? (
-            <p className="text-xs font-semibold text-neutral-800 mt-1 leading-relaxed text-balance">{description}</p>
-          ) : (
-            <div className="text-xs font-semibold text-neutral-800 mt-1 leading-relaxed">{description}</div>
-          )
-        ) : null}
-        {children}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
+        <div className="flex flex-col flex-1 min-w-0">
+          <h4 className="text-sm font-bold tracking-tight text-black">{title}</h4>
+          {description ? (
+            typeof description === 'string' ? (
+              <p className="text-xs font-semibold text-neutral-800 mt-1 leading-relaxed text-balance">{description}</p>
+            ) : (
+              <div className="text-xs font-semibold text-neutral-800 mt-1 leading-relaxed">{description}</div>
+            )
+          ) : null}
+          {children}
+        </div>
+        {aside ? <div className="shrink-0 sm:self-center">{aside}</div> : null}
       </div>
-      {aside ? <div className="shrink-0 self-center">{aside}</div> : null}
     </div>
   );
 };
