@@ -507,7 +507,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                     size="sm"
                     onClick={resetToNativeCurriculum}
                     title="Restaurar visualização da matriz oficial registrada no SIGAA"
-                    className="dark:bg-neo-yellow dark:text-ink dark:hover:bg-neo-yellowHover"
+                    className="w-full sm:w-auto dark:bg-neo-yellow dark:text-ink dark:hover:bg-neo-yellowHover"
                   >
                     <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
                     Restaurar Curso Oficial (
