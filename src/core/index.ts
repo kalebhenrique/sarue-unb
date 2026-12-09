@@ -9,6 +9,7 @@ export * from './domain/entities/academic-calendar';
 export * from './domain/entities/deadline-notification';
 export * from './domain/entities/professor-evaluation';
 export * from './domain/entities/user-calendar-event';
+export * from './domain/entities/google-calendar-sync';
 export * from './domain/entities/notification-settings';
 export * from './domain/entities/user-backup';
 export * from './domain/entities/vault';
@@ -23,6 +24,7 @@ export * from './domain/utils/ru-menu-formatter';
 export * from './domain/utils/ru-menu-notification';
 export * from './domain/utils/ru-statement';
 export * from './domain/utils/semester-history';
+export * from './domain/utils/icalendar';
 
 // Interfaces / Ports
 export * from './domain/interfaces/credentials-repo.interface';
@@ -36,6 +38,7 @@ export * from './domain/interfaces/ira-scenario-repo.interface';
 export * from './domain/interfaces/professor-evaluation-repo.interface';
 export * from './domain/interfaces/user-events-repo.interface';
 export * from './domain/interfaces/vault-storage.interface';
+export * from './domain/interfaces/google-calendar-repo.interface';
 
 // Use Cases
 export * from './application/save-credentials.use-case';
@@ -59,6 +62,8 @@ export * from './application/get-academic-calendar.use-case';
 export * from './application/get-professor-evaluations.use-case';
 export * from './application/manage-user-events.use-case';
 export * from './application/get-unified-calendar-events.use-case';
+export * from './application/export-calendar-ics.use-case';
+export * from './application/sync-google-calendar.use-case';
 export * from './application/enter-demo-mode.use-case';
 
 // DI Container
@@ -78,6 +83,8 @@ export * from './infrastructure/ru-notification.service';
 export * from './infrastructure/user-backup.service';
 export * from './infrastructure/vault-sync.service';
 export * from './infrastructure/student-documents.service';
+export * from './infrastructure/google-calendar-sync-settings.service';
+export * from './infrastructure/calendar-export.service';
 export {
   isOnboardingNotificationsBlocked,
   setOnboardingNotificationsBlocked,

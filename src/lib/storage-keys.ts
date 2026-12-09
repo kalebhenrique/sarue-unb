@@ -33,4 +33,6 @@ export const STORAGE_KEYS = {
   VAULT_CONFIG: 'sarue_vault_config_v1',
   VAULT_SYNC_STATE: 'sarue_vault_sync_state_v1',
   DEMO_MODE: 'sarue_demo_mode_v1',
+  GOOGLE_CALENDAR_SYNC_PREFS: 'sarue_google_calendar_sync_prefs_v1',
+  GOOGLE_CALENDAR_SYNC_META: 'sarue_google_calendar_sync_meta_v1',
 } as const;
