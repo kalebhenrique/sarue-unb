@@ -23,7 +23,7 @@ import { SolveScheduleUseCase } from './application/solve-schedule.use-case';
 import { ManageGradeUseCase } from './application/manage-grade.use-case';
 import { ManageAcademicProfileUseCase } from './application/manage-academic-profile.use-case';
 import { GetFlowchartUseCase } from './application/get-flowchart.use-case';
-import { ParseHistoricoUseCase } from './application/parse-historico.use-case';
+import { ParseHistoricoUseCase } from './application/parse-transcript.use-case';
 import { GetAcademicCalendarUseCase } from './application/get-academic-calendar.use-case';
 import { CalculateIraUseCase } from './application/calculate-ira.use-case';
 import { BuildIraScenarioUseCase } from './application/build-ira-scenario.use-case';

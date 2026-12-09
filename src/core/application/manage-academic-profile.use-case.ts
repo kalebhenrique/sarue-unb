@@ -4,7 +4,7 @@ import type { SigaaCredentials } from '../domain/entities/credential';
 import type { IAcademicProfileRepository } from '../domain/interfaces/academic-profile-repo.interface';
 import type { IGradeRepository } from '../domain/interfaces/grade-repo.interface';
 import { resolveCourseIdFromCatalog } from './get-courses.use-case';
-import { ParseHistoricoUseCase } from './parse-historico.use-case';
+import { ParseHistoricoUseCase } from './parse-transcript.use-case';
 
 export class ManageAcademicProfileUseCase {
   private parseHistoricoUseCase = new ParseHistoricoUseCase();

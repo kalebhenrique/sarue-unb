@@ -50,7 +50,7 @@ export * from './application/solve-schedule.use-case';
 export * from './application/manage-grade.use-case';
 export * from './application/manage-academic-profile.use-case';
 export * from './application/get-flowchart.use-case';
-export * from './application/parse-historico.use-case';
+export * from './application/parse-transcript.use-case';
 export * from './application/calculate-ira.use-case';
 export * from './application/build-ira-scenario.use-case';
 export * from './application/manage-ira-scenario.use-case';
