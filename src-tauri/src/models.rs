@@ -33,6 +33,44 @@ pub struct FeedItem {
     pub external_url: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeachingPlanScheduleEntry {
+    pub start_date: String,
+    pub end_date: String,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeachingPlanAssessment {
+    pub date: String,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeachingPlanReference {
+    pub material_type: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeachingPlan {
+    pub methodology: Option<String>,
+    pub assessment_procedures: Option<String>,
+    pub office_hours: Option<String>,
+    #[serde(default)]
+    pub schedule: Vec<TeachingPlanScheduleEntry>,
+    #[serde(default)]
+    pub assessments: Vec<TeachingPlanAssessment>,
+    #[serde(default)]
+    pub basic_references: Vec<TeachingPlanReference>,
+    #[serde(default)]
+    pub complementary_references: Vec<TeachingPlanReference>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Course {
@@ -53,6 +91,8 @@ pub struct Course {
     pub absences: Option<u32>,
     #[serde(default)]
     pub max_absences: Option<u32>,
+    #[serde(default)]
+    pub teaching_plan: Option<TeachingPlan>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]

@@ -1,6 +1,7 @@
 use crate::models::{
     AcademicHistoryPayload, Course, FeedItem, FeedItemType, PlatformType, RuStatementEntry,
-    StudentProfile, StudentWalletSyncPayload,
+    StudentProfile, StudentWalletSyncPayload, TeachingPlan, TeachingPlanAssessment,
+    TeachingPlanReference, TeachingPlanScheduleEntry,
 };
 use chrono::Datelike;
 use regex::Regex;
@@ -10,7 +11,9 @@ use std::collections::HashMap;
 const USER_AGENT_STR: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 const CAS_LOGIN_URL: &str = "https://autenticacao.unb.br/sso-server/login?service=https%3A%2F%2Fsig.unb.br%2Fsigaa%2Flogin%2Fcas";
 const DISCENTE_URL: &str = "https://sigaa.unb.br/sigaa/portais/discente/discente.jsf";
+const AVA_INDEX_URL: &str = "https://sigaa.unb.br/sigaa/ava/index.jsf";
 const MAPA_FREQUENCIA_URL: &str = "https://sigaa.unb.br/sigaa/ava/FrequenciaAluno/mapa.jsf";
+const NOTICIAS_TURMA_URL: &str = "https://sigaa.unb.br/sigaa/ava/NoticiaTurma/listar.jsf";
 const SESSION_TTL_SECS: u64 = 90;
 
 #[derive(Clone)]
@@ -27,6 +30,72 @@ static SIGAA_SESSION_CACHE: std::sync::OnceLock<tokio::sync::Mutex<Option<Cached
 
 fn sigaa_session_cache() -> &'static tokio::sync::Mutex<Option<CachedSigaaPortal>> {
     SIGAA_SESSION_CACHE.get_or_init(|| tokio::sync::Mutex::new(None))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AvaNewsItem {
+    pub title: String,
+    pub body: String,
+    pub date_iso: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ListedAvaNews {
+    pub news_id: String,
+    pub title: String,
+    pub date_iso: Option<String>,
+    pub action_url: String,
+    pub form_data: HashMap<String, String>,
+}
+
+fn clean_sigaa_html_to_text(raw_html: &str) -> String {
+    if raw_html.trim().is_empty() {
+        return String::new();
+    }
+    let no_scripts = Regex::new(r"(?is)<(?:script|style)[^>]*>.*?</(?:script|style)>")
+        .map(|re| re.replace_all(raw_html, "").into_owned())
+        .unwrap_or_else(|_| raw_html.to_string());
+    let with_breaks = Regex::new(r"(?i)<(br\s*/?|/p|/div|/li|/h[1-6]|/tr|/blockquote)>")
+        .map(|re| re.replace_all(&no_scripts, "\n").into_owned())
+        .unwrap_or(no_scripts);
+    let no_tags = Regex::new(r"<[^>]+>")
+        .map(|re| re.replace_all(&with_breaks, "").into_owned())
+        .unwrap_or(with_breaks);
+    let decoded = decode_html_entities(&no_tags)
+        .replace('\u{00A0}', " ")
+        .replace('\u{200B}', "");
+
+    let mut clean_lines = Vec::new();
+    for line in decoded.lines() {
+        let trimmed = line.trim();
+        if !trimmed.is_empty() {
+            clean_lines.push(trimmed);
+        }
+    }
+    clean_lines.join("\n")
+}
+
+fn parse_br_datetime_to_iso(raw: &str) -> Option<String> {
+    let re = Regex::new(r"(\d{2})/(\d{2})/(\d{4})(?:\s+(\d{2}):(\d{2}))?").ok()?;
+    let cap = re.captures(raw)?;
+    let day: u32 = cap.get(1)?.as_str().parse().ok()?;
+    let month: u32 = cap.get(2)?.as_str().parse().ok()?;
+    let year: i32 = cap.get(3)?.as_str().parse().ok()?;
+    let hour: u32 = cap
+        .get(4)
+        .and_then(|m| m.as_str().parse().ok())
+        .unwrap_or(9);
+    let min: u32 = cap
+        .get(5)
+        .and_then(|m| m.as_str().parse().ok())
+        .unwrap_or(0);
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || min > 59 {
+        return None;
+    }
+    Some(format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:00-03:00",
+        year, month, day, hour, min
+    ))
 }
 
 pub struct SigaaClient {
@@ -1569,6 +1638,171 @@ impl SigaaClient {
         None
     }
 
+    /// Extrai os parâmetros do item de menu "Notícias" da barra lateral do AVA
+    pub fn extract_noticias_menu_item(
+        ava_html: &str,
+    ) -> Option<(String, String, HashMap<String, String>)> {
+        let clean = decode_html_entities(ava_html);
+
+        let vs_re = Regex::new(r#"(?:id|name)="javax\.faces\.ViewState"[^>]*value="([^"]+)""#)
+            .or_else(|_| {
+                Regex::new(r#"value="([^"]+)"[^>]*(?:id|name)="javax\.faces\.ViewState""#)
+            });
+        let vs = vs_re
+            .ok()
+            .and_then(|re| re.captures(ava_html))
+            .and_then(|c| c.get(1))
+            .map(|m| m.as_str().to_string())
+            .unwrap_or_else(|| "j_id1".to_string());
+
+        let onclick_re =
+            Regex::new(r#"(?i)onclick=(?:"([^"]*jsfcljs[^"]*)"|'([^']*jsfcljs[^']*)')"#).ok()?;
+        let form_id_re = Regex::new(r#"jsfcljs\((?:document\.getElementById\(['"]([^'"]+)['"]\)|document\.forms\['([^']+)']|'([^']+)'|([^,)]+)),"#).ok()?;
+
+        // Estratégia 1: item de menu com texto "Notícias" (ex: <div class="itemMenu">Notícias</div>)
+        let menu_re = Regex::new(r#"(?i)>\s*not[íi]cias\s*<"#).ok()?;
+        for m in menu_re.find_iter(&clean) {
+            let idx = m.start();
+            let start = idx.saturating_sub(450);
+            let window = &clean[start..idx];
+
+            if let Some(cap) = onclick_re.captures_iter(window).last() {
+                let onclick = cap
+                    .get(1)
+                    .or_else(|| cap.get(2))
+                    .map(|c| c.as_str())
+                    .unwrap_or("");
+                let params = Self::extract_jsf_params_from_onclick(onclick);
+                if !params.is_empty() {
+                    let form_id = form_id_re
+                        .captures(onclick)
+                        .and_then(|c| {
+                            c.get(1)
+                                .or_else(|| c.get(2))
+                                .or_else(|| c.get(3))
+                                .or_else(|| c.get(4))
+                        })
+                        .map(|c| c.as_str().trim().to_string())
+                        .unwrap_or_else(|| "formMenu".to_string());
+
+                    let action_url = Self::extract_form_action_url(ava_html, &form_id);
+
+                    let mut form_data = HashMap::new();
+                    form_data.insert(form_id.clone(), form_id.clone());
+                    form_data.insert("javax.faces.ViewState".to_string(), vs.clone());
+                    for (k, v) in params {
+                        form_data.insert(k, v);
+                    }
+
+                    return Some((form_id, action_url, form_data));
+                }
+            }
+        }
+
+        // Estratégia 2: atributo title="Notícias"
+        let title_re =
+            Regex::new(r#"(?is)<[^>]*?title=["'][^"']*not[íi]cias[^"']*["'][^>]*>"#).ok()?;
+        for m in title_re.find_iter(&clean) {
+            let tag_snippet = m.as_str();
+            if let Some(cap) = onclick_re.captures(tag_snippet) {
+                let onclick = cap
+                    .get(1)
+                    .or_else(|| cap.get(2))
+                    .map(|c| c.as_str())
+                    .unwrap_or("");
+                let params = Self::extract_jsf_params_from_onclick(onclick);
+                if !params.is_empty() {
+                    let form_id = form_id_re
+                        .captures(onclick)
+                        .and_then(|c| {
+                            c.get(1)
+                                .or_else(|| c.get(2))
+                                .or_else(|| c.get(3))
+                                .or_else(|| c.get(4))
+                        })
+                        .map(|c| c.as_str().trim().to_string())
+                        .unwrap_or_else(|| "formMenu".to_string());
+
+                    let action_url = Self::extract_form_action_url(ava_html, &form_id);
+
+                    let mut form_data = HashMap::new();
+                    form_data.insert(form_id.clone(), form_id.clone());
+                    form_data.insert("javax.faces.ViewState".to_string(), vs.clone());
+                    for (k, v) in params {
+                        form_data.insert(k, v);
+                    }
+
+                    return Some((form_id, action_url, form_data));
+                }
+            }
+        }
+
+        // Estratégia 3: JSCookMenu no script
+        let jscook_re = Regex::new(
+            r#"(formMenu[^"']*A\]#\{[^}]*(?:noticiaTurma|NoticiaTurma|listarNoticias)[^}]*\})"#,
+        )
+        .ok()?;
+        if let Some(cap) = jscook_re.captures(ava_html) {
+            if let Some(action) = cap.get(1) {
+                let mut form_data = HashMap::new();
+                form_data.insert("formMenu".to_string(), "formMenu".to_string());
+                form_data.insert("jscook_action".to_string(), action.as_str().to_string());
+                form_data.insert("javax.faces.ViewState".to_string(), vs);
+                return Some((
+                    "formMenu".to_string(),
+                    "https://sigaa.unb.br/sigaa/ava/index.jsf".to_string(),
+                    form_data,
+                ));
+            }
+        }
+
+        None
+    }
+
+    /// Navega pela barra lateral do AVA até "Turma > Notícias" (`/sigaa/ava/NoticiaTurma/listar.jsf`).
+    pub async fn navigate_to_noticias_from_ava(
+        client: &reqwest::Client,
+        ava_html: &str,
+        current_ava_url: &str,
+    ) -> Option<String> {
+        if let Some((form_id, action_url, form_data)) = Self::extract_noticias_menu_item(ava_html) {
+            log::info!(
+                "[SigaaClient] Clicando no item Turma > Notícias via form '{}'...",
+                form_id
+            );
+            if let Ok(res) = client
+                .post(&action_url)
+                .header(REFERER, current_ava_url)
+                .form(&form_data)
+                .send()
+                .await
+            {
+                if let Ok(html) = res.text().await {
+                    let low = decode_html_entities(&html).to_lowercase();
+                    if low.contains("notícia") || low.contains("noticia") {
+                        return Some(html);
+                    }
+                }
+            }
+        }
+
+        if let Ok(res) = client
+            .get(NOTICIAS_TURMA_URL)
+            .header(REFERER, current_ava_url)
+            .send()
+            .await
+        {
+            if let Ok(html) = res.text().await {
+                let low = decode_html_entities(&html).to_lowercase();
+                if low.contains("notícia") || low.contains("noticia") {
+                    return Some(html);
+                }
+            }
+        }
+
+        None
+    }
+
     /// Acessa a Turma Virtual e captura as faltas do aluno diretamente em
     /// https://sigaa.unb.br/sigaa/ava/FrequenciaAluno/mapa.jsf
     pub async fn fetch_course_absences_from_ava(
@@ -1577,6 +1811,667 @@ impl SigaaClient {
         course_name: &str,
         portal_html: &str,
     ) -> Option<u32> {
+        let (abs, _, _) =
+            Self::fetch_course_ava_data(client, turma_id, course_name, portal_html).await;
+        abs
+    }
+
+    /// Extrai os parâmetros do item de menu "Plano de Ensino" da barra lateral do AVA.
+    pub fn extract_plano_ensino_menu_item(
+        ava_html: &str,
+    ) -> Option<(String, String, HashMap<String, String>)> {
+        let clean = decode_html_entities(ava_html);
+
+        let vs_re = Regex::new(r#"(?:id|name)="javax\.faces\.ViewState"[^>]*value="([^"]+)""#)
+            .or_else(|_| {
+                Regex::new(r#"value="([^"]+)"[^>]*(?:id|name)="javax\.faces\.ViewState""#)
+            });
+        let vs = vs_re
+            .ok()
+            .and_then(|re| re.captures(ava_html))
+            .and_then(|c| c.get(1))
+            .map(|m| m.as_str().to_string())
+            .unwrap_or_else(|| "j_id1".to_string());
+
+        let onclick_re =
+            Regex::new(r#"(?i)onclick=(?:"([^"]*jsfcljs[^"]*)"|'([^']*jsfcljs[^']*)')"#).ok()?;
+        let form_id_re = Regex::new(
+            r#"jsfcljs\((?:document\.getElementById\(['"]([^'"]+)['"]\)|document\.forms\['([^']+)']|'([^']+)'|([^,)]+)),"#,
+        )
+        .ok()?;
+
+        // Estratégia 1: item de menu com texto "Plano de Ensino" (ex: <div class="itemMenu">Plano de Ensino</div>)
+        let menu_re = Regex::new(r#"(?i)>\s*plano\s+de\s+ensino\s*<"#).ok()?;
+        for m in menu_re.find_iter(&clean) {
+            let idx = m.start();
+            let start = idx.saturating_sub(450);
+            let window = &clean[start..idx];
+
+            if let Some(cap) = onclick_re.captures_iter(window).last() {
+                let onclick = cap
+                    .get(1)
+                    .or_else(|| cap.get(2))
+                    .map(|c| c.as_str())
+                    .unwrap_or("");
+                let params = Self::extract_jsf_params_from_onclick(onclick);
+                if !params.is_empty() {
+                    let form_id = form_id_re
+                        .captures(onclick)
+                        .and_then(|c| {
+                            c.get(1)
+                                .or_else(|| c.get(2))
+                                .or_else(|| c.get(3))
+                                .or_else(|| c.get(4))
+                        })
+                        .map(|c| c.as_str().trim().to_string())
+                        .unwrap_or_else(|| "formMenu".to_string());
+
+                    let action_url = Self::extract_form_action_url(ava_html, &form_id);
+
+                    let mut form_data = HashMap::new();
+                    form_data.insert(form_id.clone(), form_id.clone());
+                    form_data.insert("javax.faces.ViewState".to_string(), vs.clone());
+                    for (k, v) in params {
+                        form_data.insert(k, v);
+                    }
+
+                    return Some((form_id, action_url, form_data));
+                }
+            }
+        }
+
+        // Estratégia 2: <a ... onclick="...jsfcljs...">Plano de Ensino</a> via scraper DOM
+        {
+            use scraper::{Html, Selector};
+            let doc = Html::parse_document(&clean);
+            if let Ok(a_sel) = Selector::parse("a[onclick]") {
+                for a in doc.select(&a_sel) {
+                    let text = a
+                        .text()
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                        .to_lowercase();
+                    if text == "plano de ensino" {
+                        if let Some(onclick) = a.value().attr("onclick") {
+                            let params = Self::extract_jsf_params_from_onclick(onclick);
+                            if !params.is_empty() {
+                                let form_id = form_id_re
+                                    .captures(onclick)
+                                    .and_then(|c| {
+                                        c.get(1)
+                                            .or_else(|| c.get(2))
+                                            .or_else(|| c.get(3))
+                                            .or_else(|| c.get(4))
+                                    })
+                                    .map(|c| c.as_str().trim().to_string())
+                                    .unwrap_or_else(|| "formMenu".to_string());
+
+                                let action_url = Self::extract_form_action_url(ava_html, &form_id);
+                                let mut form_data = HashMap::new();
+                                form_data.insert(form_id.clone(), form_id.clone());
+                                form_data.insert("javax.faces.ViewState".to_string(), vs.clone());
+                                for (k, v) in params {
+                                    form_data.insert(k, v);
+                                }
+                                return Some((form_id, action_url, form_data));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Estratégia 3: JSCookMenu no script
+        let jscook_re = Regex::new(
+            r#"(formMenu[^"']*A\]#\{[^}]*(?:planoEnsino|PlanoEnsino)[^}]*\})"#,
+        )
+        .ok()?;
+        if let Some(cap) = jscook_re.captures(ava_html) {
+            if let Some(action) = cap.get(1) {
+                let mut form_data = HashMap::new();
+                form_data.insert("formMenu".to_string(), "formMenu".to_string());
+                form_data.insert("jscook_action".to_string(), action.as_str().to_string());
+                form_data.insert("javax.faces.ViewState".to_string(), vs);
+                return Some((
+                    "formMenu".to_string(),
+                    AVA_INDEX_URL.to_string(),
+                    form_data,
+                ));
+            }
+        }
+
+        None
+    }
+
+    /// Navega no AVA da Turma Virtual para a tela de "Plano de Ensino".
+    pub async fn navigate_to_plano_ensino_from_ava(
+        client: &reqwest::Client,
+        ava_html: &str,
+        current_ava_url: &str,
+    ) -> Option<String> {
+        // Se o HTML atual já possui o item de menu "Plano de Ensino", faz apenas 1 POST.
+        // Evita roundtrips extras de fallback por disciplina quando o servidor já respondeu.
+        if let Some((form_id, action_url, form_data)) =
+            Self::extract_plano_ensino_menu_item(ava_html)
+        {
+            log::info!(
+                "[SigaaClient] Clicando no item 'Plano de Ensino' via form '{}'...",
+                form_id
+            );
+            if let Ok(res) = client
+                .post(&action_url)
+                .header(REFERER, current_ava_url)
+                .form(&form_data)
+                .send()
+                .await
+            {
+                return res.text().await.ok();
+            }
+            return None;
+        }
+
+        // Fallback apenas quando a página atual não contém o menu lateral do AVA.
+        if let Ok(res_idx) = client
+            .get(AVA_INDEX_URL)
+            .header(REFERER, current_ava_url)
+            .send()
+            .await
+        {
+            if let Ok(idx_html) = res_idx.text().await {
+                if let Some((form_id, action_url, form_data)) =
+                    Self::extract_plano_ensino_menu_item(&idx_html)
+                {
+                    log::info!(
+                        "[SigaaClient] Clicando no item 'Plano de Ensino' (via ava/index.jsf) via form '{}'...",
+                        form_id
+                    );
+                    if let Ok(res) = client
+                        .post(&action_url)
+                        .header(REFERER, AVA_INDEX_URL)
+                        .form(&form_data)
+                        .send()
+                        .await
+                    {
+                        return res.text().await.ok();
+                    }
+                }
+            }
+        }
+
+        None
+    }
+
+    /// Extrai os dados estruturados do "Plano de Ensino" do SIGAA.
+    /// Retorna `None` quando a turma não possui plano cadastrado ou não há conteúdo útil.
+    pub fn parse_teaching_plan_html(html: &str) -> Option<TeachingPlan> {
+        use scraper::{Html, Selector};
+
+        let decoded = decode_html_entities(html);
+        let decoded_lower = decoded.to_lowercase();
+        if decoded_lower.contains("ainda não possui um plano cadastrado")
+            || decoded_lower.contains("ainda nao possui um plano cadastrado")
+        {
+            return None;
+        }
+
+        // Preserva quebras de linha em <br>, </p> e </li> antes de parsear texto rico
+        let br_re = Regex::new(r#"(?i)<br\s*/?>"#).unwrap();
+        let p_end_re = Regex::new(r#"(?i)</(?:p|li|div)>"#).unwrap();
+        let prepared = br_re.replace_all(&decoded, "\n");
+        let prepared = p_end_re.replace_all(&prepared, "\n</p>");
+
+        let doc = Html::parse_document(&prepared);
+        let Ok(table_sel) = Selector::parse("table") else {
+            return None;
+        };
+        let Ok(caption_sel) = Selector::parse("caption") else {
+            return None;
+        };
+        let Ok(tr_sel) = Selector::parse("tr") else {
+            return None;
+        };
+        let Ok(tbody_tr_sel) = Selector::parse("tbody > tr") else {
+            return None;
+        };
+        let Ok(th_sel) = Selector::parse("th") else {
+            return None;
+        };
+        let Ok(td_sel) = Selector::parse("td") else {
+            return None;
+        };
+
+        let collapse_inline = |raw: &str| -> String {
+            raw.split_whitespace().collect::<Vec<_>>().join(" ")
+        };
+
+        let clean_multiline = |raw: &str| -> Option<String> {
+            let lines: Vec<String> = raw
+                .lines()
+                .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+                .filter(|line| !line.is_empty())
+                .collect();
+            if lines.is_empty() {
+                None
+            } else {
+                Some(lines.join("\n"))
+            }
+        };
+
+        let mut plan = TeachingPlan::default();
+
+        for table in doc.select(&table_sel) {
+            let Some(cap_el) = table.select(&caption_sel).next() else {
+                continue;
+            };
+            let caption = collapse_inline(&cap_el.text().collect::<Vec<_>>().join(" "))
+                .to_lowercase();
+
+            if caption.contains("metodologia de ensino") {
+                for row in table.select(&tr_sel) {
+                    let Some(th) = row.select(&th_sel).next() else {
+                        continue;
+                    };
+                    let Some(td) = row.select(&td_sel).next() else {
+                        continue;
+                    };
+                    let label =
+                        collapse_inline(&th.text().collect::<Vec<_>>().join(" ")).to_lowercase();
+                    let val = clean_multiline(&td.text().collect::<Vec<_>>().join(""));
+                    if label.starts_with("metodologia") {
+                        plan.methodology = val;
+                    } else if label.contains("procedimentos de avaliação")
+                        || label.contains("procedimentos de avaliacao")
+                    {
+                        plan.assessment_procedures = val;
+                    } else if label.contains("horário de atendimento")
+                        || label.contains("horario de atendimento")
+                    {
+                        plan.office_hours = val;
+                    }
+                }
+            } else if caption.contains("cronograma de aulas") {
+                for row in table.select(&tbody_tr_sel) {
+                    let cells: Vec<String> = row
+                        .select(&td_sel)
+                        .map(|td| collapse_inline(&td.text().collect::<Vec<_>>().join(" ")))
+                        .collect();
+                    if cells.len() >= 3 && cells.iter().any(|c| !c.is_empty()) {
+                        plan.schedule.push(TeachingPlanScheduleEntry {
+                            start_date: cells[0].clone(),
+                            end_date: cells[1].clone(),
+                            description: if cells[2].is_empty() {
+                                None
+                            } else {
+                                Some(cells[2].clone())
+                            },
+                        });
+                    }
+                }
+            } else if caption == "avaliações" || caption == "avaliacoes" {
+                for row in table.select(&tbody_tr_sel) {
+                    let cells: Vec<String> = row
+                        .select(&td_sel)
+                        .map(|td| collapse_inline(&td.text().collect::<Vec<_>>().join(" ")))
+                        .collect();
+                    if cells.len() >= 2 && cells.iter().any(|c| !c.is_empty()) {
+                        plan.assessments.push(TeachingPlanAssessment {
+                            date: cells[0].clone(),
+                            description: if cells[1].is_empty() {
+                                None
+                            } else {
+                                Some(cells[1].clone())
+                            },
+                        });
+                    }
+                }
+            } else if caption.contains("referências básicas")
+                || caption.contains("referencias basicas")
+            {
+                for row in table.select(&tbody_tr_sel) {
+                    let cells: Vec<String> = row
+                        .select(&td_sel)
+                        .map(|td| collapse_inline(&td.text().collect::<Vec<_>>().join(" ")))
+                        .collect();
+                    if cells.len() >= 2 && cells.iter().any(|c| !c.is_empty()) {
+                        plan.basic_references.push(TeachingPlanReference {
+                            material_type: if cells[0].is_empty() {
+                                None
+                            } else {
+                                Some(cells[0].clone())
+                            },
+                            description: if cells[1].is_empty() {
+                                None
+                            } else {
+                                Some(cells[1].clone())
+                            },
+                        });
+                    }
+                }
+            } else if caption.contains("referências complementares")
+                || caption.contains("referencias complementares")
+            {
+                for row in table.select(&tbody_tr_sel) {
+                    let cells: Vec<String> = row
+                        .select(&td_sel)
+                        .map(|td| collapse_inline(&td.text().collect::<Vec<_>>().join(" ")))
+                        .collect();
+                    if cells.len() >= 2 && cells.iter().any(|c| !c.is_empty()) {
+                        plan.complementary_references.push(TeachingPlanReference {
+                            material_type: if cells[0].is_empty() {
+                                None
+                            } else {
+                                Some(cells[0].clone())
+                            },
+                            description: if cells[1].is_empty() {
+                                None
+                            } else {
+                                Some(cells[1].clone())
+                            },
+                        });
+                    }
+                }
+            }
+        }
+
+        let has_content = plan.methodology.is_some()
+            || plan.assessment_procedures.is_some()
+            || plan.office_hours.is_some()
+            || !plan.schedule.is_empty()
+            || !plan.assessments.is_empty()
+            || !plan.basic_references.is_empty()
+            || !plan.complementary_references.is_empty();
+
+        if has_content {
+            Some(plan)
+        } else {
+            None
+        }
+    }
+
+    /// Extrai a listagem de notícias de `/sigaa/ava/NoticiaTurma/listar.jsf`
+    /// (seguindo o fluxo real do SIGAA UnB: `<fieldset><legend>Notícias</legend>` + `table.listing tbody tr`).
+    /// Cada item carrega os parâmetros JSF (`id` + `ViewState`) para abrir a tela de visualização com o corpo completo.
+    pub fn extract_news_list_from_listar_html(html: &str) -> Vec<ListedAvaNews> {
+        use scraper::{Html, Selector};
+
+        let doc = Html::parse_document(html);
+        let Ok(fieldset_sel) = Selector::parse("fieldset") else {
+            return Vec::new();
+        };
+        let Ok(legend_sel) = Selector::parse("legend") else {
+            return Vec::new();
+        };
+        let Ok(row_sel) = Selector::parse("table.listing tbody tr, table.listagem tbody tr") else {
+            return Vec::new();
+        };
+        let Ok(td_sel) = Selector::parse("td") else {
+            return Vec::new();
+        };
+        let Ok(a_sel) = Selector::parse("a[onclick]") else {
+            return Vec::new();
+        };
+
+        let vs_re = Regex::new(r#"(?:id|name)="javax\.faces\.ViewState"[^>]*value="([^"]+)""#)
+            .or_else(|_| {
+                Regex::new(r#"value="([^"]+)"[^>]*(?:id|name)="javax\.faces\.ViewState""#)
+            });
+        let vs = vs_re
+            .ok()
+            .and_then(|re| re.captures(html))
+            .and_then(|c| c.get(1))
+            .map(|m| m.as_str().to_string())
+            .unwrap_or_else(|| "j_id1".to_string());
+
+        let form_id_re = Regex::new(
+            r#"jsfcljs\((?:document\.getElementById\(['"]([^'"]+)['"]\)|document\.forms\['([^']+)']|'([^']+)'|([^,)]+)),"#,
+        )
+        .ok();
+
+        let mut results = Vec::new();
+        let mut seen_ids = std::collections::HashSet::new();
+
+        for fieldset in doc.select(&fieldset_sel) {
+            let legend_text = fieldset
+                .select(&legend_sel)
+                .next()
+                .map(|l| Self::normalize_discipline_name(&clean_sigaa_html_to_text(&l.inner_html())))
+                .unwrap_or_default();
+            if legend_text != "NOTICIAS" {
+                continue;
+            }
+
+            for row in fieldset.select(&row_sel) {
+                let cells: Vec<String> = row
+                    .select(&td_sel)
+                    .map(|td| clean_sigaa_html_to_text(&td.inner_html()))
+                    .collect();
+                if cells.len() < 2 {
+                    continue;
+                }
+
+                // Procura o link de visualização da notícia com parâmetro `id`
+                let Some(onclick) = row
+                    .select(&a_sel)
+                    .filter_map(|a| a.value().attr("onclick"))
+                    .find(|oc| oc.contains("jsfcljs") && oc.contains("'id'"))
+                else {
+                    continue;
+                };
+
+                let params = Self::extract_jsf_params_from_onclick(onclick);
+                let Some(news_id) = params.get("id").cloned() else {
+                    continue;
+                };
+                if news_id.is_empty() || seen_ids.contains(&news_id) {
+                    continue;
+                }
+                seen_ids.insert(news_id.clone());
+
+                let form_id = form_id_re
+                    .as_ref()
+                    .and_then(|re| re.captures(onclick))
+                    .and_then(|c| {
+                        c.get(1)
+                            .or_else(|| c.get(2))
+                            .or_else(|| c.get(3))
+                            .or_else(|| c.get(4))
+                    })
+                    .map(|m| m.as_str().trim().to_string())
+                    .unwrap_or_else(|| "form".to_string());
+
+                let action_url = Self::extract_form_action_url(html, &form_id);
+                let mut form_data = HashMap::new();
+                form_data.insert(form_id.clone(), form_id.clone());
+                form_data.insert("javax.faces.ViewState".to_string(), vs.clone());
+                for (k, v) in params {
+                    form_data.insert(k, v);
+                }
+
+                let title = cells[0].trim().to_string();
+                let date_iso = parse_br_datetime_to_iso(&cells[1]);
+
+                if !title.is_empty() {
+                    results.push(ListedAvaNews {
+                        news_id,
+                        title,
+                        date_iso,
+                        action_url,
+                        form_data,
+                    });
+                }
+            }
+        }
+
+        results
+    }
+
+    /// Extrai título, data, anexos e corpo completo da tela "Visualização de Notícia" do SIGAA UnB
+    /// (`<fieldset><legend>Visualização de Notícia</legend>` + `td.conteudoNoticia > div`).
+    pub fn extract_news_detail_from_html(html: &str) -> Option<AvaNewsItem> {
+        use scraper::{Html, Selector};
+
+        let doc = Html::parse_document(html);
+        let fieldset_sel = Selector::parse("fieldset").ok()?;
+        let legend_sel = Selector::parse("legend").ok()?;
+        let li_sel = Selector::parse("ul.form > li").ok()?;
+        let label_sel = Selector::parse("label").ok()?;
+        let span_sel = Selector::parse("span").ok()?;
+        let body_sel = Selector::parse("td.conteudoNoticia > div, td.conteudoNoticia").ok()?;
+        let a_sel = Selector::parse("a").ok()?;
+
+        for fieldset in doc.select(&fieldset_sel) {
+            let legend_text = fieldset
+                .select(&legend_sel)
+                .next()
+                .map(|l| Self::normalize_discipline_name(&clean_sigaa_html_to_text(&l.inner_html())))
+                .unwrap_or_default();
+            if legend_text != "VISUALIZACAO DE NOTICIA" {
+                continue;
+            }
+
+            let mut title = String::new();
+            let mut date_iso: Option<String> = None;
+            let mut attachments: Vec<String> = Vec::new();
+
+            for li in fieldset.select(&li_sel) {
+                let label_text = li
+                    .select(&label_sel)
+                    .next()
+                    .map(|el| {
+                        Self::normalize_discipline_name(
+                            clean_sigaa_html_to_text(&el.inner_html()).trim_end_matches(':'),
+                        )
+                    })
+                    .unwrap_or_default();
+                let Some(val_el) = li.select(&span_sel).next() else {
+                    continue;
+                };
+                let val_text = clean_sigaa_html_to_text(&val_el.inner_html());
+
+                if label_text == "TITULO" {
+                    title = val_text;
+                } else if label_text == "DATA" {
+                    date_iso = parse_br_datetime_to_iso(&val_text);
+                } else if label_text == "ANEXO" {
+                    for a in val_el.select(&a_sel) {
+                        let name = clean_sigaa_html_to_text(&a.inner_html());
+                        if !name.is_empty() {
+                            attachments.push(name);
+                        }
+                    }
+                }
+            }
+
+            let mut body = fieldset
+                .select(&body_sel)
+                .next()
+                .map(|el| clean_sigaa_html_to_text(&el.inner_html()))
+                .unwrap_or_default();
+
+            if !attachments.is_empty() {
+                if !body.is_empty() {
+                    body.push_str("\n\n");
+                }
+                body.push_str(&format!("📎 Anexos: {}", attachments.join(", ")));
+            }
+
+            if !title.is_empty() && !body.is_empty() {
+                return Some(AvaNewsItem {
+                    title,
+                    body,
+                    date_iso,
+                });
+            }
+        }
+
+        None
+    }
+
+    /// Enriquece os itens do rotator do SIGAA (`sigaa-update-*`) com o corpo real
+    /// capturado na Turma Virtual, ou adiciona a notícia se não estiver no rotator.
+    pub fn enrich_sigaa_feed_with_ava_news(
+        items: &mut Vec<FeedItem>,
+        course_name: &str,
+        course_code: &str,
+        news_list: Vec<AvaNewsItem>,
+    ) {
+        let norm_course = Self::normalize_discipline_name(course_name);
+        for news in news_list {
+            let norm_news_title = Self::normalize_discipline_name(&news.title);
+            if norm_news_title.is_empty() || news.body.trim().is_empty() {
+                continue;
+            }
+
+            let mut matched = false;
+            for item in items.iter_mut() {
+                if item.platform != PlatformType::Sigaa {
+                    continue;
+                }
+                let item_course_norm = Self::normalize_discipline_name(&item.course_name);
+                let same_course = item_course_norm == norm_course
+                    || (!norm_course.is_empty()
+                        && (item_course_norm.contains(&norm_course)
+                            || norm_course.contains(&item_course_norm)));
+                if !same_course {
+                    continue;
+                }
+                let stripped_item_title = item
+                    .title
+                    .trim()
+                    .strip_prefix("Nova Notícia:")
+                    .or_else(|| item.title.trim().strip_prefix("Nova Noticia:"))
+                    .unwrap_or(&item.title);
+                let norm_item_title = Self::normalize_discipline_name(stripped_item_title);
+                if !norm_item_title.is_empty()
+                    && (norm_item_title.contains(&norm_news_title)
+                        || norm_news_title.contains(&norm_item_title))
+                {
+                    item.content = news.body.clone();
+                    matched = true;
+                }
+            }
+
+            if !matched {
+                let id = format!(
+                    "sigaa-ava-news-{}",
+                    fnv1a_hash(&format!("{}-{}", course_name, news.title))
+                );
+                if !items.iter().any(|it| it.id == id) {
+                    items.push(FeedItem {
+                        id,
+                        platform: PlatformType::Sigaa,
+                        title: news.title,
+                        content: news.body,
+                        course_name: course_name.to_string(),
+                        course_code: Some(if course_code.is_empty() {
+                            course_name.to_string()
+                        } else {
+                            course_code.to_string()
+                        }),
+                        author: None,
+                        item_type: FeedItemType::Post,
+                        created_at: news
+                            .date_iso
+                            .unwrap_or_else(|| chrono::Utc::now().to_rfc3339()),
+                        due_date: None,
+                        is_completed: Some(false),
+                        external_url: Some(DISCENTE_URL.into()),
+                    });
+                }
+            }
+        }
+    }
+
+    /// Acessa a Turma Virtual e captura faltas, notícias com corpo completo e Plano de Ensino.
+    pub async fn fetch_course_ava_data(
+        client: &reqwest::Client,
+        turma_id: &str,
+        course_name: &str,
+        portal_html: &str,
+    ) -> (Option<u32>, Vec<AvaNewsItem>, Option<TeachingPlan>) {
         let (form_id, target_url, form_data) =
             Self::extract_course_access_form_params_full(portal_html, turma_id, course_name);
 
@@ -1604,12 +2499,17 @@ impl SigaaClient {
                     turma_id,
                     e
                 );
-                return None;
+                return (None, Vec::new(), None);
             }
         };
 
         let current_ava_url = ava_res.url().to_string();
         let ava_html = ava_res.text().await.unwrap_or_default();
+        let mut ava_news: Vec<AvaNewsItem> = Vec::new();
+
+        let mut captured_absences: Option<u32> = None;
+        let mut latest_ava_html = ava_html.clone();
+        let mut latest_ava_url = current_ava_url.clone();
 
         // Se a página de entrada já for a de frequência ou contiver a tabela
         // (decodifica entidades: o SIGAA serve "Presen&ccedil;as", "Frequ&#234;ncia", etc.)
@@ -1622,60 +2522,138 @@ impl SigaaClient {
                     course_name,
                     abs
                 );
-                return Some(abs);
+                captured_absences = Some(abs);
             }
         }
 
         // Com a disciplina ativa na sessão, navega na sidebar para "Estudantes > Frequência"
-        if let Some(mapa_html) =
-            Self::navigate_to_frequencia_from_ava(client, &ava_html, &current_ava_url).await
-        {
-            // Decodifica entidades antes de normalizar: sem isso "C&Aacute;LCULO"
-            // vira "CAACUTELCULO" e nunca casa com o nome da disciplina
-            let norm_mapa = Self::normalize_discipline_name(&decode_html_entities(&mapa_html));
-            let norm_course = Self::normalize_discipline_name(course_name);
+        if captured_absences.is_none() {
+            if let Some(mapa_html) =
+                Self::navigate_to_frequencia_from_ava(client, &ava_html, &current_ava_url).await
+            {
+                latest_ava_html = mapa_html.clone();
+                latest_ava_url = MAPA_FREQUENCIA_URL.to_string();
 
-            let matches_course = norm_mapa.contains(&norm_course)
-                || mapa_html.contains(turma_id)
-                || (!norm_course.is_empty()
-                    && norm_course
-                        .split_whitespace()
-                        .filter(|w| w.len() > 3)
-                        .any(|w| norm_mapa.contains(w)));
+                // Decodifica entidades antes de normalizar: sem isso "C&Aacute;LCULO"
+                // vira "CAACUTELCULO" e nunca casa com o nome da disciplina
+                let norm_mapa = Self::normalize_discipline_name(&decode_html_entities(&mapa_html));
+                let norm_course = Self::normalize_discipline_name(course_name);
 
-            if !matches_course {
-                log::warn!(
-                    "[SigaaClient] A página mapa.jsf carregada não parece corresponder à disciplina '{}'. Contexto pode não ter trocado.",
-                    course_name
-                );
-                return None;
-            }
+                let matches_course = norm_mapa.contains(&norm_course)
+                    || mapa_html.contains(turma_id)
+                    || (!norm_course.is_empty()
+                        && norm_course
+                            .split_whitespace()
+                            .filter(|w| w.len() > 3)
+                            .any(|w| norm_mapa.contains(w)));
 
-            if let Some(abs) = Self::extract_absences_from_ava_html(&mapa_html) {
-                log::info!(
-                    "[SigaaClient] Faltas capturadas via mapa.jsf para turma {} ({}): {}",
-                    turma_id,
-                    course_name,
-                    abs
-                );
-                return Some(abs);
+                if !matches_course {
+                    log::warn!(
+                        "[SigaaClient] A página mapa.jsf carregada não parece corresponder à disciplina '{}'. Contexto pode não ter trocado.",
+                        course_name
+                    );
+                } else if let Some(abs) = Self::extract_absences_from_ava_html(&mapa_html) {
+                    log::info!(
+                        "[SigaaClient] Faltas capturadas via mapa.jsf para turma {} ({}): {}",
+                        turma_id,
+                        course_name,
+                        abs
+                    );
+                    captured_absences = Some(abs);
+                } else {
+                    log::warn!(
+                        "[SigaaClient] extract_absences_from_ava_html retornou None para turma {} ({}) apesar do mapa.jsf ter sido carregado (tamanho: {} bytes)",
+                        turma_id,
+                        course_name,
+                        mapa_html.len()
+                    );
+                }
             } else {
                 log::warn!(
-                    "[SigaaClient] extract_absences_from_ava_html retornou None para turma {} ({}) apesar do mapa.jsf ter sido carregado (tamanho: {} bytes)",
+                    "[SigaaClient] navigate_to_frequencia_from_ava retornou None para turma {} ({})",
                     turma_id,
-                    course_name,
-                    mapa_html.len()
+                    course_name
                 );
             }
-        } else {
-            log::warn!(
-                "[SigaaClient] navigate_to_frequencia_from_ava retornou None para turma {} ({})",
-                turma_id,
-                course_name
-            );
         }
 
-        None
+        // Navega para "Turma > Notícias" (/sigaa/ava/NoticiaTurma/listar.jsf) e abre
+        // a visualização de cada notícia recente (até 6) para capturar o corpo real (`td.conteudoNoticia`).
+        if let Some(mut noticias_html) =
+            Self::navigate_to_noticias_from_ava(client, &latest_ava_html, &latest_ava_url).await
+        {
+            latest_ava_html = noticias_html.clone();
+            latest_ava_url = NOTICIAS_TURMA_URL.to_string();
+
+            let listed = Self::extract_news_list_from_listar_html(&noticias_html);
+            let target_ids: Vec<String> = listed.iter().take(6).map(|n| n.news_id.clone()).collect();
+
+            for (idx, news_id) in target_ids.iter().enumerate() {
+                let current_listed = if idx == 0 {
+                    listed.clone()
+                } else {
+                    Self::extract_news_list_from_listar_html(&noticias_html)
+                };
+                let Some(entry) = current_listed.into_iter().find(|n| &n.news_id == news_id) else {
+                    continue;
+                };
+
+                let mut parsed_detail: Option<AvaNewsItem> = None;
+                if let Ok(res) = client
+                    .post(&entry.action_url)
+                    .header(REFERER, NOTICIAS_TURMA_URL)
+                    .form(&entry.form_data)
+                    .send()
+                    .await
+                {
+                    if let Ok(detail_html) = res.text().await {
+                        latest_ava_html = detail_html.clone();
+                        latest_ava_url = NOTICIAS_TURMA_URL.to_string();
+                        parsed_detail = Self::extract_news_detail_from_html(&detail_html);
+                        // Prepara o ViewState atualizado para a próxima notícia voltando à listagem
+                        if idx + 1 < target_ids.len() {
+                            if let Some(refreshed) = Self::navigate_to_noticias_from_ava(
+                                client,
+                                &detail_html,
+                                NOTICIAS_TURMA_URL,
+                            )
+                            .await
+                            {
+                                noticias_html = refreshed.clone();
+                                latest_ava_html = refreshed;
+                                latest_ava_url = NOTICIAS_TURMA_URL.to_string();
+                            }
+                        }
+                    }
+                }
+
+                if let Some(detail) = parsed_detail {
+                    ava_news.push(detail);
+                }
+            }
+        }
+
+        log::info!(
+            "[SigaaClient] [AVA] Notícias com corpo extraídas para '{}': {}",
+            course_name,
+            ava_news.len()
+        );
+
+        let teaching_plan = if let Some(plan_html) =
+            Self::navigate_to_plano_ensino_from_ava(client, &latest_ava_html, &latest_ava_url).await
+        {
+            let parsed = Self::parse_teaching_plan_html(&plan_html);
+            log::info!(
+                "[SigaaClient] [AVA] Plano de Ensino para '{}': {}",
+                course_name,
+                if parsed.is_some() { "capturado" } else { "não cadastrado" }
+            );
+            parsed
+        } else {
+            None
+        };
+
+        (captured_absences, ava_news, teaching_plan)
     }
 
     pub async fn sync_sigaa(
@@ -1687,7 +2665,7 @@ impl SigaaClient {
         let (active_client, page_html, _aviso_item) =
             self.get_authenticated_portal(matricula, senha).await?;
         // O aviso institucional de logon ("Aviso Geral UnB") é intencionalmente ignorado no feed
-        let (feed_items, courses) = Self::parse_discente_html(&page_html)?;
+        let (mut feed_items, courses) = Self::parse_discente_html(&page_html)?;
 
         // 1. Linka código/turma/docente com a oferta de turmas (dataset estático) ANTES de buscar as faltas,
         // garantindo que course.code (ex: "MAT0027"), professor e max_absences já estejam populados
@@ -1748,14 +2726,19 @@ impl SigaaClient {
                 continue;
             }
 
-            if let Some(abs) = Self::fetch_course_absences_from_ava(
+            let (abs_opt, ava_news, teaching_plan_opt) = Self::fetch_course_ava_data(
                 &active_client,
                 turma_id,
                 &course.name,
                 &current_portal_html,
             )
-            .await
-            {
+            .await;
+
+            if teaching_plan_opt.is_some() {
+                course.teaching_plan = teaching_plan_opt;
+            }
+
+            if let Some(abs) = abs_opt {
                 log::info!(
                     "[SigaaClient] Faltas via Mapa de Frequências para {} (turma {}): {} (Boletim: {:?})",
                     course.name,
@@ -1764,6 +2747,15 @@ impl SigaaClient {
                     course.absences
                 );
                 course.absences = Some(abs);
+            }
+
+            if !ava_news.is_empty() {
+                Self::enrich_sigaa_feed_with_ava_news(
+                    &mut feed_items,
+                    &course.name,
+                    &course.code,
+                    ava_news,
+                );
             }
 
             // Recarrega o portal discente para garantir que o próximo acesso de turma tenha um ViewState atualizado
@@ -3025,6 +4017,7 @@ impl SigaaClient {
                 url: Some(DISCENTE_URL.into()),
                 absences,
                 max_absences,
+                teaching_plan: None,
             });
         }
 
@@ -3481,6 +4474,7 @@ mod tests {
             url: None,
             absences: Some(0),
             max_absences: None,
+            teaching_plan: None,
         }];
 
         SigaaClient::apply_offer_link(&mut courses, &offer);
@@ -3508,6 +4502,7 @@ mod tests {
             url: None,
             absences: Some(0),
             max_absences: None,
+            teaching_plan: None,
         }];
         SigaaClient::apply_offer_link(&mut other, &offer);
         assert!(other[0].professor.is_none());
@@ -4336,6 +5331,7 @@ mod tests {
             url: None,
             absences: None,
             max_absences: None,
+            teaching_plan: None,
         }];
 
         SigaaClient::apply_offer_link(&mut courses, &offer);
@@ -4465,5 +5461,163 @@ mod tests {
         // Blocos genuínos de 90h com sufixos distintos continuam somando 6 créditos (11 faltas)
         assert_eq!(SigaaClient::estimate_slots_from_schedule("24M34 6M12"), 6);
         assert_eq!(SigaaClient::estimate_slots_from_schedule("235M34"), 6);
+    }
+
+    #[test]
+    fn test_extract_and_enrich_ava_news_body() {
+        let listar_html = r##"
+        <form id="formNoticia" method="post" action="/sigaa/ava/NoticiaTurma/listar.jsf">
+            <input type="hidden" name="javax.faces.ViewState" value="j_id42" />
+            <fieldset>
+                <legend>Notícias</legend>
+                <table class="listing">
+                    <tbody>
+                        <tr>
+                            <td>Física 2 - atividade estudantil</td>
+                            <td>04/12/2026</td>
+                            <td>
+                                <a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('formNoticia'),{'formNoticia:j_id_1':'formNoticia:j_id_1','id':'98765'},'');}return false">Visualizar</a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </fieldset>
+        </form>
+        "##;
+
+        let listed = SigaaClient::extract_news_list_from_listar_html(listar_html);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].news_id, "98765");
+        assert_eq!(listed[0].title, "Física 2 - atividade estudantil");
+        assert_eq!(
+            listed[0].form_data.get("javax.faces.ViewState").map(|s| s.as_str()),
+            Some("j_id42")
+        );
+
+        let detail_html = r##"
+        <fieldset>
+            <legend>Visualização de Notícia</legend>
+            <ul class="form">
+                <li><label>Título:</label><span>Física 2 - atividade estudantil</span></li>
+                <li><label>Data:</label><span>04/12/2026 09:15</span></li>
+                <li><label>Anexo:</label><span><a href="/sigaa/verArquivo?id=1">roteiro.pdf</a></span></li>
+            </ul>
+            <table>
+                <tr>
+                    <td class="conteudoNoticia">
+                        <div>Caros alunos,<br/>A entrega da lista foi adiada para sexta-feira.<script>SimpleTogglePanelManager.add();</script></div>
+                    </td>
+                </tr>
+            </table>
+        </fieldset>
+        "##;
+
+        let detail = SigaaClient::extract_news_detail_from_html(detail_html).unwrap();
+        assert_eq!(detail.title, "Física 2 - atividade estudantil");
+        assert_eq!(detail.date_iso.as_deref(), Some("2026-12-04T09:15:00-03:00"));
+        assert!(!detail.body.contains("SimpleTogglePanelManager"));
+        assert!(detail.body.contains("Caros alunos,"));
+        assert!(detail.body.contains("📎 Anexos: roteiro.pdf"));
+
+        let mut feed_items = vec![FeedItem {
+            id: "sigaa-update-123".into(),
+            platform: PlatformType::Sigaa,
+            title: "Nova Notícia: Física 2 – atividade estudantil".into(),
+            content: "Nova Notícia: Física 2 – atividade estudantil".into(),
+            course_name: "FISICA 2".into(),
+            course_code: Some("FISICA 2".into()),
+            author: None,
+            item_type: FeedItemType::Post,
+            created_at: "2026-12-04T09:00:00Z".into(),
+            due_date: None,
+            is_completed: Some(false),
+            external_url: Some(DISCENTE_URL.into()),
+        }];
+
+        SigaaClient::enrich_sigaa_feed_with_ava_news(&mut feed_items, "FÍSICA 2", "IFD0175", vec![detail]);
+        assert_eq!(feed_items.len(), 1);
+        assert!(feed_items[0].content.contains("Caros alunos,\nA entrega da lista foi adiada para sexta-feira."));
+        assert!(feed_items[0].content.contains("📎 Anexos: roteiro.pdf"));
+    }
+
+    #[test]
+    fn test_parse_teaching_plan_html_extracts_sections_and_handles_missing() {
+        let missing_html = r#"
+            <div id="painel-erros"><ul><li>Esta turma ainda n&atilde;o possui um plano cadastrado.</li></ul></div>
+        "#;
+        assert!(SigaaClient::parse_teaching_plan_html(missing_html).is_none());
+
+        let valid_html = r#"
+            <html><body>
+                <table>
+                    <caption>Metodologia de Ensino e Avalia&ccedil;&atilde;o</caption>
+                    <tr>
+                        <th>Metodologia:</th>
+                        <td>Aulas expositivas<br/>Listas semanais</td>
+                    </tr>
+                    <tr>
+                        <th>Procedimentos de Avalia&ccedil;&atilde;o da Aprendizagem:</th>
+                        <td>Provas P1 e P2 (70%) + Trabalho (30%)</td>
+                    </tr>
+                    <tr>
+                        <th>Hor&aacute;rio de atendimento:</th>
+                        <td>Quartas 14h-16h</td>
+                    </tr>
+                </table>
+                <table>
+                    <caption>Cronograma de Aulas</caption>
+                    <tbody>
+                        <tr><td>10/08/2026</td><td>14/08/2026</td><td>Apresenta&ccedil;&atilde;o e revis&atilde;o</td></tr>
+                    </tbody>
+                </table>
+                <table>
+                    <caption>Avalia&ccedil;&otilde;es</caption>
+                    <tbody>
+                        <tr><td>25/09/2026</td><td>Prova 1</td></tr>
+                    </tbody>
+                </table>
+                <table>
+                    <caption>Refer&ecirc;ncias B&aacute;sicas</caption>
+                    <tbody>
+                        <tr><td>Livro</td><td>CORMEN, T. H. Algoritmos.</td></tr>
+                    </tbody>
+                </table>
+                <table>
+                    <caption>Refer&ecirc;ncias Complementares</caption>
+                    <tbody>
+                        <tr><td>Artigo</td><td>Sedgewick &amp; Wayne</td></tr>
+                    </tbody>
+                </table>
+            </body></html>
+        "#;
+
+        let plan = SigaaClient::parse_teaching_plan_html(valid_html)
+            .expect("Plano válido deveria ser extraído");
+        assert_eq!(
+            plan.methodology.as_deref(),
+            Some("Aulas expositivas\nListas semanais")
+        );
+        assert_eq!(
+            plan.assessment_procedures.as_deref(),
+            Some("Provas P1 e P2 (70%) + Trabalho (30%)")
+        );
+        assert_eq!(plan.office_hours.as_deref(), Some("Quartas 14h-16h"));
+        assert_eq!(plan.schedule.len(), 1);
+        assert_eq!(plan.schedule[0].start_date, "10/08/2026");
+        assert_eq!(plan.schedule[0].end_date, "14/08/2026");
+        assert_eq!(
+            plan.schedule[0].description.as_deref(),
+            Some("Apresentação e revisão")
+        );
+        assert_eq!(plan.assessments.len(), 1);
+        assert_eq!(plan.assessments[0].date, "25/09/2026");
+        assert_eq!(plan.assessments[0].description.as_deref(), Some("Prova 1"));
+        assert_eq!(plan.basic_references.len(), 1);
+        assert_eq!(plan.basic_references[0].material_type.as_deref(), Some("Livro"));
+        assert_eq!(plan.complementary_references.len(), 1);
+        assert_eq!(
+            plan.complementary_references[0].description.as_deref(),
+            Some("Sedgewick & Wayne")
+        );
     }
 }
