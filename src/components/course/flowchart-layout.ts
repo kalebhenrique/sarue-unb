@@ -219,7 +219,6 @@ export function buildOrthoPathsWithCrossings(
       const ux = (b.x - a.x) / len;
       const uy = (b.y - a.y) / len;
       const segStartX = a.x + ux * startTrim;
-      const segStartY = a.y + uy * startTrim;
       const segEndX = b.x - ux * endTrim;
       const segEndY = b.y - uy * endTrim;
 
