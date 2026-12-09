@@ -123,6 +123,7 @@ interface DisciplineCardProps {
   dim: boolean;
   colorMode: FlowchartColorMode;
   hasOutgoing: boolean;
+  corequisiteLabels?: string[];
   isMenuOpen: boolean;
   hasAnyMenuOpen: boolean;
   onToggle: ToggleFn;
@@ -140,6 +141,7 @@ const DisciplineCard = React.memo(function DisciplineCard({
   dim,
   colorMode,
   hasOutgoing,
+  corequisiteLabels,
   isMenuOpen,
   hasAnyMenuOpen,
   onToggle,
@@ -271,6 +273,18 @@ const DisciplineCard = React.memo(function DisciplineCard({
                   {d.prerequisites.length} pré-requisito(s)
                 </p>
               )}
+              {corequisiteLabels && corequisiteLabels.length > 0 && (
+                <>
+                  <p className="font-black mt-1">Co-requisito (cursar junto):</p>
+                  <ul className="space-y-0.5">
+                    {corequisiteLabels.map((label, i) => (
+                      <li key={i} className="font-medium">
+                        {label}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </TooltipContent>
           </Tooltip>
         ) : (
@@ -316,7 +330,8 @@ const DisciplineCard = React.memo(function DisciplineCard({
         <span
           aria-hidden
           style={{
-            background: stickerColor(d),
+            background:
+              colorMode === "generic" ? genericStickerColor(d) : stickerColor(d),
             borderColor: "color-mix(in srgb, var(--color-ink-edge) 35%, transparent)",
           }}
           className={`pointer-events-none absolute -right-[3px] top-1/2 -translate-y-1/2 w-1.5 h-1.5 border rounded-full transition-opacity duration-150 ${
@@ -410,7 +425,7 @@ function FlowMinimap({
   const vpH = Math.min(H + PAD - vpTop, Math.max(10, view.h * scale));
 
   return (
-    <div className="hidden sm:block absolute bottom-3 right-3 z-30">
+    <div className="hidden sm:block absolute bottom-3 left-3 z-30">
       <button
         type="button"
         onClick={navigate}
@@ -522,7 +537,7 @@ export const FlowchartDiagram = React.forwardRef<
   // e em seus pré-requisitos, evitando estado de hover preso em dois cards.
   const activeCode = openCode ?? hoveredCode;
 
-  // Cadeia ancestral do nó ativo (menu aberto ou hover): todos os pré-requisitos recursivos
+  // Cadeia ancestral do nó ativo (menu aberto ou hover): pré-requisitos recursivos + co-requisitos
   const chain = useMemo(() => {
     if (!activeCode) return null;
     const set = new Set([activeCode]);
@@ -535,9 +550,21 @@ export const FlowchartDiagram = React.forwardRef<
           stack.push(p);
         }
       }
+      for (const c of layout.coreqMap.get(code) || []) {
+        if (!set.has(c)) {
+          set.add(c);
+          stack.push(c);
+        }
+      }
     }
     return set;
   }, [activeCode, layout]);
+
+  const discByCode = useMemo(() => {
+    const map = new Map<string, FlowchartDiscipline>();
+    for (const d of layout.discs) map.set(d.code, d);
+    return map;
+  }, [layout.discs]);
 
   const renderedEdges = useMemo(() => {
     const discByCode = new Map<string, { disc: FlowchartDiscipline; variant: 0 | 1 }>();
@@ -961,7 +988,7 @@ export const FlowchartDiagram = React.forwardRef<
               <div
                 key={`div-${col.level}`}
                 aria-hidden
-                className="pointer-events-none absolute top-0 z-10 border-l-2 border-dashed border-black/30 dark:border-white/25"
+                className="pointer-events-none absolute top-0 z-[2] border-l-2 border-dashed border-black/30 dark:border-white/25"
                 style={{
                   left: col.x + NODE_W + COL_GAP / 2 - 1,
                   height: layout.height,
@@ -969,12 +996,35 @@ export const FlowchartDiagram = React.forwardRef<
               />
             ))}
 
+            {/* Agrupamento visual de disciplinas co-requisitos (cursar no mesmo semestre) */}
+            {layout.corequisiteGroups.map((group) => {
+              const groupActive = chain
+                ? group.codes.some((c) => chain.has(c))
+                : group.codes.some((c) => visibleCodes.has(c));
+              return (
+                <div
+                  key={`coreq-${group.id}`}
+                  data-testid="corequisite-group"
+                  aria-label={`Disciplinas co-requisito: ${group.codes.join(", ")}`}
+                  className={`pointer-events-none absolute z-[1] rounded-2xl border-2 bg-pink-500/10 border-pink-600/65 dark:bg-pink-500/12 dark:border-pink-400/60 transition-opacity duration-150 ${
+                    groupActive ? "opacity-100" : "opacity-30"
+                  }`}
+                  style={{
+                    left: group.x,
+                    top: group.y,
+                    width: group.width,
+                    height: group.height,
+                  }}
+                />
+              );
+            })}
+
             {/* Camada única SVG para arestas-caneta e pinos de chegada */}
             <svg
               aria-hidden
               width={layout.width}
               height={layout.height}
-              className="pointer-events-none absolute inset-0"
+              className="pointer-events-none absolute inset-0 z-[5]"
             >
               {renderedEdges.map((edge) => {
                 if (!edge) return null;
@@ -1021,6 +1071,13 @@ export const FlowchartDiagram = React.forwardRef<
               const pos = layout.positions.get(d.code);
               if (!pos) return null;
               const dim = chain ? !chain.has(d.code) : !visibleCodes.has(d.code);
+              const coreqSet = layout.coreqMap.get(d.code);
+              const corequisiteLabels = coreqSet
+                ? Array.from(coreqSet).map((code) => {
+                    const target = discByCode.get(code);
+                    return target ? `${code} (${target.name})` : code;
+                  })
+                : undefined;
               return (
                 <DisciplineCard
                   key={d.code}
@@ -1029,6 +1086,7 @@ export const FlowchartDiagram = React.forwardRef<
                   dim={dim}
                   colorMode={exportColorMode}
                   hasOutgoing={layout.sources.has(d.code)}
+                  corequisiteLabels={corequisiteLabels}
                   isMenuOpen={openCode === d.code}
                   hasAnyMenuOpen={openCode !== null}
                   onToggle={onToggle}

@@ -30,8 +30,6 @@ import {
 import { isMobileDevice } from "@/lib/platform";
 import { cn, openExternalUrl } from "@/lib/utils";
 
-const MINIMAP_TITLE = "Minimapa — clique para navegar";
-
 interface FeedbackWidgetProps {
   /** Nome em pt-BR da tela atual (vai nos dados opt-in de dispositivo). */
   screen: string;
@@ -66,34 +64,6 @@ export const FeedbackWidget: React.FC<FeedbackWidgetProps> = ({
     issueUrl: string;
     issueNumber: number;
   } | null>(null);
-
-  // Regra de convivência com o Fluxograma: quando o minimapa chega perto do
-  // canto (janela curta ou canvas rolado), o adesivo sobe e ancora acima dele.
-  const [liftBottom, setLiftBottom] = React.useState<number | null>(null);
-  React.useEffect(() => {
-    if (screen !== "Meu Curso") return;
-    const check = () => {
-      const minimap = document.querySelector(`[title="${MINIMAP_TITLE}"]`);
-      if (!minimap) {
-        setLiftBottom(null);
-        return;
-      }
-      const rect = minimap.getBoundingClientRect();
-      if (rect.bottom > window.innerHeight - 72) {
-        setLiftBottom(Math.max(16, window.innerHeight - rect.top + 12));
-      } else {
-        setLiftBottom(null);
-      }
-    };
-    check();
-    window.addEventListener("scroll", check, true);
-    window.addEventListener("resize", check);
-    return () => {
-      window.removeEventListener("scroll", check, true);
-      window.removeEventListener("resize", check);
-    };
-  }, [screen]);
-  const effectiveLiftBottom = screen === "Meu Curso" ? liftBottom : null;
 
   const resetForm = () => {
     setKind("feedback");
@@ -146,7 +116,6 @@ export const FeedbackWidget: React.FC<FeedbackWidgetProps> = ({
   const floatingTriggerProps = {
     type: "button" as const,
     "aria-label": "Enviar feedback",
-    style: effectiveLiftBottom !== null ? { bottom: effectiveLiftBottom } : undefined,
     className: cn(
       "cursor-pointer fixed bottom-4 right-4 z-40 hidden md:flex h-10 w-10 items-center justify-center select-none",
       "rounded-xl border-2 border-ink bg-paper dark:bg-btn-raise text-black",
@@ -155,7 +124,7 @@ export const FeedbackWidget: React.FC<FeedbackWidgetProps> = ({
       "active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
       "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2",
       "disabled:opacity-50",
-      "transition-[bottom,transform,box-shadow,background-color] duration-150 ease-out",
+      "transition-[transform,box-shadow,background-color] duration-150 ease-out",
     ),
   };
 
