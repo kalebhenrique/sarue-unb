@@ -598,6 +598,22 @@ pub async fn fetch_ru_menus_cdn() -> Result<String, String> {
 #[command]
 #[specta::specta]
 pub async fn fetch_academic_calendars_cdn() -> Result<String, String> {
+    #[cfg(debug_assertions)]
+    {
+        for rel in ["public/data/calendars.json", "../public/data/calendars.json"] {
+            if let Ok(content) = std::fs::read_to_string(rel) {
+                let trimmed = content.trim();
+                if !trimmed.is_empty() && trimmed != "[]" {
+                    log::info!(
+                        "[Calendar] Usando calendário local em dev ({}) em vez do CDN.",
+                        rel
+                    );
+                    return Ok(content);
+                }
+            }
+        }
+    }
+
     fetch_cdn_json(
         ACADEMIC_CALENDARS_CDN_URLS,
         "calendário acadêmico",
