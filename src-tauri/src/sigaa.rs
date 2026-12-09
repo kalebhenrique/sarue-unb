@@ -1925,21 +1925,15 @@ impl SigaaClient {
         }
 
         // Estratégia 3: JSCookMenu no script
-        let jscook_re = Regex::new(
-            r#"(formMenu[^"']*A\]#\{[^}]*(?:planoEnsino|PlanoEnsino)[^}]*\})"#,
-        )
-        .ok()?;
+        let jscook_re =
+            Regex::new(r#"(formMenu[^"']*A\]#\{[^}]*(?:planoEnsino|PlanoEnsino)[^}]*\})"#).ok()?;
         if let Some(cap) = jscook_re.captures(ava_html) {
             if let Some(action) = cap.get(1) {
                 let mut form_data = HashMap::new();
                 form_data.insert("formMenu".to_string(), "formMenu".to_string());
                 form_data.insert("jscook_action".to_string(), action.as_str().to_string());
                 form_data.insert("javax.faces.ViewState".to_string(), vs);
-                return Some((
-                    "formMenu".to_string(),
-                    AVA_INDEX_URL.to_string(),
-                    form_data,
-                ));
+                return Some(("formMenu".to_string(), AVA_INDEX_URL.to_string(), form_data));
             }
         }
 
@@ -2043,9 +2037,8 @@ impl SigaaClient {
             return None;
         };
 
-        let collapse_inline = |raw: &str| -> String {
-            raw.split_whitespace().collect::<Vec<_>>().join(" ")
-        };
+        let collapse_inline =
+            |raw: &str| -> String { raw.split_whitespace().collect::<Vec<_>>().join(" ") };
 
         let clean_multiline = |raw: &str| -> Option<String> {
             let lines: Vec<String> = raw
@@ -2066,8 +2059,8 @@ impl SigaaClient {
             let Some(cap_el) = table.select(&caption_sel).next() else {
                 continue;
             };
-            let caption = collapse_inline(&cap_el.text().collect::<Vec<_>>().join(" "))
-                .to_lowercase();
+            let caption =
+                collapse_inline(&cap_el.text().collect::<Vec<_>>().join(" ")).to_lowercase();
 
             if caption.contains("metodologia de ensino") {
                 for row in table.select(&tr_sel) {
@@ -2237,7 +2230,9 @@ impl SigaaClient {
             let legend_text = fieldset
                 .select(&legend_sel)
                 .next()
-                .map(|l| Self::normalize_discipline_name(&clean_sigaa_html_to_text(&l.inner_html())))
+                .map(|l| {
+                    Self::normalize_discipline_name(&clean_sigaa_html_to_text(&l.inner_html()))
+                })
                 .unwrap_or_default();
             if legend_text != "NOTICIAS" {
                 continue;
@@ -2326,7 +2321,9 @@ impl SigaaClient {
             let legend_text = fieldset
                 .select(&legend_sel)
                 .next()
-                .map(|l| Self::normalize_discipline_name(&clean_sigaa_html_to_text(&l.inner_html())))
+                .map(|l| {
+                    Self::normalize_discipline_name(&clean_sigaa_html_to_text(&l.inner_html()))
+                })
                 .unwrap_or_default();
             if legend_text != "VISUALIZACAO DE NOTICIA" {
                 continue;
@@ -2586,7 +2583,8 @@ impl SigaaClient {
             latest_ava_url = NOTICIAS_TURMA_URL.to_string();
 
             let listed = Self::extract_news_list_from_listar_html(&noticias_html);
-            let target_ids: Vec<String> = listed.iter().take(6).map(|n| n.news_id.clone()).collect();
+            let target_ids: Vec<String> =
+                listed.iter().take(6).map(|n| n.news_id.clone()).collect();
 
             for (idx, news_id) in target_ids.iter().enumerate() {
                 let current_listed = if idx == 0 {
@@ -2646,7 +2644,11 @@ impl SigaaClient {
             log::info!(
                 "[SigaaClient] [AVA] Plano de Ensino para '{}': {}",
                 course_name,
-                if parsed.is_some() { "capturado" } else { "não cadastrado" }
+                if parsed.is_some() {
+                    "capturado"
+                } else {
+                    "não cadastrado"
+                }
             );
             parsed
         } else {
@@ -3692,8 +3694,7 @@ impl SigaaClient {
                 (resolved, "da carteirinha estudantil")
             }
             "transcript" => (
-                "menu_form_menu_discente_discente_menu:A]#{ portalDiscente.historico }"
-                    .to_string(),
+                "menu_form_menu_discente_discente_menu:A]#{ portalDiscente.historico }".to_string(),
                 "do histórico escolar",
             ),
             _ => return Err("Tipo de documento não suportado.".to_string()),
@@ -3751,7 +3752,8 @@ impl SigaaClient {
         }
 
         Self::update_or_clear_session_cache(&active_client, None).await;
-        Err(last_error.unwrap_or_else(|| format!("Não foi possível emitir o PDF {document_label}.")))
+        Err(last_error
+            .unwrap_or_else(|| format!("Não foi possível emitir o PDF {document_label}.")))
     }
 
     /// Extrai parâmetros do formulário de autenticação CAS SSO
@@ -5490,7 +5492,10 @@ mod tests {
         assert_eq!(listed[0].news_id, "98765");
         assert_eq!(listed[0].title, "Física 2 - atividade estudantil");
         assert_eq!(
-            listed[0].form_data.get("javax.faces.ViewState").map(|s| s.as_str()),
+            listed[0]
+                .form_data
+                .get("javax.faces.ViewState")
+                .map(|s| s.as_str()),
             Some("j_id42")
         );
 
@@ -5514,7 +5519,10 @@ mod tests {
 
         let detail = SigaaClient::extract_news_detail_from_html(detail_html).unwrap();
         assert_eq!(detail.title, "Física 2 - atividade estudantil");
-        assert_eq!(detail.date_iso.as_deref(), Some("2026-12-04T09:15:00-03:00"));
+        assert_eq!(
+            detail.date_iso.as_deref(),
+            Some("2026-12-04T09:15:00-03:00")
+        );
         assert!(!detail.body.contains("SimpleTogglePanelManager"));
         assert!(detail.body.contains("Caros alunos,"));
         assert!(detail.body.contains("📎 Anexos: roteiro.pdf"));
@@ -5534,9 +5542,16 @@ mod tests {
             external_url: Some(DISCENTE_URL.into()),
         }];
 
-        SigaaClient::enrich_sigaa_feed_with_ava_news(&mut feed_items, "FÍSICA 2", "IFD0175", vec![detail]);
+        SigaaClient::enrich_sigaa_feed_with_ava_news(
+            &mut feed_items,
+            "FÍSICA 2",
+            "IFD0175",
+            vec![detail],
+        );
         assert_eq!(feed_items.len(), 1);
-        assert!(feed_items[0].content.contains("Caros alunos,\nA entrega da lista foi adiada para sexta-feira."));
+        assert!(feed_items[0]
+            .content
+            .contains("Caros alunos,\nA entrega da lista foi adiada para sexta-feira."));
         assert!(feed_items[0].content.contains("📎 Anexos: roteiro.pdf"));
     }
 
@@ -5613,7 +5628,10 @@ mod tests {
         assert_eq!(plan.assessments[0].date, "25/09/2026");
         assert_eq!(plan.assessments[0].description.as_deref(), Some("Prova 1"));
         assert_eq!(plan.basic_references.len(), 1);
-        assert_eq!(plan.basic_references[0].material_type.as_deref(), Some("Livro"));
+        assert_eq!(
+            plan.basic_references[0].material_type.as_deref(),
+            Some("Livro")
+        );
         assert_eq!(plan.complementary_references.len(), 1);
         assert_eq!(
             plan.complementary_references[0].description.as_deref(),

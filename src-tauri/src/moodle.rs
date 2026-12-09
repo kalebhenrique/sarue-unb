@@ -1962,7 +1962,8 @@ mod tests {
 
     #[test]
     fn test_clean_moodle_html_to_text_preserves_breaks_and_accents() {
-        let raw = "<p>Aten&ccedil;&atilde;o!&nbsp;Entrega at&eacute; sexta.</p><p>Enviar em PDF.</p>";
+        let raw =
+            "<p>Aten&ccedil;&atilde;o!&nbsp;Entrega at&eacute; sexta.</p><p>Enviar em PDF.</p>";
         assert_eq!(
             clean_moodle_html_to_text(raw),
             "Atenção! Entrega até sexta.\nEnviar em PDF."

@@ -600,7 +600,10 @@ pub async fn fetch_ru_menus_cdn() -> Result<String, String> {
 pub async fn fetch_academic_calendars_cdn() -> Result<String, String> {
     #[cfg(debug_assertions)]
     {
-        for rel in ["public/data/calendars.json", "../public/data/calendars.json"] {
+        for rel in [
+            "public/data/calendars.json",
+            "../public/data/calendars.json",
+        ] {
             if let Ok(content) = std::fs::read_to_string(rel) {
                 let trimmed = content.trim();
                 if !trimmed.is_empty() && trimmed != "[]" {
@@ -861,8 +864,7 @@ pub async fn connect_teams(
             crate::scraper::TEAMS_CRAWLER_SCRIPT
         );
 
-        let blank_url =
-            tauri::Url::parse("about:blank").map_err(|e| e.to_string())?;
+        let blank_url = tauri::Url::parse("about:blank").map_err(|e| e.to_string())?;
 
         let window_builder = crate::scraper::apply_teams_webview_storage(
             WebviewWindowBuilder::new(&app, "teams-auth", WebviewUrl::External(blank_url)),
