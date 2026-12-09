@@ -55,9 +55,12 @@ const AppShell: React.FC = () => {
   const { hasCredentials, isLoading: isCheckingAuth, allCredentials } = useCredentials();
   const {
     syncAll,
+    reconnectTeams,
     completeOnboardingSync,
     isSyncing,
     isSlowConnection,
+    isReconnectingTeams,
+    teamsAuthErrorSeq,
     lastSyncedAt,
     steps: syncSteps,
   } = useSync();
@@ -95,6 +98,18 @@ const AppShell: React.FC = () => {
 
   // Sincronização automática opcional com o Vault local (pasta escolhida pelo usuário)
   useVaultSync(step === 'main' && !isDemoMode);
+
+  const handledTeamsAuthErrorSeqRef = React.useRef(0);
+  React.useEffect(() => {
+    if (
+      teamsAuthErrorSeq > 0 &&
+      teamsAuthErrorSeq !== handledTeamsAuthErrorSeqRef.current &&
+      !isMobile
+    ) {
+      handledTeamsAuthErrorSeqRef.current = teamsAuthErrorSeq;
+      setSyncPopoverOpen(true);
+    }
+  }, [teamsAuthErrorSeq, isMobile]);
 
   // Inicializa o feedback sonoro de cliques mecânicos
   React.useEffect(() => {
@@ -276,6 +291,8 @@ const AppShell: React.FC = () => {
         syncSteps={syncSteps}
         syncPopoverOpen={!isMobile && syncPopoverOpen}
         onSyncPopoverOpenChange={setSyncPopoverOpen}
+        onReconnectTeams={reconnectTeams}
+        isReconnectingTeams={isReconnectingTeams}
       />
 
       {/* Área Central de Conteúdo (Sem Header global, títulos direto no corpo) */}

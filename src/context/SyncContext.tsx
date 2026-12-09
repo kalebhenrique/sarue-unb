@@ -59,9 +59,12 @@ export interface SyncOptions {
 export interface SyncContextValue {
   isSyncing: boolean;
   isSlowConnection: boolean;
+  isReconnectingTeams: boolean;
+  teamsAuthErrorSeq: number;
   lastSyncedAt: string | null;
   steps: Record<SyncStepId, SyncStepInfo>;
   syncAll: (options?: SyncOptions) => Promise<void>;
+  reconnectTeams: () => Promise<void>;
   cancelSync: () => void;
   startOnboardingSigaaSync: () => void;
   startOnboardingAprender3Sync: () => void;
@@ -314,6 +317,8 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [isSlowConnection, setIsSlowConnection] = useState<boolean>(false);
+  const [isReconnectingTeams, setIsReconnectingTeams] = useState<boolean>(false);
+  const [teamsAuthErrorSeq, setTeamsAuthErrorSeq] = useState<number>(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     return localStorage.getItem(STORAGE_KEYS.LAST_SYNCED_AT);
@@ -945,13 +950,23 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
               const res = await useCases.syncPlatforms.execute(["teams"]);
               if (isCancelled()) return;
               if (res.errors?.teams) {
+                const teamsErrMsg = humanizeError(
+                  res.errors.teams,
+                  "Falha na sincronização do Teams.",
+                );
                 updateStep("teams", {
                   status: "error",
-                  message: humanizeError(
-                    res.errors.teams,
-                    "Falha na sincronização do Teams.",
-                  ),
+                  message: teamsErrMsg,
                 });
+                if (isAuthErrorMessage(teamsErrMsg)) {
+                  setTeamsAuthErrorSeq((prev) => prev + 1);
+                  toast.add({
+                    title: "Sessão do Teams expirada",
+                    description: teamsErrMsg,
+                    type: "warning",
+                    timeout: 8000,
+                  });
+                }
               } else {
                 const teamsCourses = res.courses.filter(
                   (c) => c.platform === "teams",
@@ -1428,13 +1443,77 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, []);
 
+  const reconnectTeams = useCallback(async () => {
+    if (isReconnectingTeams) return;
+    setIsReconnectingTeams(true);
+    updateStep("teams", {
+      status: "syncing",
+      message: "Aguardando novo login no Microsoft Teams...",
+    });
+
+    try {
+      const res = await useCases.saveCredentials.saveTeams({
+        isConnected: true,
+      });
+      if (res.success) {
+        const now = new Date().toISOString();
+        updateStep("teams", {
+          status: "success",
+          message: res.detail || "Microsoft Teams reconectado com sucesso!",
+          lastUpdated: now,
+        });
+        setLastSyncedAt(now);
+        if (typeof window !== "undefined") {
+          localStorage.setItem(STORAGE_KEYS.LAST_SYNCED_AT, now);
+        }
+        notifyFeedListeners();
+        notifySyncComplete();
+        toast.add({
+          title: "Microsoft Teams reconectado",
+          description: res.detail || "Sessão renovada e avisos atualizados.",
+          type: "success",
+          timeout: 4500,
+        });
+      } else {
+        const errMsg = humanizeError(
+          res.error,
+          "Sessão do Microsoft Teams expirada. Reconecte sua conta.",
+        );
+        updateStep("teams", {
+          status: "error",
+          message: errMsg,
+        });
+        toast.add({
+          title: "Não foi possível reconectar ao Teams",
+          description: errMsg,
+          type: "warning",
+          timeout: 6000,
+        });
+      }
+    } catch (err: unknown) {
+      const errMsg = humanizeError(
+        err,
+        "Sessão do Microsoft Teams expirada. Reconecte sua conta.",
+      );
+      updateStep("teams", {
+        status: "error",
+        message: errMsg,
+      });
+    } finally {
+      setIsReconnectingTeams(false);
+    }
+  }, [isReconnectingTeams, updateStep, useCases.saveCredentials]);
+
   const value = useMemo(
     () => ({
       isSyncing,
       isSlowConnection,
+      isReconnectingTeams,
+      teamsAuthErrorSeq,
       lastSyncedAt,
       steps,
       syncAll,
+      reconnectTeams,
       cancelSync,
       startOnboardingSigaaSync,
       startOnboardingAprender3Sync,
@@ -1444,9 +1523,12 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       isSyncing,
       isSlowConnection,
+      isReconnectingTeams,
+      teamsAuthErrorSeq,
       lastSyncedAt,
       steps,
       syncAll,
+      reconnectTeams,
       cancelSync,
       startOnboardingSigaaSync,
       startOnboardingAprender3Sync,

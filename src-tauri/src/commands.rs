@@ -669,8 +669,77 @@ pub async fn connect_teams(
         // User agent moderno para prevenir tela de navegador não suportado
         let modern_ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
+        // Nonce único por tentativa de conexão para limpar cache/IndexedDB obsoleto
+        // apenas na origem do Teams (sem tocar o armazenamento do app Saruê) e forçar
+        // emissão de tokens frescos via SSO ou novo login.
+        let reset_nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+
+        let reset_script = format!(
+            r##"
+        (function() {{
+            if (window !== window.top) return;
+            const RESET_FLAG = '__sarue_teams_reset_{nonce}';
+            const host = (window.location.hostname || '').toLowerCase();
+            if (!/teams\.(microsoft\.com|cloud\.microsoft)$/.test(host)) return;
+
+            try {{
+                if (sessionStorage.getItem(RESET_FLAG)) return;
+                const hash = window.location.hash || '';
+                const search = window.location.search || '';
+                const ref = (document.referrer || '').toLowerCase();
+                const isAuthCallback =
+                    /[#&?](?:code|id_token|access_token)=/i.test(hash + search) ||
+                    /login\.microsoftonline\.com|login\.live\.com|login\.windows\.net|sts\.unb\.br/.test(ref);
+                if (isAuthCallback) {{
+                    sessionStorage.setItem(RESET_FLAG, '1');
+                    return;
+                }}
+
+                sessionStorage.clear();
+                sessionStorage.setItem(RESET_FLAG, '1');
+                try {{ localStorage.clear(); }} catch(e) {{}}
+
+                const deleteAllDbs = (async function() {{
+                    try {{
+                        if (window.indexedDB && typeof window.indexedDB.databases === 'function') {{
+                            const dbs = await window.indexedDB.databases();
+                            await Promise.all(
+                                (dbs || []).map(function(db) {{
+                                    if (!db || !db.name) return Promise.resolve();
+                                    return new Promise(function(resolve) {{
+                                        try {{
+                                            const req = window.indexedDB.deleteDatabase(db.name);
+                                            req.onsuccess = req.onerror = req.onblocked = function() {{ resolve(); }};
+                                        }} catch(e) {{
+                                            resolve();
+                                        }}
+                                    }});
+                                }})
+                            );
+                        }}
+                    }} catch(e) {{}}
+                }})();
+
+                Promise.race([
+                    deleteAllDbs,
+                    new Promise(function(resolve) {{ setTimeout(resolve, 1500); }})
+                ]).finally(function() {{
+                    window.location.reload();
+                }});
+            }} catch(e) {{}}
+        }})();
+        "##,
+            nonce = reset_nonce
+        );
+
         // Script injetado para exibir barra de controle permanente com botão de conclusão explícita
-        let banner_script = r##"
+        let banner_script = format!(
+            "{}\n\n{}",
+            reset_script,
+            r##"
         (function() {
             if (window !== window.top) return;
 
@@ -767,7 +836,8 @@ pub async fn connect_teams(
 
             setInterval(injectControlBanner, 1500);
         })();
-        "##;
+        "##
+        );
 
         let combined_script = format!(
             "{}\n\n{}",
@@ -775,17 +845,19 @@ pub async fn connect_teams(
             crate::scraper::TEAMS_CRAWLER_SCRIPT
         );
 
-        let window_builder = WebviewWindowBuilder::new(
+        let blank_url =
+            tauri::Url::parse("about:blank").map_err(|e| e.to_string())?;
+
+        let window_builder = crate::scraper::apply_teams_webview_storage(
+            WebviewWindowBuilder::new(&app, "teams-auth", WebviewUrl::External(blank_url)),
             &app,
-            "teams-auth",
-            WebviewUrl::External(target_url),
         )
         .title("Login Institucional - Microsoft Teams (UnB)")
         .inner_size(1024.0, 740.0)
         .center()
         .user_agent(modern_ua)
         .initialization_script(&combined_script)
-        .visible(true)
+        .visible(false)
         .on_navigation(move |url| {
             let is_bridge = url.scheme() == "unb-bridge"
                 || url.path().starts_with("/__aggregator_bridge__")
@@ -890,6 +962,19 @@ pub async fn connect_teams(
             .build()
             .map_err(|e| format!("Falha ao abrir janela de login do Teams: {}", e))?;
 
+        // Limpa 100% de cookies, IndexedDB, localStorage e cache HTTP do data store
+        // exclusivo do Teams ANTES de navegar, garantindo janela zerada de login.
+        if let Err(err) = window.clear_all_browsing_data() {
+            log::warn!(
+                "[Teams Auth] Falha ao limpar dados de navegação da janela do Teams: {}",
+                err
+            );
+        }
+        tokio::time::sleep(tokio::time::Duration::from_millis(250)).await;
+        let _ = window.navigate(target_url);
+        let _ = window.show();
+        let _ = window.set_focus();
+
         window.on_window_event(move |event| {
             if let tauri::WindowEvent::Destroyed = event {
                 if let Ok(mut lock) = tx_clone_win.lock() {
@@ -920,7 +1005,8 @@ pub async fn connect_teams(
         match auth_result {
             Ok((detected_email, raw_payload, items, courses)) => {
                 let (items, courses) =
-                    crate::scraper::enrich_teams_via_reqwest(&raw_payload, items, courses).await;
+                    crate::scraper::enrich_teams_via_reqwest(&raw_payload, items, courses, true)
+                        .await?;
                 let final_email = if !detected_email.trim().is_empty() {
                     detected_email.trim().to_string()
                 } else if !raw_email.is_empty() {
@@ -954,6 +1040,7 @@ pub async fn disconnect_teams(app: AppHandle) -> Result<(), String> {
         use tauri::Manager;
         for (label, win) in app.webview_windows() {
             if label == "teams-auth" || label.starts_with("scraper-teams-") {
+                let _ = win.clear_all_browsing_data();
                 let _ = win.hide();
                 let _ = win.destroy();
             }

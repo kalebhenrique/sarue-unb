@@ -64,6 +64,8 @@ export interface SidebarProps {
   /** Estado do popover de status (controlado pelo ritual pós-cadastro no AppShell) */
   syncPopoverOpen?: boolean;
   onSyncPopoverOpenChange?: (open: boolean) => void;
+  onReconnectTeams?: () => void;
+  isReconnectingTeams?: boolean;
 }
 
 export function shouldSpinMoreContinuously(
@@ -89,6 +91,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   syncSteps,
   syncPopoverOpen,
   onSyncPopoverOpenChange,
+  onReconnectTeams,
+  isReconnectingTeams = false,
 }) => {
   const hookHasUpdateAvailable = useUpdateAvailable();
   const hasUpdate = propHasUpdateAvailable ?? hookHasUpdateAvailable;
@@ -104,10 +108,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
     onSyncPopoverOpenChange !== undefined
       ? Boolean(syncPopoverOpen)
       : internalSyncPopoverOpen;
-  // Fixa o painel aberto (clique ou ritual pós-cadastro) até clique fora;
+  // Fixa o painel aberto (clique, ritual pós-cadastro ou erro de sessão) até clique fora;
   // hover abre preview que fecha ao tirar o mouse (com 150ms de graça para entrar no painel)
   const [isPinned, setIsPinned] = React.useState(false);
+  const openedByHoverRef = React.useRef(false);
   const closeTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    if (syncPopoverOpen) {
+      if (openedByHoverRef.current) {
+        openedByHoverRef.current = false;
+      } else {
+        setIsPinned(true);
+      }
+    } else {
+      setIsPinned(false);
+    }
+  }, [syncPopoverOpen]);
 
   const clearCloseTimer = React.useCallback(() => {
     if (closeTimerRef.current !== null) {
@@ -130,7 +147,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const openSyncPanel = () => {
     if (!hasConnectedAccounts) return;
     clearCloseTimer();
-    if (!syncPopoverOpenValue) handleSyncPopoverOpenChange(true);
+    if (!syncPopoverOpenValue) {
+      openedByHoverRef.current = true;
+      handleSyncPopoverOpenChange(true);
+    }
   };
 
   const scheduleSyncPanelClose = () => {
@@ -363,6 +383,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           isSyncing={isSyncing || Boolean(activeSyncStep)}
           isSlowConnection={isSlowConnection}
           lastSyncedAt={lastSyncedAt ?? null}
+          onReconnectTeams={onReconnectTeams}
+          isReconnectingTeams={isReconnectingTeams}
         />
       ) : null}
     </PopoverPrimitive.Popup>
