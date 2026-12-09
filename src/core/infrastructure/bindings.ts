@@ -75,6 +75,14 @@ export const commands = {
 	validateVaultDirectory: (location: string) => typedError<VaultValidationDto, string>(__TAURI_INVOKE("validate_vault_directory", { location })),
 	readVaultFiles: (location: string, filenames: string[]) => typedError<VaultFileDto[], string>(__TAURI_INVOKE("read_vault_files", { location, filenames })),
 	writeVaultFile: (location: string, filename: string, content: string) => typedError<null, string>(__TAURI_INVOKE("write_vault_file", { location, filename, content })),
+	googleCalendarIsConfigured: () => __TAURI_INVOKE<boolean>("google_calendar_is_configured"),
+	googleCalendarOauthStart: () => typedError<GoogleOAuthTokenResponse, string>(__TAURI_INVOKE("google_calendar_oauth_start")),
+	googleCalendarRefreshToken: (refreshToken: string) => typedError<GoogleOAuthTokenResponse, string>(__TAURI_INVOKE("google_calendar_refresh_token", { refreshToken })),
+	googleCalendarRevokeToken: (token: string) => typedError<null, string>(__TAURI_INVOKE("google_calendar_revoke_token", { token })),
+	googleCalendarEnsureCalendar: (accessToken: string, existingCalendarId: string | null) => typedError<GoogleCalendarInfo, string>(__TAURI_INVOKE("google_calendar_ensure_calendar", { accessToken, existingCalendarId })),
+	googleCalendarDeleteCalendar: (accessToken: string, calendarId: string) => typedError<null, string>(__TAURI_INVOKE("google_calendar_delete_calendar", { accessToken, calendarId })),
+	googleCalendarUpsertEvent: (accessToken: string, calendarId: string, event: GoogleCalendarEventInput, existingGoogleEventId: string | null) => typedError<GoogleCalendarUpsertResult, string>(__TAURI_INVOKE("google_calendar_upsert_event", { accessToken, calendarId, event, existingGoogleEventId })),
+	googleCalendarDeleteEvent: (accessToken: string, calendarId: string, googleEventId: string) => typedError<null, string>(__TAURI_INVOKE("google_calendar_delete_event", { accessToken, calendarId, googleEventId })),
 };
 
 /* Types */
@@ -183,6 +191,34 @@ export type FileExportResult = {
 	/**  `"saved"` (desktop), `"shared"` (mobile) ou `"cancelled"` (usuário fechou o diálogo). */
 	outcome: FileExportOutcome,
 	path: string | null,
+};
+
+export type GoogleCalendarEventInput = {
+	localEventId: string,
+	summary: string,
+	description: string | null,
+	location: string | null,
+	date: string,
+	endDate: string | null,
+	startTime: string | null,
+	endTime: string | null,
+	allDay: boolean,
+};
+
+export type GoogleCalendarInfo = {
+	calendarId: string,
+	summary: string,
+};
+
+export type GoogleCalendarUpsertResult = {
+	googleEventId: string,
+};
+
+export type GoogleOAuthTokenResponse = {
+	accessToken: string,
+	refreshToken: string | null,
+	expiresAt: string,
+	scope: string | null,
 };
 
 export type NetworkStatus = {
