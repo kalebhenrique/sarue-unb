@@ -41,6 +41,8 @@ export function normalizeCurriculumDiscipline(raw: unknown): CurriculumDisciplin
         : 'Obrigatória',
     prerequisitesRaw: asOptionalString(d.prerequisitesRaw ?? d.prerequisites_raw),
     prerequisites: asArray<unknown>(d.prerequisites).filter((x): x is string => typeof x === 'string'),
+    corequisitesRaw: asOptionalString(d.corequisitesRaw ?? d.corequisites_raw),
+    corequisites: asArray<unknown>(d.corequisites).filter((x): x is string => typeof x === 'string'),
     equivalencesRaw: asOptionalString(d.equivalencesRaw ?? d.equivalences_raw),
     equivalences: asArray<unknown>(d.equivalences).filter((x): x is string => typeof x === 'string'),
   };

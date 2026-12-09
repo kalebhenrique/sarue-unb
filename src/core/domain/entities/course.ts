@@ -90,6 +90,8 @@ export interface CurriculumDiscipline {
   nature: 'Obrigatória' | 'Optativa' | 'Complementar';
   prerequisitesRaw?: string;
   prerequisites: string[];
+  corequisitesRaw?: string;
+  corequisites?: string[];
   equivalencesRaw?: string;
   equivalences: string[];
 }

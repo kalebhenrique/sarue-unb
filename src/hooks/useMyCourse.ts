@@ -46,6 +46,8 @@ let cachedSelectedCurriculum: CurriculumStructure | null = null;
 
 export function resetMyCourseCache() {
   cachedProfile = null;
+  cachedCurricula = null;
+  cachedCurriculaScope = null;
   cachedSelectedCurriculum = null;
   notifyMyCourseListeners();
 }

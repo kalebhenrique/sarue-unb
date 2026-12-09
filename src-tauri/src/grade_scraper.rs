@@ -187,6 +187,10 @@ pub struct CurriculumDiscipline {
     #[serde(default)]
     pub prerequisites: Vec<String>,
     #[serde(default)]
+    pub corequisites_raw: Option<String>,
+    #[serde(default)]
+    pub corequisites: Vec<String>,
+    #[serde(default)]
     pub equivalences_raw: Option<String>,
     #[serde(default)]
     pub equivalences: Vec<String>,
@@ -1043,6 +1047,8 @@ impl SigaaGradeScraper {
                     nature: "Obrigatória".to_string(),
                     prerequisites_raw: None,
                     prerequisites: vec![],
+                    corequisites_raw: None,
+                    corequisites: vec![],
                     equivalences_raw: None,
                     equivalences: vec![],
                 },
@@ -1054,6 +1060,8 @@ impl SigaaGradeScraper {
                     nature: "Obrigatória".to_string(),
                     prerequisites_raw: None,
                     prerequisites: vec![],
+                    corequisites_raw: None,
+                    corequisites: vec![],
                     equivalences_raw: None,
                     equivalences: vec![],
                 },

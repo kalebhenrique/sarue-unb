@@ -865,6 +865,8 @@ export class InMemoryGradeRepository implements IGradeRepository {
             nature: "Obrigatória" | "Optativa" | "Complementar";
             prerequisites_raw?: string | null;
             prerequisites?: string[];
+            corequisites_raw?: string | null;
+            corequisites?: string[];
             equivalences_raw?: string | null;
             equivalences?: string[];
           }
@@ -893,6 +895,8 @@ export class InMemoryGradeRepository implements IGradeRepository {
               nature: d.nature,
               prerequisitesRaw: d.prerequisites_raw ?? undefined,
               prerequisites: d.prerequisites || [],
+              corequisitesRaw: d.corequisites_raw ?? undefined,
+              corequisites: d.corequisites || [],
               equivalencesRaw: d.equivalences_raw ?? undefined,
               equivalences: d.equivalences || [],
             });

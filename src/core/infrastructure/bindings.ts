@@ -145,6 +145,8 @@ export type CurriculumDiscipline = {
 	nature: string,
 	prerequisites_raw?: string | null,
 	prerequisites?: string[],
+	corequisites_raw?: string | null,
+	corequisites?: string[],
 	equivalences_raw?: string | null,
 	equivalences?: string[],
 };

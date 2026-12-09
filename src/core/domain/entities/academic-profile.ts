@@ -73,6 +73,7 @@ export interface FlowchartDiscipline {
   situation?: string;
   prerequisites: string[];
   missingPrerequisites: string[];
+  corequisites?: string[];
   equivalences: string[];
   unlockedDisciplines: string[];
   isManuallyToggled?: boolean;
