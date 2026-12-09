@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { FlowchartData, FlowchartDiscipline } from "@/core";
 import {
   COL_PITCH,
+  COREQ_GROUP_PAD,
   HEADER_H,
+  NODE_H,
+  NODE_W,
   PAD_X,
+  ROW_GAP,
   ROW_PITCH,
   computeFlowchartLayout,
   roundedOrthoPath,
@@ -118,6 +122,68 @@ describe("computeFlowchartLayout", () => {
     const layout = computeFlowchartLayout(data);
     expect(layout.discs).toHaveLength(1);
     expect(layout.discs[0].name).toBe("First");
+  });
+
+  it("groups same-semester corequisites adjacently with base discipline on top", () => {
+    const data = makeFlowchartData([
+      makeDisc({ code: "ENE0039", level: 3, name: "Sistemas Digitais" }),
+      // Disciplina intermediária alfabeticamente entre ENE0039 e ENE0040
+      makeDisc({ code: "ENE0039B", level: 3, name: "Outra Disciplina" }),
+      makeDisc({
+        code: "ENE0040",
+        level: 3,
+        name: "Lab. Sistemas Digitais",
+        corequisites: ["ENE0039"],
+      }),
+    ]);
+
+    const layout = computeFlowchartLayout(data);
+
+    expect(layout.corequisiteGroups).toHaveLength(1);
+    const group = layout.corequisiteGroups[0];
+    expect(group.codes).toEqual(["ENE0039", "ENE0040"]);
+    expect(group.width).toBe(NODE_W + COREQ_GROUP_PAD * 2);
+    expect(group.height).toBe(ROW_PITCH + NODE_H + COREQ_GROUP_PAD * 2);
+
+    // ENE0039 (teoria) acima e ENE0040 (lab) imediatamente abaixo
+    const yTheory = layout.positions.get("ENE0039")!.y;
+    const yLab = layout.positions.get("ENE0040")!.y;
+    expect(yLab - yTheory).toBe(ROW_PITCH);
+    expect(layout.coreqMap.get("ENE0039")?.has("ENE0040")).toBe(true);
+    expect(layout.coreqMap.get("ENE0040")?.has("ENE0039")).toBe(true);
+  });
+
+  it("avoids routing multi-column horizontal edges through internal corequisite group gaps", () => {
+    const data = makeFlowchartData([
+      makeDisc({ code: "S1A", level: 1 }),
+      makeDisc({ code: "S1B", level: 1 }),
+      // Coluna 2 tem um par de co-requisitos nas linhas 0 e 1 (corredor interno k=1)
+      makeDisc({ code: "S2A", level: 2, prerequisites: ["S1A"] }),
+      makeDisc({ code: "S2B", level: 2, prerequisites: ["S1A"], corequisites: ["S2A"] }),
+      // Aresta de S1A (row 0) para S3B (row 1) normalmente escolheria o corredor k=1
+      makeDisc({ code: "S3A", level: 3, prerequisites: ["S2A"] }),
+      makeDisc({ code: "S3B", level: 3, prerequisites: ["S1B"] }),
+    ]);
+
+    const layout = computeFlowchartLayout(data);
+    const internalCorridorY = HEADER_H + ROW_PITCH - ROW_GAP / 2;
+    const skipRoute = layout.routes.get("S1B->S3B");
+
+    expect(layout.corequisiteGroups).toHaveLength(1);
+    expect(skipRoute?.yc).toBeDefined();
+    expect(Math.abs(skipRoute!.yc! - internalCorridorY)).toBeGreaterThan(ROW_GAP / 2);
+  });
+
+  it("does not create a column group for cross-semester corequisites but keeps coreqMap", () => {
+    const data = makeFlowchartData([
+      makeDisc({ code: "A1", level: 1 }),
+      makeDisc({ code: "B2", level: 2, corequisites: ["A1"] }),
+    ]);
+
+    const layout = computeFlowchartLayout(data);
+    expect(layout.corequisiteGroups).toHaveLength(0);
+    expect(layout.coreqMap.get("B2")?.has("A1")).toBe(true);
+    expect(layout.coreqMap.get("A1")?.has("B2")).toBe(true);
   });
 });
 

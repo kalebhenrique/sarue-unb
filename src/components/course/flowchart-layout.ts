@@ -18,11 +18,23 @@ export interface SemesterColumn {
   hours: number;
 }
 
+export interface CorequisiteGroup {
+  id: string;
+  level: number;
+  codes: string[];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface FlowchartLayout {
   discs: FlowchartDiscipline[];
   positions: Map<string, Pt>;
   edgePairs: Array<{ source: string; target: string }>;
   prereqMap: Map<string, Set<string>>;
+  coreqMap: Map<string, Set<string>>;
+  corequisiteGroups: CorequisiteGroup[];
   columns: SemesterColumn[];
   width: number;
   height: number;
@@ -32,11 +44,12 @@ export interface FlowchartLayout {
 
 export const NODE_W = 212;
 export const NODE_H = 78;
+export const COREQ_GROUP_PAD = 11;
 
 // Layout por semestre: uma coluna por nível, rótulo fixo no topo e divisória
 // tracejada no meio do vão entre colunas (por onde passam as arestas).
 export const COL_GAP = 96;
-export const ROW_GAP = 40;
+export const ROW_GAP = 52;
 export const HEADER_H = 64;
 export const PAD_X = 24;
 export const PAD_BOTTOM = 24;
@@ -321,6 +334,23 @@ export function computeFlowchartLayout(flowchartData: FlowchartData): FlowchartL
     prereqMap.get(e.target)!.add(e.source);
   }
 
+  // Mapa não-direcionado de co-requisitos dentro da grade atual
+  // (no SIGAA frequentemente apenas o laboratório declara a teoria como co-requisito)
+  const coreqMap = new Map<string, Set<string>>();
+  const directCoreqCount = new Map<string, number>();
+  for (const d of discs) {
+    let count = 0;
+    for (const c of d.corequisites ?? []) {
+      if (c === d.code || !codes.has(c)) continue;
+      count++;
+      if (!coreqMap.has(d.code)) coreqMap.set(d.code, new Set());
+      if (!coreqMap.has(c)) coreqMap.set(c, new Set());
+      coreqMap.get(d.code)!.add(c);
+      coreqMap.get(c)!.add(d.code);
+    }
+    directCoreqCount.set(d.code, count);
+  }
+
   const byLevel = new Map<number, FlowchartDiscipline[]>();
   for (const d of discs) {
     const lv = d.level > 0 ? d.level : OPT_LEVEL;
@@ -332,39 +362,107 @@ export function computeFlowchartLayout(flowchartData: FlowchartData): FlowchartL
   const positions = new Map<string, Pt>();
   const rowOf = new Map<string, number>();
   const columns: SemesterColumn[] = [];
+  const corequisiteGroups: CorequisiteGroup[] = [];
+  const internalGroupCorridors = new Map<number, Set<number>>();
   let maxRows = 0;
 
   levels.forEach((lv, colIndex) => {
     const x = PAD_X + colIndex * COL_PITCH;
+    const colDiscs = byLevel.get(lv)!;
+    const colByCode = new Map(colDiscs.map((d) => [d.code, d]));
+
+    // Componentes conexas de co-requisitos na mesma coluna movem-se como bloco único
+    const visited = new Set<string>();
+    const units: FlowchartDiscipline[][] = [];
+    for (const d of colDiscs) {
+      if (visited.has(d.code)) continue;
+      const comp: FlowchartDiscipline[] = [];
+      const stack = [d.code];
+      visited.add(d.code);
+      while (stack.length > 0) {
+        const cur = stack.pop()!;
+        const disc = colByCode.get(cur);
+        if (disc) comp.push(disc);
+        for (const neighbor of coreqMap.get(cur) ?? []) {
+          if (colByCode.has(neighbor) && !visited.has(neighbor)) {
+            visited.add(neighbor);
+            stack.push(neighbor);
+          }
+        }
+      }
+      // Dentro do bloco, a disciplina base (ex.: teoria, menos co-requisitos declarados) vem primeiro
+      comp.sort((a, b) => {
+        const dc = (directCoreqCount.get(a.code) ?? 0) - (directCoreqCount.get(b.code) ?? 0);
+        if (dc !== 0) return dc;
+        const aOpt = a.nature === "Obrigatória" ? 0 : 1;
+        const bOpt = b.nature === "Obrigatória" ? 0 : 1;
+        if (aOpt !== bOpt) return aOpt - bOpt;
+        return a.code.localeCompare(b.code);
+      });
+      units.push(comp);
+    }
+
     // Baricentro das linhas dos pré-requisitos já posicionados (colunas à esquerda);
-    // sem nenhum, a disciplina vai para o fim da coluna
-    const barycenter = (d: FlowchartDiscipline) => {
+    // sem nenhum, a unidade vai para o fim da coluna
+    const unitBarycenter = (unit: FlowchartDiscipline[]) => {
       const rows: number[] = [];
-      for (const p of prereqMap.get(d.code) ?? []) {
-        const r = rowOf.get(p);
-        if (r !== undefined) rows.push(r);
+      for (const d of unit) {
+        for (const p of prereqMap.get(d.code) ?? []) {
+          const r = rowOf.get(p);
+          if (r !== undefined) rows.push(r);
+        }
       }
       return rows.length > 0 ? rows.reduce((s, r) => s + r, 0) / rows.length : Infinity;
     };
-    const ordered = byLevel
-      .get(lv)!
-      .map((d) => ({ d, b: barycenter(d) }))
+
+    const orderedUnits = units
+      .map((unit) => ({
+        unit,
+        b: unitBarycenter(unit),
+        opt: unit.some((d) => d.nature === "Obrigatória") ? 0 : 1,
+        leadCode: unit[0].code,
+      }))
       .sort((a, b) => {
         if (a.b !== b.b) return a.b - b.b;
-        const aOpt = a.d.nature === "Obrigatória" ? 0 : 1;
-        const bOpt = b.d.nature === "Obrigatória" ? 0 : 1;
-        if (aOpt !== bOpt) return aOpt - bOpt;
-        return a.d.code.localeCompare(b.d.code);
+        if (a.opt !== b.opt) return a.opt - b.opt;
+        return a.leadCode.localeCompare(b.leadCode);
       });
-    ordered.forEach(({ d }, row) => {
-      positions.set(d.code, { x, y: HEADER_H + row * ROW_PITCH });
-      rowOf.set(d.code, row);
-    });
+
+    const ordered: FlowchartDiscipline[] = [];
+    for (const { unit } of orderedUnits) {
+      const firstRow = ordered.length;
+      for (const d of unit) {
+        const row = ordered.length;
+        positions.set(d.code, { x, y: HEADER_H + row * ROW_PITCH });
+        rowOf.set(d.code, row);
+        ordered.push(d);
+      }
+      if (unit.length > 1) {
+        const lastRow = ordered.length - 1;
+        corequisiteGroups.push({
+          id: unit.map((d) => d.code).join("+"),
+          level: lv,
+          codes: unit.map((d) => d.code),
+          x: x - COREQ_GROUP_PAD,
+          y: HEADER_H + firstRow * ROW_PITCH - COREQ_GROUP_PAD,
+          width: NODE_W + COREQ_GROUP_PAD * 2,
+          height: (lastRow - firstRow) * ROW_PITCH + NODE_H + COREQ_GROUP_PAD * 2,
+        });
+        if (!internalGroupCorridors.has(colIndex)) {
+          internalGroupCorridors.set(colIndex, new Set());
+        }
+        const blocked = internalGroupCorridors.get(colIndex)!;
+        for (let r = firstRow + 1; r <= lastRow; r++) {
+          blocked.add(r);
+        }
+      }
+    }
+
     maxRows = Math.max(maxRows, ordered.length);
     columns.push({
-      done: ordered.filter(({ d }) => d.status === "completed").length,
+      done: ordered.filter((d) => d.status === "completed").length,
       total: ordered.length,
-      hours: ordered.reduce((sum, { d }) => sum + d.workloadHours, 0),
+      hours: ordered.reduce((sum, d) => sum + d.workloadHours, 0),
       level: lv,
       label: lv === OPT_LEVEL ? "Optativas" : `${lv}º semestre`,
       x,
@@ -404,8 +502,31 @@ export function computeFlowchartLayout(flowchartData: FlowchartData): FlowchartL
       push(vSegs, i, { id, slot: 0, key: (sy + ty) / 2 });
       continue;
     }
-    const ideal = Math.round(((sy + ty) / 2 - HEADER_H + ROW_GAP / 2) / ROW_PITCH);
-    const k = Math.max(0, Math.min(maxRows, ideal));
+    const ideal = Math.max(
+      0,
+      Math.min(maxRows, Math.round(((sy + ty) / 2 - HEADER_H + ROW_GAP / 2) / ROW_PITCH)),
+    );
+    const minCol = Math.min(i, j - 1) + 1;
+    const maxCol = Math.max(i, j - 1);
+    const isBlockedCorridor = (cand: number) => {
+      for (let col = minCol; col <= maxCol; col++) {
+        if (internalGroupCorridors.get(col)?.has(cand)) return true;
+      }
+      return false;
+    };
+    let k = ideal;
+    if (isBlockedCorridor(ideal)) {
+      for (let delta = 1; delta <= maxRows; delta++) {
+        if (ideal - delta >= 0 && !isBlockedCorridor(ideal - delta)) {
+          k = ideal - delta;
+          break;
+        }
+        if (ideal + delta <= maxRows && !isBlockedCorridor(ideal + delta)) {
+          k = ideal + delta;
+          break;
+        }
+      }
+    }
     const yc = rowCorridorY(k);
     routeK.set(id, k);
     push(vSegs, i, { id, slot: 0, key: (sy + yc) / 2 });
@@ -457,5 +578,17 @@ export function computeFlowchartLayout(flowchartData: FlowchartData): FlowchartL
 
   const sources = new Set(edgePairs.map((e) => e.source));
 
-  return { discs, positions, edgePairs, prereqMap, columns, width, height, routes, sources };
+  return {
+    discs,
+    positions,
+    edgePairs,
+    prereqMap,
+    coreqMap,
+    corequisiteGroups,
+    columns,
+    width,
+    height,
+    routes,
+    sources,
+  };
 }
