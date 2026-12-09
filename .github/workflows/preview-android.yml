@@ -161,6 +161,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build Android Preview APK
+        env:
+          SARUE_GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.SARUE_GOOGLE_ANDROID_CLIENT_ID }}
         run: |
           chmod +x src-tauri/gen/android/gradlew
           node scripts/tauri-cli.mjs android build --preview --apk --target ${{ inputs.target || 'aarch64' }}

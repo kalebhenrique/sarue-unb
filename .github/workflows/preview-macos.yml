@@ -125,6 +125,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build macOS Preview DMG
+        env:
+          SARUE_GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.SARUE_GOOGLE_DESKTOP_CLIENT_ID }}
+          SARUE_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.SARUE_GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: pnpm macos:preview --target ${{ matrix.target }}
 
       - name: Verify macOS bundle code signature
