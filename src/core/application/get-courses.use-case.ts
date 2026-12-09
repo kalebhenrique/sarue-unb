@@ -264,6 +264,7 @@ export class GetCoursesUseCase {
         pendingAssignmentsCount: totalPending,
         absences: sc.absences ?? 0,
         maxAbsences: sc.maxAbsences,
+        teachingPlan: sc.teachingPlan,
       };
     });
 

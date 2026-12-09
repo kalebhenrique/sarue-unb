@@ -7,3 +7,4 @@ export * from './FlowchartList';
 export * from './FlowchartStats';
 export * from './GradeFormulaSection';
 export * from './MyCourseSkeleton';
+export * from './TeachingPlanSection';

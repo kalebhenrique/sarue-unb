@@ -115,6 +115,7 @@ export type Course = {
 	url: string | null,
 	absences?: number | null,
 	maxAbsences?: number | null,
+	teachingPlan?: TeachingPlan | null,
 };
 
 export type CourseCatalogItem = {
@@ -196,6 +197,21 @@ export type PickedVaultDirDto = {
 
 export type PlatformType = "sigaa" | "aprender3" | "teams";
 
+export type ProfessorDegree = {
+	level: string,
+	start_year?: string | null,
+	end_year?: string | null,
+	course?: string | null,
+	institution?: string | null,
+};
+
+export type ProfessorTaughtDiscipline = {
+	semester: string,
+	code: string,
+	name?: string | null,
+	occurrences: number,
+};
+
 export type RenderedStudentCardDto = {
 	croppedDataUrl: string,
 	fullPageDataUrl: string,
@@ -257,6 +273,13 @@ export type ScrapedProfessor = {
 	department_ids?: string[],
 	discipline_codes?: string[],
 	photo_url?: string | null,
+	sigaa_url?: string | null,
+	lattes_url?: string | null,
+	email?: string | null,
+	description?: string | null,
+	interests?: string | null,
+	education?: ProfessorDegree[],
+	taught_disciplines?: ProfessorTaughtDiscipline[],
 };
 
 export type SemesterOption = {
@@ -306,6 +329,32 @@ export type SyncResult = {
 	courses: Course[],
 	syncedAt: string,
 	errors: Partial<{ [key in PlatformType]: string }> | null,
+};
+
+export type TeachingPlan = {
+	methodology: string | null,
+	assessmentProcedures: string | null,
+	officeHours: string | null,
+	schedule?: TeachingPlanScheduleEntry[],
+	assessments?: TeachingPlanAssessment[],
+	basicReferences?: TeachingPlanReference[],
+	complementaryReferences?: TeachingPlanReference[],
+};
+
+export type TeachingPlanAssessment = {
+	date: string,
+	description: string | null,
+};
+
+export type TeachingPlanReference = {
+	materialType: string | null,
+	description: string | null,
+};
+
+export type TeachingPlanScheduleEntry = {
+	startDate: string,
+	endDate: string,
+	description: string | null,
 };
 
 export type TeamsConnectResult = {

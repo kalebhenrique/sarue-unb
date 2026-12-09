@@ -17,6 +17,7 @@ import {
   toast,
   EmptyState,
   Skeleton,
+  SegmentedControl,
 } from "@/components/ui";
 import {
   GraduationCap,
@@ -37,10 +38,13 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { ScrollToTopFab } from "@/components/evaluations";
 import { UnmatchedCourseDialog } from "../components/UnmatchedCourseDialog";
 import {
   AbsenceSection,
   GradeFormulaSection,
+  TeachingPlanSection,
+  hasTeachingPlanData,
   readAbsenceOverride,
   renderGradeSummaryBadge,
   writeAbsenceOverride,
@@ -114,10 +118,12 @@ export const CoursesScreen: React.FC = () => {
   const DRILL_PAGE_SIZE = 25;
 
   const [drillPage, setDrillPage] = useState(1);
+  const [detailTab, setDetailTab] = useState<"feed" | "teaching-plan">("feed");
 
   const selectDiscipline = (discipline: Discipline | null) => {
     setSelectedDiscipline(discipline);
     setDrillPage(1);
+    setDetailTab("feed");
     setDrillPlatform("all");
     setGradeSheetOpen(false);
     setAbsenceSheetOpen(false);
@@ -464,6 +470,16 @@ export const CoursesScreen: React.FC = () => {
           })
         : null;
 
+    const hasTeachingPlan = hasTeachingPlanData(selectedDiscipline.teachingPlan);
+    const effectiveDetailTab = hasTeachingPlan ? detailTab : "feed";
+    const handleDetailTabChange = (nextTab: string) => {
+      const normalized = nextTab === "teaching-plan" ? "teaching-plan" : "feed";
+      if (normalized === "teaching-plan" && isSelecting) {
+        selection.exit();
+      }
+      setDetailTab(normalized);
+    };
+
     // Meta SIGAA da disciplina: turma, professor, sala, horário e semestre —
     // itens sem dado não entram na linha
     const metaItems = [
@@ -627,6 +643,22 @@ export const CoursesScreen: React.FC = () => {
                   </span>
                 </button>
               </div>
+
+              {hasTeachingPlan ? (
+                <div className="pt-2.5 border-t-2 border-black/10">
+                  <SegmentedControl
+                    size="sm"
+                    value={effectiveDetailTab}
+                    onValueChange={handleDetailTabChange}
+                    ariaLabel="Seções da disciplina"
+                    className="w-full grid grid-cols-2"
+                    options={[
+                      { value: "feed", label: "Mural" },
+                      { value: "teaching-plan", label: "Plano de Ensino" },
+                    ]}
+                  />
+                </div>
+              ) : null}
             </Card>
 
             <BottomSheet
@@ -842,11 +874,31 @@ export const CoursesScreen: React.FC = () => {
               onOverrideChange={handleAbsenceOverrideChange}
               embedded
             />
+
+            {hasTeachingPlan ? (
+              <div className="pt-3 border-t-2 border-black/10 flex justify-end">
+                <SegmentedControl
+                  size="sm"
+                  value={effectiveDetailTab}
+                  onValueChange={handleDetailTabChange}
+                  ariaLabel="Seções da disciplina"
+                  options={[
+                    { value: "feed", label: "Mural" },
+                    { value: "teaching-plan", label: "Plano de Ensino" },
+                  ]}
+                />
+              </div>
+            ) : null}
           </Card>
         )}
 
-        {/* Barra de Filtros e Busca da Disciplina (expande para baixo no modo Selecionar) */}
-        <FeedToolbar
+        {effectiveDetailTab === "teaching-plan" &&
+        selectedDiscipline.teachingPlan ? (
+          <TeachingPlanSection plan={selectedDiscipline.teachingPlan} />
+        ) : (
+          <>
+            {/* Barra de Filtros e Busca da Disciplina (expande para baixo no modo Selecionar) */}
+            <FeedToolbar
           searchQuery={drillSearchQuery}
           onSearchChange={updateDrillSearchQuery}
           searchPlaceholder="Buscar por título da tarefa, aviso ou conteúdo..."
@@ -933,6 +985,10 @@ export const CoursesScreen: React.FC = () => {
             />
           </div>
         )}
+          </>
+        )}
+
+        <ScrollToTopFab />
       </PageContainer>
     );
   }
