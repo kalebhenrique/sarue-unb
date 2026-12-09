@@ -243,7 +243,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               <span className="md:hidden text-base leading-tight line-clamp-3">
                 {mobileCourseTitle}
               </span>
-              <span className="hidden md:inline">
+              <span className="hidden md:inline" title={courseTitleText}>
                 {courseTitleText || "Meu Curso"}
               </span>
             </>

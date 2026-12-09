@@ -440,7 +440,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                     <PopoverPrimitive.Popup
                       onMouseEnter={openBreakdownPopover}
                       onMouseLeave={scheduleCloseBreakdownPopover}
-                      className="z-50 w-72 rounded-xl border-2 border-ink bg-paper p-3.5 text-black outline-hidden origin-(--transform-origin) transition-[opacity,transform] duration-150 ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
+                      className="z-50 w-72 rounded-xl border-2 border-ink bg-canvas p-3.5 text-black outline-hidden origin-(--transform-origin) transition-[opacity,transform] duration-150 ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
                     >
                       <p className="text-xs font-black uppercase tracking-wider text-neutral-600 mb-2.5">
                         Detalhamento por categoria
