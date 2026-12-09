@@ -5,12 +5,21 @@ import {
   BookOpenCheck,
   Maximize2,
   FileText,
+  GraduationCap,
+  Download,
+  Loader2,
 } from "lucide-react";
 import {
   useStudentWallet,
   formatValidityDisplay,
 } from "../hooks/useStudentWallet";
 import { useCredentials } from "../hooks/useCredentials";
+import {
+  useStudentDocuments,
+  STUDENT_DOCUMENT_OPTIONS,
+  type StudentDocumentKind,
+} from "../hooks/useStudentDocuments";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   StudentCardModal,
@@ -59,6 +68,12 @@ const PLACEHOLDER_CARD_URL = "/placeholder-student-card.png";
 export const WalletScreen: React.FC = () => {
   const { wallet, isLoading } = useStudentWallet();
   const { hasCredentials, isLoading: isCheckingAuth } = useCredentials();
+  const {
+    hasSigaaCredentials,
+    downloadingKind,
+    error: documentError,
+    downloadDocument,
+  } = useStudentDocuments();
   const isLoggedIn = Boolean(hasCredentials);
   const isInitialLoad = isLoading || isCheckingAuth;
   const [expandedCard, setExpandedCard] = useState<WalletCardId | null>(null);
@@ -104,7 +119,7 @@ export const WalletScreen: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto pb-4 md:pb-12 space-y-5">
       {/* PageHeader padrão do sistema (sem card, sem ícone; fonte menor no mobile) */}
-      <PageHeader title="Carteirinha Estudantil" />
+      <PageHeader title="Documentos" />
 
       {isInitialLoad ? (
         <WalletSkeleton />
@@ -301,6 +316,87 @@ export const WalletScreen: React.FC = () => {
             </div>
           </div>
         </button>
+      </section>
+
+      <section aria-label="Baixar documentos" className="space-y-3 pt-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-base font-black text-black">
+            Emitir e baixar PDFs
+          </h2>
+          {!hasSigaaCredentials && (
+            <span className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
+              Conecte sua conta do SIGAA
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {STUDENT_DOCUMENT_OPTIONS.map((option) => {
+            const IconMap: Record<StudentDocumentKind, typeof FileText> = {
+              transcript: FileText,
+              "student-card": IdCard,
+              diploma: GraduationCap,
+            };
+            const DocIcon = IconMap[option.kind];
+            const isPending = downloadingKind === option.kind;
+            const isDisabled =
+              !option.available ||
+              !hasSigaaCredentials ||
+              downloadingKind !== null;
+
+            return (
+              <Button
+                key={option.kind}
+                type="button"
+                variant="outline"
+                size="lg"
+                disabled={isDisabled}
+                aria-busy={isPending}
+                onClick={() => {
+                  if (option.kind !== "diploma") {
+                    void downloadDocument(option.kind);
+                  }
+                }}
+                className="w-full justify-between px-4 py-3 h-auto text-left"
+                title={
+                  !option.available
+                    ? option.unavailableReason
+                    : !hasSigaaCredentials
+                      ? "Conecte sua conta do SIGAA para baixar"
+                      : option.label
+                }
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <DocIcon className="w-4 h-4 shrink-0 stroke-[2.5]" />
+                  <span className="flex flex-col min-w-0">
+                    <span className="font-extrabold text-sm leading-tight truncate">
+                      {option.label}
+                    </span>
+                    {!option.available && (
+                      <span className="text-xs font-bold text-neutral-500 leading-tight">
+                        {option.unavailableReason}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                {isPending ? (
+                  <Loader2 className="w-4 h-4 shrink-0 animate-spin stroke-[2.5]" />
+                ) : (
+                  <Download className="w-4 h-4 shrink-0 stroke-[2.5] opacity-75" />
+                )}
+              </Button>
+            );
+          })}
+        </div>
+
+        {documentError && (
+          <p
+            role="alert"
+            className="text-xs font-bold text-ink-error bg-red-50 dark:bg-red-950/40 border-2 border-ink rounded-lg px-3 py-2"
+          >
+            {documentError.message}
+          </p>
+        )}
       </section>
 
 

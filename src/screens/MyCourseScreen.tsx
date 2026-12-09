@@ -10,10 +10,7 @@ import {
 import { IraCalculatorScreen } from "./IraCalculatorScreen";
 import { CurriculumEditorScreen } from "./CurriculumEditorScreen";
 import { useContainer } from "../context/ContainerContext";
-import type {
-  ElectiveCategory,
-  ElectiveCompletedDiscipline,
-} from "@/core";
+import type { ElectiveCategory, ElectiveCompletedDiscipline } from "@/core";
 import { estimateCompletionSemester } from "@/core";
 
 const FlowchartDiagramLazy = React.lazy(() =>
@@ -37,6 +34,12 @@ import {
   Alert,
   BottomSheet,
 } from "@/components/ui";
+import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  useStudentDocuments,
+  STUDENT_DOCUMENT_OPTIONS,
+  type StudentDocumentKind,
+} from "../hooks/useStudentDocuments";
 import {
   GraduationCap,
   SlidersHorizontal,
@@ -52,6 +55,10 @@ import {
   MoreVertical,
   X,
   Calculator,
+  Menu,
+  FileText,
+  IdCard,
+  Loader2,
 } from "lucide-react";
 
 type FilterType =
@@ -109,6 +116,8 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
   onOpenSettings,
 }) => {
   const container = useContainer();
+  const { hasSigaaCredentials, downloadingKind, downloadDocument } =
+    useStudentDocuments();
   const {
     profile,
     curriculum,
@@ -310,41 +319,91 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               </Button>
             )}
 
-            {profile && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setView("ira-calculator")}
-                title="Simular notas e calcular seu IRA"
-              >
-                <Calculator className="w-4 h-4 stroke-[2.5]" />
-                Calculadora de IRA
-              </Button>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label="Menu de ações do curso e documentos"
+                    className="aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
+                  >
+                    {downloadingKind ? (
+                      <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                    ) : (
+                      <Menu className="w-4 h-4 stroke-[2.5]" />
+                    )}
+                    Menu
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end" className="min-w-56">
+                {profile && (
+                  <>
+                    <DropdownMenuItem onClick={() => setView("ira-calculator")}>
+                      <Calculator className="w-4 h-4 stroke-[2.5]" />
+                      Calculadora de IRA
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setView("curriculum-editor")}
+                    >
+                      <BookOpen className="w-4 h-4 stroke-[2.5]" />
+                      Gerenciar Currículo
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setIsCurriculumDialogOpen(true)}
+                    >
+                      <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
+                      Trocar Matriz / Curso
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
 
-            {profile && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setView("curriculum-editor")}
-                title="Editar disciplinas, inserir optativas ou customizar o currículo"
-              >
-                <BookOpen className="w-4 h-4 stroke-[2.5]" />
-                Gerenciar Currículo
-              </Button>
-            )}
+                {STUDENT_DOCUMENT_OPTIONS.map((option) => {
+                  const IconMap: Record<StudentDocumentKind, typeof FileText> =
+                    {
+                      transcript: FileText,
+                      "student-card": IdCard,
+                      diploma: GraduationCap,
+                    };
+                  const DocIcon = IconMap[option.kind];
+                  const isPending = downloadingKind === option.kind;
+                  const isDisabled =
+                    !option.available ||
+                    !hasSigaaCredentials ||
+                    downloadingKind !== null;
 
-            {profile && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsCurriculumDialogOpen(true)}
-                title="Trocar ou simular outra matriz ou curso da UnB"
-              >
-                <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
-                Trocar Matriz / Curso
-              </Button>
-            )}
+                  return (
+                    <DropdownMenuItem
+                      key={option.kind}
+                      disabled={isDisabled}
+                      onClick={() => {
+                        if (option.kind !== "diploma") {
+                          void downloadDocument(option.kind);
+                        }
+                      }}
+                    >
+                      {isPending ? (
+                        <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                      ) : (
+                        <DocIcon className="w-4 h-4 stroke-[2.5]" />
+                      )}
+                      <span className="flex-1">{option.label}</span>
+                      {!option.available ? (
+                        <span className="text-xs font-bold text-neutral-500">
+                          Indisponível
+                        </span>
+                      ) : !hasSigaaCredentials ? (
+                        <span className="text-xs font-bold text-neutral-500">
+                          SIGAA
+                        </span>
+                      ) : null}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         }
       />

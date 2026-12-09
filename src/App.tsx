@@ -41,7 +41,7 @@ const SCREEN_LABELS: Record<NavTab, string> = {
   home: 'Início',
   courses: 'Disciplinas',
   ru: 'Cardápio RU',
-  wallet: 'Carteirinha',
+  wallet: 'Documentos',
   grade: 'Minha Grade',
   calendar: 'Calendário',
   evaluations: 'Docentes',

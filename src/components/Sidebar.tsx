@@ -12,6 +12,7 @@ import {
   MessageSquareQuote,
   Utensils,
   IdCard,
+  FileText,
   AlignJustify,
   Bell,
 } from "lucide-react";
@@ -173,7 +174,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   const moreNavItems = [
-    { id: "wallet" as NavTab, label: "Carteirinha", icon: IdCard },
+    { id: "wallet" as NavTab, label: "Documentos", icon: FileText },
     { id: "calendar" as NavTab, label: "Calendário", icon: CalendarDays },
     { id: "grade" as NavTab, label: "Minha Grade", icon: SquareKanban },
     {
