@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import {
   Utensils,
   Coffee,
@@ -20,6 +20,8 @@ import {
   Wallet,
   ArrowUpCircle,
   Moon,
+  Share2,
+  Loader2,
 } from "lucide-react";
 import {
   RU_CAMPUSES,
@@ -53,6 +55,8 @@ import { useStudentWallet, formatCurrencyBrl } from "../hooks/useStudentWallet";
 import { useCredentials } from "../hooks/useCredentials";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
+import { HeaderIconButton } from "@/components/ui";
+import { toast } from "@/components/ui/toast";
 import { FloatingActionButton } from "@/components/ui/floating-action-button";
 import { StudentCardModal } from "@/components/wallet/StudentCardModal";
 
@@ -394,6 +398,9 @@ export const RuScreen: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [dayPickerOpen, setDayPickerOpen] = useState(false);
   const [statementExpanded, setStatementExpanded] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+  const [shareLogoSrc, setShareLogoSrc] = useState("/sarue-logo.png");
+  const shareExportRef = useRef<HTMLDivElement>(null);
 
   // Agrupa os dias disponíveis em semanas de até 7 dias (Seg..Dom)
   const weeks = useMemo(() => {
@@ -635,9 +642,192 @@ export const RuScreen: React.FC = () => {
       : null
     : `(${activeDateMeta.weekdayFull}, ${activeDateMeta.dateShort})`;
 
+  const handleShareMenu = async () => {
+    if (!currentDayMenu || !formattedMeal || isSharing) return;
+    if (formattedMeal.isEmpty) {
+      toast.add({
+        title: "Cardápio indisponível",
+        description: `Cardápio não publicado para ${formattedMeal.title.toLowerCase()} nesta data.`,
+        type: "error",
+      });
+      return;
+    }
+
+    setIsSharing(true);
+
+    try {
+      // Pré-carrega o logo em data URL antes de capturar com html-to-image
+      try {
+        const res = await fetch("/sarue-logo.png");
+        if (res.ok) {
+          const blob = await res.blob();
+          const logoDataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result || ""));
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+          if (logoDataUrl) {
+            setShareLogoSrc(logoDataUrl);
+          }
+        }
+      } catch {
+        // Segue com o caminho padrão se falhar
+      }
+
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+
+      const node = shareExportRef.current;
+      if (!node) {
+        throw new Error("Não foi possível preparar a imagem do cardápio.");
+      }
+
+      const imgs = Array.from(node.querySelectorAll("img"));
+      await Promise.all(
+        imgs.map((img) =>
+          typeof img.decode === "function"
+            ? img.decode().catch(() => {})
+            : Promise.resolve(),
+        ),
+      );
+
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+
+      const isDark =
+        typeof document !== "undefined" &&
+        document.documentElement.classList.contains("dark");
+      const exportBg = isDark ? "#0d1321" : "#E8EFF8";
+
+      const { toPng } = await import("html-to-image");
+      const dataUrl = await toPng(node, {
+        pixelRatio: 2,
+        backgroundColor: exportBg,
+      });
+
+      const filename = `cardapio-ru-${selectedMeal}-${currentDayMenu.date}.png`;
+      const shareTitle = `Cardápio RU (${formattedMeal.title}) • Campus ${campus} (${activeDateMeta.dateShort})`;
+
+      if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+        const { commands } = await import("@/core/infrastructure/bindings");
+        const res = await commands.shareImage(dataUrl, filename, shareTitle);
+        if (res.status === "error") {
+          throw new Error(res.error);
+        }
+        return;
+      }
+
+      if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function"
+      ) {
+        const blob = await (await fetch(dataUrl)).blob();
+        const file = new File([blob], filename, { type: "image/png" });
+        if (
+          typeof navigator.canShare !== "function" ||
+          navigator.canShare({ files: [file] })
+        ) {
+          try {
+            await navigator.share({ files: [file], title: shareTitle });
+            return;
+          } catch (shareErr) {
+            if (
+              shareErr instanceof DOMException &&
+              shareErr.name === "AbortError"
+            ) {
+              return;
+            }
+          }
+        }
+      }
+
+      const link = document.createElement("a");
+      link.download = filename;
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      toast.add({
+        title: "Erro ao compartilhar cardápio",
+        description:
+          err instanceof Error
+            ? err.message
+            : "Não foi possível gerar a imagem do cardápio.",
+        type: "error",
+      });
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   return (
     <PageContainer>
-      <PageHeader title="Cardápio RU" subtitle={headerSubtitle} />
+      {isSharing && formattedMeal && !formattedMeal.isEmpty && (
+        <div
+          aria-hidden="true"
+          className="fixed -left-[99999px] top-0 pointer-events-none -z-10"
+        >
+          <div
+            ref={shareExportRef}
+            className="w-[460px] bg-grid p-5 space-y-4 [&_.shadow-neo]:shadow-none [&_.shadow-neo-sm]:shadow-none"
+          >
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={shareLogoSrc}
+                  alt=""
+                  aria-hidden="true"
+                  className="w-9 h-9 rounded-xl border-2 border-ink shrink-0 object-cover select-none pointer-events-none shadow-none"
+                />
+                <div className="min-w-0">
+                  <p className="text-base font-black text-black leading-tight truncate">
+                    Cardápio RU • Campus {campus}
+                  </p>
+                  <p className="text-xs font-bold text-neutral-500 mt-0.5">
+                    {activeDateMeta.weekdayFull}, {activeDateMeta.dateShort}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-black text-blue-ink tracking-tight shrink-0">
+                sarue.app.br
+              </span>
+            </div>
+
+            <DesktopMealColumn
+              meal={selectedMeal}
+              formatted={formattedMeal}
+              isCurrentTargetMeal={false}
+              isTodaySelected={currentDayMenu?.date === todayIso}
+            />
+          </div>
+        </div>
+      )}
+
+      <PageHeader
+        title="Cardápio RU"
+        subtitle={headerSubtitle}
+        mobileActions={
+          <HeaderIconButton
+            aria-label="Compartilhar cardápio do dia"
+            title="Compartilhar cardápio do dia"
+            disabled={!currentDayMenu || isSharing}
+            onClick={() => void handleShareMenu()}
+          >
+            {isSharing ? (
+              <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+            ) : (
+              <Share2 className="w-4 h-4 stroke-[2.5]" />
+            )}
+          </HeaderIconButton>
+        }
+      />
 
       <div className="space-y-3 md:space-y-5">
         {/* 1. CARD UNIFICADO DE CONTROLES */}
