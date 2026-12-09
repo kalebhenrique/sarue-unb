@@ -23,6 +23,7 @@ import {
 import { hasConsensusSeal } from "./types";
 import { ConsensusSeal } from "./ConsensusSeal";
 import { DisciplineProfessorCard } from "./CatalogCards";
+import { ScrollToTopFab } from "./ScrollToTopFab";
 
 export interface DisciplineDrillDownProps {
   summary: DisciplineSummary;
@@ -224,6 +225,8 @@ export const DisciplineDrillDown: React.FC<DisciplineDrillDownProps> = ({
           </Button>
         </div>
       </div>
+
+      <ScrollToTopFab />
     </PageContainer>
   );
 };

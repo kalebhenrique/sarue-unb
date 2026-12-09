@@ -21,6 +21,7 @@ import {
 import { Archive, CheckSquare, Download, Home, MoreVertical } from "lucide-react";
 import { useAppUpdater } from "../hooks/useAppUpdater";
 import { AppUpdateDialog } from "../components/settings/AppUpdaterCard";
+import { ScrollToTopFab } from "@/components/evaluations";
 
 export const DashboardScreen: React.FC = () => {
   const {
@@ -329,6 +330,8 @@ export const DashboardScreen: React.FC = () => {
           />
         </div>
       )}
+
+      <ScrollToTopFab />
     </PageContainer>
   );
 };
