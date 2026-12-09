@@ -8,10 +8,12 @@ import {
   RefreshCw,
   ShieldCheck,
   Unlink,
+  X,
 } from 'lucide-react';
 import {
   Alert,
   Badge,
+  BottomSheet,
   Button,
   Checkbox,
   Dialog,
@@ -22,6 +24,8 @@ import {
   Switch,
   type SegmentedOption,
 } from '@/components/ui';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { isMobileDevice } from '@/lib/platform';
 import type {
   CalendarExportFilter,
   GoogleCalendarConnectionState,
@@ -91,6 +95,8 @@ export const CalendarSyncDialog: React.FC<CalendarSyncDialogProps> = ({
   const [activeTab, setActiveTab] = useState<SyncTab>('google');
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [deleteRemoteCalendar, setDeleteRemoteCalendar] = useState(false);
+  const isNarrowViewport = useMediaQuery('(max-width: 767px)');
+  const useMobileSheet = isNarrowViewport || isMobileDevice();
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -152,25 +158,16 @@ export const CalendarSyncDialog: React.FC<CalendarSyncDialogProps> = ({
     );
   };
 
-  return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[440px]">
-        <DialogHeader className="pr-8">
-          <DialogTitle className="flex items-center gap-2 text-black">
-            <CalendarSync className="w-5 h-5 stroke-[2.5] text-blue-ink shrink-0" />
-            Sincronizar agenda
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <SegmentedControl<SyncTab>
-            options={TAB_OPTIONS}
-            value={activeTab}
-            onValueChange={setActiveTab}
-            ariaLabel="Método de sincronização da agenda"
-            size="sm"
-            className="w-full"
-          />
+  const bodyContent = (
+    <div className="space-y-4">
+      <SegmentedControl<SyncTab>
+        options={TAB_OPTIONS}
+        value={activeTab}
+        onValueChange={setActiveTab}
+        ariaLabel="Método de sincronização da agenda"
+        size="sm"
+        className="w-full"
+      />
 
           {activeTab === 'google' ? (
             <div className="space-y-4">
@@ -363,7 +360,55 @@ export const CalendarSyncDialog: React.FC<CalendarSyncDialogProps> = ({
               </Button>
             </div>
           )}
+    </div>
+  );
+
+  if (useMobileSheet) {
+    return (
+      <BottomSheet
+        open={open}
+        onClose={() => handleClose(false)}
+        backdrop
+        dragOnlyOnHandle
+        portal
+        backdropClassName="z-50"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sincronizar agenda"
+        className="fixed inset-x-0 bottom-0 z-50 w-full"
+      >
+        <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-black/10">
+            <h2 className="flex items-center gap-2 text-base font-black text-black">
+              <CalendarSync className="w-5 h-5 stroke-[2.5] text-blue-ink shrink-0" />
+              Sincronizar agenda
+            </h2>
+            <button
+              type="button"
+              aria-label="Fechar"
+              onClick={() => handleClose(false)}
+              className="cursor-pointer flex h-8 w-8 items-center justify-center rounded-lg text-black transition-colors duration-150 hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
+            >
+              <X className="w-4 h-4 stroke-[2.5]" />
+            </button>
+          </div>
+          {bodyContent}
         </div>
+      </BottomSheet>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="sm:max-w-[440px]">
+        <DialogHeader className="pr-8">
+          <DialogTitle className="flex items-center gap-2 text-black">
+            <CalendarSync className="w-5 h-5 stroke-[2.5] text-blue-ink shrink-0" />
+            Sincronizar agenda
+          </DialogTitle>
+        </DialogHeader>
+
+        {bodyContent}
       </DialogContent>
     </Dialog>
   );
