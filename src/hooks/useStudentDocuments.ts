@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { commands } from "@/core/infrastructure/bindings";
+import { fetchSigaaDocumentPdf, saveStudentDocumentPdf } from "@/core";
 import { useCredentials } from "@/hooks/useCredentials";
 import { humanizeError } from "@/lib/error-messages";
 import { toast } from "@/components/ui/toast";
@@ -77,30 +77,21 @@ export function useStudentDocuments() {
       setDownloadingKind(kind);
 
       try {
-        const fetchResult = await commands.fetchSigaaDocumentPdf(
+        const base64Pdf = await fetchSigaaDocumentPdf(
           kind,
           sigaaCreds.matricula.trim(),
           sigaaCreds.senha,
         );
 
-        if (fetchResult.status === "error") {
-          throw new Error(fetchResult.error);
-        }
-
-        const base64Pdf = fetchResult.data;
-
-        const saveResult = await commands.savePdfFile(
+        const saveData = await saveStudentDocumentPdf(
           base64Pdf,
           option.filename,
           option.saveTitle,
         );
-        if (saveResult.status === "error") {
-          throw new Error(saveResult.error);
-        }
-        if (saveResult.data.outcome === "cancelled") {
+        if (saveData.outcome === "cancelled") {
           return;
         }
-        if (saveResult.data.outcome === "shared") {
+        if (saveData.outcome === "shared") {
           toast.add({
             title: `${option.label.replace(/^Baixar\s+/i, "")} pronto`,
             description: `Documento ${option.filename} pronto para compartilhar ou salvar.`,
