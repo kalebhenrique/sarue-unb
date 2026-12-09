@@ -11,7 +11,6 @@ import {
   GraduationCap,
   MessageSquareQuote,
   Utensils,
-  IdCard,
   FileText,
   AlignJustify,
   Bell,
@@ -110,7 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       : internalSyncPopoverOpen;
   // Fixa o painel aberto (clique, ritual pós-cadastro ou erro de sessão) até clique fora;
   // hover abre preview que fecha ao tirar o mouse (com 150ms de graça para entrar no painel)
-  const [isPinned, setIsPinned] = React.useState(false);
+  const isPinnedRef = React.useRef(false);
   const openedByHoverRef = React.useRef(false);
   const closeTimerRef = React.useRef<number | null>(null);
 
@@ -119,10 +118,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       if (openedByHoverRef.current) {
         openedByHoverRef.current = false;
       } else {
-        setIsPinned(true);
+        isPinnedRef.current = true;
       }
     } else {
-      setIsPinned(false);
+      isPinnedRef.current = false;
     }
   }, [syncPopoverOpen]);
 
@@ -136,7 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   React.useEffect(() => clearCloseTimer, [clearCloseTimer]);
 
   const handleSyncPopoverOpenChange = (open: boolean) => {
-    if (!open) setIsPinned(false);
+    if (!open) isPinnedRef.current = false;
     if (onSyncPopoverOpenChange) {
       onSyncPopoverOpenChange(open);
     } else {
@@ -154,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const scheduleSyncPanelClose = () => {
-    if (isPinned) return;
+    if (isPinnedRef.current) return;
     clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
@@ -168,12 +167,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     clearCloseTimer();
     if (!hasConnectedAccounts) return;
     if (!isSyncing) onSync?.();
-    if (!syncPopoverOpenValue || !isPinned) {
-      setIsPinned(true);
+    if (!syncPopoverOpenValue || !isPinnedRef.current) {
+      isPinnedRef.current = true;
       if (!syncPopoverOpenValue) handleSyncPopoverOpenChange(true);
       event.preventDefault();
     } else {
-      setIsPinned(false);
+      isPinnedRef.current = false;
     }
   };
   const navItems = [
