@@ -403,6 +403,52 @@ Currículo: 1741/1
 
       expect(result.profile.cpf).toBe('12345678901');
     });
+
+    it('deve capturar disciplinas aproveitadas com situação CUMP e turma -- no formato compacto do SIGAA', async () => {
+      const historicoComCump = `
+Histórico Escolar
+Matrícula: 221020904
+Curso: ENGENHARIA DE COMPUTAÇÃO
+Currículo: 1741/1
+Componentes Curriculares Cursados/Cursando
+2024.2 INGLÊS INSTRUMENTAL 2 -- CUMPLET0162 60 -- -#
+2024.2 INGLES: EXPRESSAO ORAL 1 -- CUMPLET0245 60 -- -#
+2024.2 INGLÊS INSTRUMENTAL 1 -- CUMPLET0331 60 -- -#
+`;
+      const result = await parseUseCase.execute({
+        rawText: historicoComCump,
+        curriculaCatalog: [MOCK_CURRICULUM],
+      });
+
+      const let0162 = result.profile.completedDisciplines.find((d) => d.code === 'LET0162');
+      const let0245 = result.profile.completedDisciplines.find((d) => d.code === 'LET0245');
+      const let0331 = result.profile.completedDisciplines.find((d) => d.code === 'LET0331');
+
+      expect(let0162).toMatchObject({
+        code: 'LET0162',
+        name: 'INGLÊS INSTRUMENTAL 2',
+        workloadHours: 60,
+        situation: 'DISP',
+        isCompleted: true,
+        period: '2024.2',
+      });
+      expect(let0245).toMatchObject({
+        code: 'LET0245',
+        name: 'INGLES: EXPRESSAO ORAL 1',
+        workloadHours: 60,
+        situation: 'DISP',
+        isCompleted: true,
+        period: '2024.2',
+      });
+      expect(let0331).toMatchObject({
+        code: 'LET0331',
+        name: 'INGLÊS INSTRUMENTAL 1',
+        workloadHours: 60,
+        situation: 'DISP',
+        isCompleted: true,
+        period: '2024.2',
+      });
+    });
   });
 
   describe('GetFlowchartUseCase', () => {

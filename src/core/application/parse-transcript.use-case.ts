@@ -55,12 +55,12 @@ export function extractPrecedingDisciplineName(fullText: string, matchIndex: num
   const textBefore = fullText.slice(windowStart, matchIndex);
   const lines = textBefore.split(/\r?\n/);
 
-  // 1. Caso esteja na mesma linha: ex.: "2026.2 SINAIS E SISTEMAS EM TEMPO CONTÍNUO 01 "
+  // 1. Caso esteja na mesma linha: ex.: "2026.2 SINAIS E SISTEMAS EM TEMPO CONTÍNUO 01 " ou "2024.2 INGLÊS INSTRUMENTAL 2 -- "
   const currentLinePrefix = lines[lines.length - 1];
-  const sameLineMatch = currentLinePrefix.match(/\b\d{4}\.[12]\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9–\-\s/]+?)(?:\s+\d{1,3})?\s*$/i);
+  const sameLineMatch = currentLinePrefix.match(/\b\d{4}\.[12]\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9–\-:\s/]+?)(?:\s+(?:\d{1,3}|-+))?\s*$/i);
   if (sameLineMatch && sameLineMatch[1].trim()) {
     const raw = sameLineMatch[1].trim();
-    if (raw.length >= 3 && !/^(APR|REP|MATR|TR|DISP)\b/i.test(raw)) {
+    if (raw.length >= 3 && !/^(APR|REP|MATR|TR|DISP|CUMP|APROVEIT)\b/i.test(raw)) {
       return raw;
     }
   }
@@ -72,7 +72,7 @@ export function extractPrecedingDisciplineName(fullText: string, matchIndex: num
     if (!rawLine) continue;
 
     // Se encontramos uma linha que pertence a outra disciplina (contém código ou situação anterior), paramos
-    if (/(APR|REP|REPF|REPN|TR|MATR|DISP|CANC)\b/i.test(rawLine) || /[A-Z]{3}\d{4}/.test(rawLine)) {
+    if (/(APR|REP|REPF|REPN|REPMF|TR|MATR|DISP|CUMP|APROVEIT|CANC)\b/i.test(rawLine) || /[A-Z]{3}\d{4}/.test(rawLine)) {
       break;
     }
 
@@ -92,7 +92,7 @@ export function extractPrecedingDisciplineName(fullText: string, matchIndex: num
 
   if (nameParts.length > 0) {
     const combined = nameParts.join(' ').replace(/\s+/g, ' ').trim();
-    if (combined.length >= 3 && !/^(APR|REP|MATR|TR|DISP)\b/i.test(combined)) {
+    if (combined.length >= 3 && !/^(APR|REP|MATR|TR|DISP|CUMP|APROVEIT)\b/i.test(combined)) {
       return combined;
     }
   }
@@ -332,7 +332,7 @@ export class ParseHistoricoUseCase {
 
     // Padrão 1 (UnB oficial comprimido do iText): 08 APRCIC0004 90 90,0 MS ou 01 MATRCIC0099 60 100,0 -
     // Suporta turma opcional antecedendo a situação, espaços opcionais entre situação e código:
-    const patternCompact = /(?:\b(\d{1,3})\s+)?(APR|REPF|REPN|REP|TRANC|TRAN|TR|MATR|DISP|CANC)\s*([A-Z]{3}\d{4})[ \t]+(\d+)(?:[ \t]+([\d,]+|-+))?(?:[ \t]+([A-Z0-9&*\-–#e]+))?/gi;
+    const patternCompact = /(?:\b(\d{1,3})\s+)?(APR|REPMF|REPF|REPN|REP|TRANC|TRAN|TR|MATR|DISP|CUMP|APROVEIT|CANC)\s*([A-Z]{3}\d{4})[ \t]+(\d+)(?:[ \t]+([\d,]+|-+))?(?:[ \t]+([A-Z0-9&*\-–#e]+))?/gi;
     let match: RegExpExecArray | null;
     while ((match = patternCompact.exec(fullText)) !== null) {
       const rawTurma = match[1] ? match[1].padStart(2, '0') : undefined;
@@ -365,7 +365,7 @@ export class ParseHistoricoUseCase {
     }
 
     // Padrão 2 (Tabelado ou padrão com código separado): [A-Z]{3}\d{4} ... APROVADO|DISPENSADO|MATRICULADO
-    const patternStandard = /([A-Z]{3}\d{4})\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ\s0-9–-]+?)\s+(\d{2,3})\s+(?:[\d,]+|-+|\s+)*(?:([A-Z]{2})\s+)?(APROVADO|DISPENSADO|REPROVADO|TRANCADO|CANCELADO|MATRICULADO|MATR|APR|REP|TR|DISP|CANC)\b/gi;
+    const patternStandard = /([A-Z]{3}\d{4})\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ\s0-9–-]+?)\s+(\d{2,3})\s+(?:[\d,]+|-+|\s+)*(?:([A-Z]{2})\s+)?(APROVADO|DISPENSADO|CUMPRIU|APROVEITADO|REPROVADO|TRANCADO|CANCELADO|MATRICULADO|MATR|APR|REP|TR|DISP|CUMP|APROVEIT|CANC)\b/gi;
     while ((match = patternStandard.exec(fullText)) !== null) {
       const code = match[1].toUpperCase();
       const name = match[2].trim();
