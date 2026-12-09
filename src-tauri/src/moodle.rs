@@ -533,6 +533,7 @@ pub fn parse_moodle_courses_ws(json_val: &Value) -> Result<Vec<Course>, String> 
             url: Some(viewurl),
             absences: None,
             max_absences: None,
+            teaching_plan: None,
         });
     }
 
@@ -598,6 +599,7 @@ pub fn scrape_courses_html(html: &str) -> Vec<Course> {
             url: Some(viewurl),
             absences: None,
             max_absences: None,
+            teaching_plan: None,
         });
     }
 
@@ -617,7 +619,6 @@ pub fn parse_moodle_calendar_events_with_now(json_val: &Value, now_epoch: i64) -
     let mut seen_ids = HashSet::new();
     let mut seen_urls = HashSet::new();
 
-    let tag_strip = Regex::new(r"<[^>]+>").unwrap();
     let code_regex = Regex::new(r"\b([A-Z]{3}\d{4})\b").unwrap();
 
     // Normaliza json_val para um slice de respostas a processar
@@ -667,7 +668,7 @@ pub fn parse_moodle_calendar_events_with_now(json_val: &Value, now_epoch: i64) -
                     .to_string();
 
                 let raw_desc = ev.get("description").and_then(|s| s.as_str()).unwrap_or("");
-                let content = tag_strip.replace_all(raw_desc, " ").trim().to_string();
+                let content = clean_moodle_html_to_text(raw_desc);
                 let final_content = if content.is_empty() {
                     title.clone()
                 } else {
@@ -845,7 +846,7 @@ pub fn parse_moodle_calendar_events_with_now(json_val: &Value, now_epoch: i64) -
                             .to_string();
 
                         let raw_intro = assign.get("intro").and_then(|s| s.as_str()).unwrap_or("");
-                        let intro_clean = tag_strip.replace_all(raw_intro, " ").trim().to_string();
+                        let intro_clean = clean_moodle_html_to_text(raw_intro);
                         let content = if intro_clean.is_empty() {
                             assign_name.clone()
                         } else {
@@ -1134,6 +1135,8 @@ pub fn scrape_course_modules_html(html: &str, course: &Course, now_epoch: i64) -
     let link_sel = Selector::parse("a.stretched-link, a[href*='/mod/']").ok();
     let dates_sel = Selector::parse("[data-region='activity-dates']").ok();
     let completion_sel = Selector::parse("[data-region='completion-info']").ok();
+    let desc_sel =
+        Selector::parse(".activity-altcontent, .contentafterlink, .description .no-overflow").ok();
 
     let fallback_year = course
         .semester
@@ -1289,7 +1292,15 @@ pub fn scrape_course_modules_html(html: &str, course: &Course, now_epoch: i64) -
 
         let is_completed = is_past_due || has_completion_indicator || text_concluded;
 
-        let content_desc = if !raw_due_text.is_empty() {
+        let html_desc = desc_sel
+            .as_ref()
+            .and_then(|sel| element.select(sel).next())
+            .map(|el| clean_moodle_html_to_text(&el.inner_html()))
+            .unwrap_or_default();
+
+        let content_desc = if !html_desc.is_empty() {
+            html_desc
+        } else if !raw_due_text.is_empty() {
             format!("Prazo: {}", raw_due_text)
         } else {
             match modtype {
@@ -1324,6 +1335,59 @@ pub fn scrape_course_modules_html(html: &str, course: &Course, now_epoch: i64) -
     }
 
     items
+}
+
+pub fn clean_moodle_html_to_text(raw_html: &str) -> String {
+    if raw_html.trim().is_empty() {
+        return String::new();
+    }
+    let with_breaks = Regex::new(r"(?i)<(br\s*/?|/p|/div|/li|/h[1-6]|/tr|/blockquote)>")
+        .map(|re| re.replace_all(raw_html, "\n").into_owned())
+        .unwrap_or_else(|_| raw_html.to_string());
+    let no_tags = Regex::new(r"<[^>]+>")
+        .map(|re| re.replace_all(&with_breaks, "").into_owned())
+        .unwrap_or(with_breaks);
+    let decoded = no_tags
+        .replace("&nbsp;", " ")
+        .replace("&#160;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&aacute;", "á")
+        .replace("&eacute;", "é")
+        .replace("&iacute;", "í")
+        .replace("&oacute;", "ó")
+        .replace("&uacute;", "ú")
+        .replace("&atilde;", "ã")
+        .replace("&otilde;", "õ")
+        .replace("&acirc;", "â")
+        .replace("&ecirc;", "ê")
+        .replace("&ocirc;", "ô")
+        .replace("&ccedil;", "ç")
+        .replace("&Aacute;", "Á")
+        .replace("&Eacute;", "É")
+        .replace("&Iacute;", "Í")
+        .replace("&Oacute;", "Ó")
+        .replace("&Uacute;", "Ú")
+        .replace("&Atilde;", "Ã")
+        .replace("&Otilde;", "Õ")
+        .replace("&Acirc;", "Â")
+        .replace("&Ecirc;", "Ê")
+        .replace("&Ocirc;", "Ô")
+        .replace("&Ccedil;", "Ç")
+        .replace("&#8203;", "");
+
+    let mut clean_lines = Vec::new();
+    for line in decoded.lines() {
+        let trimmed = line.trim();
+        if !trimmed.is_empty() {
+            clean_lines.push(trimmed);
+        }
+    }
+    clean_lines.join("\n")
 }
 
 fn format_epoch_iso(seconds: i64) -> String {
@@ -1777,6 +1841,7 @@ mod tests {
             url: None,
             absences: None,
             max_absences: None,
+            teaching_plan: None,
         };
 
         let items = scrape_course_modules_html(html, &course, reference_now);
@@ -1892,6 +1957,15 @@ mod tests {
             it_1655629.is_completed,
             Some(true),
             "1655629 já encerrou, deve chegar concluído"
+        );
+    }
+
+    #[test]
+    fn test_clean_moodle_html_to_text_preserves_breaks_and_accents() {
+        let raw = "<p>Aten&ccedil;&atilde;o!&nbsp;Entrega at&eacute; sexta.</p><p>Enviar em PDF.</p>";
+        assert_eq!(
+            clean_moodle_html_to_text(raw),
+            "Atenção! Entrega até sexta.\nEnviar em PDF."
         );
     }
 }

@@ -53,6 +53,27 @@ export class InMemoryFeedRepository implements IFeedRepository {
   }
 
   async saveItems(newItems: FeedItem[]): Promise<void> {
+    const teamsApiCourseKeys = new Set<string>();
+    for (const item of newItems) {
+      if (item.platform === 'teams' && item.id.startsWith('teams-post-')) {
+        if (item.courseName) teamsApiCourseKeys.add(item.courseName.toLowerCase());
+        if (item.courseCode) teamsApiCourseKeys.add(item.courseCode.toLowerCase());
+      }
+    }
+
+    if (teamsApiCourseKeys.size > 0) {
+      for (const [id, existing] of this.items.entries()) {
+        if (
+          existing.platform === 'teams' &&
+          id.startsWith('teams-dom-') &&
+          (teamsApiCourseKeys.has((existing.courseName || '').toLowerCase()) ||
+            teamsApiCourseKeys.has((existing.courseCode || '').toLowerCase()))
+        ) {
+          this.items.delete(id);
+        }
+      }
+    }
+
     for (const item of newItems) {
       const existing = this.items.get(item.id);
       this.items.set(item.id, {

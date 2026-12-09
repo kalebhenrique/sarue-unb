@@ -505,6 +505,53 @@ describe('Clean Architecture Use Cases - Saruê UnB', () => {
       expect(riscv?.isCompleted).toBe(true);
       expect(lista1?.isCompleted).toBe(true);
     });
+
+    it('deve remover itens teams-dom-* quando chegarem postagens oficiais teams-post-* da mesma turma', async () => {
+      await container.repos.feedRepo.saveItems([
+        {
+          id: 'teams-dom-OAC-prova14hs-202612011258',
+          platform: 'teams',
+          title: 'Prova 14 hs',
+          content: 'Versão DOM cacheada',
+          courseName: 'OAC Prof Ricardo Jacobi',
+          courseCode: 'OAC',
+          itemType: 'post',
+          createdAt: '2026-12-01T12:58:00Z',
+        },
+        {
+          id: 'teams-dom-SSTC-revisao-202612011218',
+          platform: 'teams',
+          title: 'Revisão P2',
+          content: 'Outra turma sem API ainda',
+          courseName: 'SSTC (2026/2)',
+          courseCode: 'SSTC',
+          itemType: 'post',
+          createdAt: '2026-12-01T12:18:00Z',
+        },
+      ]);
+
+      await container.repos.feedRepo.saveItems([
+        {
+          id: 'teams-post-OAC-1733068680123',
+          platform: 'teams',
+          title: 'Prova 14 hs',
+          content: 'Versão oficial da API',
+          courseName: 'OAC Prof Ricardo Jacobi',
+          courseCode: 'OAC',
+          itemType: 'post',
+          createdAt: '2026-12-01T12:58:00Z',
+        },
+      ]);
+
+      const items = await container.useCases.getFeed.execute({ platform: 'teams' });
+      const oacItems = items.filter((i) => i.courseCode === 'OAC');
+      const sstcItems = items.filter((i) => i.courseCode === 'SSTC');
+
+      expect(oacItems).toHaveLength(1);
+      expect(oacItems[0].id).toBe('teams-post-OAC-1733068680123');
+      expect(sstcItems).toHaveLength(1);
+      expect(sstcItems[0].id).toBe('teams-dom-SSTC-revisao-202612011218');
+    });
   });
 });
 

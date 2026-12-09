@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Badge,
   Button,
@@ -15,6 +15,8 @@ import {
   ArchiveRestore,
   Circle,
   CheckCircle,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
   ExternalLink,
   FileText,
@@ -54,6 +56,38 @@ const formatDate = (dateStr: string) => {
   });
 };
 
+const GENERIC_CONTENT_PATTERN =
+  /^(?:tarefa|question[áa]rio|atividade|escolha|laborat[óo]rio de avalia[çc][ãa]o|prazo:\s*.+|atividade atribu[íi]da no microsoft teams.*|comunicado:\s*.+)$/i;
+
+/**
+ * Extrai o corpo exibível de uma postagem/atividade, removendo duplicações
+ * exatas com o título e placeholders genéricos dos scrapers.
+ */
+export function getDisplayBody(
+  item: Pick<FeedItem, "title" | "content">,
+): string | null {
+  const raw = (item.content ?? "").trim();
+  if (!raw) return null;
+
+  const titleNorm = (item.title ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+  const rawNorm = raw.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!rawNorm || rawNorm === titleNorm) return null;
+  if (GENERIC_CONTENT_PATTERN.test(rawNorm)) return null;
+
+  // Se o corpo começa repetindo exatamente o título na primeira linha, remove a linha redundante
+  const lines = raw.split(/\r?\n/);
+  if (
+    lines.length > 1 &&
+    lines[0].replace(/\s+/g, " ").trim().toLowerCase() === titleNorm
+  ) {
+    const rest = lines.slice(1).join("\n").trim();
+    if (!rest) return null;
+    return rest;
+  }
+
+  return raw;
+}
+
 // Prazo curto para o pill da direita; urgência manda na cor
 const getDueStatus = (dueDateStr?: string) => {
   if (!dueDateStr) return null;
@@ -84,6 +118,20 @@ export const FeedList: React.FC<FeedListProps> = ({
   selectedIds,
   onToggleSelect,
 }) => {
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
   // Nome oficial da disciplina (SIGAA) por nome de turma associada (SIGAA ou Aprender 3)
   const disciplineNames = useMemo(() => {
     const map = new Map<string, string>();
@@ -115,6 +163,9 @@ export const FeedList: React.FC<FeedListProps> = ({
           item.courseName ||
           item.courseCode;
         const isSelected = Boolean(selectedIds?.has(item.id));
+        const displayBody = getDisplayBody(item);
+        const isExpanded = expandedIds.has(item.id);
+        const canExpand = !selectionMode && Boolean(displayBody);
 
         return (
           <li
@@ -122,9 +173,14 @@ export const FeedList: React.FC<FeedListProps> = ({
             onClick={
               selectionMode && onToggleSelect
                 ? (e) => onToggleSelect(item.id, e.shiftKey)
-                : undefined
+                : canExpand
+                  ? () => {
+                      if (window.getSelection()?.toString()) return;
+                      toggleExpand(item.id);
+                    }
+                  : undefined
             }
-            className={`cv-row flex items-center gap-3 px-4 md:px-5 py-4 transition-colors duration-150 ${
+            className={`cv-row flex items-start gap-3 px-4 md:px-5 py-4 transition-colors duration-150 ${
               isSelected
                 ? "bg-pastel-blue"
                 : item.isCompleted
@@ -132,7 +188,7 @@ export const FeedList: React.FC<FeedListProps> = ({
                   : item.isArchived
                     ? "bg-neutral-50/70 hover:bg-neutral-100/70"
                     : "hover:bg-neutral-50"
-            } ${selectionMode ? "cursor-pointer" : ""}`}
+            } ${selectionMode || canExpand ? "cursor-pointer" : ""}`}
           >
             {/* Checkbox de seleção (modo Selecionar): azul quando marcado — verde segue sendo só de conclusão */}
             {selectionMode && onToggleSelect ? (
@@ -144,7 +200,7 @@ export const FeedList: React.FC<FeedListProps> = ({
                   e.stopPropagation();
                   onToggleSelect(item.id, e.shiftKey);
                 }}
-                className="data-checked:bg-neo-blue data-checked:text-white hover:bg-neutral-100"
+                className="mt-0.5 data-checked:bg-neo-blue data-checked:text-white hover:bg-neutral-100"
               />
             ) : null}
 
@@ -168,17 +224,17 @@ export const FeedList: React.FC<FeedListProps> = ({
                       ? "Marcar como não concluído"
                       : "Marcar como concluído"
                   }
-                  className="data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
+                  className="mt-0.5 data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
                 />
               ) : (
                 <TypeIcon
-                  className="w-4 h-4 stroke-[2.5] shrink-0 text-neutral-700"
+                  className="mt-0.5 w-4 h-4 stroke-[2.5] shrink-0 text-neutral-700"
                   aria-hidden
                 />
               )
             ) : null}
 
-            {/* Título + meta */}
+            {/* Título + corpo + meta */}
             <div className="min-w-0 flex-1">
               <span
                 title={item.title}
@@ -187,7 +243,21 @@ export const FeedList: React.FC<FeedListProps> = ({
                 {item.title}
               </span>
 
-              <div className="mt-1 flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 min-w-0 text-[11px] font-semibold text-neutral-500">
+              {displayBody ? (
+                <p
+                  className={`mt-1 text-xs font-medium leading-relaxed break-words [overflow-wrap:anywhere] ${
+                    item.isCompleted || item.isArchived
+                      ? "text-neutral-500"
+                      : isExpanded
+                        ? "text-neutral-800"
+                        : "text-neutral-700"
+                  } ${isExpanded ? "whitespace-pre-line" : "line-clamp-2"}`}
+                >
+                  {displayBody}
+                </p>
+              ) : null}
+
+              <div className="mt-1.5 flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 min-w-0 text-[11px] font-semibold text-neutral-500">
                 <Badge variant={item.platform} size="sm" className={`shrink-0${completedFade}`}>
                   {platformLabel}
                 </Badge>
@@ -200,6 +270,11 @@ export const FeedList: React.FC<FeedListProps> = ({
                   >
                     <span className="truncate">{disciplineLabel}</span>
                   </Badge>
+                ) : null}
+                {isExpanded && item.author ? (
+                  <span className="truncate whitespace-nowrap text-neutral-600">
+                    {item.author} ·
+                  </span>
                 ) : null}
                 <span className="truncate whitespace-nowrap">
                   Enviado em {formatDate(item.createdAt)}
@@ -214,7 +289,7 @@ export const FeedList: React.FC<FeedListProps> = ({
 
             {/* Prazo: badge na coluna direita; a data completa vive na meta linha ("Entrega…") */}
             {dueStatus?.label ? (
-              <div className="hidden shrink-0 sm:flex">
+              <div className="hidden shrink-0 sm:flex pt-0.5">
                 <Badge
                   variant={dueStatus.isUrgent ? "urgent" : "yellow"}
                   size="sm"
@@ -223,6 +298,27 @@ export const FeedList: React.FC<FeedListProps> = ({
                   {dueStatus.label}
                 </Badge>
               </div>
+            ) : null}
+
+            {/* Indicador discreto de expansão quando há corpo (apenas desktop para não roubar largura no mobile) */}
+            {canExpand ? (
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                aria-label={isExpanded ? "Recolher mensagem" : "Expandir mensagem"}
+                title={isExpanded ? "Recolher mensagem" : "Expandir mensagem"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleExpand(item.id);
+                }}
+                className="hidden sm:inline-flex h-8 w-8 rounded-lg items-center justify-center text-neutral-500 hover:text-black hover:bg-black/5 transition-colors shrink-0 cursor-pointer"
+              >
+                {isExpanded ? (
+                  <ChevronUp className="w-4 h-4 stroke-[2.5]" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 stroke-[2.5]" />
+                )}
+              </button>
             ) : null}
 
             {/* Ações */}
@@ -241,7 +337,7 @@ export const FeedList: React.FC<FeedListProps> = ({
               >
                 <MoreHorizontal className="w-4 h-4 stroke-[2.5]" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent>
+              <DropdownMenuContent onClick={(e) => e.stopPropagation()}>
                 {item.externalUrl ? (
                   <DropdownMenuItem
                     onClick={() => openExternalUrl(item.externalUrl!)}
