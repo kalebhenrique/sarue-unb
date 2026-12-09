@@ -2,18 +2,18 @@ import React from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui";
 
-const STATEMENT_ROW_WIDTHS = ["w-40", "w-48", "w-36", "w-44"] as const;
+const DOWNLOAD_BUTTON_WIDTHS = ["w-28", "w-32", "w-24"] as const;
 
 /**
- * Placeholder dos cartões e do extrato da Carteirinha Estudantil:
- * espelha a geometria exata da pilha de cartões (altura h-52) e do
- * extrato do RU para a troca skeleton → conteúdo acontecer sem salto
+ * Placeholder dos cartões e dos botões de download da tela Documentos:
+ * espelha a geometria exata da pilha de cartões (altura h-52) e dos
+ * 3 botões de PDF para a troca skeleton → conteúdo acontecer sem salto
  * de layout. O cromo dos cards leva a borda preta; blocos de skeleton
  * nunca levam borda nem sombra — A Regra do Bloco Sem Borda.
  */
 export const WalletSkeleton: React.FC = () => (
   <div role="status" aria-busy="true" className="space-y-5">
-    <span className="sr-only">Carregando carteirinha estudantil...</span>
+    <span className="sr-only">Carregando documentos...</span>
 
     {/* Pilha de Cartões Horizontais */}
     <section
@@ -98,33 +98,23 @@ export const WalletSkeleton: React.FC = () => (
       </div>
     </section>
 
-    {/* Seção de Saldo e Extrato no RU */}
-    <section
-      aria-hidden="true"
-      className="bg-paper border-2 border-ink rounded-2xl p-4 sm:p-5 shadow-neo-sm md:shadow-neo space-y-3"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b-2 border-ink pb-3">
-        <div className="flex items-center gap-2.5">
-          <Skeleton className="w-8 h-8 rounded-xl shrink-0" />
-          <div>
-            <Skeleton className="h-4 w-52" />
-            <Skeleton className="mt-1.5 h-3 w-36" />
-          </div>
-        </div>
-        <Skeleton className="h-7 w-32 rounded-xl self-start sm:self-auto" />
+    {/* Seção Emitir e baixar PDFs */}
+    <section aria-hidden="true" className="space-y-3 pt-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <Skeleton className="h-5 w-40" />
       </div>
 
-      <div className="divide-y-2 divide-black/10">
-        {STATEMENT_ROW_WIDTHS.map((titleWidth, index) => (
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {DOWNLOAD_BUTTON_WIDTHS.map((labelWidth, index) => (
           <div
             key={index}
-            className="py-2 flex items-center justify-between gap-3"
+            className="w-full h-12 px-4 bg-paper border-2 border-ink rounded-2xl shadow-neo-xs flex items-center justify-between gap-3"
           >
-            <div className="min-w-0 space-y-1.5">
-              <Skeleton className={`h-3.5 ${titleWidth}`} />
-              <Skeleton className="h-3 w-28" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Skeleton className="w-4 h-4 rounded-sm shrink-0" />
+              <Skeleton className={`h-3.5 ${labelWidth}`} />
             </div>
-            <Skeleton className="h-3.5 w-16 shrink-0" />
+            <Skeleton className="w-4 h-4 rounded-sm shrink-0" />
           </div>
         ))}
       </div>
@@ -133,11 +123,11 @@ export const WalletSkeleton: React.FC = () => (
 );
 
 /**
- * Skeleton de página inteira para a tela da Carteirinha Estudantil (primeira carga e Suspense).
+ * Skeleton de página inteira para a tela Documentos (primeira carga e Suspense).
  */
 export const WalletPageSkeleton: React.FC = () => (
   <div className="max-w-4xl mx-auto pb-4 md:pb-12 space-y-5">
-    <PageHeader title="Carteirinha Estudantil" />
+    <PageHeader title="Documentos" />
     <WalletSkeleton />
   </div>
 );

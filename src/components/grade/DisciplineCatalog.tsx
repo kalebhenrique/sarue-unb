@@ -434,7 +434,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label="Buscar disciplina por código, nome ou sigla"
-            className={`w-full h-9 pl-9 text-xs font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[background-color,border-color] placeholder:text-neutral-500 ${
+            className={`w-full h-10 md:h-11 md:py-2.5 pl-9 text-sm font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[background-color,border-color] placeholder:text-neutral-500 ${
               searchQuery.trim() ? "bg-pastel-blue pr-9" : "bg-paper pr-3"
             }`}
           />

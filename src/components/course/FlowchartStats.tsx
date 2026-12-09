@@ -338,7 +338,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                 ? "integralization-percent-error"
                 : "integralization-percent-hint"
             }
-            className="w-full h-10 pl-3.5 pr-9 text-sm font-bold tabular-nums text-black bg-paper border-2 border-ink rounded-xl placeholder:text-neutral-500 focus:outline-hidden focus:ring-2 focus:ring-neo-blue"
+            className="w-full h-10 md:h-11 md:py-2.5 pl-3.5 pr-9 text-sm font-bold tabular-nums text-black bg-paper border-2 border-ink rounded-xl placeholder:text-neutral-500 focus:outline-hidden focus:ring-2 focus:ring-neo-blue"
           />
           <span
             aria-hidden="true"

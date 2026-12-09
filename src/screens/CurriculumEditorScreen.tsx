@@ -1215,7 +1215,7 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
                     value={form.code}
                     onChange={(e) => setFormFields({ code: e.target.value })}
                     placeholder="Ex: CIC0004"
-                    className="w-full min-w-0 box-border h-9 text-xs font-mono font-bold uppercase"
+                    className="w-full min-w-0 box-border font-mono font-bold uppercase"
                     required
                   />
                 </div>
@@ -1228,7 +1228,7 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
                     value={form.hours}
                     onChange={(e) => setFormFields({ hours: e.target.value })}
                     placeholder="60"
-                    className="w-full min-w-0 box-border h-9 text-xs font-bold"
+                    className="w-full min-w-0 box-border font-bold"
                   />
                 </div>
               </div>
@@ -1242,7 +1242,7 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
                   value={form.name}
                   onChange={(e) => setFormFields({ name: e.target.value })}
                   placeholder="Nome completo da disciplina"
-                  className="w-full min-w-0 box-border h-9 text-xs font-bold"
+                  className="w-full min-w-0 box-border font-bold"
                   required
                 />
               </div>
@@ -1278,7 +1278,7 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
                     setFormFields({ prerequisites: e.target.value })
                   }
                   placeholder="Ex: CIC0004, MAT0025 ou CIC0004 E MAT0025"
-                  className="w-full min-w-0 box-border h-9 text-xs font-mono font-bold uppercase"
+                  className="w-full min-w-0 box-border font-mono font-bold uppercase"
                 />
                 <p className="mt-1 text-[11px] font-semibold text-neutral-500">
                   Ao escolher do catálogo, os pré-requisitos oficiais são preenchidos automaticamente.

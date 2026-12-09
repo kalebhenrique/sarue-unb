@@ -9,28 +9,27 @@ const SEMESTERS = [
   { rows: 3, codes: ['w-16', 'w-20', 'w-14'] },
 ] as const;
 
-const FILTER_PILLS = ['w-[74px]', 'w-20', 'w-24', 'w-[88px]'] as const;
+const FILTER_PILLS = ['w-20', 'w-32', 'w-28', 'w-24', 'w-28'] as const;
 
 /**
  * Placeholder da tela Meu Curso: espelha a geometria exata das seções reais
- * (banner, métricas, "Cursando agora", barra de controles e lista por semestre)
+ * (cabeçalho com botão Menu no desktop e ícone no mobile, métricas, "Cursando agora",
+ * barra de controles com busca + Lista/Mapa e lista por semestre)
  * para a troca skeleton → conteúdo acontecer sem salto de layout (@DESIGN.md).
  */
 export const MyCourseSkeleton: React.FC = () => {
   return (
-    <>
-      {/* Cabeçalho da Página */}
-      <div className="flex items-center justify-between mb-6">
-        <Skeleton className="h-7 w-40" />
-        <Skeleton className="h-8 w-40 rounded-lg" />
-      </div>
+    <div role="status" aria-busy="true">
+      <span className="sr-only">Carregando dados do curso...</span>
 
-      {/* Banner de Identificação do Discente */}
-      <div className="bg-paper border-2 border-ink rounded-lg p-5 mb-6 shadow-neo-sm md:shadow-neo">
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-5 w-64" />
-          <Skeleton className="h-5 w-28 rounded-md" />
+      {/* Cabeçalho da Página (título + botão Menu no desktop / ícone no mobile) */}
+      <div className="flex items-center justify-between gap-3 mb-4 md:mb-6">
+        <div className="space-y-1.5 min-w-0">
+          <Skeleton className="h-7 w-52 sm:w-64" />
+          <Skeleton className="hidden md:block h-3.5 w-24" />
         </div>
+        <Skeleton className="md:hidden h-9 w-9 rounded-xl shrink-0" />
+        <Skeleton className="hidden md:block h-8 w-24 rounded-xl shrink-0" />
       </div>
 
       {/* Painel de Métricas e Integralização */}
@@ -63,13 +62,16 @@ export const MyCourseSkeleton: React.FC = () => {
         </div>
       </div>
 
-      {/* Lista de disciplinas: card único com busca no cabeçalho e semestres internos */}
+      {/* Lista de disciplinas: card único com busca + segmented e filtros no desktop */}
       <section className="bg-paper border-2 border-ink rounded-lg shadow-neo-sm md:shadow-neo overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-3 p-4 border-b-2 border-ink">
-          <Skeleton className="h-9 flex-1 lg:max-w-md rounded-lg" />
-          <div className="flex flex-wrap items-center gap-1.5 lg:ml-auto">
+        <div className="p-4 border-b-2 border-ink md:space-y-5">
+          <div className="flex items-center gap-2">
+            <Skeleton className="hidden md:block h-10 flex-1 rounded-xl" />
+            <Skeleton className="h-9 w-full md:w-40 rounded-xl shrink-0" />
+          </div>
+          <div className="hidden md:flex md:flex-wrap items-center gap-2">
             {FILTER_PILLS.map((w, i) => (
-              <Skeleton key={i} className={`h-7 ${w} rounded-lg`} />
+              <Skeleton key={i} className={`h-9 ${w} rounded-xl`} />
             ))}
           </div>
         </div>
@@ -90,6 +92,6 @@ export const MyCourseSkeleton: React.FC = () => {
           </div>
         ))}
       </section>
-    </>
+    </div>
   );
 };
