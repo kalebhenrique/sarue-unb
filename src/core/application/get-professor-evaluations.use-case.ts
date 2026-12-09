@@ -259,7 +259,7 @@ export class GetProfessorEvaluationsUseCase {
 
     const summaries: ProfessorSummary[] = [];
     const sigaaCatalog =
-      (await this.gradeRepo.getProfessors?.().catch(() => [])) ?? [];
+      (await this.gradeRepo?.getProfessors?.().catch(() => [])) ?? [];
     const sigaaBySiape = new Map<string, ProfessorSigaaProfile>();
     for (const p of sigaaCatalog) {
       if (!p.siape) continue;

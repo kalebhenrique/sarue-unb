@@ -260,7 +260,11 @@ export class ParseHistoricoUseCase {
     const prazoConclusaoMaximo = prazoMaximo ?? input.defaultProfile?.prazoConclusaoMaximo;
 
     // 3. Extração das disciplinas cursadas e em andamento
+    // completedMap: consolidado (1 registro por código) para fluxograma e grade horária.
     const completedMap = new Map<string, CompletedDiscipline>();
+    // transcriptEntriesMap: histórico cronológico completo (1 registro por código + período),
+    // preservando reprovações/trancamentos de matérias aprovadas em semestres posteriores.
+    const transcriptEntriesMap = new Map<string, CompletedDiscipline>();
     // Eventos de trancamento preservados individualmente para cálculo de IRA
     const trancadaEvents: { code: string; period?: string }[] = [];
     const trancadaKeys = new Set<string>();
@@ -271,7 +275,56 @@ export class ParseHistoricoUseCase {
       trancadaEvents.push({ code, period });
     };
 
-    const setOrUpdateDiscipline = (entry: CompletedDiscipline) => {
+    const recordTranscriptEntry = (entry: CompletedDiscipline, isFallback = false) => {
+      const periodKey = (entry.period || '').trim();
+      const key = periodKey
+        ? `${entry.code}|${periodKey}`
+        : `${entry.code}|__unknown__|${entry.situation || ''}`;
+
+      const existing = transcriptEntriesMap.get(key);
+      if (!existing) {
+        // Fallbacks sem período (ex.: resgate de TR) não duplicam uma ocorrência
+        // da mesma disciplina e situação já capturada com período.
+        if (isFallback && !periodKey) {
+          for (const item of transcriptEntriesMap.values()) {
+            if (item.code === entry.code && item.situation === entry.situation) {
+              return;
+            }
+          }
+        }
+        transcriptEntriesMap.set(key, { ...entry });
+        return;
+      }
+
+      if (isFallback) return;
+
+      const resolvedName =
+        entry.name && entry.name !== entry.code
+          ? entry.name
+          : existing.name && existing.name !== existing.code
+            ? existing.name
+            : entry.name || existing.name;
+
+      const resolvedGrade =
+        entry.grade && entry.grade !== '-'
+          ? entry.grade
+          : existing.grade && existing.grade !== '-'
+            ? existing.grade
+            : entry.grade || existing.grade;
+
+      transcriptEntriesMap.set(key, {
+        ...existing,
+        ...entry,
+        name: resolvedName,
+        grade: resolvedGrade,
+        workloadHours: existing.workloadHours ?? entry.workloadHours,
+        classCode: entry.classCode || existing.classCode,
+        period: existing.period || entry.period,
+      });
+    };
+
+    const setOrUpdateDiscipline = (entry: CompletedDiscipline, isFallback = false) => {
+      recordTranscriptEntry(entry, isFallback);
       const existing = completedMap.get(entry.code);
       if (!existing) {
         completedMap.set(entry.code, entry);
@@ -433,7 +486,7 @@ export class ParseHistoricoUseCase {
           situation: 'MATR',
           isCompleted: false,
           period: extractPrecedingPeriod(fullText, match.index),
-        });
+        }, true);
       }
     }
 
@@ -456,7 +509,7 @@ export class ParseHistoricoUseCase {
           grade: '-',
           situation: 'TR',
           isCompleted: false,
-        });
+        }, true);
         // O padrão principal (compacto/tabelado) já registra o evento quando
         // conseguiu ler a linha; o fallback só registra códigos que nenhum
         // padrão pegou.
@@ -606,16 +659,22 @@ export class ParseHistoricoUseCase {
       }
     }
 
-    // Aplica os nomes enriquecidos:
-    for (const [code, item] of completedMap.entries()) {
+    // Aplica os nomes enriquecidos (consolidado e histórico completo):
+    const applyOfficialName = (item: CompletedDiscipline) => {
       const officialName =
-        matchedMap.get(code) ||
-        sameCourseMap.get(code) ||
-        globalCatalogMap.get(code);
+        matchedMap.get(item.code) ||
+        sameCourseMap.get(item.code) ||
+        globalCatalogMap.get(item.code);
 
-      if (officialName && (!item.name || item.name === item.code || matchedMap.has(code))) {
+      if (officialName && (!item.name || item.name === item.code || matchedMap.has(item.code))) {
         item.name = officialName;
       }
+    };
+    for (const item of completedMap.values()) {
+      applyOfficialName(item);
+    }
+    for (const item of transcriptEntriesMap.values()) {
+      applyOfficialName(item);
     }
 
     const profile: StudentAcademicProfile = {
@@ -630,6 +689,7 @@ export class ParseHistoricoUseCase {
       curriculumCode: curriculumCode || matchedCurriculum?.code,
       curriculumId: matchedCurriculum?.id,
       completedDisciplines: Array.from(completedMap.values()),
+      transcriptEntries: Array.from(transcriptEntriesMap.values()),
       trancadaEvents,
       manualCompletedCodes: input.defaultProfile?.manualCompletedCodes || [],
       manualUncompletedCodes: input.defaultProfile?.manualUncompletedCodes || [],

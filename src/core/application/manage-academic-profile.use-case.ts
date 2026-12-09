@@ -311,6 +311,7 @@ export class ManageAcademicProfileUseCase {
           '[ManageAcademicProfile] Emissão de histórico sem disciplinas válidas; mantendo histórico escolar anterior.'
         );
         parseResult.profile.completedDisciplines = currentProfile.completedDisciplines;
+        parseResult.profile.transcriptEntries = currentProfile.transcriptEntries;
         parseResult.profile.trancadaEvents = currentProfile.trancadaEvents || [];
         if (!parseResult.profile.curriculumCode && currentProfile.curriculumCode) {
           parseResult.profile.curriculumCode = currentProfile.curriculumCode;

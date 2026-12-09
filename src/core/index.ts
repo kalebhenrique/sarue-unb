@@ -22,6 +22,7 @@ export * from './domain/utils/profanity-filter';
 export * from './domain/utils/ru-menu-formatter';
 export * from './domain/utils/ru-menu-notification';
 export * from './domain/utils/ru-statement';
+export * from './domain/utils/semester-history';
 
 // Interfaces / Ports
 export * from './domain/interfaces/credentials-repo.interface';
@@ -76,6 +77,7 @@ export * from './infrastructure/discipline-grades.service';
 export * from './infrastructure/ru-notification.service';
 export * from './infrastructure/user-backup.service';
 export * from './infrastructure/vault-sync.service';
+export * from './infrastructure/student-documents.service';
 export {
   isOnboardingNotificationsBlocked,
   setOnboardingNotificationsBlocked,

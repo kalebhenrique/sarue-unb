@@ -39,6 +39,11 @@ export interface StudentAcademicProfile {
   userSelectedCourseName?: string;
   customCurriculum?: CurriculumStructure;
   completedDisciplines: CompletedDiscipline[];
+  /**
+   * Todas as ocorrências cursadas por período letivo no histórico (preserva
+   * reprovações e trancamentos de disciplinas aprovadas em semestres seguintes).
+   */
+  transcriptEntries?: CompletedDiscipline[];
   manualCompletedCodes: string[];
   manualUncompletedCodes: string[];
   updatedAt: string;
