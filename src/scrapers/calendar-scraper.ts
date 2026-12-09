@@ -35,6 +35,28 @@ export interface ScrapedAcademicCalendar {
 const SAA_CALENDARIOS_URL =
   "https://saa.unb.br/calendario-academico-graduacao/";
 
+function getCurrentAcademicSemester(now = new Date()): {
+  year: number;
+  period: number;
+} {
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1; // 1-12
+  // 1º semestre: Jan-Jul, 2º semestre: Ago-Dez (inclui transição de dezembro antes do verão)
+  const period = month >= 8 ? 2 : 1;
+  return { year, period };
+}
+
+function getPreviousSemesterThreshold(current: {
+  year: number;
+  period: number;
+}): number {
+  const prev =
+    current.period === 1
+      ? { year: current.year - 1, period: 2 }
+      : { year: current.year, period: 1 };
+  return prev.year * 10 + prev.period;
+}
+
 /**
  * Converte data em formato brasileiro (DD/MM/YYYY) para ISO (YYYY-MM-DD).
  */
@@ -116,12 +138,14 @@ export function parseCalendarText(
   period: string,
   pdfUrl?: string,
 ): Partial<ScrapedAcademicCalendar> {
+  const current = getCurrentAcademicSemester();
   const result: Partial<ScrapedAcademicCalendar> = {
     semester: `${year}.${period}`,
     year,
     period,
     label: `${year} • ${period}º semestre`,
-    isCurrent: year === "2026" && period === "2",
+    isCurrent:
+      Number(year) === current.year && Number(period) === current.period,
     pdfUrl,
     updatedAt: new Date().toISOString(),
   };
@@ -346,10 +370,16 @@ export class CalendarScraper {
   }
 
   /**
-   * Executa a extração completa dos calendários acadêmicos disponíveis.
+   * Executa a extração dos calendários acadêmicos relevantes:
+   * semestre atual, o anterior e todos os posteriores disponíveis.
    */
   async scrapeAll(): Promise<ScrapedAcademicCalendar[]> {
-    const links = await this.fetchCalendarLinks();
+    const allLinks = await this.fetchCalendarLinks();
+    const current = getCurrentAcademicSemester();
+    const minThreshold = getPreviousSemesterThreshold(current);
+    const links = allLinks.filter(
+      (item) => Number(item.year) * 10 + Number(item.period) >= minThreshold,
+    );
     const calendarMap = new Map<string, ScrapedAcademicCalendar>();
 
     for (const item of links) {
@@ -375,7 +405,9 @@ export class CalendarScraper {
           year: item.year,
           period: item.period,
           label: `${item.year} • ${item.period}º semestre`,
-          isCurrent: item.year === "2026" && item.period === "2",
+          isCurrent:
+            Number(item.year) === current.year &&
+            Number(item.period) === current.period,
           updatedAt: new Date().toISOString(),
         };
 
