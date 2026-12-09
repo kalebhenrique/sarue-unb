@@ -109,6 +109,28 @@ pub struct ScrapedDiscipline {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct ProfessorDegree {
+    pub level: String,
+    #[serde(default)]
+    pub start_year: Option<String>,
+    #[serde(default)]
+    pub end_year: Option<String>,
+    #[serde(default)]
+    pub course: Option<String>,
+    #[serde(default)]
+    pub institution: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct ProfessorTaughtDiscipline {
+    pub semester: String,
+    pub code: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    pub occurrences: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct ScrapedProfessor {
     pub id: String,
     #[serde(default)]
@@ -122,6 +144,20 @@ pub struct ScrapedProfessor {
     pub discipline_codes: Vec<String>,
     #[serde(default)]
     pub photo_url: Option<String>,
+    #[serde(default)]
+    pub sigaa_url: Option<String>,
+    #[serde(default)]
+    pub lattes_url: Option<String>,
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub interests: Option<String>,
+    #[serde(default)]
+    pub education: Vec<ProfessorDegree>,
+    #[serde(default)]
+    pub taught_disciplines: Vec<ProfessorTaughtDiscipline>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]

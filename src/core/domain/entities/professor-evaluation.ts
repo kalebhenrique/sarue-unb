@@ -1,4 +1,10 @@
-import type { Department, ScrapedDiscipline, ScrapedProfessor } from "./grade";
+import type {
+  Department,
+  ProfessorDegree,
+  ProfessorTaughtDiscipline,
+  ScrapedDiscipline,
+  ScrapedProfessor,
+} from "./grade";
 import {
   censorProfanities,
   sanitizeEvaluationProfanities,
@@ -68,12 +74,23 @@ export interface ProfessorEvaluation {
   learnedContent: string;
 }
 
+export interface ProfessorSigaaProfile {
+  sigaaUrl?: string;
+  lattesUrl?: string;
+  email?: string;
+  description?: string;
+  interests?: string;
+  education?: ProfessorDegree[];
+  taughtDisciplines?: ProfessorTaughtDiscipline[];
+}
+
 export interface ProfessorSummary {
   professorKey: string;
   professorName: string;
   siape?: string;
   photoUrl?: string;
   isSigaaVerified?: boolean;
+  sigaaProfile?: ProfessorSigaaProfile;
   evaluationsCount: number;
   averageDidatica: number | null;
   recommendYesCount: number;

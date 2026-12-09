@@ -20,6 +20,7 @@ import type {
   ScheduleSlot as RawScheduleSlot,
 } from "./bindings";
 import type { IGradeRepository } from "../domain/interfaces/grade-repo.interface";
+import { decodeHtmlEntitiesText } from "@/lib/utils";
 import { InMemoryGradeRepository } from "./in-memory-grade.repo";
 import { getDatabase } from "./sqlite-feed.repo";
 import { mapCurriculaDtos } from "./mappers/curriculum.mapper";
@@ -113,6 +114,24 @@ export class TauriGradeRepository implements IGradeRepository {
           departmentIds: p.department_ids || [],
           disciplineCodes: p.discipline_codes || [],
           photoUrl: p.photo_url ?? undefined,
+          sigaaUrl: p.sigaa_url ?? undefined,
+          lattesUrl: p.lattes_url ?? undefined,
+          email: decodeHtmlEntitiesText(p.email),
+          description: decodeHtmlEntitiesText(p.description),
+          interests: decodeHtmlEntitiesText(p.interests),
+          education: p.education?.map((d) => ({
+            level: decodeHtmlEntitiesText(d.level) ?? d.level,
+            startYear: decodeHtmlEntitiesText(d.start_year),
+            endYear: decodeHtmlEntitiesText(d.end_year),
+            course: decodeHtmlEntitiesText(d.course),
+            institution: decodeHtmlEntitiesText(d.institution),
+          })),
+          taughtDisciplines: p.taught_disciplines?.map((t) => ({
+            semester: decodeHtmlEntitiesText(t.semester) ?? t.semester,
+            code: decodeHtmlEntitiesText(t.code) ?? t.code,
+            name: decodeHtmlEntitiesText(t.name),
+            occurrences: t.occurrences,
+          })),
         }));
         return cachedProfessors;
       }

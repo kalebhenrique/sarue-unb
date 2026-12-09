@@ -2,6 +2,7 @@ import {
   CONSENSUS_SEAL_MIN_EVALUATIONS,
   type CampusName,
   type ProfessorEvaluation,
+  type ProfessorSigaaProfile,
 } from "@/core";
 
 export type EvaluationViewMode = "professors" | "disciplines";
@@ -50,6 +51,7 @@ export interface DrillDownSummary {
   photoUrl?: string;
   siape?: string;
   isSigaaVerified?: boolean;
+  sigaaProfile?: ProfessorSigaaProfile;
   campuses: CampusName[];
   departments: string[];
   disciplines?: string[];

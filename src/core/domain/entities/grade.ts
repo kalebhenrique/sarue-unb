@@ -93,6 +93,21 @@ export interface ScrapedDiscipline {
   acronyms?: string[];
 }
 
+export interface ProfessorDegree {
+  level: string;
+  startYear?: string;
+  endYear?: string;
+  course?: string;
+  institution?: string;
+}
+
+export interface ProfessorTaughtDiscipline {
+  semester: string;
+  code: string;
+  name?: string;
+  occurrences: number;
+}
+
 export interface ScrapedProfessor {
   id: string;
   siape?: string;
@@ -102,6 +117,13 @@ export interface ScrapedProfessor {
   departmentIds: string[];
   disciplineCodes: string[];
   photoUrl?: string;
+  sigaaUrl?: string;
+  lattesUrl?: string;
+  email?: string;
+  description?: string;
+  interests?: string;
+  education?: ProfessorDegree[];
+  taughtDisciplines?: ProfessorTaughtDiscipline[];
 }
 
 export interface ScheduleOption {
