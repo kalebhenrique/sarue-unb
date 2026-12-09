@@ -48,9 +48,11 @@ export const commands = {
 	fetchRuMenusCdn: () => typedError<string, string>(__TAURI_INVOKE("fetch_ru_menus_cdn")),
 	fetchAcademicCalendarsCdn: () => typedError<string, string>(__TAURI_INVOKE("fetch_academic_calendars_cdn")),
 	fetchStudentWallet: (matricula: string, senha: string) => typedError<StudentWalletSyncPayload, string>(__TAURI_INVOKE("fetch_student_wallet", { matricula, senha })),
+	fetchSigaaDocumentPdf: (documentKind: string, matricula: string, senha: string) => typedError<string, string>(__TAURI_INVOKE("fetch_sigaa_document_pdf", { documentKind, matricula, senha })),
 	setMaxBrightness: (enable: boolean) => typedError<null, string>(__TAURI_INVOKE("set_max_brightness", { enable })),
 	shareImage: (base64Png: string, filename: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_image", { base64Png, filename, title })),
 	shareTextFile: (content: string, filename: string, mimeType: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_text_file", { content, filename, mimeType, title })),
+	savePdfFile: (base64Pdf: string, filename: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("save_pdf_file", { base64Pdf, filename, title })),
 	renderStudentCardPdf: (pdfBase64: string) => typedError<{
 	croppedDataUrl: string,
 	fullPageDataUrl: string,

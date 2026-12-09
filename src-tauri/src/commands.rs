@@ -452,6 +452,19 @@ pub async fn fetch_sigaa_academic_history(
 
 #[command]
 #[specta::specta]
+pub async fn fetch_sigaa_document_pdf(
+    document_kind: String,
+    matricula: String,
+    senha: String,
+) -> Result<String, String> {
+    let client = crate::sigaa::SigaaClient::new();
+    client
+        .fetch_document_pdf(matricula.trim(), &senha, document_kind.trim())
+        .await
+}
+
+#[command]
+#[specta::specta]
 pub fn solve_schedules(
     candidate_classes: Vec<crate::grade_scraper::ScrapedClass>,
     preference_shift: Option<char>,
@@ -1295,6 +1308,67 @@ pub async fn share_text_file(
     }
 }
 
+#[command]
+#[specta::specta]
+pub async fn save_pdf_file(
+    app: AppHandle,
+    base64_pdf: String,
+    filename: String,
+    title: Option<String>,
+) -> Result<FileExportResult, String> {
+    #[cfg(desktop)]
+    {
+        use base64::Engine as _;
+
+        let Some(path) = pick_desktop_save_path(
+            &app,
+            &filename,
+            title.as_deref().or(Some("Salvar documento PDF")),
+            "Documento PDF",
+            &["pdf"],
+        )
+        .await?
+        else {
+            return Ok(FileExportResult {
+                outcome: FileExportOutcome::Cancelled,
+                path: None,
+            });
+        };
+
+        let clean_b64 = base64_pdf
+            .split_once("base64,")
+            .map(|(_, rest)| rest)
+            .unwrap_or(&base64_pdf)
+            .trim();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(clean_b64)
+            .map_err(|e| format!("PDF inválido: {e}"))?;
+
+        tokio::fs::write(&path, bytes)
+            .await
+            .map_err(|e| format!("Falha ao salvar arquivo: {e}"))?;
+
+        let _ = tauri_plugin_opener::OpenerExt::opener(&app)
+            .open_path(path.to_string_lossy().as_ref(), None::<&str>);
+
+        Ok(FileExportResult {
+            outcome: FileExportOutcome::Saved,
+            path: Some(path.to_string_lossy().into_owned()),
+        })
+    }
+
+    #[cfg(not(desktop))]
+    {
+        use tauri_plugin_share::ShareExt;
+        app.share()
+            .share_pdf_file(base64_pdf, filename, title)
+            .map_err(|e| e.to_string())?;
+        Ok(FileExportResult {
+            outcome: FileExportOutcome::Shared,
+            path: None,
+        })
+    }
+}
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderedStudentCardDto {

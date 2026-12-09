@@ -2656,6 +2656,112 @@ impl SigaaClient {
         })
     }
 
+    /// Extrai mensagens de erro exibidas pelo SIGAA em `ul.erros li`.
+    fn extract_sigaa_portal_errors(html: &str) -> Option<String> {
+        let doc = scraper::Html::parse_document(html);
+        let sel = scraper::Selector::parse("ul.erros li").ok()?;
+        let messages: Vec<String> = doc
+            .select(&sel)
+            .map(|el| el.text().collect::<Vec<_>>().join(" ").trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if messages.is_empty() {
+            None
+        } else {
+            Some(messages.join(" "))
+        }
+    }
+
+    /// Emite sob demanda um documento PDF oficial do portal discente do SIGAA
+    /// (`"student-card"` ou `"transcript"`) e retorna o PDF em base64.
+    pub async fn fetch_document_pdf(
+        &self,
+        matricula: &str,
+        senha: &str,
+        document_kind: &str,
+    ) -> Result<String, String> {
+        let (active_client, mut page_html, _) =
+            self.get_authenticated_portal(matricula, senha).await?;
+
+        let (action, document_label) = match document_kind {
+            "student-card" => {
+                let jscook_card_re = Regex::new(
+                    r#"(menu_form_menu_discente_discente_menu:A\]#\{[^}]*emiti[r]?CarteiraEstudantil[^}]*\})"#,
+                );
+                let resolved = jscook_card_re
+                    .ok()
+                    .and_then(|re| re.captures(&page_html))
+                    .and_then(|c| c.get(1))
+                    .map(|m| m.as_str().to_string())
+                    .unwrap_or_else(|| {
+                        "menu_form_menu_discente_discente_menu:A]#{ portalDiscente.emitiCarteiraEstudantilUnb }"
+                            .to_string()
+                    });
+                (resolved, "da carteirinha estudantil")
+            }
+            "transcript" => (
+                "menu_form_menu_discente_discente_menu:A]#{ portalDiscente.historico }"
+                    .to_string(),
+                "do histórico escolar",
+            ),
+            _ => return Err("Tipo de documento não suportado.".to_string()),
+        };
+
+        let mut last_error: Option<String> = None;
+
+        for attempt in 0..2 {
+            if attempt == 1 {
+                if let Ok(reloaded) = Self::reload_portal_discente(&active_client).await {
+                    page_html = reloaded;
+                }
+            }
+
+            let (vs, id_val) = Self::extract_portal_viewstate_and_id(&page_html);
+            let mut form_data = HashMap::new();
+            form_data.insert("menu:form_menu_discente", "menu:form_menu_discente");
+            form_data.insert("id", &id_val);
+            form_data.insert("jscook_action", &action);
+            form_data.insert("javax.faces.ViewState", &vs);
+
+            let res = active_client
+                .post(DISCENTE_URL)
+                .header(REFERER, DISCENTE_URL)
+                .form(&form_data)
+                .send()
+                .await
+                .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
+
+            crate::http_error::check_http_status("SIGAA", res.status())?;
+
+            let bytes = res
+                .bytes()
+                .await
+                .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
+
+            if let Some(pdf_start) = bytes.windows(5).take(1024).position(|w| w == b"%PDF-") {
+                Self::update_or_clear_session_cache(&active_client, None).await;
+                return Ok(base64_encode(&bytes[pdf_start..]));
+            }
+
+            let body_str = String::from_utf8_lossy(&bytes);
+            if let Some(portal_msg) = Self::extract_sigaa_portal_errors(&body_str) {
+                Self::update_or_clear_session_cache(&active_client, None).await;
+                if portal_msg.to_lowercase().contains("possui foto") {
+                    return Err(
+                        "Você ainda não possui foto cadastrada no perfil do SIGAA. Atualize sua foto no portal discente para emitir a carteirinha."
+                            .to_string(),
+                    );
+                }
+                return Err(portal_msg);
+            }
+
+            last_error = Some(format!("PDF {document_label} não recebido do SIGAA."));
+        }
+
+        Self::update_or_clear_session_cache(&active_client, None).await;
+        Err(last_error.unwrap_or_else(|| format!("Não foi possível emitir o PDF {document_label}.")))
+    }
+
     /// Extrai parâmetros do formulário de autenticação CAS SSO
     pub fn extract_cas_form_params(html: &str) -> Result<(String, String, String, String), String> {
         let lt_re = Regex::new(r#"name="lt"\s+value="([^"]+)""#).map_err(|e| e.to_string())?;
