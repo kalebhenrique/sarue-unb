@@ -628,7 +628,12 @@ export class StrongholdCredentialsRepository implements ICredentialsRepository {
     const vault = await this.getStore();
     if (!vault) return;
     for (const key of keys) {
-      await vault.store.remove(key).catch(() => {});
+      try {
+        await vault.store.remove(key);
+      } catch (err) {
+        console.warn(`[Stronghold] store.remove(${key}) falhou; sobrescrevendo com vazio:`, err);
+        await vault.store.insert(key, []).catch(() => {});
+      }
     }
     await vault.saveVault().catch(() => {});
   }
