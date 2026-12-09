@@ -1374,13 +1374,25 @@ pub async fn share_text_file(
 ) -> Result<FileExportResult, String> {
     #[cfg(desktop)]
     {
-        let _ = mime_type;
+        let (filter_name, extensions): (&str, &[&str]) =
+            if filename.to_lowercase().ends_with(".ics")
+                || mime_type.eq_ignore_ascii_case("text/calendar")
+            {
+                ("Calendário iCalendar", &["ics"])
+            } else if filename.to_lowercase().ends_with(".json")
+                || mime_type.eq_ignore_ascii_case("application/json")
+            {
+                ("Backup JSON", &["json"])
+            } else {
+                ("Arquivo de texto", &["txt"])
+            };
+
         let Some(path) = pick_desktop_save_path(
             &app,
             &filename,
-            title.as_deref().or(Some("Salvar backup")),
-            "Backup JSON",
-            &["json"],
+            title.as_deref().or(Some("Salvar arquivo")),
+            filter_name,
+            extensions,
         )
         .await?
         else {
@@ -1957,6 +1969,84 @@ pub async fn write_vault_file(
         let _ = (app, location, filename, content);
         Err("Vault local não suportado nesta plataforma.".to_string())
     }
+}
+
+// ============================================================================
+// Google Calendar OAuth 2.0 + API v3 (Local-First)
+// ============================================================================
+
+#[tauri::command]
+#[specta::specta]
+pub fn google_calendar_is_configured() -> bool {
+    crate::google_calendar::is_oauth_configured()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_oauth_start(
+    app: AppHandle,
+) -> Result<crate::google_calendar::GoogleOAuthTokenResponse, String> {
+    crate::google_calendar::start_oauth_flow(&app).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_refresh_token(
+    refresh_token: String,
+) -> Result<crate::google_calendar::GoogleOAuthTokenResponse, String> {
+    crate::google_calendar::refresh_access_token(&refresh_token).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_revoke_token(token: String) -> Result<(), String> {
+    crate::google_calendar::revoke_token(&token).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_ensure_calendar(
+    access_token: String,
+    existing_calendar_id: Option<String>,
+) -> Result<crate::google_calendar::GoogleCalendarInfo, String> {
+    crate::google_calendar::ensure_sarue_calendar(&access_token, existing_calendar_id.as_deref())
+        .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_delete_calendar(
+    access_token: String,
+    calendar_id: String,
+) -> Result<(), String> {
+    crate::google_calendar::delete_sarue_calendar(&access_token, &calendar_id).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_upsert_event(
+    access_token: String,
+    calendar_id: String,
+    event: crate::google_calendar::GoogleCalendarEventInput,
+    existing_google_event_id: Option<String>,
+) -> Result<crate::google_calendar::GoogleCalendarUpsertResult, String> {
+    crate::google_calendar::upsert_google_event(
+        &access_token,
+        &calendar_id,
+        &event,
+        existing_google_event_id.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_delete_event(
+    access_token: String,
+    calendar_id: String,
+    google_event_id: String,
+) -> Result<(), String> {
+    crate::google_calendar::delete_google_event(&access_token, &calendar_id, &google_event_id).await
 }
 
 #[cfg(test)]

@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod google_calendar;
 pub mod grade_scraper;
 pub mod http_error;
 pub mod models;
@@ -99,6 +100,14 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::validate_vault_directory,
         commands::read_vault_files,
         commands::write_vault_file,
+        commands::google_calendar_is_configured,
+        commands::google_calendar_oauth_start,
+        commands::google_calendar_refresh_token,
+        commands::google_calendar_revoke_token,
+        commands::google_calendar_ensure_calendar,
+        commands::google_calendar_delete_calendar,
+        commands::google_calendar_upsert_event,
+        commands::google_calendar_delete_event,
     ])
 }
 
@@ -144,6 +153,12 @@ pub fn run() {
                 version: 5,
                 description: "fix_ru_and_wallet_schema",
                 sql: include_str!("../migrations/05_fix_ru_and_wallet_schema.sql"),
+                kind: tauri_plugin_sql::MigrationKind::Up,
+            },
+            tauri_plugin_sql::Migration {
+                version: 6,
+                description: "create_google_calendar_sync",
+                sql: include_str!("../migrations/06_google_calendar_sync.sql"),
                 kind: tauri_plugin_sql::MigrationKind::Up,
             },
         ]
@@ -349,6 +364,23 @@ pub extern "C" fn Java_br_unb_sarue_MainActivity_onAndroidTrimMemory(
         "[Android Memory] Caches estáticos em RAM liberados (onTrimMemory level={})",
         level
     );
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "C" fn Java_br_unb_sarue_MainActivity_onGoogleOAuthRedirect<'local>(
+    mut env: jni::EnvUnowned<'local>,
+    _class: jni::objects::JClass<'local>,
+    uri_jstr: jni::objects::JString<'local>,
+) {
+    let uri: String = env
+        .with_env(|inner_env| -> jni::errors::Result<String> {
+            Ok(uri_jstr.try_to_string(inner_env).unwrap_or_default())
+        })
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>();
+    if !uri.is_empty() {
+        crate::google_calendar::deliver_android_oauth_redirect(uri);
+    }
 }
 
 #[cfg(target_os = "android")]
