@@ -118,10 +118,10 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           <Icon className="hidden md:block size-4 stroke-[2.5] shrink-0 text-blue-ink" />
         ) : null}
 
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5 min-w-0">
           <h1
             className={cn(
-              "font-bold md:font-extrabold text-black tracking-tight min-w-0 md:text-2xl md:leading-tight md:line-clamp-none",
+              "font-bold md:font-extrabold text-black tracking-tight min-w-0 md:text-2xl md:leading-tight md:line-clamp-2",
               isStringTitle
                 ? isLongTitle
                   ? "text-base leading-tight line-clamp-2"

@@ -10,6 +10,11 @@ import {
 import { IraCalculatorScreen } from "./IraCalculatorScreen";
 import { CurriculumEditorScreen } from "./CurriculumEditorScreen";
 import { useContainer } from "../context/ContainerContext";
+import type {
+  ElectiveCategory,
+  ElectiveCompletedDiscipline,
+} from "@/core";
+import { estimateCompletionSemester } from "@/core";
 
 const FlowchartDiagramLazy = React.lazy(() =>
   import("../components/course/FlowchartDiagram").then((m) => ({
@@ -29,7 +34,6 @@ import {
   Input,
   EmptyState,
   ErrorBoundary,
-  Badge,
   Alert,
   BottomSheet,
 } from "@/components/ui";
@@ -47,11 +51,51 @@ import {
   CircleDotDashed,
   MoreVertical,
   X,
+  Calculator,
 } from "lucide-react";
 
 type FilterType =
   "all" | "pending_mandatory" | "completed" | "in_progress" | "available";
 type ViewMode = "list" | "map";
+
+const LOWERCASE_PREPOSITIONS = new Set([
+  "a",
+  "ao",
+  "aos",
+  "as",
+  "com",
+  "como",
+  "da",
+  "das",
+  "de",
+  "do",
+  "dos",
+  "e",
+  "em",
+  "na",
+  "nas",
+  "no",
+  "nos",
+  "o",
+  "os",
+  "ou",
+  "para",
+  "por",
+]);
+
+function formatCourseTitle(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((word, index) => {
+      const lower = word.toLocaleLowerCase("pt-BR");
+      if (index > 0 && LOWERCASE_PREPOSITIONS.has(lower)) {
+        return lower;
+      }
+      return lower.charAt(0).toLocaleUpperCase("pt-BR") + lower.slice(1);
+    })
+    .join(" ");
+}
 
 // Modo de visualização persiste durante a sessão: voltar de outra aba não reseta
 let cachedViewMode: ViewMode = "list";
@@ -179,7 +223,10 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
     (profile?.manualCompletedCodes?.length || 0) +
     (profile?.manualUncompletedCodes?.length || 0);
 
-  const courseTitleText = curriculum?.courseName || profile?.courseName;
+  const rawCourseTitleText = curriculum?.courseName || profile?.courseName;
+  const courseTitleText = rawCourseTitleText
+    ? formatCourseTitle(rawCourseTitleText)
+    : undefined;
   const curriculumCode = curriculum?.code || profile?.curriculumCode;
   const mobileCourseTitle = courseTitleText
     ? curriculumCode
@@ -196,11 +243,18 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               <span className="md:hidden text-base leading-tight line-clamp-3">
                 {mobileCourseTitle}
               </span>
-              <span className="hidden md:inline">Meu Curso</span>
+              <span className="hidden md:inline" title={courseTitleText}>
+                {courseTitleText || "Meu Curso"}
+              </span>
             </>
           ) : (
             "Meu Curso"
           )
+        }
+        subtitle={
+          profile && curriculumCode ? (
+            <span className="hidden md:inline">Matriz {curriculumCode}</span>
+          ) : undefined
         }
         icon={GraduationCap}
         mobileActions={
@@ -217,6 +271,10 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                 }
               />
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setView("ira-calculator")}>
+                  <Calculator className="w-4 h-4 stroke-[2.5]" />
+                  Calculadora de IRA
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setView("curriculum-editor")}>
                   <BookOpen className="w-4 h-4 stroke-[2.5]" />
                   Gerenciar Currículo
@@ -249,6 +307,18 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               >
                 <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
                 Resetar ({overrideCount} alterações)
+              </Button>
+            )}
+
+            {profile && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setView("ira-calculator")}
+                title="Simular notas e calcular seu IRA"
+              >
+                <Calculator className="w-4 h-4 stroke-[2.5]" />
+                Calculadora de IRA
               </Button>
             )}
 
@@ -347,31 +417,18 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               />
             )}
 
-            <div className="hidden md:block bg-paper border-2 border-ink rounded-lg p-3.5 md:p-5 mb-3 md:mb-6 shadow-neo-sm md:shadow-neo">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center flex-wrap gap-2">
-                  <span className="text-lg font-black text-black tracking-tight">
-                    {curriculum?.courseName ||
-                      profile.courseName ||
-                      "Curso de Graduação"}
-                  </span>
-                  {curriculum?.code && (
-                    <Badge
-                      variant="neutral"
-                      size="sm"
-                      title={`Matriz ${curriculum.code}`}
-                    >
-                      {curriculum.code}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            </div>
-
             {flowchartData ? (
               <FlowchartStats
                 metrics={flowchartData.metrics}
-                onOpenIraCalculator={() => setView("ira-calculator")}
+                completionDeadline={{
+                  currentPeriod: profile.periodoLetivoAtual,
+                  estimate: estimateCompletionSemester(
+                    profile.completedDisciplines,
+                    flowchartData.metrics.remainingHours,
+                  ),
+                  standard: profile.prazoConclusaoPadrao,
+                  maximum: profile.prazoConclusaoMaximo,
+                }}
                 canEditIntegralization={isConnectedWithTranscript}
                 hasCustomIntegralization={
                   profile.percentualIntegralizado != null
@@ -701,41 +758,9 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               })()}
 
             {(flowchartData?.electiveCompletedDisciplines?.length || 0) > 0 && (
-              <div className="mt-8 bg-paper border-2 border-ink rounded-xl p-5 shadow-neo-sm md:shadow-neo">
-                <div className="flex items-center gap-2 mb-3">
-                  <BookOpen className="w-4 h-4 text-black stroke-[2.5]" />
-                  <h3 className="font-black text-sm text-black">
-                    Optativas & Componentes Fora da Grade Obrigatória (
-                    {flowchartData?.electiveCompletedDisciplines.length})
-                  </h3>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {flowchartData?.electiveCompletedDisciplines.map((d) => (
-                    <div
-                      key={d.code}
-                      className="bg-neutral-50 border-2 border-ink rounded-lg p-2.5 shadow-neo-sm flex items-center justify-between"
-                    >
-                      <div className="min-w-0 pr-2 space-y-0.5">
-                        <p
-                          className="text-sm font-medium leading-snug line-clamp-2 text-black"
-                          title={d.name}
-                        >
-                          {d.name}
-                        </p>
-                        <span className="text-xs font-medium text-neutral-600 block truncate">
-                          {d.code}
-                          {d.workloadHours ? ` • ${d.workloadHours}h` : ""}
-                        </span>
-                      </div>
-
-                      <span className="text-[11px] font-black px-1.5 py-0.5 bg-neo-green text-ink border border-ink rounded-md shrink-0">
-                        {d.grade || "AP"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <OutOfGradeCard
+                disciplines={flowchartData!.electiveCompletedDisciplines}
+              />
             )}
           </>
         )}
@@ -752,5 +777,91 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
         onLoadAllCurricula={loadAllCurricula}
       />
     </PageContainer>
+  );
+};
+
+const OUT_OF_GRADE_GROUPS: {
+  category: ElectiveCategory;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    category: "optativa",
+    label: "Optativas",
+    hint: "Contam para a integralização.",
+  },
+  {
+    category: "modulo_livre",
+    label: "Módulo Livre",
+    hint: "Fora da matriz do curso, não contabilizado na integralização.",
+  },
+];
+
+/** Componentes cursados fora da grade obrigatória, separados em optativas e módulo livre. */
+const OutOfGradeCard: React.FC<{
+  disciplines: ElectiveCompletedDiscipline[];
+}> = ({ disciplines }) => {
+  const groups = OUT_OF_GRADE_GROUPS.map((g) => ({
+    ...g,
+    items: disciplines
+      .filter((d) => d.category === g.category)
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+  })).filter((g) => g.items.length > 0);
+
+  return (
+    <div className="mt-8 bg-paper border-2 border-ink rounded-xl p-5 shadow-neo-sm md:shadow-neo">
+      <div className="flex items-center gap-2 mb-4">
+        <BookOpen className="w-4 h-4 text-black stroke-[2.5]" />
+        <h3 className="font-black text-sm text-black">
+          Fora da Grade Obrigatória ({disciplines.length})
+        </h3>
+      </div>
+
+      {groups.map((g, i) => (
+        <section
+          key={g.category}
+          aria-labelledby={`out-of-grade-${g.category}`}
+          className={i > 0 ? "mt-5 pt-5 border-t-2 border-black/10" : ""}
+        >
+          <div className="mb-3">
+            <h4
+              id={`out-of-grade-${g.category}`}
+              className="text-[11px] font-black uppercase tracking-wider text-black"
+            >
+              {g.label} ({g.items.length})
+            </h4>
+            <p className="text-xs font-medium text-neutral-600 mt-0.5">
+              {g.hint}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {g.items.map((d) => (
+              <div
+                key={d.code}
+                className="bg-neutral-50 border-2 border-ink rounded-lg p-2.5 shadow-neo-sm flex items-center justify-between"
+              >
+                <div className="min-w-0 pr-2 space-y-0.5">
+                  <p
+                    className="text-sm font-medium leading-snug line-clamp-2 text-black"
+                    title={d.name}
+                  >
+                    {d.name}
+                  </p>
+                  <span className="text-xs font-medium text-neutral-600 block truncate">
+                    {d.code}
+                    {d.workloadHours ? ` • ${d.workloadHours}h` : ""}
+                  </span>
+                </div>
+
+                <span className="text-[11px] font-black px-1.5 py-0.5 bg-neo-green text-ink border border-ink rounded-md shrink-0">
+                  {d.grade || "AP"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 };

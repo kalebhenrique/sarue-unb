@@ -49,6 +49,12 @@ export interface StudentAcademicProfile {
   chTotalCurriculo?: number;
   chComplementarPendente?: number;
   percentualIntegralizado?: number;
+  /** "Período Letivo Atual" do histórico: semestre em que o aluno está (ex.: 10). */
+  periodoLetivoAtual?: number;
+  /** Prazo padrão para conclusão do curso, no formato "AAAA.P" (ex.: "2027.2"). */
+  prazoConclusaoPadrao?: string;
+  /** Prazo máximo para conclusão do curso, no formato "AAAA.P" (ex.: "2031.1"). */
+  prazoConclusaoMaximo?: string;
 }
 
 export interface FlowchartDiscipline {
@@ -87,8 +93,10 @@ export interface FlowchartMetrics {
   chObrigatoriaTotal?: number;
   chObrigatoriaPendente?: number;
   chOptativaPendente?: number;
+  chOptativaTotal?: number;
   chTotalCurriculo?: number;
   chComplementarPendente?: number;
+  chComplementarTotal?: number;
   percentualIntegralizado?: number;
   isSimulated?: boolean;
   isAlternativeCurriculum?: boolean;
@@ -96,12 +104,19 @@ export interface FlowchartMetrics {
   nativeCurriculumCode?: string;
 }
 
+/** Classificação de componente cursado fora da grade obrigatória, contra a matriz atual. */
+export type ElectiveCategory = 'optativa' | 'modulo_livre';
+
+export type ElectiveCompletedDiscipline = CompletedDiscipline & {
+  category: ElectiveCategory;
+};
+
 export interface FlowchartData {
   profile: StudentAcademicProfile;
   curriculum: CurriculumStructure;
   semesters: FlowchartSemester[];
   metrics: FlowchartMetrics;
-  electiveCompletedDisciplines: CompletedDiscipline[];
+  electiveCompletedDisciplines: ElectiveCompletedDiscipline[];
   inProgressDisciplines?: FlowchartDiscipline[];
 }
 

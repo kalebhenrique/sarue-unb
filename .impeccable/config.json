@@ -37,5 +37,12 @@
         "reason": "Intentional: neo-brutalist design system usa border-2 border-ink com rounded corners em todo o app (buttons, select trigger, cards). Combinação border-t-2 + rounded-t-2xl copiada verbatim do sheet já shipped no Sidebar.tsx, não introduzida nesta sessão."
       }
     ]
+  },
+  "hook": {
+    "enabled": true,
+    "limits": {
+      "maxFindings": 5,
+      "maxChars": 8000
+    }
   }
 }

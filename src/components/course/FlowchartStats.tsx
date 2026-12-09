@@ -1,14 +1,18 @@
-import React, { useEffect, useRef, useState } from "react";
-import type { FlowchartMetrics } from "@/core";
+import React, { useEffect, useId, useRef, useState } from "react";
+import type { CompletionEstimate, FlowchartMetrics } from "@/core";
+import { semesterOrdinal } from "@/core";
 import {
   Award,
   BookOpen,
-  Calculator,
+  CalendarClock,
+  ChevronDown,
   Clock,
+  Info,
   Pencil,
   RotateCcw,
   Sparkles,
 } from "lucide-react";
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import {
   BottomSheet,
   Button,
@@ -18,11 +22,24 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Progress,
 } from "@/components/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
+export interface CompletionDeadline {
+  /** Semestre em que o aluno está ("Período Letivo Atual" do histórico). */
+  currentPeriod?: number;
+  /** Semestre provável de conclusão, pela média de CH por semestre. */
+  estimate?: CompletionEstimate;
+  /** Prazo padrão para conclusão, "AAAA.P". */
+  standard?: string;
+  /** Prazo máximo para conclusão, "AAAA.P". */
+  maximum?: string;
+}
+
 export interface FlowchartStatsProps {
   metrics: FlowchartMetrics;
+  completionDeadline?: CompletionDeadline;
   onOpenIraCalculator?: () => void;
   canEditIntegralization?: boolean;
   hasCustomIntegralization?: boolean;
@@ -32,6 +49,67 @@ export interface FlowchartStatsProps {
 function formatEditablePercent(value: number): string {
   return value.toFixed(1).replace(".0", "").replace(".", ",");
 }
+
+function formatHours(value: number): string {
+  return `${Math.round(value).toLocaleString("pt-BR")}h`;
+}
+
+function formatPercent(value: number): string {
+  return value.toFixed(1).replace(".0", "").replace(".", ",");
+}
+
+interface CategoryBreakdown {
+  key: string;
+  label: string;
+  total?: number;
+  pending?: number;
+}
+
+const CategoryBar: React.FC<CategoryBreakdown> = ({ label, total, pending }) => {
+  const hasTotal = total != null && total > 0;
+  const remaining = Math.max(0, pending ?? 0);
+  const done = hasTotal ? Math.max(0, Math.min(total, total - remaining)) : 0;
+  const pct = hasTotal ? (done / total) * 100 : 0;
+  const detail = hasTotal
+    ? `${formatHours(done)} de ${formatHours(total)}`
+    : pending != null
+      ? `faltam ${formatHours(remaining)}`
+      : "carga não informada";
+
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2 mb-1">
+        <span className="text-[11px] font-black uppercase tracking-wider text-neutral-600">
+          {label}
+        </span>
+        {hasTotal && (
+          <span className="text-xs font-black text-black tabular-nums">
+            {formatPercent(pct)}%
+          </span>
+        )}
+      </div>
+      {hasTotal && (
+        <div
+          role="progressbar"
+          aria-label={`Integralização de ${label.toLowerCase()}`}
+          aria-valuenow={Math.round(pct)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuetext={detail}
+          className="w-full h-2.5 bg-neutral-100 border-2 border-ink rounded-full overflow-hidden"
+        >
+          <div
+            className="h-full bg-neo-green transition-[width] duration-500 motion-reduce:transition-none"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      )}
+      <p className="mt-1 text-[11px] font-bold text-neutral-500 tabular-nums">
+        {detail}
+      </p>
+    </div>
+  );
+};
 
 function parseEditablePercent(raw: string): number | null {
   const cleaned = raw
@@ -48,7 +126,7 @@ function parseEditablePercent(raw: string): number | null {
 
 export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
   metrics,
-  onOpenIraCalculator,
+  completionDeadline,
   canEditIntegralization = false,
   hasCustomIntegralization = false,
   onSaveIntegralization,
@@ -59,6 +137,36 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
+  const [isBreakdownPopoverOpen, setIsBreakdownPopoverOpen] = useState(false);
+  const hoverCloseTimeoutRef = useRef<number | null>(null);
+  const breakdownId = useId();
+
+  const openBreakdownPopover = () => {
+    if (hoverCloseTimeoutRef.current != null) {
+      window.clearTimeout(hoverCloseTimeoutRef.current);
+      hoverCloseTimeoutRef.current = null;
+    }
+    setIsBreakdownPopoverOpen(true);
+  };
+
+  const scheduleCloseBreakdownPopover = () => {
+    if (hoverCloseTimeoutRef.current != null) {
+      window.clearTimeout(hoverCloseTimeoutRef.current);
+    }
+    hoverCloseTimeoutRef.current = window.setTimeout(() => {
+      setIsBreakdownPopoverOpen(false);
+      hoverCloseTimeoutRef.current = null;
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hoverCloseTimeoutRef.current != null) {
+        window.clearTimeout(hoverCloseTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const rawPercentual =
     metrics.percentualIntegralizado ?? metrics.mandatoryProgressPercentage;
@@ -70,8 +178,49 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
     metrics.chTotalCurriculo ?? metrics.totalHours ?? 0,
     obrigatoriaTotal ?? 0,
   );
-  const obrigatoriaPendente = metrics.chObrigatoriaPendente;
-  const optativaPendente = metrics.chOptativaPendente;
+  const obrigatoriaPendente = Math.max(
+    0,
+    metrics.chObrigatoriaPendente ?? metrics.remainingHours ?? 0,
+  );
+  const optativaPendente =
+    metrics.chOptativaPendente != null
+      ? Math.max(0, metrics.chOptativaPendente)
+      : null;
+
+  const categories: CategoryBreakdown[] = [
+    {
+      key: "obrigatoria",
+      label: "Obrigatória",
+      total: obrigatoriaTotal,
+      pending: metrics.chObrigatoriaPendente ?? metrics.remainingHours,
+    },
+    {
+      key: "optativa",
+      label: "Optativa",
+      total: metrics.chOptativaTotal,
+      pending: metrics.chOptativaPendente,
+    },
+  ];
+  if ((metrics.chComplementarTotal ?? 0) > 0) {
+    categories.push({
+      key: "complementar",
+      label: "Complementar",
+      total: metrics.chComplementarTotal,
+      pending: metrics.chComplementarPendente,
+    });
+  }
+
+  const deadlineMaximum = completionDeadline?.maximum;
+  const estimate = completionDeadline?.estimate;
+  const estimateOrdinal = semesterOrdinal(estimate?.semester);
+  const maximumOrdinal = semesterOrdinal(deadlineMaximum);
+  const estimateExceedsMaximum =
+    estimateOrdinal != null &&
+    maximumOrdinal != null &&
+    estimateOrdinal > maximumOrdinal;
+  const estimateTitle = estimate
+    ? `Estimativa pela média de ${estimate.averageHours} h integralizadas por semestre`
+    : undefined;
 
   const showEditButton =
     canEditIntegralization &&
@@ -228,153 +377,277 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
 
   return (
     <>
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 md:gap-4 mb-4 md:mb-6">
-        <div className="col-span-2 lg:col-span-1 bg-paper border-2 border-ink rounded-xl p-3.5 md:p-4 shadow-neo-sm md:shadow-neo flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
+      <div className="grid grid-cols-2 gap-2.5 md:gap-3 mb-4 md:mb-5">
+        {/* 1. Integralização (1º no desktop 2x2, último na coluna mobile para o accordion) */}
+        <div className="order-last md:order-none col-span-2 md:col-span-1 bg-paper border-2 border-ink rounded-xl p-3 md:p-3.5 shadow-neo-sm md:shadow-neo flex flex-col">
+          <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-black uppercase tracking-wider text-neutral-600">
               {metrics.isAlternativeCurriculum
                 ? "Simulação de Matriz"
-                : canEditIntegralization || metrics.isSimulated
-                  ? "Integralização"
-                  : "Integralização SIGAA"}
+                : "Integralização"}
             </span>
             <div
-              className={`w-8 h-8 rounded-lg border-2 border-ink flex items-center justify-center text-ink ${
+              className={`w-7 h-7 rounded-lg border-2 border-ink flex items-center justify-center text-ink ${
                 metrics.isAlternativeCurriculum
                   ? "bg-neo-yellow"
                   : "bg-neo-green"
               }`}
             >
               {metrics.isAlternativeCurriculum ? (
-                <Sparkles className="w-4 h-4 stroke-[2.5]" />
+                <Sparkles className="w-3.5 h-3.5 stroke-[2.5]" />
               ) : (
-                <Award className="w-4 h-4 stroke-[2.5]" />
+                <Award className="w-3.5 h-3.5 stroke-[2.5]" />
               )}
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <div className="flex items-baseline gap-2 min-w-0">
-                <span className="text-2xl md:text-3xl font-black text-black tabular-nums">
-                  {percentual.toFixed(1).replace(".0", "")}%
+          <div className="flex items-center justify-between gap-x-2 gap-y-1 mb-2 flex-wrap">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="text-xl md:text-2xl font-black text-black tabular-nums">
+                {percentual.toFixed(1).replace(".0", "")}%
+              </span>
+              <span className="text-xs font-bold text-neutral-600 truncate">
+                {metrics.isAlternativeCurriculum
+                  ? "simulado"
+                  : metrics.isSimulated
+                    ? "projetado"
+                    : "integralizado"}
+              </span>
+            </div>
+
+            <div className="ml-auto flex items-center gap-2">
+              {showEditButton && editButton}
+              <PopoverPrimitive.Root
+                open={isBreakdownPopoverOpen}
+                onOpenChange={setIsBreakdownPopoverOpen}
+              >
+                <PopoverPrimitive.Trigger
+                  aria-label="Ver mais detalhes da integralização por categoria"
+                  onMouseEnter={openBreakdownPopover}
+                  onMouseLeave={scheduleCloseBreakdownPopover}
+                  className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold text-neutral-600 hover:text-black hover:bg-neutral-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue cursor-pointer"
+                >
+                  <span>Ver mais</span>
+                  <Info className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                </PopoverPrimitive.Trigger>
+                <PopoverPrimitive.Portal>
+                  <PopoverPrimitive.Positioner
+                    side="bottom"
+                    align="end"
+                    sideOffset={6}
+                    className="z-50"
+                  >
+                    <PopoverPrimitive.Popup
+                      onMouseEnter={openBreakdownPopover}
+                      onMouseLeave={scheduleCloseBreakdownPopover}
+                      className="z-50 w-72 rounded-xl border-2 border-ink bg-canvas p-3.5 text-black outline-hidden origin-(--transform-origin) transition-[opacity,transform] duration-150 ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
+                    >
+                      <p className="text-xs font-black uppercase tracking-wider text-neutral-600 mb-2.5">
+                        Detalhamento por categoria
+                      </p>
+                      <div className="space-y-3">
+                        {categories.map(({ key, ...category }) => (
+                          <CategoryBar key={key} {...category} />
+                        ))}
+                      </div>
+                    </PopoverPrimitive.Popup>
+                  </PopoverPrimitive.Positioner>
+                </PopoverPrimitive.Portal>
+              </PopoverPrimitive.Root>
+            </div>
+          </div>
+
+          <Progress
+            value={percentual}
+            aria-label="Percentual de integralização do curso"
+            className="mt-auto"
+          />
+
+          <div className="mt-2 md:hidden">
+            <button
+              type="button"
+              aria-expanded={isBreakdownOpen}
+              aria-controls={breakdownId}
+              onClick={() => setIsBreakdownOpen((open) => !open)}
+              className="cursor-pointer inline-flex items-center gap-1 text-xs font-bold underline decoration-2 underline-offset-2 text-neutral-600 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs py-0.5"
+            >
+              {isBreakdownOpen ? "Ver menos" : "Ver mais"}
+              <ChevronDown
+                aria-hidden="true"
+                className={`w-3.5 h-3.5 stroke-[2.5] transition-transform duration-200 motion-reduce:transition-none ${
+                  isBreakdownOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+          </div>
+
+          <div
+            id={breakdownId}
+            inert={!isBreakdownOpen}
+            className={`md:hidden grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${
+              isBreakdownOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="mt-2.5 pt-2.5 border-t-2 border-black/10 grid gap-2.5">
+                {categories.map(({ key, ...category }) => (
+                  <CategoryBar key={key} {...category} />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 2. Carga Horária */}
+        <div className="col-span-2 md:col-span-1 bg-paper border-2 border-ink rounded-xl p-3 md:p-3.5 shadow-neo-sm md:shadow-neo flex flex-col">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-black uppercase tracking-wider text-neutral-600">
+              Carga Horária
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-neo-yellow border-2 border-ink flex items-center justify-center text-ink">
+              <Clock className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+            </div>
+          </div>
+
+          {totalCurriculo > 0 ? (
+            <>
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <span className="text-xl md:text-2xl font-black text-black tabular-nums">
+                  {formatHours(totalCurriculo)}
                 </span>
-                <span className="text-xs font-bold text-neutral-600 truncate">
-                  {metrics.isAlternativeCurriculum
-                    ? "simulado"
-                    : metrics.isSimulated
-                      ? "projetado"
-                      : "integralizado"}
+                <span className="text-xs font-bold text-neutral-600">
+                  currículo
                 </span>
               </div>
-
-              {showEditButton && <div className="lg:hidden">{editButton}</div>}
-            </div>
-
-            <div
-              role="progressbar"
-              aria-label="Percentual de integralização do curso"
-              aria-valuenow={Math.round(percentual)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="w-full h-3.5 bg-neutral-100 border-2 border-ink rounded-full overflow-hidden p-0.5 shadow-neo-xs"
-            >
-              <div
-                className="h-full bg-neo-green border border-ink rounded-full transition-[width] duration-500"
-                style={{ width: `${percentual}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="mt-2">
-            <p className="text-[11px] font-bold text-neutral-600">
-              {metrics.completedMandatoryDisciplines} de{" "}
-              {metrics.totalMandatoryDisciplines} obrigatórias feitas
-            </p>
-            {showEditButton && (
-              <div className="hidden lg:block mt-2">{editButton}</div>
-            )}
-          </div>
+              <div className="mt-auto pt-1.5 space-y-0.5 text-xs font-semibold text-neutral-600 tabular-nums">
+                <p>
+                  Obrigatórias pendentes:{" "}
+                  <strong className="font-black text-black">
+                    {formatHours(obrigatoriaPendente)}
+                  </strong>
+                </p>
+                {optativaPendente != null && (
+                  <p>
+                    Optativas pendentes:{" "}
+                    <strong className="font-black text-black">
+                      {formatHours(optativaPendente)}
+                    </strong>
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="text-xl md:text-2xl font-black text-neutral-400">
+                —
+              </span>
+              <p className="mt-auto pt-1.5 text-xs font-bold text-neutral-600">
+                carga não informada
+              </p>
+            </>
+          )}
         </div>
 
-        <div className="col-span-2 lg:col-span-1 bg-paper border-2 border-ink rounded-xl p-3 md:p-4 shadow-neo-sm md:shadow-neo flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-1 mb-2">
-            <span className="text-[11px] md:text-xs font-black uppercase tracking-wider text-neutral-600">
-              CH Total do Curso
-            </span>
-            <div className="w-7 h-7 md:w-8 md:h-8 shrink-0 rounded-lg bg-sticker-blue border-2 border-ink flex items-center justify-center text-ink">
-              <Clock className="w-3.5 h-3.5 md:w-4 md:h-4 stroke-[2.5]" />
-            </div>
-          </div>
-
-          <div className="flex items-baseline gap-1.5 mb-1 flex-wrap">
-            <span className="text-2xl md:text-3xl font-black text-black">
-              {totalCurriculo}h
-            </span>
-            <span className="text-[11px] md:text-xs font-bold text-neutral-600">
-              currículo
-            </span>
-          </div>
-
-          <div className="space-y-0.5 mt-1.5 md:mt-2 text-[11px] font-bold text-neutral-600">
-            <p>
-              Obrigatórias pendente:{" "}
-              <span className="text-black font-extrabold">
-                {obrigatoriaPendente != null
-                  ? `${obrigatoriaPendente}h`
-                  : `${metrics.remainingHours}h`}
-              </span>
-            </p>
-            <p>
-              Optativas pendentes:{" "}
-              <span className="text-black font-extrabold">
-                {optativaPendente != null ? `${optativaPendente}h` : "---"}
-              </span>
-            </p>
-          </div>
-        </div>
-
-        <div className="col-span-2 lg:col-span-1 bg-paper border-2 border-ink rounded-xl p-3.5 md:p-4 shadow-neo-sm md:shadow-neo flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
+        {/* 3. Índices Acadêmicos */}
+        <div className="bg-paper border-2 border-ink rounded-xl p-3 md:p-3.5 shadow-neo-sm md:shadow-neo flex flex-col">
+          <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-black uppercase tracking-wider text-neutral-600">
               Índices Acadêmicos
             </span>
-            <div className="w-8 h-8 rounded-lg bg-neo-purple border-2 border-ink flex items-center justify-center text-ink">
-              <BookOpen className="w-4 h-4 stroke-[2.5]" />
+            <div className="w-7 h-7 rounded-lg bg-neo-purple border-2 border-ink flex items-center justify-center text-ink">
+              <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 flex-wrap lg:flex-1 lg:flex-col lg:items-stretch lg:justify-between">
-            <div className="flex items-baseline gap-3 lg:gap-4 mb-1 lg:my-auto">
-              {metrics.ira != null && (
-                <div>
-                  <span className="text-2xl md:text-3xl font-black text-black tabular-nums">
+          {metrics.ira != null || metrics.mp != null ? (
+            <div className="mt-auto pt-1 space-y-1">
+              {metrics.ira != null ? (
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-xl md:text-2xl font-black text-black tabular-nums">
                     {metrics.ira.toFixed(2).replace(".", ",")}
                   </span>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 ml-1">
+                  <span className="text-xs font-bold text-neutral-600">
                     IRA
                   </span>
                 </div>
+              ) : (
+                <span className="text-xl md:text-2xl font-black text-neutral-400">
+                  —
+                </span>
               )}
               {metrics.mp != null && (
-                <div>
-                  <span className="text-2xl md:text-3xl font-black text-black tabular-nums">
+                <p className="text-xs font-semibold text-neutral-600 tabular-nums">
+                  MP:{" "}
+                  <strong className="font-black text-black">
                     {metrics.mp.toFixed(2).replace(".", ",")}
-                  </span>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 ml-1">
-                    MP
-                  </span>
-                </div>
+                  </strong>
+                </p>
               )}
             </div>
+          ) : (
+            <div className="mt-auto pt-1">
+              <span className="text-xl md:text-2xl font-black text-neutral-400">
+                —
+              </span>
+            </div>
+          )}
+        </div>
 
-            <div className="lg:mt-2">
-              <Button variant="yellow" size="sm" onClick={onOpenIraCalculator}>
-                <Calculator className="w-3.5 h-3.5 stroke-[2.5]" />
-                Calculadora de IRA
-              </Button>
+        {/* 4. Prazo de Conclusão */}
+        <div className="bg-paper border-2 border-ink rounded-xl p-3 md:p-3.5 shadow-neo-sm md:shadow-neo flex flex-col">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-black uppercase tracking-wider text-neutral-600">
+              Prazo de Conclusão
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-sticker-blue border-2 border-ink flex items-center justify-center text-ink">
+              <CalendarClock className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
             </div>
           </div>
+
+          {deadlineMaximum ? (
+            <div className="mt-auto pt-1 space-y-1">
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <span className="text-xl md:text-2xl font-black text-black tabular-nums">
+                  {deadlineMaximum}
+                </span>
+                <span className="text-xs font-bold text-neutral-600">
+                  máximo
+                </span>
+              </div>
+              {estimate && (
+                <p
+                  className="text-xs font-semibold text-neutral-600 tabular-nums"
+                  title={
+                    estimateExceedsMaximum
+                      ? `${estimateTitle}. Passa do prazo máximo.`
+                      : estimateTitle
+                  }
+                >
+                  Provável:{" "}
+                  <strong
+                    className={`font-black ${
+                      estimateExceedsMaximum ? "text-ink-error" : "text-black"
+                    }`}
+                  >
+                    {estimate.semester}
+                  </strong>
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="mt-auto pt-1 space-y-1">
+              <span className="text-xl md:text-2xl font-black text-neutral-400">
+                —
+              </span>
+              <p className="text-xs font-semibold text-neutral-600 tabular-nums">
+                {estimate
+                  ? `Provável ${estimate.semester} · prazo máximo não informado`
+                  : completionDeadline?.currentPeriod
+                    ? "prazo máximo não informado"
+                    : "sincronize o histórico"}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

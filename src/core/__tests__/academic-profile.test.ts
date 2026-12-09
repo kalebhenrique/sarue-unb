@@ -236,6 +236,71 @@ Componentes Curriculares Cursados/Cursando
       expect(diurno.matchedCurriculum?.id).toBe('15687684');
     });
 
+    it('deve extrair o período letivo atual e os prazos de conclusão (padrão e máximo)', async () => {
+      const comLayout = `
+Ano / Período Letivo Inicial:          2022.1                 Perfil Inicial: 0
+Período Letivo Atual:                  10                     Prazo para Conclusão (Padrão / Máximo): 2027.2 / 2031.1
+Suspensões:                            Nenhum
+`;
+      const semLayout = `
+Período Letivo Atual:
+
+10
+
+Perfil Inicial: 0
+Prazo para Conclusão (Padrão / Máximo): 2027.2 / 2031.1
+`;
+      // Formato do unpdf (navegador): rótulos num bloco, valores em outro
+      const unpdf = `
+Dados do Vínculo do(a) Discente
+ENGENHARIA DE COMPUTAÇÃO/CIC - BACHARELADO - DIURNO
+2027.2 / 2031.1
+-
+Curso:
+Currículo:
+Ano / Período Letivo Inicial:
+Forma de Ingresso:
+Prazo para Conclusão (Padrão / Máximo):
+Ano/Período de Integralização:
+1741/1 - 2016.1
+Status: ATIVO
+Período Letivo Atual:
+Prorrogações:
+Ano/Período Letivo de Saída:
+Tipo Saída:
+Data da Colação de Grau: -
+Perfil Inicial: 0
+10
+-
+-
+Matrícula: 202000000
+Componentes Curriculares Cursados/Cursando
+`;
+      for (const rawText of [comLayout, semLayout, unpdf]) {
+        const { profile } = await parseUseCase.execute({ rawText, curriculaCatalog: [] });
+        expect(profile.periodoLetivoAtual).toBe(10);
+        expect(profile.prazoConclusaoPadrao).toBe('2027.2');
+        expect(profile.prazoConclusaoMaximo).toBe('2031.1');
+      }
+
+      // Par AAAA.P / AAAA.P sem o rótulo de prazo no cabeçalho não vira prazo
+      const semRotulo = await parseUseCase.execute({
+        rawText: unpdf.replace('Prazo para Conclusão (Padrão / Máximo):\n', ''),
+        curriculaCatalog: [],
+      });
+      expect(semRotulo.profile.prazoConclusaoPadrao).toBeUndefined();
+      expect(semRotulo.profile.prazoConclusaoMaximo).toBeUndefined();
+
+      const semDados = await parseUseCase.execute({
+        rawText: MOCK_HISTORICO_TEXT,
+        defaultProfile: { periodoLetivoAtual: 4, prazoConclusaoPadrao: '2027.1', prazoConclusaoMaximo: '2030.1' },
+        curriculaCatalog: [],
+      });
+      expect(semDados.profile.periodoLetivoAtual).toBe(4);
+      expect(semDados.profile.prazoConclusaoPadrao).toBe('2027.1');
+      expect(semDados.profile.prazoConclusaoMaximo).toBe('2030.1');
+    });
+
     it('deve capturar disciplinas MATR com variações de espaço e traços', async () => {
       const historicoComVariacoes = `
 Histórico Escolar
@@ -396,6 +461,66 @@ Currículo: 1741/1
       expect(flowchart.metrics.completedMandatoryDisciplines).toBe(4); // CIC0004, MAT0025, IFD0173, CIC0090
       expect(flowchart.metrics.inProgressCount).toBe(1); // CIC0099
       expect(flowchart.metrics.availableCount).toBe(1); // MAT0026
+
+      // Totais por categoria: sem complementar, optativa = total - obrigatória
+      const m = flowchart.metrics;
+      expect(m.chComplementarTotal).toBe(0);
+      expect(m.chOptativaTotal).toBe(3600 - (m.chObrigatoriaTotal ?? 0));
+    });
+
+    it('deve expor totais exigidos por categoria com carga complementar e optativa mínima', () => {
+      const profile: StudentAcademicProfile = {
+        matricula: '',
+        courseName: 'ENGENHARIA DE COMPUTAÇÃO',
+        level: 'GRADUAÇÃO',
+        admissionYear: '2022.1',
+        completedDisciplines: [],
+        manualCompletedCodes: [],
+        manualUncompletedCodes: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      const flowchart = flowchartUseCase.execute(
+        { ...MOCK_CURRICULUM, minElectiveHours: 480, minComplementaryHours: 120 },
+        profile,
+      );
+
+      expect(flowchart.metrics.chOptativaTotal).toBe(480);
+      expect(flowchart.metrics.chComplementarTotal).toBe(120);
+      expect(flowchart.metrics.chComplementarPendente).toBe(120);
+    });
+
+    it('deve separar optativas da matriz de módulo livre e só contar as optativas', () => {
+      const profile: StudentAcademicProfile = {
+        matricula: '',
+        courseName: 'ENGENHARIA DE COMPUTAÇÃO',
+        level: 'GRADUAÇÃO',
+        admissionYear: '2022.1',
+        completedDisciplines: [
+          { code: 'CIC0201', name: 'Optativa X', workloadHours: 60, grade: 'MS', situation: 'APR', isCompleted: true },
+          { code: 'LET0001', name: 'Livre Y', workloadHours: 60, grade: 'SS', situation: 'APR', isCompleted: true },
+        ],
+        manualCompletedCodes: [],
+        manualUncompletedCodes: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      const flowchart = flowchartUseCase.execute(
+        {
+          ...MOCK_CURRICULUM,
+          minElectiveHours: 480,
+          electiveDisciplines: [
+            { code: 'CIC0201', name: 'OPTATIVA X', workloadHours: 60, nature: 'Optativa', prerequisites: [], equivalences: [] },
+          ],
+        },
+        profile,
+      );
+
+      const byCode = Object.fromEntries(
+        flowchart.electiveCompletedDisciplines.map((d) => [d.code, d.category]),
+      );
+      expect(byCode).toEqual({ CIC0201: 'optativa', LET0001: 'modulo_livre' });
+      expect(flowchart.metrics.chOptativaPendente).toBe(420);
     });
 
     it('deve liberar disciplina quando pelo menos um pré-requisito com OU for satisfeito', () => {
