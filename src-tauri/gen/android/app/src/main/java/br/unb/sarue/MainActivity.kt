@@ -50,26 +50,6 @@ class MainActivity : TauriActivity() {
     super.onStop()
     // Re-sincroniza constraints do WorkManager ao sair (caso o aluno tenha alterado Wi-Fi / Background Run)
     SarueSyncWorker.syncSchedule(this)
-    handleOAuthIntent(intent)
-  }
-
-  override fun onNewIntent(intent: Intent) {
-    super.onNewIntent(intent)
-    setIntent(intent)
-    handleOAuthIntent(intent)
-  }
-
-  private fun handleOAuthIntent(intent: Intent?) {
-    val data = intent?.data ?: return
-    val scheme = data.scheme ?: return
-    if (scheme.startsWith("com.googleusercontent.apps.") && data.path == "/oauth2redirect") {
-      try {
-        onGoogleOAuthRedirect(data.toString())
-      } catch (e: Throwable) {
-        Logger.error("Falha ao repassar callback OAuth do Google para o Rust: $e")
-      }
-      intent.data = null
-    }
   }
 
   override fun onTrimMemory(level: Int) {
