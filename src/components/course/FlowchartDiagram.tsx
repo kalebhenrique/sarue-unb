@@ -23,7 +23,7 @@ import {
   NODE_H,
   NODE_W,
   computeFlowchartLayout,
-  roundedOrthoPath,
+  buildOrthoPathsWithCrossings,
   stickerColor,
   type DisciplineStatus,
   type FlowchartLayout,
@@ -40,10 +40,10 @@ export interface FlowchartDiagramProps {
   onSendToGrade?: (code: string, name: string) => void;
 }
 
-/** Raio do pino de chegada (acompanha o traço de 3px) */
-const PIN_R = 3.5;
+/** Raio do pino de chegada (acompanha o traço fino) */
+const PIN_R = 2.75;
 /** Contorno de tinta translúcido: define cores claras sem escurecer a seta */
-const CASING_OPACITY = 0.35;
+const CASING_OPACITY = 0.25;
 
 // Vocabulário de status do sistema (adesivo por estado, mesmo idioma dos filtros)
 const STATUS_STYLE: Record<
@@ -490,11 +490,18 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
   }, [activeCode, layout]);
 
   const renderedEdges = useMemo(() => {
-    const discByCode = new Map(layout.discs.map((d) => [d.code, d]));
-    return layout.edgePairs.map(({ source, target }) => {
+    const discByCode = new Map<string, { disc: FlowchartDiscipline; variant: 0 | 1 }>();
+    const statusCounters = new Map<string, number>();
+    for (const d of layout.discs) {
+      const key = `${d.status}:${d.nature === "Optativa" ? "opt" : "obr"}`;
+      const count = statusCounters.get(key) ?? 0;
+      discByCode.set(d.code, { disc: d, variant: (count % 2) as 0 | 1 });
+      statusCounters.set(key, count + 1);
+    }
+    const rawEdges = layout.edgePairs.flatMap(({ source, target }) => {
       const srcPos = layout.positions.get(source);
       const tgtPos = layout.positions.get(target);
-      if (!srcPos || !tgtPos) return null;
+      if (!srcPos || !tgtPos) return [];
 
       const id = `${source}->${target}`;
       const route = layout.routes.get(id);
@@ -529,13 +536,21 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
         ];
       }
 
-      const path = roundedOrthoPath(pts);
+      return [{ id, source, target, pts, targetX, ty }];
+    });
+
+    const pathsById = buildOrthoPathsWithCrossings(rawEdges, 10, 5);
+
+    return rawEdges.map(({ id, source, target, targetX, ty }) => {
+      const path = pathsById.get(id) ?? "";
       const dim = chain
         ? !(chain.has(source) && chain.has(target))
         : !visibleCodes.has(source) || !visibleCodes.has(target);
       const inChain = !!chain?.has(source) && !!chain?.has(target);
-      const src = discByCode.get(source);
-      const color = src ? stickerColor(src) : "var(--color-ink-edge)";
+      const srcEntry = discByCode.get(source);
+      const color = srcEntry
+        ? stickerColor(srcEntry.disc, srcEntry.variant)
+        : "var(--color-ink-edge)";
 
       return { id, path, targetX, ty, dim, inChain, color };
     });
@@ -687,7 +702,7 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
             >
               {renderedEdges.map((edge) => {
                 if (!edge) return null;
-                const width = edge.inChain ? 4 : 3;
+                const width = edge.inChain ? 2.5 : 1.75;
                 return (
                   <g
                     key={edge.id}
@@ -701,7 +716,7 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
                       fill="none"
                       stroke="var(--color-ink-edge)"
                       strokeOpacity={CASING_OPACITY}
-                      strokeWidth={width + 1.5}
+                      strokeWidth={width + 1}
                       strokeLinecap="round"
                     />
                     <path

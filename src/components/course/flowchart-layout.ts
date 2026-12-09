@@ -52,32 +52,31 @@ const OPT_LEVEL = Number.MAX_SAFE_INTEGER;
 
 /**
  * Cor do adesivo como variável CSS (segue o tema), para pintar as arestas que
- * saem dele. Espelha o fundo escolhido no DisciplineNode (status + optativa).
+ * saem dele. Alterna entre 2 tons por família de status para distinguir linhas vizinhas.
  */
-export function stickerColor(d: FlowchartDiscipline): string {
+export function stickerColor(d: FlowchartDiscipline, variant: 0 | 1 = 0): string {
   const status = d.status as DisciplineStatus;
   if (d.nature === "Optativa") {
-    if (status === "available") return "var(--color-neo-purple)";
-    if (status === "locked" || status === "completed") return "var(--color-pastel-purple)";
+    if (status === "available") {
+      return variant === 0 ? "var(--color-neo-purple)" : "var(--color-ink-disc-purple)";
+    }
+    if (status === "locked" || status === "completed") {
+      return variant === 0 ? "var(--color-pastel-purple)" : "var(--color-ink-disc-purple)";
+    }
   }
   switch (status) {
     case "completed":
-      return "var(--color-neo-green)";
+      return variant === 0 ? "var(--color-neo-green)" : "var(--color-ink-disc-green)";
     case "in_progress":
-      return "var(--color-neo-blue)";
+      return variant === 0 ? "var(--color-neo-blue)" : "var(--color-ink-disc-sky)";
     case "available":
-      return "var(--color-neo-yellow)";
+      return variant === 0 ? "var(--color-neo-yellow)" : "var(--color-ink-disc-yellow)";
     default:
-      return "var(--color-neutral-100)";
+      return variant === 0 ? "var(--color-neutral-400)" : "var(--color-neutral-600)";
   }
 }
 
-/**
- * Polilinha ortogonal com cantos arredondados (raio limitado à metade do menor
- * segmento adjacente), mesma linguagem do smooth-step de raio 12.
- */
-export function roundedOrthoPath(raw: Pt[], r = 12): string {
-  // Remove pontos repetidos e colineares
+function cleanOrthoPoints(raw: Pt[]): Pt[] {
   const pts: Pt[] = [];
   for (const p of raw) {
     const last = pts[pts.length - 1];
@@ -92,6 +91,15 @@ export function roundedOrthoPath(raw: Pt[], r = 12): string {
     }
     pts.push(p);
   }
+  return pts;
+}
+
+/**
+ * Polilinha ortogonal com cantos arredondados (raio limitado à metade do menor
+ * segmento adjacente), mesma linguagem do smooth-step de raio 12.
+ */
+export function roundedOrthoPath(raw: Pt[], r = 12): string {
+  const pts = cleanOrthoPoints(raw);
   if (pts.length < 2) return "";
   let d = `M ${pts[0].x} ${pts[0].y}`;
   for (let i = 1; i < pts.length - 1; i++) {
@@ -110,6 +118,142 @@ export function roundedOrthoPath(raw: Pt[], r = 12): string {
   }
   const end = pts[pts.length - 1];
   return `${d} L ${end.x} ${end.y}`;
+}
+
+export interface OrthoEdgeInput {
+  id: string;
+  source: string;
+  pts: Pt[];
+}
+
+/**
+ * Constrói caminhos SVG ortogonais com cantos arredondados e arcos de salto
+ * (semicírculos para cima) nos cruzamentos de segmentos horizontais sobre verticais.
+ */
+export function buildOrthoPathsWithCrossings(
+  edges: OrthoEdgeInput[],
+  r = 10,
+  jumpR = 5,
+): Map<string, string> {
+  const cleaned = edges.map((e) => ({
+    id: e.id,
+    source: e.source,
+    pts: cleanOrthoPoints(e.pts),
+  }));
+
+  const verticals: { source: string; x: number; yMin: number; yMax: number }[] = [];
+  for (const edge of cleaned) {
+    for (let i = 0; i < edge.pts.length - 1; i++) {
+      const a = edge.pts[i];
+      const b = edge.pts[i + 1];
+      if (Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) > 2) {
+        verticals.push({
+          source: edge.source,
+          x: (a.x + b.x) / 2,
+          yMin: Math.min(a.y, b.y),
+          yMax: Math.max(a.y, b.y),
+        });
+      }
+    }
+  }
+
+  const result = new Map<string, string>();
+
+  for (const edge of cleaned) {
+    const pts = edge.pts;
+    if (pts.length < 2) {
+      result.set(edge.id, "");
+      continue;
+    }
+
+    const cornerRadii: number[] = new Array(pts.length).fill(0);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const lenIn = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      const lenOut = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+      if (lenIn >= 1e-6 && lenOut >= 1e-6) {
+        cornerRadii[i] = Math.min(r, lenIn / 2, lenOut / 2);
+      }
+    }
+
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 1e-6) continue;
+
+      const startTrim = i === 0 ? 0 : cornerRadii[i];
+      const endTrim = i + 1 === pts.length - 1 ? 0 : cornerRadii[i + 1];
+      const ux = (b.x - a.x) / len;
+      const uy = (b.y - a.y) / len;
+      const segStartX = a.x + ux * startTrim;
+      const segStartY = a.y + uy * startTrim;
+      const segEndX = b.x - ux * endTrim;
+      const segEndY = b.y - uy * endTrim;
+
+      const isHorizontal = Math.abs(a.y - b.y) < 0.5 && Math.abs(segEndX - segStartX) > jumpR * 2;
+      if (isHorizontal) {
+        const y = (a.y + b.y) / 2;
+        const dir = segEndX > segStartX ? 1 : -1;
+        const minX = Math.min(segStartX, segEndX);
+        const maxX = Math.max(segStartX, segEndX);
+
+        const rawXs: number[] = [];
+        for (const v of verticals) {
+          if (v.source === edge.source) continue;
+          if (v.yMin + 2 < y && y < v.yMax - 2 && v.x > minX + 2 && v.x < maxX - 2) {
+            rawXs.push(v.x);
+          }
+        }
+
+        if (rawXs.length > 0) {
+          rawXs.sort((x1, x2) => (dir > 0 ? x1 - x2 : x2 - x1));
+          // Deduplica cruzamentos muito próximos para evitar arcos sobrepostos
+          const dedupXs: number[] = [];
+          for (const vx of rawXs) {
+            const prev = dedupXs[dedupXs.length - 1];
+            if (prev === undefined || Math.abs(vx - prev) >= jumpR * 2 + 1) {
+              dedupXs.push(vx);
+            }
+          }
+
+          const sweep = dir > 0 ? 1 : 0;
+          let cursorX = segStartX;
+          for (let k = 0; k < dedupXs.length; k++) {
+            const vx = dedupXs[k];
+            const distStart = Math.abs(vx - cursorX);
+            const distEnd = Math.abs(segEndX - vx);
+            const distNext =
+              k + 1 < dedupXs.length ? Math.abs(dedupXs[k + 1] - vx) / 2 : Infinity;
+            const hr = Math.min(jumpR, distStart - 1, distEnd - 1, distNext - 0.5);
+            if (hr < 2) continue;
+
+            const enterX = vx - dir * hr;
+            const exitX = vx + dir * hr;
+            d += ` L ${enterX} ${y} A ${hr} ${hr} 0 0 ${sweep} ${exitX} ${y}`;
+            cursorX = exitX;
+          }
+        }
+      }
+
+      d += ` L ${segEndX} ${segEndY}`;
+
+      if (i + 1 < pts.length - 1 && cornerRadii[i + 1] > 0) {
+        const next = pts[i + 2];
+        const nextLen = Math.hypot(next.x - b.x, next.y - b.y);
+        if (nextLen >= 1e-6) {
+          const outX = b.x + ((next.x - b.x) / nextLen) * cornerRadii[i + 1];
+          const outY = b.y + ((next.y - b.y) / nextLen) * cornerRadii[i + 1];
+          d += ` Q ${b.x} ${b.y} ${outX} ${outY}`;
+        }
+      }
+    }
+
+    result.set(edge.id, d);
+  }
+
+  return result;
 }
 
 /**
