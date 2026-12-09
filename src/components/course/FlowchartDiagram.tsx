@@ -1,5 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 import {
+  BookOpen,
   Check,
   CircleDotDashed,
   Lock,
@@ -24,6 +33,8 @@ import {
   NODE_W,
   computeFlowchartLayout,
   buildOrthoPathsWithCrossings,
+  getSemesterColorIndex,
+  genericStickerColor,
   stickerColor,
   type DisciplineStatus,
   type FlowchartLayout,
@@ -31,6 +42,16 @@ import {
 } from "./flowchart-layout";
 
 type ToggleFn = (code: string, isEffectivelyCompleted: boolean) => void;
+
+export type FlowchartColorMode = "status" | "generic";
+
+export interface FlowchartDiagramHandle {
+  exportPng: (meta: {
+    courseTitle: string;
+    curriculumCode?: string | null;
+    colorMode?: FlowchartColorMode;
+  }) => Promise<void>;
+}
 
 export interface FlowchartDiagramProps {
   flowchartData: FlowchartData;
@@ -44,6 +65,15 @@ export interface FlowchartDiagramProps {
 const PIN_R = 2.75;
 /** Contorno de tinta translúcido: define cores claras sem escurecer a seta */
 const CASING_OPACITY = 0.25;
+
+const SEMESTER_CARD_STYLES = [
+  { sticker: "bg-neo-yellow", name: "text-ink", meta: "text-ink/75", iconColor: "text-ink" },
+  { sticker: "bg-neo-blue", name: "text-white", meta: "text-white/90", iconColor: "text-white" },
+  { sticker: "bg-neo-purple", name: "text-ink", meta: "text-ink/75", iconColor: "text-ink" },
+  { sticker: "bg-[#fb923c]", name: "text-ink", meta: "text-ink/75", iconColor: "text-ink" },
+  { sticker: "bg-neo-coral", name: "text-ink", meta: "text-ink/75", iconColor: "text-ink" },
+  { sticker: "bg-neo-green", name: "text-ink", meta: "text-ink/75", iconColor: "text-ink" },
+] as const;
 
 // Vocabulário de status do sistema (adesivo por estado, mesmo idioma dos filtros)
 const STATUS_STYLE: Record<
@@ -91,6 +121,7 @@ interface DisciplineCardProps {
   discipline: FlowchartDiscipline;
   pos: Pt;
   dim: boolean;
+  colorMode: FlowchartColorMode;
   hasOutgoing: boolean;
   isMenuOpen: boolean;
   hasAnyMenuOpen: boolean;
@@ -107,6 +138,7 @@ const DisciplineCard = React.memo(function DisciplineCard({
   discipline: d,
   pos,
   dim,
+  colorMode,
   hasOutgoing,
   isMenuOpen,
   hasAnyMenuOpen,
@@ -125,7 +157,14 @@ const DisciplineCard = React.memo(function DisciplineCard({
   let textColor = s.name;
   let metaColor = s.meta;
 
-  if (isOptativa) {
+  if (colorMode === "generic") {
+    const semStyle =
+      SEMESTER_CARD_STYLES[getSemesterColorIndex(d.level)] ??
+      SEMESTER_CARD_STYLES[0];
+    stickerBg = semStyle.sticker;
+    textColor = semStyle.name;
+    metaColor = semStyle.meta;
+  } else if (isOptativa) {
     if (status === "available") {
       stickerBg = "bg-neo-purple";
       textColor = "text-ink";
@@ -152,7 +191,14 @@ const DisciplineCard = React.memo(function DisciplineCard({
         </span>
         {/* Status (concluída, cursando, disponível, bloqueada): só ícone, não é ação */}
         <span className="shrink-0 mt-px" title={s.label}>
-          {s.icon}
+          {colorMode === "generic" ? (
+            <BookOpen
+              className={`w-3.5 h-3.5 stroke-[2.5] ${(SEMESTER_CARD_STYLES[getSemesterColorIndex(d.level)] ?? SEMESTER_CARD_STYLES[0]).iconColor}`}
+              aria-hidden
+            />
+          ) : (
+            s.icon
+          )}
         </span>
       </span>
 
@@ -455,16 +501,20 @@ class DiagramErrorBoundary extends React.Component<
  * Scroll nativo horizontal/vertical; nós = adesivos por status; arestas = traços de caneta;
  * hover acende a cadeia ancestral.
  */
-export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
-  flowchartData,
-  visibleCodes,
-  onToggle,
-  onSendToGrade,
-}) => {
+export const FlowchartDiagram = React.forwardRef<
+  FlowchartDiagramHandle,
+  FlowchartDiagramProps
+>(function FlowchartDiagram(
+  { flowchartData, visibleCodes, onToggle, onSendToGrade },
+  ref,
+) {
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [openCode, setOpenCode] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [exportColorMode, setExportColorMode] =
+    useState<FlowchartColorMode>("status");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   const layout = useMemo(() => computeFlowchartLayout(flowchartData), [flowchartData]);
 
@@ -549,12 +599,14 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
       const inChain = !!chain?.has(source) && !!chain?.has(target);
       const srcEntry = discByCode.get(source);
       const color = srcEntry
-        ? stickerColor(srcEntry.disc, srcEntry.variant)
+        ? exportColorMode === "generic"
+          ? genericStickerColor(srcEntry.disc, srcEntry.variant)
+          : stickerColor(srcEntry.disc, srcEntry.variant)
         : "var(--color-ink-edge)";
 
       return { id, path, targetX, ty, dim, inChain, color };
     });
-  }, [layout, chain, visibleCodes]);
+  }, [layout, chain, visibleCodes, exportColorMode]);
 
   const handleHoverEnter = useCallback((code: string) => {
     setHoveredCode(code);
@@ -604,6 +656,229 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
     window.addEventListener("pointercancel", onUp);
   }, []);
 
+  useImperativeHandle(
+    ref,
+    () => ({
+      exportPng: async ({
+        courseTitle,
+        curriculumCode,
+        colorMode = "status",
+      }) => {
+        let exportHost: HTMLDivElement | null = null;
+        try {
+          if (colorMode !== "status") {
+            flushSync(() => {
+              setExportColorMode(colorMode);
+            });
+            await new Promise<void>((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            });
+          }
+
+          const stageNode = stageRef.current;
+          if (!stageNode) {
+            throw new Error("Mapa do fluxograma ainda não foi renderizado.");
+          }
+
+          const isDark =
+            typeof document !== "undefined" &&
+            document.documentElement.classList.contains("dark");
+          const exportBg = isDark ? "#0d1321" : "#E8EFF8";
+          const inkColor = isDark ? "#F2F0E7" : "#000000";
+          const mutedColor = isDark ? "#94A3B8" : "#525252";
+
+          exportHost = document.createElement("div");
+          exportHost.style.position = "fixed";
+          exportHost.style.left = "-99999px";
+          exportHost.style.top = "0";
+          exportHost.style.pointerEvents = "none";
+          exportHost.style.zIndex = "-1";
+
+          const exportInner = document.createElement("div");
+          exportInner.style.width = `${layout.width + 40}px`;
+          exportInner.style.padding = "20px";
+          exportInner.style.background = exportBg;
+          exportInner.style.fontFamily =
+            "'Plus Jakarta Sans', system-ui, sans-serif";
+          exportInner.style.color = inkColor;
+
+          // Cabeçalho com logo do Saruê, nome do curso e sarue.app.br
+          const header = document.createElement("div");
+          header.style.display = "flex";
+          header.style.alignItems = "center";
+          header.style.justifyContent = "space-between";
+          header.style.gap = "12px";
+          header.style.marginBottom = "14px";
+
+          const leftGroup = document.createElement("div");
+          leftGroup.style.display = "flex";
+          leftGroup.style.alignItems = "center";
+          leftGroup.style.gap = "10px";
+          leftGroup.style.minWidth = "0";
+
+          const logoImg = document.createElement("img");
+          logoImg.src = "/sarue-logo.png";
+          logoImg.alt = "";
+          logoImg.style.width = "36px";
+          logoImg.style.height = "36px";
+          logoImg.style.borderRadius = "12px";
+          logoImg.style.border = `2px solid ${isDark ? "#4A5A7A" : "#000000"}`;
+          logoImg.style.objectFit = "cover";
+          logoImg.style.flexShrink = "0";
+
+          try {
+            const res = await fetch("/sarue-logo.png");
+            if (res.ok) {
+              const blob = await res.blob();
+              const logoDataUrl = await new Promise<string>(
+                (resolve, reject) => {
+                  const reader = new FileReader();
+                  reader.onloadend = () => resolve(String(reader.result || ""));
+                  reader.onerror = reject;
+                  reader.readAsDataURL(blob);
+                },
+              );
+              if (logoDataUrl) {
+                logoImg.src = logoDataUrl;
+              }
+            }
+          } catch {
+            // Segue mesmo se o fetch falhar
+          }
+
+          const titleWrap = document.createElement("div");
+          const titleEl = document.createElement("div");
+          titleEl.textContent = courseTitle;
+          titleEl.style.fontSize = "18px";
+          titleEl.style.fontWeight = "900";
+          titleEl.style.lineHeight = "1.2";
+
+          const subEl = document.createElement("div");
+          subEl.textContent = curriculumCode
+            ? `Fluxograma do Curso • Matriz ${curriculumCode}`
+            : "Fluxograma do Curso";
+          subEl.style.fontSize = "12px";
+          subEl.style.fontWeight = "700";
+          subEl.style.color = mutedColor;
+          subEl.style.marginTop = "2px";
+
+          titleWrap.appendChild(titleEl);
+          titleWrap.appendChild(subEl);
+          leftGroup.appendChild(logoImg);
+          leftGroup.appendChild(titleWrap);
+
+          const brandText = document.createElement("span");
+          brandText.textContent = "sarue.app.br";
+          brandText.style.fontSize = "12px";
+          brandText.style.fontWeight = "900";
+          brandText.style.color = isDark ? "#60A5FA" : "#2563EB";
+          brandText.style.letterSpacing = "-0.02em";
+          brandText.style.flexShrink = "0";
+
+          header.appendChild(leftGroup);
+          header.appendChild(brandText);
+          exportInner.appendChild(header);
+
+          const stageClone = stageNode.cloneNode(true) as HTMLDivElement;
+          // O clone já congelou as cores desejadas; restaura o diagrama visível imediatamente
+          setExportColorMode("status");
+          stageClone.style.width = `${layout.width}px`;
+          stageClone.style.height = `${layout.height}px`;
+          stageClone.style.minWidth = "0";
+          stageClone.style.minHeight = "0";
+          stageClone.style.borderRadius = "8px";
+          stageClone.style.border = `2px solid ${isDark ? "#4A5A7A" : "#000000"}`;
+          stageClone.style.overflow = "hidden";
+
+          // Remove sticky do cabeçalho de semestres e box-shadow dos cards para evitar artefatos quadrados nos cantos arredondados
+          const firstChild = stageClone.firstElementChild as HTMLElement | null;
+          if (firstChild) {
+            firstChild.style.position = "relative";
+          }
+          stageClone
+            .querySelectorAll<HTMLElement>("[class*='shadow-']")
+            .forEach((el) => {
+              el.style.boxShadow = "none";
+            });
+
+          exportInner.appendChild(stageClone);
+          exportHost.appendChild(exportInner);
+          document.body.appendChild(exportHost);
+
+          if (typeof logoImg.decode === "function") {
+            await logoImg.decode().catch(() => {});
+          }
+
+          await new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          });
+
+          const { toPng } = await import("html-to-image");
+          const dataUrl = await toPng(exportInner, {
+            pixelRatio: layout.width > 1800 ? 1.5 : 2,
+            backgroundColor: exportBg,
+          });
+
+          exportHost.remove();
+          exportHost = null;
+
+          const slug = courseTitle
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "");
+          const filename = `fluxograma-${slug || "curso"}.png`;
+          const shareTitle = `Fluxograma • ${courseTitle}`;
+
+          if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+            const { commands } = await import("@/core/infrastructure/bindings");
+            const res = await commands.shareImage(dataUrl, filename, shareTitle);
+            if (res.status === "error") {
+              throw new Error(res.error);
+            }
+            return;
+          }
+
+          if (
+            typeof navigator !== "undefined" &&
+            typeof navigator.share === "function"
+          ) {
+            const blob = await (await fetch(dataUrl)).blob();
+            const file = new File([blob], filename, { type: "image/png" });
+            if (
+              typeof navigator.canShare !== "function" ||
+              navigator.canShare({ files: [file] })
+            ) {
+              try {
+                await navigator.share({ files: [file], title: shareTitle });
+                return;
+              } catch (shareErr) {
+                if (
+                  shareErr instanceof DOMException &&
+                  shareErr.name === "AbortError"
+                ) {
+                  return;
+                }
+              }
+            }
+          }
+
+          const link = document.createElement("a");
+          link.download = filename;
+          link.href = dataUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        } finally {
+          exportHost?.remove();
+          setExportColorMode("status");
+        }
+      },
+    }),
+    [layout.height, layout.width],
+  );
+
   if (layout.discs.length === 0) {
     return (
       <div className="p-8 text-center">
@@ -632,6 +907,7 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
         >
           {/* Stage com dimensões exatas do fluxo e papel quadriculado de 32px */}
           <div
+            ref={stageRef}
             className="relative"
             style={{
               width: layout.width,
@@ -751,6 +1027,7 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
                   discipline={d}
                   pos={pos}
                   dim={dim}
+                  colorMode={exportColorMode}
                   hasOutgoing={layout.sources.has(d.code)}
                   isMenuOpen={openCode === d.code}
                   hasAnyMenuOpen={openCode !== null}
@@ -769,4 +1046,4 @@ export const FlowchartDiagram: React.FC<FlowchartDiagramProps> = ({
       </div>
     </DiagramErrorBoundary>
   );
-};
+});

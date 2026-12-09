@@ -76,6 +76,37 @@ export function stickerColor(d: FlowchartDiscipline, variant: 0 | 1 = 0): string
   }
 }
 
+const SEMESTER_STICKER_CSS = [
+  "var(--color-neo-yellow)",
+  "var(--color-neo-blue)",
+  "var(--color-neo-purple)",
+  "#fb923c",
+  "var(--color-neo-coral)",
+  "var(--color-neo-green)",
+] as const;
+
+const SEMESTER_STICKER_ALT_CSS = [
+  "var(--color-ink-disc-yellow)",
+  "var(--color-ink-disc-sky)",
+  "var(--color-ink-disc-purple)",
+  "var(--color-ink-disc-orange)",
+  "var(--color-neo-coral)",
+  "var(--color-ink-disc-green)",
+] as const;
+
+export function getSemesterColorIndex(level: number): number {
+  if (level <= 0 || level === OPT_LEVEL) return 2;
+  return (level - 1) % SEMESTER_STICKER_CSS.length;
+}
+
+export function genericStickerColor(d: FlowchartDiscipline, variant: 0 | 1 = 0): string {
+  const idx = getSemesterColorIndex(d.level);
+  if (variant === 1) {
+    return SEMESTER_STICKER_ALT_CSS[idx] ?? "var(--color-neo-yellow)";
+  }
+  return SEMESTER_STICKER_CSS[idx] ?? "var(--color-neo-yellow)";
+}
+
 function cleanOrthoPoints(raw: Pt[]): Pt[] {
   const pts: Pt[] = [];
   for (const p of raw) {
