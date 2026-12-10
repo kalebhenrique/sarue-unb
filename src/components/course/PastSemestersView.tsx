@@ -380,12 +380,21 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
         </div>
 
         {hasActiveFilters ? (
-          <p className="text-xs font-bold text-neutral-600 px-0.5 tabular-nums">
-            Exibindo {matchedCount} de {totals.totalDisciplines}{" "}
-            {matchedCount === 1 ? "disciplina" : "disciplinas"} em{" "}
-            {visibleSemesters.length}{" "}
-            {visibleSemesters.length === 1 ? "semestre" : "semestres"}
-          </p>
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <p className="text-xs font-bold text-neutral-600 tabular-nums">
+              Exibindo {matchedCount} de {totals.totalDisciplines}{" "}
+              {matchedCount === 1 ? "disciplina" : "disciplinas"} em{" "}
+              {visibleSemesters.length}{" "}
+              {visibleSemesters.length === 1 ? "semestre" : "semestres"}
+            </p>
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="cursor-pointer shrink-0 rounded-xs px-1 text-xs font-bold text-neutral-500 hover:text-black underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
+            >
+              Limpar filtros
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -527,8 +536,16 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
             }
             active={situationFilter !== "all"}
           />
+        </div>
 
-          {hasActiveFilters ? (
+        {hasActiveFilters ? (
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <p className="text-xs font-bold text-neutral-600 tabular-nums">
+              Exibindo {matchedCount} de {totals.totalDisciplines}{" "}
+              {matchedCount === 1 ? "disciplina" : "disciplinas"} em{" "}
+              {visibleSemesters.length}{" "}
+              {visibleSemesters.length === 1 ? "semestre" : "semestres"}
+            </p>
             <button
               type="button"
               onClick={clearAllFilters}
@@ -536,16 +553,7 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
             >
               Limpar filtros
             </button>
-          ) : null}
-        </div>
-
-        {hasActiveFilters ? (
-          <p className="text-xs font-bold text-neutral-600 px-0.5 tabular-nums">
-            Exibindo {matchedCount} de {totals.totalDisciplines}{" "}
-            {matchedCount === 1 ? "disciplina" : "disciplinas"} em{" "}
-            {visibleSemesters.length}{" "}
-            {visibleSemesters.length === 1 ? "semestre" : "semestres"}
-          </p>
+          </div>
         ) : null}
       </div>
 
