@@ -5,7 +5,7 @@
     "period": "4",
     "label": "2026 • 4º semestre",
     "isCurrent": false,
-    "updatedAt": "2026-12-10T21:03:55.028Z",
+    "updatedAt": "2026-12-10T21:58:41.157Z",
     "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/11/2026_4_Calend_Ativ_Grad_04_11_2026.pdf",
     "periodoAulas": {
       "inicio": "2027-01-11",
@@ -38,7 +38,7 @@
     "period": "2",
     "label": "2026 • 2º semestre",
     "isCurrent": true,
-    "updatedAt": "2026-12-10T21:03:57.185Z",
+    "updatedAt": "2026-12-10T21:58:43.242Z",
     "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/06/2026_2_Calend_Mat_Grad_25_06_2026.pdf",
     "periodoAulas": {
       "inicio": "2026-08-10",
@@ -85,7 +85,7 @@
     "period": "1",
     "label": "2026 • 1º semestre",
     "isCurrent": false,
-    "updatedAt": "2026-12-10T21:03:57.489Z",
+    "updatedAt": "2026-12-10T21:58:43.540Z",
     "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/02/2026_1_Calend_Mat_Grad_27_02_2026.pdf",
     "periodoAulas": {
       "inicio": "2026-03-16",
