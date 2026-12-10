@@ -4,7 +4,7 @@ import type { SigaaCredentials } from '../domain/entities/credential';
 import type { IAcademicProfileRepository } from '../domain/interfaces/academic-profile-repo.interface';
 import type { IGradeRepository } from '../domain/interfaces/grade-repo.interface';
 import { resolveCourseIdFromCatalog } from './get-courses.use-case';
-import { ParseHistoricoUseCase } from './parse-historico.use-case';
+import { ParseHistoricoUseCase } from './parse-transcript.use-case';
 
 export class ManageAcademicProfileUseCase {
   private parseHistoricoUseCase = new ParseHistoricoUseCase();
@@ -311,6 +311,7 @@ export class ManageAcademicProfileUseCase {
           '[ManageAcademicProfile] Emissão de histórico sem disciplinas válidas; mantendo histórico escolar anterior.'
         );
         parseResult.profile.completedDisciplines = currentProfile.completedDisciplines;
+        parseResult.profile.transcriptEntries = currentProfile.transcriptEntries;
         parseResult.profile.trancadaEvents = currentProfile.trancadaEvents || [];
         if (!parseResult.profile.curriculumCode && currentProfile.curriculumCode) {
           parseResult.profile.curriculumCode = currentProfile.curriculumCode;

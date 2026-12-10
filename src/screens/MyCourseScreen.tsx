@@ -10,11 +10,13 @@ import {
 import { IraCalculatorScreen } from "./IraCalculatorScreen";
 import { CurriculumEditorScreen } from "./CurriculumEditorScreen";
 import { useContainer } from "../context/ContainerContext";
-import type {
-  ElectiveCategory,
-  ElectiveCompletedDiscipline,
-} from "@/core";
+import type { ElectiveCategory, ElectiveCompletedDiscipline } from "@/core";
 import { estimateCompletionSemester } from "@/core";
+
+import type {
+  FlowchartColorMode,
+  FlowchartDiagramHandle,
+} from "../components/course/FlowchartDiagram";
 
 const FlowchartDiagramLazy = React.lazy(() =>
   import("../components/course/FlowchartDiagram").then((m) => ({
@@ -22,6 +24,7 @@ const FlowchartDiagramLazy = React.lazy(() =>
   })),
 );
 import { sendDisciplineToGradeAction } from "../hooks/useGrade";
+import { ScrollToTopFab } from "@/components/evaluations";
 import {
   PageContainer,
   PageHeader,
@@ -37,6 +40,12 @@ import {
   Alert,
   BottomSheet,
 } from "@/components/ui";
+import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  useStudentDocuments,
+  STUDENT_DOCUMENT_OPTIONS,
+  type StudentDocumentKind,
+} from "../hooks/useStudentDocuments";
 import {
   GraduationCap,
   SlidersHorizontal,
@@ -52,7 +61,14 @@ import {
   MoreVertical,
   X,
   Calculator,
+  FileText,
+  IdCard,
+  Loader2,
+  Download,
+  ChevronDown,
+  Palette,
 } from "lucide-react";
+import { toast } from "@/components/ui/toast";
 
 type FilterType =
   "all" | "pending_mandatory" | "completed" | "in_progress" | "available";
@@ -109,6 +125,8 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
   onOpenSettings,
 }) => {
   const container = useContainer();
+  const { hasSigaaCredentials, downloadingKind, downloadDocument } =
+    useStudentDocuments();
   const {
     profile,
     curriculum,
@@ -131,6 +149,34 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const mobileSearchInputRef = React.useRef<HTMLInputElement>(null);
+  const flowchartRef = React.useRef<FlowchartDiagramHandle>(null);
+  const [isExportingMap, setIsExportingMap] = useState(false);
+
+  const handleExportMapPng = async (colorMode: FlowchartColorMode) => {
+    if (!flowchartRef.current || isExportingMap) return;
+    setIsExportingMap(true);
+    try {
+      await flowchartRef.current.exportPng({
+        courseTitle: courseTitleText || "Meu Curso",
+        curriculumCode,
+        colorMode,
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      toast.add({
+        title: "Erro ao exportar fluxograma",
+        description:
+          err instanceof Error
+            ? err.message
+            : "Não foi possível gerar a imagem do mapa.",
+        type: "error",
+      });
+    } finally {
+      setIsExportingMap(false);
+    }
+  };
   const [isCurriculumDialogOpen, setIsCurriculumDialogOpen] = useState(false);
   const [view, setView] = useState<
     "overview" | "ira-calculator" | "curriculum-editor"
@@ -234,6 +280,45 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
       : courseTitleText
     : "Meu Curso";
 
+  const renderDocumentMenuItems = () =>
+    STUDENT_DOCUMENT_OPTIONS.map((option) => {
+      const IconMap: Record<StudentDocumentKind, typeof FileText> = {
+        transcript: FileText,
+        "student-card": IdCard,
+        diploma: GraduationCap,
+      };
+      const DocIcon = IconMap[option.kind];
+      const isPending = downloadingKind === option.kind;
+      const isDisabled =
+        !option.available || !hasSigaaCredentials || downloadingKind !== null;
+
+      return (
+        <DropdownMenuItem
+          key={option.kind}
+          disabled={isDisabled}
+          onClick={() => {
+            if (option.kind !== "diploma") {
+              void downloadDocument(option.kind);
+            }
+          }}
+        >
+          {isPending ? (
+            <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+          ) : (
+            <DocIcon className="w-4 h-4 stroke-[2.5]" />
+          )}
+          <span className="flex-1">{option.label}</span>
+          {!option.available ? (
+            <span className="text-xs font-bold text-neutral-500">
+              Indisponível
+            </span>
+          ) : !hasSigaaCredentials ? (
+            <span className="text-xs font-bold text-neutral-500">SIGAA</span>
+          ) : null}
+        </DropdownMenuItem>
+      );
+    });
+
   return (
     <PageContainer>
       <PageHeader
@@ -258,42 +343,52 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
         }
         icon={GraduationCap}
         mobileActions={
-          profile ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <HeaderIconButton
-                    aria-label="Mais ações do curso"
-                    hasActiveIndicator={overrideCount > 0}
-                  >
-                    <MoreVertical className="w-4 h-4 stroke-[2.5]" />
-                  </HeaderIconButton>
-                }
-              />
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setView("ira-calculator")}>
-                  <Calculator className="w-4 h-4 stroke-[2.5]" />
-                  Calculadora de IRA
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setView("curriculum-editor")}>
-                  <BookOpen className="w-4 h-4 stroke-[2.5]" />
-                  Gerenciar Currículo
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => setIsCurriculumDialogOpen(true)}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <HeaderIconButton
+                  aria-label="Mais ações do curso e documentos"
+                  hasActiveIndicator={overrideCount > 0}
                 >
-                  <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
-                  Trocar Matriz / Curso
-                </DropdownMenuItem>
-                {overrideCount > 0 ? (
-                  <DropdownMenuItem onClick={resetOverrides}>
-                    <RotateCcw className="w-4 h-4 stroke-[2.5]" />
-                    Resetar ({overrideCount} alterações)
+                  {downloadingKind ? (
+                    <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                  ) : (
+                    <MoreVertical className="w-4 h-4 stroke-[2.5]" />
+                  )}
+                </HeaderIconButton>
+              }
+            />
+            <DropdownMenuContent align="end" className="min-w-56">
+              {profile && (
+                <>
+                  <DropdownMenuItem onClick={() => setView("ira-calculator")}>
+                    <Calculator className="w-4 h-4 stroke-[2.5]" />
+                    Calculadora de IRA
                   </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null
+                  <DropdownMenuItem
+                    onClick={() => setView("curriculum-editor")}
+                  >
+                    <BookOpen className="w-4 h-4 stroke-[2.5]" />
+                    Gerenciar Currículo
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setIsCurriculumDialogOpen(true)}
+                  >
+                    <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
+                    Trocar Matriz / Curso
+                  </DropdownMenuItem>
+                  {overrideCount > 0 ? (
+                    <DropdownMenuItem onClick={resetOverrides}>
+                      <RotateCcw className="w-4 h-4 stroke-[2.5]" />
+                      Resetar ({overrideCount} alterações)
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              {renderDocumentMenuItems()}
+            </DropdownMenuContent>
+          </DropdownMenu>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -310,41 +405,49 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               </Button>
             )}
 
-            {profile && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setView("ira-calculator")}
-                title="Simular notas e calcular seu IRA"
-              >
-                <Calculator className="w-4 h-4 stroke-[2.5]" />
-                Calculadora de IRA
-              </Button>
-            )}
-
-            {profile && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setView("curriculum-editor")}
-                title="Editar disciplinas, inserir optativas ou customizar o currículo"
-              >
-                <BookOpen className="w-4 h-4 stroke-[2.5]" />
-                Gerenciar Currículo
-              </Button>
-            )}
-
-            {profile && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsCurriculumDialogOpen(true)}
-                title="Trocar ou simular outra matriz ou curso da UnB"
-              >
-                <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
-                Trocar Matriz / Curso
-              </Button>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label="Menu de ações do curso e documentos"
+                    className="aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
+                  >
+                    {downloadingKind ? (
+                      <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                    ) : (
+                      <MoreVertical className="w-4 h-4 stroke-[2.5]" />
+                    )}
+                    Menu
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end" className="min-w-56">
+                {profile && (
+                  <>
+                    <DropdownMenuItem onClick={() => setView("ira-calculator")}>
+                      <Calculator className="w-4 h-4 stroke-[2.5]" />
+                      Calculadora de IRA
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setView("curriculum-editor")}
+                    >
+                      <BookOpen className="w-4 h-4 stroke-[2.5]" />
+                      Gerenciar Currículo
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setIsCurriculumDialogOpen(true)}
+                    >
+                      <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
+                      Trocar Matriz / Curso
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                {renderDocumentMenuItems()}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         }
       />
@@ -404,7 +507,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                     size="sm"
                     onClick={resetToNativeCurriculum}
                     title="Restaurar visualização da matriz oficial registrada no SIGAA"
-                    className="dark:bg-neo-yellow dark:text-ink dark:hover:bg-neo-yellowHover"
+                    className="w-full sm:w-auto dark:bg-neo-yellow dark:text-ink dark:hover:bg-neo-yellowHover"
                   >
                     <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
                     Restaurar Curso Oficial (
@@ -642,7 +745,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                               onChange={(e) => setSearchQuery(e.target.value)}
                               placeholder="Buscar por código ou nome (ex: APC, Cálculo, CIC0004)..."
                               aria-label="Buscar disciplina por código ou nome"
-                              className={`pl-10 h-9 text-xs w-full transition-[background-color] ${
+                              className={`pl-10 w-full transition-[background-color] ${
                                 searchQuery.trim()
                                   ? "bg-pastel-blue"
                                   : "bg-paper"
@@ -668,7 +771,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                               onClick={() => switchViewMode("list")}
                               aria-pressed={viewMode === "list"}
                               title="Visualização em lista por semestre"
-                              className={`relative cursor-pointer flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-xs font-black transition-colors duration-150 active:translate-y-px focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 ${
+                              className={`relative cursor-pointer flex items-center justify-center gap-1.5 h-8 md:h-9 px-3 rounded-lg text-xs font-black transition-colors duration-150 active:translate-y-px focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 ${
                                 viewMode === "list"
                                   ? "text-white"
                                   : "text-black hover:bg-neutral-100"
@@ -682,7 +785,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                               onClick={() => switchViewMode("map")}
                               aria-pressed={viewMode === "map"}
                               title="Visualização em mapa de cadeias de pré-requisitos"
-                              className={`relative cursor-pointer flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-xs font-black transition-colors duration-150 active:translate-y-px focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 ${
+                              className={`relative cursor-pointer flex items-center justify-center gap-1.5 h-8 md:h-9 px-3 rounded-lg text-xs font-black transition-colors duration-150 active:translate-y-px focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 ${
                                 viewMode === "map"
                                   ? "text-white"
                                   : "text-black hover:bg-neutral-100"
@@ -693,6 +796,47 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                             </button>
                           </div>
                         </div>
+
+                        {viewMode === "map" && (
+                          <div className="mt-3 md:hidden flex justify-end">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={isExportingMap}
+                                    aria-label="Baixar mapa do fluxograma em PNG"
+                                    className="w-full aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
+                                  >
+                                    {isExportingMap ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[2.5]" />
+                                    ) : (
+                                      <Download className="w-3.5 h-3.5 stroke-[2.5]" />
+                                    )}
+                                    Baixar PNG
+                                    <ChevronDown className="w-3.5 h-3.5 stroke-[2.5] opacity-75" />
+                                  </Button>
+                                }
+                              />
+                              <DropdownMenuContent align="end" className="min-w-56">
+                                <DropdownMenuItem
+                                  onClick={() => void handleExportMapPng("status")}
+                                >
+                                  <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
+                                  Estado atual do curso
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => void handleExportMapPng("generic")}
+                                >
+                                  <Palette className="w-4 h-4 stroke-[2.5]" />
+                                  Cores genéricas
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        )}
 
                         <div className="hidden md:flex md:flex-wrap items-center gap-2 text-xs font-bold">
                           {statusFilterOptions.map((opt) => {
@@ -720,6 +864,47 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                               </Button>
                             );
                           })}
+
+                          {viewMode === "map" && (
+                            <div className="ml-auto">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      disabled={isExportingMap}
+                                      aria-label="Baixar mapa do fluxograma em PNG"
+                                      className="h-9 shrink-0 aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
+                                    >
+                                      {isExportingMap ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[2.5]" />
+                                      ) : (
+                                        <Download className="w-3.5 h-3.5 stroke-[2.5]" />
+                                      )}
+                                      Baixar PNG
+                                      <ChevronDown className="w-3.5 h-3.5 stroke-[2.5] opacity-75" />
+                                    </Button>
+                                  }
+                                />
+                                <DropdownMenuContent align="end" className="min-w-56">
+                                  <DropdownMenuItem
+                                    onClick={() => void handleExportMapPng("status")}
+                                  >
+                                    <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
+                                    Estado atual do curso
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => void handleExportMapPng("generic")}
+                                  >
+                                    <Palette className="w-4 h-4 stroke-[2.5]" />
+                                    Cores genéricas
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          )}
                         </div>
                       </div>
                       {viewMode === "list" ? (
@@ -743,6 +928,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                           }
                         >
                           <FlowchartDiagramLazy
+                            ref={flowchartRef}
                             flowchartData={flowchartData}
                             visibleCodes={filteredCodesSet}
                             onToggle={toggleDiscipline}
@@ -776,6 +962,8 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
         onSelect={selectCurriculum}
         onLoadAllCurricula={loadAllCurricula}
       />
+
+      <ScrollToTopFab />
     </PageContainer>
   );
 };
@@ -783,17 +971,14 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
 const OUT_OF_GRADE_GROUPS: {
   category: ElectiveCategory;
   label: string;
-  hint: string;
 }[] = [
   {
     category: "optativa",
     label: "Optativas",
-    hint: "Contam para a integralização.",
   },
   {
     category: "modulo_livre",
     label: "Módulo Livre",
-    hint: "Fora da matriz do curso, não contabilizado na integralização.",
   },
 ];
 
@@ -830,9 +1015,6 @@ const OutOfGradeCard: React.FC<{
             >
               {g.label} ({g.items.length})
             </h4>
-            <p className="text-xs font-medium text-neutral-600 mt-0.5">
-              {g.hint}
-            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

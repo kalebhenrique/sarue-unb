@@ -11,7 +11,7 @@ import {
   GraduationCap,
   MessageSquareQuote,
   Utensils,
-  IdCard,
+  FileText,
   AlignJustify,
   Bell,
 } from "lucide-react";
@@ -25,6 +25,7 @@ import {
 } from "./SyncStatusTooltip";
 import { DeadlineBell } from "./notifications/DeadlineBell";
 import { useDeadlines } from "../context/DeadlineContext";
+import { useInstitutionalEvaluation } from "../context/InstitutionalEvaluationContext";
 import { useUpdateAvailable } from "../hooks/useAppUpdater";
 import { useDesktopRuSidebar } from "../hooks/useDesktopRuSidebar";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -40,6 +41,7 @@ export type NavTab =
   | "calendar"
   | "my-course"
   | "evaluations"
+  | "institutional-evaluation"
   | "notifications"
   | "settings";
 
@@ -63,6 +65,8 @@ export interface SidebarProps {
   /** Estado do popover de status (controlado pelo ritual pós-cadastro no AppShell) */
   syncPopoverOpen?: boolean;
   onSyncPopoverOpenChange?: (open: boolean) => void;
+  onReconnectTeams?: () => void;
+  isReconnectingTeams?: boolean;
 }
 
 export function shouldSpinMoreContinuously(
@@ -88,10 +92,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   syncSteps,
   syncPopoverOpen,
   onSyncPopoverOpenChange,
+  onReconnectTeams,
+  isReconnectingTeams = false,
 }) => {
   const hookHasUpdateAvailable = useUpdateAvailable();
   const hasUpdate = propHasUpdateAvailable ?? hookHasUpdateAvailable;
-  const { badgeCount } = useDeadlines();
+  const { badgeCount: deadlineBadgeCount } = useDeadlines();
+  const { pendingEvaluations } = useInstitutionalEvaluation();
+  const badgeCount = deadlineBadgeCount + pendingEvaluations.length;
   const { isHidden: isRuHiddenInDesktop } = useDesktopRuSidebar();
   const isMobile = useMediaQuery("(max-width: 767px)");
   const [mobileSyncDialogOpen, setMobileSyncDialogOpen] = React.useState(false);
@@ -103,10 +111,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
     onSyncPopoverOpenChange !== undefined
       ? Boolean(syncPopoverOpen)
       : internalSyncPopoverOpen;
-  // Fixa o painel aberto (clique ou ritual pós-cadastro) até clique fora;
+  // Fixa o painel aberto (clique, ritual pós-cadastro ou erro de sessão) até clique fora;
   // hover abre preview que fecha ao tirar o mouse (com 150ms de graça para entrar no painel)
-  const [isPinned, setIsPinned] = React.useState(false);
+  const isPinnedRef = React.useRef(false);
+  const openedByHoverRef = React.useRef(false);
   const closeTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    if (syncPopoverOpen) {
+      if (openedByHoverRef.current) {
+        openedByHoverRef.current = false;
+      } else {
+        isPinnedRef.current = true;
+      }
+    } else {
+      isPinnedRef.current = false;
+    }
+  }, [syncPopoverOpen]);
 
   const clearCloseTimer = React.useCallback(() => {
     if (closeTimerRef.current !== null) {
@@ -118,7 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   React.useEffect(() => clearCloseTimer, [clearCloseTimer]);
 
   const handleSyncPopoverOpenChange = (open: boolean) => {
-    if (!open) setIsPinned(false);
+    if (!open) isPinnedRef.current = false;
     if (onSyncPopoverOpenChange) {
       onSyncPopoverOpenChange(open);
     } else {
@@ -129,11 +150,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const openSyncPanel = () => {
     if (!hasConnectedAccounts) return;
     clearCloseTimer();
-    if (!syncPopoverOpenValue) handleSyncPopoverOpenChange(true);
+    if (!syncPopoverOpenValue) {
+      openedByHoverRef.current = true;
+      handleSyncPopoverOpenChange(true);
+    }
   };
 
   const scheduleSyncPanelClose = () => {
-    if (isPinned) return;
+    if (isPinnedRef.current) return;
     clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
@@ -147,12 +171,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     clearCloseTimer();
     if (!hasConnectedAccounts) return;
     if (!isSyncing) onSync?.();
-    if (!syncPopoverOpenValue || !isPinned) {
-      setIsPinned(true);
+    if (!syncPopoverOpenValue || !isPinnedRef.current) {
+      isPinnedRef.current = true;
       if (!syncPopoverOpenValue) handleSyncPopoverOpenChange(true);
       event.preventDefault();
     } else {
-      setIsPinned(false);
+      isPinnedRef.current = false;
     }
   };
   const navItems = [
@@ -173,7 +197,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   const moreNavItems = [
-    { id: "wallet" as NavTab, label: "Carteirinha", icon: IdCard },
+    { id: "wallet" as NavTab, label: "Documentos", icon: FileText },
     { id: "calendar" as NavTab, label: "Calendário", icon: CalendarDays },
     { id: "grade" as NavTab, label: "Minha Grade", icon: SquareKanban },
     {
@@ -362,6 +386,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           isSyncing={isSyncing || Boolean(activeSyncStep)}
           isSlowConnection={isSlowConnection}
           lastSyncedAt={lastSyncedAt ?? null}
+          onReconnectTeams={onReconnectTeams}
+          isReconnectingTeams={isReconnectingTeams}
         />
       ) : null}
     </PopoverPrimitive.Popup>

@@ -217,6 +217,7 @@ export class GetFlowchartUseCase {
         situation: details?.situation,
         prerequisites: disc.prerequisites || [],
         missingPrerequisites: evalPrereqs.missing,
+        corequisites: disc.corequisites || [],
         equivalences: disc.equivalences || [],
         unlockedDisciplines: unlocked,
         isManuallyToggled,

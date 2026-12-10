@@ -19,7 +19,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       <div
         ref={ref}
         className={cn(
-          'border-2 border-ink rounded-lg shadow-neo-sm md:shadow-(--neo-card-shadow) p-6',
+          'relative border-2 border-ink rounded-lg shadow-[2px_2px_0px_0px_#000000] md:shadow-[4px_4px_0px_0px_#000000] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-(--neo-card-highlight) p-6',
           variantStyles[variant],
           className
         )}

@@ -72,6 +72,15 @@ struct ShareTextFileArgs {
     title: Option<String>,
 }
 
+#[cfg(mobile)]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SharePdfFileArgs {
+    base64_pdf: String,
+    filename: String,
+    title: Option<String>,
+}
+
 /// Acesso às APIs nativas de compartilhamento de imagem.
 pub struct Share<R: Runtime> {
     #[cfg(desktop)]
@@ -143,6 +152,39 @@ impl<R: Runtime> Share<R> {
                     content,
                     filename,
                     mime_type,
+                    title,
+                },
+            )
+            .map(|_| true)
+            .map_err(Into::into)
+    }
+
+    /// Abre a folha nativa de compartilhamento no mobile para um arquivo PDF em base64.
+    /// Retorna `Ok(true)` quando compartilhado nativamente, ou `Ok(false)` em desktop (fallback).
+    #[cfg(desktop)]
+    pub fn share_pdf_file(
+        &self,
+        base64_pdf: String,
+        filename: String,
+        title: Option<String>,
+    ) -> Result<bool> {
+        let _ = (base64_pdf, filename, title);
+        Ok(false)
+    }
+
+    #[cfg(mobile)]
+    pub fn share_pdf_file(
+        &self,
+        base64_pdf: String,
+        filename: String,
+        title: Option<String>,
+    ) -> Result<bool> {
+        self.mobile_plugin_handle
+            .run_mobile_plugin::<()>(
+                "sharePdfFile",
+                SharePdfFileArgs {
+                    base64_pdf,
+                    filename,
                     title,
                 },
             )

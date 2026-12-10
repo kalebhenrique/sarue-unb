@@ -125,6 +125,51 @@ async function main() {
     allDisciplines,
     departments
   );
+
+  // Enriquece os docentes com SIAPE usando os perfis públicos do SIGAA (e Lattes embutido)
+  const profsWithSiape = allProfessors.filter((p) => Boolean(p.siape));
+  if (profsWithSiape.length > 0) {
+    console.log(
+      `[ProfessorsScraper] Enriquecendo perfis SIGAA/Lattes para ${profsWithSiape.length} docentes com SIAPE...`
+    );
+    const CONCURRENCY = 4;
+    let nextIndex = 0;
+    let enrichedCount = 0;
+    let failedCount = 0;
+
+    const worker = async () => {
+      while (nextIndex < profsWithSiape.length) {
+        const currentIdx = nextIndex++;
+        const prof = profsWithSiape[currentIdx];
+        if (!prof?.siape) continue;
+        try {
+          const details = await scraper.scrapeProfessorProfile(prof.siape);
+          if (details) {
+            Object.assign(prof, details);
+            enrichedCount++;
+          }
+        } catch (e) {
+          failedCount++;
+          console.warn(
+            `[ProfessorsScraper] Erro ao coletar perfil de ${prof.name} (SIAPE ${prof.siape}):`,
+            e
+          );
+        }
+        const processed = currentIdx + 1;
+        if (processed % 100 === 0 || processed === profsWithSiape.length) {
+          console.log(
+            `[ProfessorsScraper] Perfis processados: ${processed}/${profsWithSiape.length} (enriquecidos=${enrichedCount}, falhas=${failedCount})`
+          );
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, profsWithSiape.length) }, () => worker())
+    );
+  }
+
   const professorsPath = path.join(outDir, 'professors.json');
   await fs.writeFile(professorsPath, JSON.stringify(allProfessors, null, 2), 'utf-8');
   console.log(

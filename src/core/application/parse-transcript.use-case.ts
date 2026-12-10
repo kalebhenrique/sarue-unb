@@ -55,12 +55,12 @@ export function extractPrecedingDisciplineName(fullText: string, matchIndex: num
   const textBefore = fullText.slice(windowStart, matchIndex);
   const lines = textBefore.split(/\r?\n/);
 
-  // 1. Caso esteja na mesma linha: ex.: "2026.2 SINAIS E SISTEMAS EM TEMPO CONTÍNUO 01 "
+  // 1. Caso esteja na mesma linha: ex.: "2026.2 SINAIS E SISTEMAS EM TEMPO CONTÍNUO 01 " ou "2024.2 INGLÊS INSTRUMENTAL 2 -- "
   const currentLinePrefix = lines[lines.length - 1];
-  const sameLineMatch = currentLinePrefix.match(/\b\d{4}\.[12]\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9–\-\s/]+?)(?:\s+\d{1,3})?\s*$/i);
+  const sameLineMatch = currentLinePrefix.match(/\b\d{4}\.[12]\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9–\-:\s/]+?)(?:\s+(?:\d{1,3}|-+))?\s*$/i);
   if (sameLineMatch && sameLineMatch[1].trim()) {
     const raw = sameLineMatch[1].trim();
-    if (raw.length >= 3 && !/^(APR|REP|MATR|TR|DISP)\b/i.test(raw)) {
+    if (raw.length >= 3 && !/^(APR|REP|MATR|TR|DISP|CUMP|APROVEIT)\b/i.test(raw)) {
       return raw;
     }
   }
@@ -72,7 +72,7 @@ export function extractPrecedingDisciplineName(fullText: string, matchIndex: num
     if (!rawLine) continue;
 
     // Se encontramos uma linha que pertence a outra disciplina (contém código ou situação anterior), paramos
-    if (/(APR|REP|REPF|REPN|TR|MATR|DISP|CANC)\b/i.test(rawLine) || /[A-Z]{3}\d{4}/.test(rawLine)) {
+    if (/(APR|REP|REPF|REPN|REPMF|TR|MATR|DISP|CUMP|APROVEIT|CANC)\b/i.test(rawLine) || /[A-Z]{3}\d{4}/.test(rawLine)) {
       break;
     }
 
@@ -92,7 +92,7 @@ export function extractPrecedingDisciplineName(fullText: string, matchIndex: num
 
   if (nameParts.length > 0) {
     const combined = nameParts.join(' ').replace(/\s+/g, ' ').trim();
-    if (combined.length >= 3 && !/^(APR|REP|MATR|TR|DISP)\b/i.test(combined)) {
+    if (combined.length >= 3 && !/^(APR|REP|MATR|TR|DISP|CUMP|APROVEIT)\b/i.test(combined)) {
       return combined;
     }
   }
@@ -260,7 +260,11 @@ export class ParseHistoricoUseCase {
     const prazoConclusaoMaximo = prazoMaximo ?? input.defaultProfile?.prazoConclusaoMaximo;
 
     // 3. Extração das disciplinas cursadas e em andamento
+    // completedMap: consolidado (1 registro por código) para fluxograma e grade horária.
     const completedMap = new Map<string, CompletedDiscipline>();
+    // transcriptEntriesMap: histórico cronológico completo (1 registro por código + período),
+    // preservando reprovações/trancamentos de matérias aprovadas em semestres posteriores.
+    const transcriptEntriesMap = new Map<string, CompletedDiscipline>();
     // Eventos de trancamento preservados individualmente para cálculo de IRA
     const trancadaEvents: { code: string; period?: string }[] = [];
     const trancadaKeys = new Set<string>();
@@ -271,7 +275,56 @@ export class ParseHistoricoUseCase {
       trancadaEvents.push({ code, period });
     };
 
-    const setOrUpdateDiscipline = (entry: CompletedDiscipline) => {
+    const recordTranscriptEntry = (entry: CompletedDiscipline, isFallback = false) => {
+      const periodKey = (entry.period || '').trim();
+      const key = periodKey
+        ? `${entry.code}|${periodKey}`
+        : `${entry.code}|__unknown__|${entry.situation || ''}`;
+
+      const existing = transcriptEntriesMap.get(key);
+      if (!existing) {
+        // Fallbacks sem período (ex.: resgate de TR) não duplicam uma ocorrência
+        // da mesma disciplina e situação já capturada com período.
+        if (isFallback && !periodKey) {
+          for (const item of transcriptEntriesMap.values()) {
+            if (item.code === entry.code && item.situation === entry.situation) {
+              return;
+            }
+          }
+        }
+        transcriptEntriesMap.set(key, { ...entry });
+        return;
+      }
+
+      if (isFallback) return;
+
+      const resolvedName =
+        entry.name && entry.name !== entry.code
+          ? entry.name
+          : existing.name && existing.name !== existing.code
+            ? existing.name
+            : entry.name || existing.name;
+
+      const resolvedGrade =
+        entry.grade && entry.grade !== '-'
+          ? entry.grade
+          : existing.grade && existing.grade !== '-'
+            ? existing.grade
+            : entry.grade || existing.grade;
+
+      transcriptEntriesMap.set(key, {
+        ...existing,
+        ...entry,
+        name: resolvedName,
+        grade: resolvedGrade,
+        workloadHours: existing.workloadHours ?? entry.workloadHours,
+        classCode: entry.classCode || existing.classCode,
+        period: existing.period || entry.period,
+      });
+    };
+
+    const setOrUpdateDiscipline = (entry: CompletedDiscipline, isFallback = false) => {
+      recordTranscriptEntry(entry, isFallback);
       const existing = completedMap.get(entry.code);
       if (!existing) {
         completedMap.set(entry.code, entry);
@@ -332,7 +385,7 @@ export class ParseHistoricoUseCase {
 
     // Padrão 1 (UnB oficial comprimido do iText): 08 APRCIC0004 90 90,0 MS ou 01 MATRCIC0099 60 100,0 -
     // Suporta turma opcional antecedendo a situação, espaços opcionais entre situação e código:
-    const patternCompact = /(?:\b(\d{1,3})\s+)?(APR|REPF|REPN|REP|TRANC|TRAN|TR|MATR|DISP|CANC)\s*([A-Z]{3}\d{4})[ \t]+(\d+)(?:[ \t]+([\d,]+|-+))?(?:[ \t]+([A-Z0-9&*\-–#e]+))?/gi;
+    const patternCompact = /(?:\b(\d{1,3})\s+)?(APR|REPMF|REPF|REPN|REP|TRANC|TRAN|TR|MATR|DISP|CUMP|APROVEIT|CANC)\s*([A-Z]{3}\d{4})[ \t]+(\d+)(?:[ \t]+([\d,]+|-+))?(?:[ \t]+([A-Z0-9&*\-–#e]+))?/gi;
     let match: RegExpExecArray | null;
     while ((match = patternCompact.exec(fullText)) !== null) {
       const rawTurma = match[1] ? match[1].padStart(2, '0') : undefined;
@@ -365,7 +418,7 @@ export class ParseHistoricoUseCase {
     }
 
     // Padrão 2 (Tabelado ou padrão com código separado): [A-Z]{3}\d{4} ... APROVADO|DISPENSADO|MATRICULADO
-    const patternStandard = /([A-Z]{3}\d{4})\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ\s0-9–-]+?)\s+(\d{2,3})\s+(?:[\d,]+|-+|\s+)*(?:([A-Z]{2})\s+)?(APROVADO|DISPENSADO|REPROVADO|TRANCADO|CANCELADO|MATRICULADO|MATR|APR|REP|TR|DISP|CANC)\b/gi;
+    const patternStandard = /([A-Z]{3}\d{4})\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ\s0-9–-]+?)\s+(\d{2,3})\s+(?:[\d,]+|-+|\s+)*(?:([A-Z]{2})\s+)?(APROVADO|DISPENSADO|CUMPRIU|APROVEITADO|REPROVADO|TRANCADO|CANCELADO|MATRICULADO|MATR|APR|REP|TR|DISP|CUMP|APROVEIT|CANC)\b/gi;
     while ((match = patternStandard.exec(fullText)) !== null) {
       const code = match[1].toUpperCase();
       const name = match[2].trim();
@@ -433,7 +486,7 @@ export class ParseHistoricoUseCase {
           situation: 'MATR',
           isCompleted: false,
           period: extractPrecedingPeriod(fullText, match.index),
-        });
+        }, true);
       }
     }
 
@@ -456,7 +509,7 @@ export class ParseHistoricoUseCase {
           grade: '-',
           situation: 'TR',
           isCompleted: false,
-        });
+        }, true);
         // O padrão principal (compacto/tabelado) já registra o evento quando
         // conseguiu ler a linha; o fallback só registra códigos que nenhum
         // padrão pegou.
@@ -606,16 +659,22 @@ export class ParseHistoricoUseCase {
       }
     }
 
-    // Aplica os nomes enriquecidos:
-    for (const [code, item] of completedMap.entries()) {
+    // Aplica os nomes enriquecidos (consolidado e histórico completo):
+    const applyOfficialName = (item: CompletedDiscipline) => {
       const officialName =
-        matchedMap.get(code) ||
-        sameCourseMap.get(code) ||
-        globalCatalogMap.get(code);
+        matchedMap.get(item.code) ||
+        sameCourseMap.get(item.code) ||
+        globalCatalogMap.get(item.code);
 
-      if (officialName && (!item.name || item.name === item.code || matchedMap.has(code))) {
+      if (officialName && (!item.name || item.name === item.code || matchedMap.has(item.code))) {
         item.name = officialName;
       }
+    };
+    for (const item of completedMap.values()) {
+      applyOfficialName(item);
+    }
+    for (const item of transcriptEntriesMap.values()) {
+      applyOfficialName(item);
     }
 
     const profile: StudentAcademicProfile = {
@@ -630,6 +689,7 @@ export class ParseHistoricoUseCase {
       curriculumCode: curriculumCode || matchedCurriculum?.code,
       curriculumId: matchedCurriculum?.id,
       completedDisciplines: Array.from(completedMap.values()),
+      transcriptEntries: Array.from(transcriptEntriesMap.values()),
       trancadaEvents,
       manualCompletedCodes: input.defaultProfile?.manualCompletedCodes || [],
       manualUncompletedCodes: input.defaultProfile?.manualUncompletedCodes || [],

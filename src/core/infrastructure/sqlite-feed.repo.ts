@@ -1,5 +1,5 @@
 import type { FeedItem, PlatformType, FeedItemType } from '../domain/entities/feed-item';
-import type { Course, CourseAssociation } from '../domain/entities/course';
+import type { Course, CourseAssociation, TeachingPlan } from '../domain/entities/course';
 import type { IFeedRepository, FeedFilterOptions } from '../domain/interfaces/feed-repo.interface';
 
 import type Database from '@tauri-apps/plugin-sql';
@@ -39,6 +39,17 @@ interface SqliteCourseRow {
   url: string | null;
   absences: number | null;
   max_absences: number | null;
+  teaching_plan: string | null;
+}
+
+function parseTeachingPlanJson(raw: string | null | undefined): TeachingPlan | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as TeachingPlan) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 interface SqliteCourseAssociationRow {
@@ -57,7 +68,7 @@ const inMemoryCourses = new Map<string, Course>();
 const inMemoryAssociations = new Map<string, CourseAssociation>();
 
 
-const SQLITE_HOUSEKEEPING_KEY = 'sarue_sqlite_housekeeping_v2';
+const SQLITE_HOUSEKEEPING_KEY = 'sarue_sqlite_housekeeping_v5';
 const SQLITE_BATCH_CHUNK_SIZE = 25;
 
 function hasCompletedHousekeeping(): boolean {
@@ -101,6 +112,7 @@ export async function getDatabase(): Promise<Database | null> {
           try { await db.execute('ALTER TABLE courses ADD COLUMN turma TEXT;'); } catch {}
           try { await db.execute('ALTER TABLE courses ADD COLUMN absences INTEGER;'); } catch {}
           try { await db.execute('ALTER TABLE courses ADD COLUMN max_absences INTEGER;'); } catch {}
+          try { await db.execute('ALTER TABLE courses ADD COLUMN teaching_plan TEXT;'); } catch {}
           try { await db.execute('ALTER TABLE feed_items ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0;'); } catch {}
           try { await db.execute('ALTER TABLE feed_items ADD COLUMN external_url TEXT;'); } catch {}
           try {
@@ -140,6 +152,26 @@ export async function getDatabase(): Promise<Database | null> {
             await db.execute("DELETE FROM feed_items WHERE platform = 'moodlemat';");
             await db.execute("DELETE FROM courses WHERE platform = 'teams' AND (name LIKE '%language%' OR name LIKE '%restart%' OR name LIKE '%notifica%' OR name LIKE '%announcement%' OR name LIKE '%join or create%' OR name LIKE '%classes%' OR name LIKE '%equipes%' OR name = 'TEAMS');");
             await db.execute("DELETE FROM feed_items WHERE platform = 'teams' AND (title LIKE '%desktop notifications%' OR title LIKE '%Apply and restart%' OR title LIKE '%Stay in the know%' OR title LIKE '%restart for change language%' OR content LIKE '%Stay in the know%' OR title LIKE '%Aviso: OAC Prof Ricardo Jacobi%');");
+            // Remove duplicatas antigas do fallback DOM (teams-dom-*) quando já existe postagem da API (teams-post-*) para a mesma turma
+            await db.execute(`DELETE FROM feed_items
+              WHERE platform = 'teams'
+                AND id LIKE 'teams-dom-%'
+                AND EXISTS (
+                  SELECT 1 FROM feed_items api
+                  WHERE api.platform = 'teams'
+                    AND api.id LIKE 'teams-post-%'
+                    AND LOWER(api.course_name) = LOWER(feed_items.course_name)
+                );`);
+            // Remove eventuais duplicatas exatas remanescentes no Teams (mesma turma, título e minuto)
+            await db.execute(`DELETE FROM feed_items
+              WHERE platform = 'teams'
+                AND rowid NOT IN (
+                  SELECT MIN(rowid)
+                  FROM feed_items
+                  WHERE platform = 'teams'
+                  GROUP BY LOWER(course_name), LOWER(title), SUBSTR(created_at, 1, 16)
+                );`);
+            await db.execute("DELETE FROM feed_items WHERE platform = 'sigaa' AND (title LIKE '%SimpleTogglePanelManager%' OR content LIKE '%SimpleTogglePanelManager%');");
             markHousekeepingCompleted();
           } catch (e) {
             console.warn('Erro ao limpar dados legados no SQLite:', e);
@@ -287,6 +319,28 @@ export class SqliteFeedRepository implements IFeedRepository {
   }
 
   async saveItems(newItems: FeedItem[]): Promise<void> {
+    // Cursos do Teams que receberam postagens oficiais da API substituem itens antigos de fallback DOM
+    const teamsApiCourseKeys = new Set<string>();
+    for (const item of newItems) {
+      if (item.platform === 'teams' && item.id.startsWith('teams-post-')) {
+        if (item.courseName) teamsApiCourseKeys.add(item.courseName.toLowerCase());
+        if (item.courseCode) teamsApiCourseKeys.add(item.courseCode.toLowerCase());
+      }
+    }
+
+    if (teamsApiCourseKeys.size > 0) {
+      for (const [id, existing] of inMemoryItems.entries()) {
+        if (
+          existing.platform === 'teams' &&
+          id.startsWith('teams-dom-') &&
+          (teamsApiCourseKeys.has((existing.courseName || '').toLowerCase()) ||
+            teamsApiCourseKeys.has((existing.courseCode || '').toLowerCase()))
+        ) {
+          inMemoryItems.delete(id);
+        }
+      }
+    }
+
     for (const item of newItems) {
       const existing = inMemoryItems.get(item.id);
       inMemoryItems.set(item.id, {
@@ -299,6 +353,18 @@ export class SqliteFeedRepository implements IFeedRepository {
     const db = await getDatabase();
     if (db && newItems.length > 0) {
       try {
+        if (teamsApiCourseKeys.size > 0) {
+          const keysArr = Array.from(teamsApiCourseKeys);
+          const placeholders = keysArr.map((_, idx) => `$${idx + 1}`).join(', ');
+          await db.execute(
+            `DELETE FROM feed_items
+             WHERE platform = 'teams'
+               AND id LIKE 'teams-dom-%'
+               AND (LOWER(course_name) IN (${placeholders}) OR LOWER(course_code) IN (${placeholders}));`,
+            keysArr
+          );
+        }
+
         for (let i = 0; i < newItems.length; i += SQLITE_BATCH_CHUNK_SIZE) {
           const chunk = newItems.slice(i, i + SQLITE_BATCH_CHUNK_SIZE);
           const params: (string | number | null)[] = [];
@@ -410,6 +476,7 @@ export class SqliteFeedRepository implements IFeedRepository {
           url: row.url ?? undefined,
           absences: row.absences !== null && row.absences !== undefined ? Number(row.absences) : undefined,
           maxAbsences: row.max_absences !== null && row.max_absences !== undefined ? Number(row.max_absences) : undefined,
+          teachingPlan: parseTeachingPlanJson(row.teaching_plan),
         }));
 
         for (const c of courses) {
@@ -465,15 +532,16 @@ export class SqliteFeedRepository implements IFeedRepository {
                 course.pendingAssignmentsCount ?? 0,
                 course.url ?? null,
                 course.absences ?? null,
-                course.maxAbsences ?? null
+                course.maxAbsences ?? null,
+                course.teachingPlan ? JSON.stringify(course.teachingPlan) : null
               );
-              return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}, $${base + 14})`;
+              return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}, $${base + 14}, $${base + 15})`;
             })
             .join(', ');
 
           await db.execute(
             `INSERT OR REPLACE INTO courses (
-              id, code, name, semester, platform, professor, classroom, schedule, turma, unread_count, pending_assignments_count, url, absences, max_absences
+              id, code, name, semester, platform, professor, classroom, schedule, turma, unread_count, pending_assignments_count, url, absences, max_absences, teaching_plan
             ) VALUES ${valuesPlaceholders}`,
             params
           );

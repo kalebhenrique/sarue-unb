@@ -41,6 +41,11 @@ export const VAULT_CREDENTIAL_KEYS = [
   'teams_email',
   'moodlemat_matricula',
   'moodlemat_senha',
+  'google_cal_refresh_token',
+  'google_cal_access_token',
+  'google_cal_expires_at',
+  'google_cal_calendar_id',
+  'google_cal_calendar_name',
 ] as const;
 
 export class StrongholdCredentialsRepository implements ICredentialsRepository {
@@ -580,5 +585,56 @@ export class StrongholdCredentialsRepository implements ICredentialsRepository {
 
   async clear(): Promise<void> {
     await this.clearAll();
+  }
+
+  // --- Segredos auxiliares no mesmo cofre Stronghold (ex.: tokens Google OAuth) ---
+  async readSecretValues(keys: readonly string[]): Promise<Record<string, string | null>> {
+    const result: Record<string, string | null> = {};
+    for (const k of keys) result[k] = null;
+
+    const vault = await this.getStore();
+    if (!vault) return result;
+
+    const decoder = new TextDecoder();
+    for (const key of keys) {
+      try {
+        const bytes = await vault.store.get(key);
+        if (bytes && bytes.length > 0) {
+          result[key] = decoder.decode(new Uint8Array(bytes));
+        }
+      } catch {
+        // chave ausente
+      }
+    }
+    return result;
+  }
+
+  async writeSecretValues(entries: Record<string, string | null | undefined>): Promise<void> {
+    const vault = await this.getStore({ allowAutoHealing: true });
+    if (!vault) return;
+
+    const encoder = new TextEncoder();
+    for (const [key, value] of Object.entries(entries)) {
+      if (value === null || value === undefined || value === '') {
+        await vault.store.remove(key).catch(() => {});
+      } else {
+        await vault.store.insert(key, Array.from(encoder.encode(value)));
+      }
+    }
+    await vault.saveVault();
+  }
+
+  async removeSecretValues(keys: readonly string[]): Promise<void> {
+    const vault = await this.getStore();
+    if (!vault) return;
+    for (const key of keys) {
+      try {
+        await vault.store.remove(key);
+      } catch (err) {
+        console.warn(`[Stronghold] store.remove(${key}) falhou; sobrescrevendo com vazio:`, err);
+        await vault.store.insert(key, []).catch(() => {});
+      }
+    }
+    await vault.saveVault().catch(() => {});
   }
 }

@@ -1,6 +1,7 @@
 import type {
   ProfessorEvaluation,
   ProfessorEvaluationFilters,
+  ProfessorSigaaProfile,
   ProfessorSummary,
   DisciplineSummary,
   CampusName,
@@ -257,6 +258,31 @@ export class GetProfessorEvaluationsUseCase {
     );
 
     const summaries: ProfessorSummary[] = [];
+    const sigaaCatalog =
+      (await this.gradeRepo?.getProfessors?.().catch(() => [])) ?? [];
+    const sigaaBySiape = new Map<string, ProfessorSigaaProfile>();
+    for (const p of sigaaCatalog) {
+      if (!p.siape) continue;
+      if (
+        p.sigaaUrl ||
+        p.lattesUrl ||
+        p.email ||
+        p.description ||
+        p.interests ||
+        (p.education && p.education.length > 0) ||
+        (p.taughtDisciplines && p.taughtDisciplines.length > 0)
+      ) {
+        sigaaBySiape.set(p.siape, {
+          sigaaUrl: p.sigaaUrl,
+          lattesUrl: p.lattesUrl,
+          email: p.email,
+          description: p.description,
+          interests: p.interests,
+          education: p.education,
+          taughtDisciplines: p.taughtDisciplines,
+        });
+      }
+    }
 
     for (const [professorKey, group] of groups.entries()) {
       const evals = [...group.evaluations].sort((a, b) =>
@@ -313,6 +339,7 @@ export class GetProfessorEvaluationsUseCase {
         siape: group.siape,
         photoUrl: group.photoUrl,
         isSigaaVerified: group.isSigaaVerified,
+        sigaaProfile: group.siape ? sigaaBySiape.get(group.siape) : undefined,
         evaluationsCount: total,
         averageDidatica,
         recommendYesCount,

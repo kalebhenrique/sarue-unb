@@ -41,6 +41,8 @@ export function normalizeCurriculumDiscipline(raw: unknown): CurriculumDisciplin
         : 'Obrigatória',
     prerequisitesRaw: asOptionalString(d.prerequisitesRaw ?? d.prerequisites_raw),
     prerequisites: asArray<unknown>(d.prerequisites).filter((x): x is string => typeof x === 'string'),
+    corequisitesRaw: asOptionalString(d.corequisitesRaw ?? d.corequisites_raw),
+    corequisites: asArray<unknown>(d.corequisites).filter((x): x is string => typeof x === 'string'),
     equivalencesRaw: asOptionalString(d.equivalencesRaw ?? d.equivalences_raw),
     equivalences: asArray<unknown>(d.equivalences).filter((x): x is string => typeof x === 'string'),
   };
@@ -138,6 +140,20 @@ export function parseAcademicProfileJson(json: string): StudentAcademicProfile |
           isCompleted: Boolean(d.isCompleted ?? d.is_completed ?? true),
           classCode: asOptionalString(d.classCode ?? d.class_code),
         })),
+      transcriptEntries: Array.isArray(p.transcriptEntries ?? p.transcript_entries)
+        ? asArray<unknown>(p.transcriptEntries ?? p.transcript_entries)
+            .filter((d): d is Record<string, unknown> => Boolean(d && typeof d === 'object' && typeof (d as Record<string, unknown>).code === 'string'))
+            .map((d) => ({
+              code: asString(d.code),
+              name: asString(d.name, asString(d.code)),
+              workloadHours: asOptionalNumber(d.workloadHours ?? d.workload_hours),
+              period: asOptionalString(d.period),
+              grade: asOptionalString(d.grade),
+              situation: asOptionalString(d.situation),
+              isCompleted: Boolean(d.isCompleted ?? d.is_completed ?? true),
+              classCode: asOptionalString(d.classCode ?? d.class_code),
+            }))
+        : undefined,
       manualCompletedCodes: asArray<unknown>(p.manualCompletedCodes ?? p.manual_completed_codes).filter(
         (c): c is string => typeof c === 'string',
       ),

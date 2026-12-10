@@ -136,10 +136,11 @@ export class InMemoryAcademicProfileRepository implements IAcademicProfileReposi
     const cached = sharedCurriculaByCourse.get(courseId);
     if (cached) return cached;
 
-    // Cache local web
-    const storageKey = `sarue_curricula_course_${courseId}`;
+    // Cache local web (v2 inclui corequisites)
+    const storageKey = `sarue_curricula_course_v2_${courseId}`;
     if (typeof localStorage !== 'undefined') {
       try {
+        localStorage.removeItem(`sarue_curricula_course_${courseId}`);
         const rawLocal = localStorage.getItem(storageKey);
         if (rawLocal) {
           const parsed = parseCurriculumListJson(rawLocal);

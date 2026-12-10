@@ -13,6 +13,7 @@ import {
   Sheet,
   RefreshCw,
   Wifi,
+  LogIn,
 } from "lucide-react";
 import {
   Button,
@@ -28,12 +29,15 @@ import type {
   SyncStepInfo,
   SyncStepStatus,
 } from "../context/SyncContext";
+import { isTeamsReconnectableError } from "@/lib/error-messages";
 
 interface SyncStatusTooltipProps {
   steps: Record<SyncStepId, SyncStepInfo>;
   isSyncing: boolean;
   isSlowConnection?: boolean;
   lastSyncedAt: string | null;
+  onReconnectTeams?: () => void;
+  isReconnectingTeams?: boolean;
 }
 
 const STEP_ICONS = {
@@ -113,6 +117,8 @@ export const SyncStatusTooltip: React.FC<SyncStatusTooltipProps> = ({
   isSyncing: _isSyncing,
   isSlowConnection = false,
   lastSyncedAt,
+  onReconnectTeams,
+  isReconnectingTeams = false,
 }) => {
   const stepList = getOrderedSteps(steps);
 
@@ -175,6 +181,30 @@ export const SyncStatusTooltip: React.FC<SyncStatusTooltipProps> = ({
                 >
                   {step.message || step.sublabel}
                 </p>
+
+                {step.id === "teams" &&
+                  step.status === "error" &&
+                  onReconnectTeams &&
+                  isTeamsReconnectableError(step.message) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="yellow"
+                      disabled={isReconnectingTeams}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onReconnectTeams();
+                      }}
+                      className="mt-2 w-full h-7 px-2.5 text-[11px] rounded-lg"
+                    >
+                      <LogIn className="w-3 h-3 stroke-[2.5]" />
+                      <span>
+                        {isReconnectingTeams
+                          ? "Reconectando..."
+                          : "Reconectar Teams"}
+                      </span>
+                    </Button>
+                  )}
               </div>
             </div>
           );

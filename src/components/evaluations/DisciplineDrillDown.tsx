@@ -23,6 +23,7 @@ import {
 import { hasConsensusSeal } from "./types";
 import { ConsensusSeal } from "./ConsensusSeal";
 import { DisciplineProfessorCard } from "./CatalogCards";
+import { ScrollToTopFab } from "./ScrollToTopFab";
 
 export interface DisciplineDrillDownProps {
   summary: DisciplineSummary;
@@ -103,7 +104,7 @@ export const DisciplineDrillDown: React.FC<DisciplineDrillDownProps> = ({
       />
 
       {/* Resumo da disciplina */}
-      <Card className="bg-paper rounded-lg p-6 shadow-neo-sm md:shadow-neo space-y-4">
+      <Card className="bg-paper rounded-lg p-6 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) space-y-4">
         <div className="flex flex-wrap items-center gap-1.5">
           {summary.campuses.map((c) => (
             <Badge key={c} variant="outline" size="sm">
@@ -209,21 +210,9 @@ export const DisciplineDrillDown: React.FC<DisciplineDrillDownProps> = ({
             ))}
           </div>
         )}
-
-        {/* Botão de redundância para navegação no final da listagem (desktop) */}
-        <div className="hidden md:flex items-center justify-end pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onBack}
-            className="cursor-pointer flex items-center gap-1.5 font-bold"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Voltar</span>
-          </Button>
-        </div>
       </div>
+
+      <ScrollToTopFab />
     </PageContainer>
   );
 };

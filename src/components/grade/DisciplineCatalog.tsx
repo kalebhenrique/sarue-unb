@@ -217,7 +217,7 @@ const ClassCard = React.memo<ClassCardProps>(function ClassCard({
     <div
       className={`p-3 rounded-lg border-2 transition-[transform,box-shadow,background-color,border-color,opacity] ${
         isSelected
-          ? "border-ink bg-pastel-green shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
+          ? "border-ink bg-pastel-green shadow-(--neo-card-shadow-sm)"
           : isUnavailable
             ? "border-black/20 bg-neutral-100 opacity-60"
             : "border-black/25 bg-paper"
@@ -368,7 +368,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   return (
     <Card className="overflow-hidden p-0">
       {/* Cabeçalho + Segmented Control (Obrigatórias | Optativas | Toda a UnB) + Busca */}
-      <div className="p-3.5 sm:p-4 bg-paper border-b-2 border-black/10 space-y-2.5">
+      <div className="p-3.5 sm:p-4 border-b-2 border-black/10 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-extrabold tracking-tight text-black">
             Catálogo de disciplinas
@@ -434,7 +434,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label="Buscar disciplina por código, nome ou sigla"
-            className={`w-full h-9 pl-9 text-xs font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[background-color,border-color] placeholder:text-neutral-500 ${
+            className={`w-full h-10 md:h-11 md:py-2.5 pl-9 text-sm font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[background-color,border-color] placeholder:text-neutral-500 ${
               searchQuery.trim() ? "bg-pastel-blue pr-9" : "bg-paper pr-3"
             }`}
           />

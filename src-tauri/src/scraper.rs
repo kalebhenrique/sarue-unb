@@ -5,6 +5,30 @@ use tauri::AppHandle;
 
 pub struct HiddenWebviewScraper;
 
+#[cfg(all(desktop, target_os = "macos"))]
+pub const TEAMS_WEBVIEW_DATA_STORE_ID: [u8; 16] = *b"sarue-teams-v001";
+
+#[cfg(desktop)]
+pub fn apply_teams_webview_storage<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
+    builder: tauri::WebviewWindowBuilder<'a, R, M>,
+    app: &tauri::AppHandle<R>,
+) -> tauri::WebviewWindowBuilder<'a, R, M> {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app;
+        builder.data_store_identifier(TEAMS_WEBVIEW_DATA_STORE_ID)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        use tauri::Manager;
+        if let Ok(dir) = app.path().app_data_dir() {
+            builder.data_directory(dir.join("teams-webview"))
+        } else {
+            builder
+        }
+    }
+}
+
 impl HiddenWebviewScraper {
     /// Sincronização do Teams via Hidden Webview + cliente HTTP nativo Rust (reqwest)
     pub async fn sync_teams(
@@ -55,20 +79,25 @@ impl HiddenWebviewScraper {
 
             let raw_payload_cell = Arc::new(Mutex::new(String::new()));
             let raw_payload_clone = raw_payload_cell.clone();
+            let on_auth_host = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let on_auth_host_nav = on_auth_host.clone();
 
             let modern_ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
             let auto_crawl_script =
                 format!("window.__unb_auto_crawl = true;\n{}", TEAMS_CRAWLER_SCRIPT);
 
-            let maybe_window = WebviewWindowBuilder::new(
-                app,
-                &window_label,
-                WebviewUrl::External(
-                    target_url
-                        .parse()
-                        .map_err(|e| format!("URL inválida: {}", e))?,
+            let maybe_window = apply_teams_webview_storage(
+                WebviewWindowBuilder::new(
+                    app,
+                    &window_label,
+                    WebviewUrl::External(
+                        target_url
+                            .parse()
+                            .map_err(|e| format!("URL inválida: {}", e))?,
+                    ),
                 ),
+                app,
             )
             .inner_size(1200.0, 800.0)
             .visible(false)
@@ -159,6 +188,21 @@ impl HiddenWebviewScraper {
                     }
                     return false;
                 }
+                if let Some(host) = url.host_str() {
+                    let h = host.to_lowercase();
+                    if h.contains("microsoftonline.com")
+                        || h.contains("login.live.com")
+                        || h.contains("login.windows.net")
+                        || h.contains("sts.unb.br")
+                        || h.contains("adfs")
+                    {
+                        on_auth_host_nav.store(true, std::sync::atomic::Ordering::Relaxed);
+                    } else if h.ends_with("teams.microsoft.com")
+                        || h.ends_with("teams.cloud.microsoft")
+                    {
+                        on_auth_host_nav.store(false, std::sync::atomic::Ordering::Relaxed);
+                    }
+                }
                 true
             })
             .build();
@@ -181,8 +225,13 @@ impl HiddenWebviewScraper {
                         "Comunicação com a janela do Teams em segundo plano interrompida.".into(),
                     ),
                     Err(_) => {
-                        log::warn!("[Teams Sync] Timeout no rastreamento do Teams.");
-                        Ok((Vec::new(), Vec::new()))
+                        if on_auth_host.load(std::sync::atomic::Ordering::Relaxed) {
+                            log::warn!("[Teams Sync] Sessão expirada (redirecionado para tela de login da Microsoft).");
+                            Err("Sessão do Microsoft Teams expirada. Reconecte sua conta nas Configurações.".into())
+                        } else {
+                            log::warn!("[Teams Sync] Timeout no rastreamento do Teams.");
+                            Err("Tempo limite esgotado ao sincronizar o Microsoft Teams. Verifique sua conexão ou reconecte sua conta nas Configurações.".into())
+                        }
                     }
                 };
 
@@ -197,9 +246,7 @@ impl HiddenWebviewScraper {
                 .lock()
                 .map(|l| l.clone())
                 .unwrap_or_default();
-            let (enriched_items, enriched_courses) =
-                enrich_teams_via_reqwest(&raw_payload, items, courses).await;
-            Ok((enriched_items, enriched_courses))
+            enrich_teams_via_reqwest(&raw_payload, items, courses, true).await
         }
     }
 }
@@ -220,7 +267,35 @@ pub const TEAMS_CRAWLER_SCRIPT: &str = r##"
     }
 
     const host = (window.location.hostname || '').toLowerCase();
-    if (host.includes('microsoftonline.com') || host.includes('live.com') || host.includes('msauth.net')) {
+    if (
+        host.includes('microsoftonline.com') ||
+        host.includes('live.com') ||
+        host.includes('msauth.net') ||
+        host.includes('login.windows.net') ||
+        host.includes('sts.unb.br') ||
+        host.includes('adfs')
+    ) {
+        if (window.__unb_auto_crawl) {
+            setTimeout(function() {
+                try {
+                    const currentHost = (window.location.hostname || '').toLowerCase();
+                    if (
+                        currentHost.includes('microsoftonline.com') ||
+                        currentHost.includes('live.com') ||
+                        currentHost.includes('msauth.net') ||
+                        currentHost.includes('login.windows.net') ||
+                        currentHost.includes('sts.unb.br') ||
+                        currentHost.includes('adfs')
+                    ) {
+                        const msg = 'Sessão do Microsoft Teams expirada. Reconecte sua conta nas Configurações.';
+                        window.location.href =
+                            window.location.origin +
+                            '/__aggregator_bridge__?action=sync_error&error=' +
+                            encodeURIComponent(msg);
+                    }
+                } catch (e) {}
+            }, 5000);
+        }
         return;
     }
 
@@ -1035,9 +1110,10 @@ pub const TEAMS_CRAWLER_SCRIPT: &str = r##"
 
         const finalTitle = subject ? subject.trim() : bodyText.slice(0, 50).trim();
         const slug = finalTitle.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14);
+        const dateSlug = isoDate ? isoDate.slice(0, 16).replace(/[^0-9]/g, '') : '';
 
         return {
-            id: 'teams-dom-' + course.code + '-' + slug,
+            id: 'teams-dom-' + course.code + '-' + slug + (dateSlug ? '-' + dateSlug : ''),
             title: finalTitle,
             content: bodyText.slice(0, 2000),
             courseName: course.name,
@@ -1192,9 +1268,27 @@ pub const TEAMS_CRAWLER_SCRIPT: &str = r##"
 
             scanStorageForTokens();
             await scanIndexedDbForTokens();
-            const hasApiTokens = Boolean(
+            let hasApiTokens = Boolean(
                 (netState.tokens.ic3 || netState.tokens.chatsvcagg) && netState.tokens.spaces
             );
+
+            // Aguarda até ~8s para o Teams v2 renovar tokens silenciosamente (MSAL / CDL Worker)
+            // antes de desistir e cair no fallback de DOM cacheado.
+            if (!hasApiTokens) {
+                logDebug('Tokens de API ausentes/expirados no primeiro scan; aguardando renovação silenciosa do Teams...');
+                for (let waitTok = 0; waitTok < 8; waitTok++) {
+                    await sleep(1000);
+                    scanStorageForTokens();
+                    await scanIndexedDbForTokens();
+                    hasApiTokens = Boolean(
+                        (netState.tokens.ic3 || netState.tokens.chatsvcagg) && netState.tokens.spaces
+                    );
+                    if (hasApiTokens) {
+                        logDebug('Tokens de API renovados silenciosamente após ' + (waitTok + 1) + 's.');
+                        break;
+                    }
+                }
+            }
 
             // Só visita cada equipe no DOM (fallback) se não tivermos os tokens da API prontos no storage
             if (!hasApiTokens) {
@@ -1275,12 +1369,30 @@ pub const TEAMS_CRAWLER_SCRIPT: &str = r##"
 
     window.__unb_start_crawl = crawl;
     if (window.__unb_auto_crawl) {
-        if (document.readyState === 'complete') {
-            setTimeout(crawl, 2000);
-        } else {
-            window.addEventListener('load', function() {
+        const isAuthHost = /(^|\.)(login\.microsoftonline\.com|login\.live\.com|login\.windows\.net|sts\.unb\.br|adfs\.)/i.test(
+            window.location.hostname || ''
+        );
+        const triggerAutoFlow = function() {
+            if (isAuthHost) {
+                // Se o cookie SSO ainda estiver válido, o Entra ID redireciona sozinho em poucos segundos.
+                // Se após 7s continuar na tela de login/MFA, a sessão expirou e exige reconexão manual.
+                setTimeout(function() {
+                    const stillAuth = /(^|\.)(login\.microsoftonline\.com|login\.live\.com|login\.windows\.net|sts\.unb\.br|adfs\.)/i.test(
+                        window.location.hostname || ''
+                    );
+                    if (stillAuth) {
+                        const errMsg = encodeURIComponent('Sessão do Microsoft Teams expirada. Reconecte sua conta nas Configurações.');
+                        window.location.href = 'unb-bridge://sync_error?action=sync_error&error=' + errMsg;
+                    }
+                }, 7000);
+            } else {
                 setTimeout(crawl, 2000);
-            });
+            }
+        };
+        if (document.readyState === 'complete') {
+            triggerAutoFlow();
+        } else {
+            window.addEventListener('load', triggerAutoFlow);
         }
     }
 })();
@@ -1463,6 +1575,7 @@ pub fn parse_teams_bridge_payload(payload_str: &str) -> (Vec<FeedItem>, Vec<Cour
                 url: c.url.or_else(|| Some("https://teams.microsoft.com".into())),
                 absences: None,
                 max_absences: None,
+                teaching_plan: None,
             });
         }
     }
@@ -1505,7 +1618,7 @@ async fn exchange_spa_refresh_token(
     rt: &ExtractedRefreshToken,
     origin: &str,
     scope: &str,
-) -> Option<String> {
+) -> Result<String, String> {
     let realm = rt.realm.as_deref().unwrap_or("common");
     let client_id = rt
         .client_id
@@ -1530,25 +1643,53 @@ async fn exchange_spa_refresh_token(
         .form(&params)
         .send()
         .await
-        .ok()?;
+        .map_err(|e| format!("network: {}", e))?;
 
-    if !res.status().is_success() {
-        return None;
+    let status = res.status();
+    if !status.is_success() {
+        let body = res.text().await.unwrap_or_default();
+        let err_code = serde_json::from_str::<Value>(&body)
+            .ok()
+            .and_then(|v| {
+                let err = v.get("error").and_then(|s| s.as_str()).unwrap_or("");
+                let desc = v
+                    .get("error_description")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("")
+                    .lines()
+                    .next()
+                    .unwrap_or("");
+                if !err.is_empty() {
+                    Some(format!(
+                        "{}: {}",
+                        err,
+                        desc.chars().take(120).collect::<String>()
+                    ))
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_else(|| format!("HTTP {}", status.as_u16()));
+        return Err(err_code);
     }
 
-    let json: Value = res.json().await.ok()?;
+    let json: Value = res.json().await.map_err(|e| format!("json: {}", e))?;
     json.get("access_token")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string())
+        .ok_or_else(|| "missing access_token".to_string())
 }
 
 /// Usa reqwest nativo do Rust (sem bloqueio de CORS/CSP) para buscar todas as postagens
 /// do canal Geral e todas as Atividades (Assignments) das disciplinas ativas do Teams.
+/// Quando `require_live_api` é true (sync em segundo plano), retorna `Err` se nenhuma chamada
+/// autenticada à API do Teams teve sucesso, evitando mascarar sessão expirada com cache DOM.
 pub async fn enrich_teams_via_reqwest(
     payload_str: &str,
     mut items: Vec<FeedItem>,
     mut courses: Vec<Course>,
-) -> (Vec<FeedItem>, Vec<Course>) {
+    require_live_api: bool,
+) -> Result<(Vec<FeedItem>, Vec<Course>), String> {
     let parsed: RawBridgePayload = serde_json::from_str(payload_str).unwrap_or_default();
     let mut trace = Vec::<String>::new();
 
@@ -1588,13 +1729,21 @@ pub async fn enrich_teams_via_reqwest(
         .build()
     {
         Ok(c) => c,
-        Err(_) => return (items, courses),
+        Err(e) => {
+            if require_live_api {
+                return Err(format!("Falha ao inicializar cliente HTTP do Teams: {}", e));
+            }
+            return Ok((items, courses));
+        }
     };
+
+    let mut api_succeeded = false;
+    let mut had_auth_error = false;
 
     // 1. Se tivermos Refresh Token do MSAL, renova/obtém tokens para escopos faltantes
     if let Some(rt) = refresh_tokens.first() {
         if tokens.ic3.as_deref().unwrap_or("").is_empty() {
-            if let Some(tok) = exchange_spa_refresh_token(
+            match exchange_spa_refresh_token(
                 &client,
                 rt,
                 &origin,
@@ -1602,12 +1751,24 @@ pub async fn enrich_teams_via_reqwest(
             )
             .await
             {
-                trace.push("Token ic3 obtido via refresh_token com sucesso!".into());
-                tokens.ic3 = Some(tok);
+                Ok(tok) => {
+                    trace.push("Token ic3 obtido via refresh_token com sucesso!".into());
+                    tokens.ic3 = Some(tok);
+                }
+                Err(err) => {
+                    trace.push(format!("Falha refresh_token ic3: {}", err));
+                    if err.contains("invalid_grant")
+                        || err.contains("interaction_required")
+                        || err.contains("HTTP 400")
+                        || err.contains("HTTP 401")
+                    {
+                        had_auth_error = true;
+                    }
+                }
             }
         }
         if tokens.spaces.as_deref().unwrap_or("").is_empty() {
-            if let Some(tok) = exchange_spa_refresh_token(
+            match exchange_spa_refresh_token(
                 &client,
                 rt,
                 &origin,
@@ -1615,12 +1776,24 @@ pub async fn enrich_teams_via_reqwest(
             )
             .await
             {
-                trace.push("Token spaces obtido via refresh_token com sucesso!".into());
-                tokens.spaces = Some(tok);
+                Ok(tok) => {
+                    trace.push("Token spaces obtido via refresh_token com sucesso!".into());
+                    tokens.spaces = Some(tok);
+                }
+                Err(err) => {
+                    trace.push(format!("Falha refresh_token spaces: {}", err));
+                    if err.contains("invalid_grant")
+                        || err.contains("interaction_required")
+                        || err.contains("HTTP 400")
+                        || err.contains("HTTP 401")
+                    {
+                        had_auth_error = true;
+                    }
+                }
             }
         }
         if tokens.chatsvcagg.as_deref().unwrap_or("").is_empty() {
-            if let Some(tok) = exchange_spa_refresh_token(
+            match exchange_spa_refresh_token(
                 &client,
                 rt,
                 &origin,
@@ -1628,12 +1801,17 @@ pub async fn enrich_teams_via_reqwest(
             )
             .await
             {
-                trace.push("Token chatsvcagg obtido via refresh_token com sucesso!".into());
-                tokens.chatsvcagg = Some(tok);
+                Ok(tok) => {
+                    trace.push("Token chatsvcagg obtido via refresh_token com sucesso!".into());
+                    tokens.chatsvcagg = Some(tok);
+                }
+                Err(err) => {
+                    trace.push(format!("Falha refresh_token chatsvcagg: {}", err));
+                }
             }
         }
         if tokens.assignments.as_deref().unwrap_or("").is_empty() {
-            if let Some(tok) = exchange_spa_refresh_token(
+            if let Ok(tok) = exchange_spa_refresh_token(
                 &client,
                 rt,
                 &origin,
@@ -1643,7 +1821,7 @@ pub async fn enrich_teams_via_reqwest(
             {
                 trace.push("Token assignments.onenote.com obtido via refresh_token!".into());
                 tokens.assignments = Some(tok);
-            } else if let Some(tok) = exchange_spa_refresh_token(
+            } else if let Ok(tok) = exchange_spa_refresh_token(
                 &client,
                 rt,
                 &origin,
@@ -1656,7 +1834,7 @@ pub async fn enrich_teams_via_reqwest(
             }
         }
         if tokens.graph.as_deref().unwrap_or("").is_empty() {
-            if let Some(tok) = exchange_spa_refresh_token(
+            if let Ok(tok) = exchange_spa_refresh_token(
                 &client,
                 rt,
                 &origin,
@@ -1816,10 +1994,13 @@ pub async fn enrich_teams_via_reqwest(
                                     is_active: !is_archived && !is_deleted && is_fav && !is_hidden,
                                 });
                             }
+                            api_succeeded = true;
                             trace.push(format!("CSA API retornou {} equipes!", api_teams.len()));
                             break 'csa_outer;
                         }
                     }
+                } else if status.as_u16() == 401 || status.as_u16() == 403 {
+                    had_auth_error = true;
                 }
             }
         }
@@ -1901,6 +2082,7 @@ pub async fn enrich_teams_via_reqwest(
                                         });
                                     }
                                 }
+                                api_succeeded = true;
                                 trace.push(format!(
                                     "Chatsvc conversations retornou {} canais!",
                                     api_teams.len()
@@ -1908,6 +2090,8 @@ pub async fn enrich_teams_via_reqwest(
                                 break 'conv_outer;
                             }
                         }
+                    } else if res.status().as_u16() == 401 || res.status().as_u16() == 403 {
+                        had_auth_error = true;
                     }
                 }
             }
@@ -1993,6 +2177,7 @@ pub async fn enrich_teams_via_reqwest(
                 url: Some("https://teams.microsoft.com".into()),
                 absences: None,
                 max_absences: None,
+                teaching_plan: None,
             });
         }
     }
@@ -2355,6 +2540,7 @@ pub async fn enrich_teams_via_reqwest(
                                         });
                                         items.extend(course_api_items);
                                     }
+                                    api_succeeded = true;
                                     trace.push(format!(
                                         "Curso '{}': {} postagens extraídas do canal Geral!",
                                         course.name, count_for_course
@@ -2362,6 +2548,8 @@ pub async fn enrich_teams_via_reqwest(
                                     break 'msg_outer;
                                 }
                             }
+                        } else if res.status().as_u16() == 401 || res.status().as_u16() == 403 {
+                            had_auth_error = true;
                         }
                     }
                 }
@@ -2556,12 +2744,22 @@ pub async fn enrich_teams_via_reqwest(
         c.pending_assignments_count = Some(pending);
     }
 
+    trace.push(format!(
+        "Resumo API Teams: api_succeeded={}, had_auth_error={}, require_live_api={}",
+        api_succeeded, had_auth_error, require_live_api
+    ));
     for line in &trace {
         log::info!("[Teams Sync Trace] {}", line);
     }
     let _ = std::fs::write("/tmp/sarue-teams-debug.log", trace.join("\n"));
 
-    (items, courses)
+    if require_live_api && !api_succeeded {
+        return Err(
+            "Sessão do Microsoft Teams expirada. Reconecte sua conta nas Configurações.".into(),
+        );
+    }
+
+    Ok((items, courses))
 }
 
 #[cfg(test)]
@@ -2667,5 +2865,42 @@ mod tests {
         assert_eq!(items[2].due_date.as_deref(), Some("2026-10-20T23:59:00Z"));
         assert_eq!(items[2].is_completed, Some(false));
         assert_eq!(items[3].is_completed, Some(true));
+    }
+
+    #[tokio::test]
+    async fn test_enrich_teams_rejects_expired_session_when_live_api_required() {
+        let payload = r#"{
+            "courses": [
+                { "id": "teams-course-0", "code": "OAC", "name": "OAC Prof Ricardo Jacobi" }
+            ],
+            "items": [
+                {
+                    "id": "teams-dom-OAC-prova14hs-202612011258",
+                    "title": "Prova 14 hs",
+                    "content": "Cache antigo do DOM",
+                    "courseName": "OAC Prof Ricardo Jacobi",
+                    "courseCode": "OAC",
+                    "itemType": "post",
+                    "createdAt": "2026-12-01T12:58:00Z"
+                }
+            ],
+            "tokens": {},
+            "refreshTokens": [],
+            "allJwts": []
+        }"#;
+
+        let (items, courses) = parse_teams_bridge_payload(payload);
+        assert_eq!(items.len(), 1);
+        assert_eq!(courses.len(), 1);
+
+        let err = enrich_teams_via_reqwest(payload, items.clone(), courses.clone(), true)
+            .await
+            .expect_err("sync em segundo plano sem API válida deve sinalizar sessão expirada");
+        assert!(err.contains("Sessão do Microsoft Teams expirada"));
+
+        let ok = enrich_teams_via_reqwest(payload, items, courses, false)
+            .await
+            .expect("connect interativo tolera fallback DOM");
+        assert_eq!(ok.0.len(), 1);
     }
 }

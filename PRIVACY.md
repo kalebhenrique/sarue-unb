@@ -34,6 +34,7 @@ O aplicativo realiza requisições de rede **diretas e exclusivas** entre a máq
 1. **SIGAA UnB:** `https://sigaa.unb.br`
 2. **Aprender 3 (Moodle UnB):** `https://aprender3.unb.br`
 3. **Microsoft Teams:** `https://teams.microsoft.com`
+4. **Google Calendar API (Opcional):** `https://oauth2.googleapis.com` e `https://www.googleapis.com/calendar/v3` — utilizada **exclusivamente** caso o usuário opte por ativar a sincronização automática na tela de Calendário. A integração usa o escopo mínimo `calendar.app.created` (cria e gerencia apenas a agenda secundária **"Saruê UnB"**, sem ler ou alterar compromissos pessoais de outras agendas), com tokens salvos apenas no cofre criptografado local (Stronghold/OS Keyring) e sem nenhum servidor intermediário.
 
 Nenhuma outra conexão de rede é realizada para coleta de telemetria ou analytics.
 

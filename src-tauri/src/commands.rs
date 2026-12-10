@@ -452,6 +452,77 @@ pub async fn fetch_sigaa_academic_history(
 
 #[command]
 #[specta::specta]
+pub async fn fetch_sigaa_document_pdf(
+    document_kind: String,
+    matricula: String,
+    senha: String,
+) -> Result<String, String> {
+    let client = crate::sigaa::SigaaClient::new();
+    client
+        .fetch_document_pdf(matricula.trim(), &senha, document_kind.trim())
+        .await
+}
+
+#[command]
+#[specta::specta]
+pub async fn fetch_sigaa_institutional_evaluations(
+    matricula: String,
+    senha: String,
+) -> Result<Vec<crate::models::InstitutionalEvaluation>, String> {
+    crate::institutional_evaluation::list_institutional_evaluations(matricula.trim(), &senha).await
+}
+
+#[command]
+#[specta::specta]
+pub async fn fetch_sigaa_institutional_questionnaire(
+    matricula: String,
+    senha: String,
+    evaluation_id: u32,
+) -> Result<crate::models::InstitutionalQuestionnaire, String> {
+    crate::institutional_evaluation::get_institutional_questionnaire(
+        matricula.trim(),
+        &senha,
+        evaluation_id,
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
+pub async fn save_sigaa_institutional_evaluation_draft(
+    matricula: String,
+    senha: String,
+    evaluation_id: u32,
+    answers: std::collections::HashMap<String, Option<String>>,
+) -> Result<crate::models::InstitutionalQuestionnaire, String> {
+    crate::institutional_evaluation::save_institutional_evaluation_draft(
+        matricula.trim(),
+        &senha,
+        evaluation_id,
+        answers,
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
+pub async fn submit_sigaa_institutional_evaluation(
+    matricula: String,
+    senha: String,
+    evaluation_id: u32,
+    answers: std::collections::HashMap<String, Option<String>>,
+) -> Result<crate::models::InstitutionalEvaluationSubmitResult, String> {
+    crate::institutional_evaluation::submit_institutional_evaluation(
+        matricula.trim(),
+        &senha,
+        evaluation_id,
+        answers,
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
 pub fn solve_schedules(
     candidate_classes: Vec<crate::grade_scraper::ScrapedClass>,
     preference_shift: Option<char>,
@@ -585,6 +656,25 @@ pub async fn fetch_ru_menus_cdn() -> Result<String, String> {
 #[command]
 #[specta::specta]
 pub async fn fetch_academic_calendars_cdn() -> Result<String, String> {
+    #[cfg(debug_assertions)]
+    {
+        for rel in [
+            "public/data/calendars.json",
+            "../public/data/calendars.json",
+        ] {
+            if let Ok(content) = std::fs::read_to_string(rel) {
+                let trimmed = content.trim();
+                if !trimmed.is_empty() && trimmed != "[]" {
+                    log::info!(
+                        "[Calendar] Usando calendário local em dev ({}) em vez do CDN.",
+                        rel
+                    );
+                    return Ok(content);
+                }
+            }
+        }
+    }
+
     fetch_cdn_json(
         ACADEMIC_CALENDARS_CDN_URLS,
         "calendário acadêmico",
@@ -656,8 +746,77 @@ pub async fn connect_teams(
         // User agent moderno para prevenir tela de navegador não suportado
         let modern_ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
+        // Nonce único por tentativa de conexão para limpar cache/IndexedDB obsoleto
+        // apenas na origem do Teams (sem tocar o armazenamento do app Saruê) e forçar
+        // emissão de tokens frescos via SSO ou novo login.
+        let reset_nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+
+        let reset_script = format!(
+            r##"
+        (function() {{
+            if (window !== window.top) return;
+            const RESET_FLAG = '__sarue_teams_reset_{nonce}';
+            const host = (window.location.hostname || '').toLowerCase();
+            if (!/teams\.(microsoft\.com|cloud\.microsoft)$/.test(host)) return;
+
+            try {{
+                if (sessionStorage.getItem(RESET_FLAG)) return;
+                const hash = window.location.hash || '';
+                const search = window.location.search || '';
+                const ref = (document.referrer || '').toLowerCase();
+                const isAuthCallback =
+                    /[#&?](?:code|id_token|access_token)=/i.test(hash + search) ||
+                    /login\.microsoftonline\.com|login\.live\.com|login\.windows\.net|sts\.unb\.br/.test(ref);
+                if (isAuthCallback) {{
+                    sessionStorage.setItem(RESET_FLAG, '1');
+                    return;
+                }}
+
+                sessionStorage.clear();
+                sessionStorage.setItem(RESET_FLAG, '1');
+                try {{ localStorage.clear(); }} catch(e) {{}}
+
+                const deleteAllDbs = (async function() {{
+                    try {{
+                        if (window.indexedDB && typeof window.indexedDB.databases === 'function') {{
+                            const dbs = await window.indexedDB.databases();
+                            await Promise.all(
+                                (dbs || []).map(function(db) {{
+                                    if (!db || !db.name) return Promise.resolve();
+                                    return new Promise(function(resolve) {{
+                                        try {{
+                                            const req = window.indexedDB.deleteDatabase(db.name);
+                                            req.onsuccess = req.onerror = req.onblocked = function() {{ resolve(); }};
+                                        }} catch(e) {{
+                                            resolve();
+                                        }}
+                                    }});
+                                }})
+                            );
+                        }}
+                    }} catch(e) {{}}
+                }})();
+
+                Promise.race([
+                    deleteAllDbs,
+                    new Promise(function(resolve) {{ setTimeout(resolve, 1500); }})
+                ]).finally(function() {{
+                    window.location.reload();
+                }});
+            }} catch(e) {{}}
+        }})();
+        "##,
+            nonce = reset_nonce
+        );
+
         // Script injetado para exibir barra de controle permanente com botão de conclusão explícita
-        let banner_script = r##"
+        let banner_script = format!(
+            "{}\n\n{}",
+            reset_script,
+            r##"
         (function() {
             if (window !== window.top) return;
 
@@ -754,7 +913,8 @@ pub async fn connect_teams(
 
             setInterval(injectControlBanner, 1500);
         })();
-        "##;
+        "##
+        );
 
         let combined_script = format!(
             "{}\n\n{}",
@@ -762,17 +922,18 @@ pub async fn connect_teams(
             crate::scraper::TEAMS_CRAWLER_SCRIPT
         );
 
-        let window_builder = WebviewWindowBuilder::new(
+        let blank_url = tauri::Url::parse("about:blank").map_err(|e| e.to_string())?;
+
+        let window_builder = crate::scraper::apply_teams_webview_storage(
+            WebviewWindowBuilder::new(&app, "teams-auth", WebviewUrl::External(blank_url)),
             &app,
-            "teams-auth",
-            WebviewUrl::External(target_url),
         )
         .title("Login Institucional - Microsoft Teams (UnB)")
         .inner_size(1024.0, 740.0)
         .center()
         .user_agent(modern_ua)
         .initialization_script(&combined_script)
-        .visible(true)
+        .visible(false)
         .on_navigation(move |url| {
             let is_bridge = url.scheme() == "unb-bridge"
                 || url.path().starts_with("/__aggregator_bridge__")
@@ -877,6 +1038,19 @@ pub async fn connect_teams(
             .build()
             .map_err(|e| format!("Falha ao abrir janela de login do Teams: {}", e))?;
 
+        // Limpa 100% de cookies, IndexedDB, localStorage e cache HTTP do data store
+        // exclusivo do Teams ANTES de navegar, garantindo janela zerada de login.
+        if let Err(err) = window.clear_all_browsing_data() {
+            log::warn!(
+                "[Teams Auth] Falha ao limpar dados de navegação da janela do Teams: {}",
+                err
+            );
+        }
+        tokio::time::sleep(tokio::time::Duration::from_millis(250)).await;
+        let _ = window.navigate(target_url);
+        let _ = window.show();
+        let _ = window.set_focus();
+
         window.on_window_event(move |event| {
             if let tauri::WindowEvent::Destroyed = event {
                 if let Ok(mut lock) = tx_clone_win.lock() {
@@ -907,7 +1081,8 @@ pub async fn connect_teams(
         match auth_result {
             Ok((detected_email, raw_payload, items, courses)) => {
                 let (items, courses) =
-                    crate::scraper::enrich_teams_via_reqwest(&raw_payload, items, courses).await;
+                    crate::scraper::enrich_teams_via_reqwest(&raw_payload, items, courses, true)
+                        .await?;
                 let final_email = if !detected_email.trim().is_empty() {
                     detected_email.trim().to_string()
                 } else if !raw_email.is_empty() {
@@ -941,6 +1116,7 @@ pub async fn disconnect_teams(app: AppHandle) -> Result<(), String> {
         use tauri::Manager;
         for (label, win) in app.webview_windows() {
             if label == "teams-auth" || label.starts_with("scraper-teams-") {
+                let _ = win.clear_all_browsing_data();
                 let _ = win.hide();
                 let _ = win.destroy();
             }
@@ -1256,13 +1432,25 @@ pub async fn share_text_file(
 ) -> Result<FileExportResult, String> {
     #[cfg(desktop)]
     {
-        let _ = mime_type;
+        let (filter_name, extensions): (&str, &[&str]) =
+            if filename.to_lowercase().ends_with(".ics")
+                || mime_type.eq_ignore_ascii_case("text/calendar")
+            {
+                ("Calendário iCalendar", &["ics"])
+            } else if filename.to_lowercase().ends_with(".json")
+                || mime_type.eq_ignore_ascii_case("application/json")
+            {
+                ("Backup JSON", &["json"])
+            } else {
+                ("Arquivo de texto", &["txt"])
+            };
+
         let Some(path) = pick_desktop_save_path(
             &app,
             &filename,
-            title.as_deref().or(Some("Salvar backup")),
-            "Backup JSON",
-            &["json"],
+            title.as_deref().or(Some("Salvar arquivo")),
+            filter_name,
+            extensions,
         )
         .await?
         else {
@@ -1295,6 +1483,67 @@ pub async fn share_text_file(
     }
 }
 
+#[command]
+#[specta::specta]
+pub async fn save_pdf_file(
+    app: AppHandle,
+    base64_pdf: String,
+    filename: String,
+    title: Option<String>,
+) -> Result<FileExportResult, String> {
+    #[cfg(desktop)]
+    {
+        use base64::Engine as _;
+
+        let Some(path) = pick_desktop_save_path(
+            &app,
+            &filename,
+            title.as_deref().or(Some("Salvar documento PDF")),
+            "Documento PDF",
+            &["pdf"],
+        )
+        .await?
+        else {
+            return Ok(FileExportResult {
+                outcome: FileExportOutcome::Cancelled,
+                path: None,
+            });
+        };
+
+        let clean_b64 = base64_pdf
+            .split_once("base64,")
+            .map(|(_, rest)| rest)
+            .unwrap_or(&base64_pdf)
+            .trim();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(clean_b64)
+            .map_err(|e| format!("PDF inválido: {e}"))?;
+
+        tokio::fs::write(&path, bytes)
+            .await
+            .map_err(|e| format!("Falha ao salvar arquivo: {e}"))?;
+
+        let _ = tauri_plugin_opener::OpenerExt::opener(&app)
+            .open_path(path.to_string_lossy().as_ref(), None::<&str>);
+
+        Ok(FileExportResult {
+            outcome: FileExportOutcome::Saved,
+            path: Some(path.to_string_lossy().into_owned()),
+        })
+    }
+
+    #[cfg(not(desktop))]
+    {
+        use tauri_plugin_share::ShareExt;
+        app.share()
+            .share_pdf_file(base64_pdf, filename, title)
+            .map_err(|e| e.to_string())?;
+        Ok(FileExportResult {
+            outcome: FileExportOutcome::Shared,
+            path: None,
+        })
+    }
+}
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderedStudentCardDto {
@@ -1778,6 +2027,84 @@ pub async fn write_vault_file(
         let _ = (app, location, filename, content);
         Err("Vault local não suportado nesta plataforma.".to_string())
     }
+}
+
+// ============================================================================
+// Google Calendar OAuth 2.0 + API v3 (Local-First)
+// ============================================================================
+
+#[tauri::command]
+#[specta::specta]
+pub fn google_calendar_is_configured() -> bool {
+    crate::google_calendar::is_oauth_configured()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_oauth_start(
+    app: AppHandle,
+) -> Result<crate::google_calendar::GoogleOAuthTokenResponse, String> {
+    crate::google_calendar::start_oauth_flow(&app).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_refresh_token(
+    refresh_token: String,
+) -> Result<crate::google_calendar::GoogleOAuthTokenResponse, String> {
+    crate::google_calendar::refresh_access_token(&refresh_token).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_revoke_token(token: String) -> Result<(), String> {
+    crate::google_calendar::revoke_token(&token).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_ensure_calendar(
+    access_token: String,
+    existing_calendar_id: Option<String>,
+) -> Result<crate::google_calendar::GoogleCalendarInfo, String> {
+    crate::google_calendar::ensure_sarue_calendar(&access_token, existing_calendar_id.as_deref())
+        .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_delete_calendar(
+    access_token: String,
+    calendar_id: String,
+) -> Result<(), String> {
+    crate::google_calendar::delete_sarue_calendar(&access_token, &calendar_id).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_upsert_event(
+    access_token: String,
+    calendar_id: String,
+    event: crate::google_calendar::GoogleCalendarEventInput,
+    existing_google_event_id: Option<String>,
+) -> Result<crate::google_calendar::GoogleCalendarUpsertResult, String> {
+    crate::google_calendar::upsert_google_event(
+        &access_token,
+        &calendar_id,
+        &event,
+        existing_google_event_id.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_delete_event(
+    access_token: String,
+    calendar_id: String,
+    google_event_id: String,
+) -> Result<(), String> {
+    crate::google_calendar::delete_google_event(&access_token, &calendar_id, &google_event_id).await
 }
 
 #[cfg(test)]

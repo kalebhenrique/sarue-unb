@@ -60,7 +60,7 @@ export const CalendarDayAgenda: React.FC<CalendarDayAgendaProps> = ({
   const isToday = selectedDate === todayStr;
 
   return (
-    <div className="bg-paper border-2 border-ink rounded-xl p-3.5 md:p-4 shadow-neo-sm md:shadow-[4px_4px_0px_0px_var(--neo-shadow)] flex flex-col h-full md:min-h-[480px]">
+    <div className="bg-paper border-2 border-ink rounded-xl p-3.5 md:p-4 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) flex flex-col h-full md:min-h-[480px]">
       {/* Cabeçalho do Dia Selecionado */}
       <div className="flex items-start justify-between gap-2 pb-3 md:pb-4 border-b-2 border-black/10">
         <div>

@@ -133,6 +133,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GH_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          SARUE_GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.SARUE_GOOGLE_DESKTOP_CLIENT_ID }}
+          SARUE_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.SARUE_GOOGLE_DESKTOP_CLIENT_SECRET }}
           NO_STRIP: 'true'
         with:
           releaseId: ${{ needs.create-release.outputs.release_id }}
@@ -217,6 +219,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SARUE_GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.SARUE_GOOGLE_ANDROID_CLIENT_ID }}
         run: |
           chmod +x src-tauri/gen/android/gradlew
           node scripts/tauri-cli.mjs android build --apk --aab --target aarch64

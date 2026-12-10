@@ -307,6 +307,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           STORAGE_KEYS.RU_NOTIFIED_MEALS,
           STORAGE_KEYS.RU_SCHEDULED_NOTIF_IDS,
           STORAGE_KEYS.RU_SCHEDULED_MEAL_TIMES,
+          STORAGE_KEYS.INSTITUTIONAL_EVALUATIONS_CACHE,
+          STORAGE_KEYS.INSTITUTIONAL_QUESTIONNAIRE_CACHE,
+          STORAGE_KEYS.INSTITUTIONAL_EVALUATION_REMINDER,
+          STORAGE_KEYS.APP_OPEN_COUNT,
           "unb_aggregator_academic_profile_v1",
           "unb_aggregator_ira_scenario_v1",
           "unb_grade_deptId",
@@ -766,7 +770,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* No escuro: sombra Vermelho Profundo sob placa Vermelho Sangue —
               a tinta tingida escurece junto com o tema, o degrau continua
               lendo contra a base de corte. */}
-          <Card className="border-2 border-neo-danger bg-pastel-red rounded-lg p-5 shadow-[4px_4px_0px_0px_#dc2626] dark:bg-[#7f1d1d] dark:shadow-[4px_4px_0px_0px_#450a0a]">
+          <Card className="border-2 border-neo-danger bg-pastel-red rounded-lg p-5 shadow-[4px_4px_0px_0px_#dc2626] dark:bg-[#7f1d1d] dark:shadow-[4px_4px_0px_0px_#450a0a] neo-card-highlight">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 text-ink-error mb-1">

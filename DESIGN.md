@@ -93,7 +93,7 @@ colors:
   scroll-thumb-dark: "#4A5568"
   scroll-thumb-active-dark: "#5F6C85"
   scroll-thumb-border-dark: "#05070B"
-  card-inset-highlight-dark: "rgba(255, 255, 255, 0.08)"
+  card-inset-highlight-dark: "rgba(255, 255, 255, 0.12)"
   grid-line-dark: "rgba(255, 255, 255, 0.06)"
 typography:
   display:

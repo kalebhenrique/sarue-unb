@@ -6,6 +6,7 @@ import { GradeBuilderScreen } from './screens/GradeBuilderScreen';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { MyCourseScreen } from './screens/MyCourseScreen';
 import { ProfessorEvaluationsScreen } from './screens/ProfessorEvaluationsScreen';
+import { InstitutionalEvaluationScreen } from './screens/InstitutionalEvaluationScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { NotificationsScreen } from './screens/NotificationsScreen';
 import { RuScreen } from './screens/RuScreen';
@@ -20,9 +21,11 @@ import { useDesktopRuSidebar } from './hooks/useDesktopRuSidebar';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { SyncProvider, useSync, subscribeToSyncComplete } from './context/SyncContext';
 import { DeadlineProvider } from './context/DeadlineContext';
+import { InstitutionalEvaluationProvider } from './context/InstitutionalEvaluationContext';
 import { WelcomeSyncDialog } from './components/onboarding/WelcomeSyncDialog';
 import { FeedbackWidget } from './components/feedback/FeedbackWidget';
 import { WithdrawalDeadlineDialog } from './components/notifications/WithdrawalDeadlineDialog';
+import { InstitutionalEvaluationReminderDialog } from './components/notifications/InstitutionalEvaluationReminderDialog';
 import { useContainer } from './context/ContainerContext';
 import {
   setOnboardingNotificationsBlocked,
@@ -41,10 +44,11 @@ const SCREEN_LABELS: Record<NavTab, string> = {
   home: 'Início',
   courses: 'Disciplinas',
   ru: 'Cardápio RU',
-  wallet: 'Carteirinha',
+  wallet: 'Documentos',
   grade: 'Minha Grade',
   calendar: 'Calendário',
   evaluations: 'Docentes',
+  'institutional-evaluation': 'Avaliação Institucional',
   'my-course': 'Meu Curso',
   notifications: 'Notificações',
   settings: 'Configurações',
@@ -55,9 +59,12 @@ const AppShell: React.FC = () => {
   const { hasCredentials, isLoading: isCheckingAuth, allCredentials } = useCredentials();
   const {
     syncAll,
+    reconnectTeams,
     completeOnboardingSync,
     isSyncing,
     isSlowConnection,
+    isReconnectingTeams,
+    teamsAuthErrorSeq,
     lastSyncedAt,
     steps: syncSteps,
   } = useSync();
@@ -95,6 +102,18 @@ const AppShell: React.FC = () => {
 
   // Sincronização automática opcional com o Vault local (pasta escolhida pelo usuário)
   useVaultSync(step === 'main' && !isDemoMode);
+
+  const handledTeamsAuthErrorSeqRef = React.useRef(0);
+  React.useEffect(() => {
+    if (
+      teamsAuthErrorSeq > 0 &&
+      teamsAuthErrorSeq !== handledTeamsAuthErrorSeqRef.current &&
+      !isMobile
+    ) {
+      handledTeamsAuthErrorSeqRef.current = teamsAuthErrorSeq;
+      setSyncPopoverOpen(true);
+    }
+  }, [teamsAuthErrorSeq, isMobile]);
 
   // Inicializa o feedback sonoro de cliques mecânicos
   React.useEffect(() => {
@@ -258,6 +277,7 @@ const AppShell: React.FC = () => {
   // Fluxo 3: Aplicação Principal (Dashboard com Sidebar Colapsável)
   return (
     <DeadlineProvider>
+    <InstitutionalEvaluationProvider>
     <Toaster />
     <div className="flex flex-col md:flex-row h-full bg-canvas bg-grid overflow-hidden">
       {/* Sidebar Colapsável com Botão de Sincronização no Canto Inferior */}
@@ -276,6 +296,8 @@ const AppShell: React.FC = () => {
         syncSteps={syncSteps}
         syncPopoverOpen={!isMobile && syncPopoverOpen}
         onSyncPopoverOpenChange={setSyncPopoverOpen}
+        onReconnectTeams={reconnectTeams}
+        isReconnectingTeams={isReconnectingTeams}
       />
 
       {/* Área Central de Conteúdo (Sem Header global, títulos direto no corpo) */}
@@ -295,6 +317,13 @@ const AppShell: React.FC = () => {
             {effectiveTab === 'calendar' && <CalendarScreen />}
             {effectiveTab === 'my-course' && <MyCourseScreen onOpenSettings={() => setCurrentTab('settings')} />}
             {effectiveTab === 'evaluations' && <ProfessorEvaluationsScreen />}
+            {effectiveTab === 'institutional-evaluation' && (
+              <InstitutionalEvaluationScreen
+                onBack={() => setCurrentTab('home')}
+                onRegisterLeaveGuard={registerLeaveGuard}
+                onConfirmNavigate={(nextTab) => setCurrentTab(nextTab)}
+              />
+            )}
             {effectiveTab === 'notifications' && <NotificationsScreen />}
             {effectiveTab === 'settings' && (
               <SettingsScreen
@@ -327,7 +356,9 @@ const AppShell: React.FC = () => {
         hasSyncError={Object.values(syncSteps).some((s) => s.status === 'error')}
       />
       <WithdrawalDeadlineDialog calendar={currentCalendar} />
+      <InstitutionalEvaluationReminderDialog blocked={welcomeOpen} />
     </div>
+    </InstitutionalEvaluationProvider>
     </DeadlineProvider>
   );
 };

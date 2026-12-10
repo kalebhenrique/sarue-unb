@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ParseHistoricoUseCase } from "../application/parse-historico.use-case";
+import { ParseHistoricoUseCase } from "../application/parse-transcript.use-case";
 import { ManageAcademicProfileUseCase } from "../application/manage-academic-profile.use-case";
 import { InMemoryAcademicProfileRepository } from "../infrastructure/in-memory-academic-profile.repo";
 import type { IAcademicProfileRepository } from "../domain/interfaces/academic-profile-repo.interface";

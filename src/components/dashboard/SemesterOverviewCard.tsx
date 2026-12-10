@@ -215,12 +215,12 @@ export const SemesterOverviewCard: React.FC = () => {
     <>
       <section
         aria-label="Resumo do semestre e próximos eventos"
-        className="bg-paper border-2 border-ink rounded-lg shadow-neo-sm md:shadow-(--neo-card-shadow) overflow-hidden"
+        className="bg-paper border-2 border-ink rounded-lg shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) overflow-hidden"
       >
         <div className="flex flex-col md:flex-row">
           {/* Polo 1: Countdown do Semestre */}
           {countdown ? (
-            <div className="bg-pastel-yellow dark:bg-cream border-b-2 md:border-b-0 md:border-r-2 border-ink md:w-[228px] lg:w-[248px] shrink-0">
+            <div className="bg-pastel-yellow dark:bg-cream neo-card-highlight border-b-2 md:border-b-0 md:border-r-2 border-ink md:w-[228px] lg:w-[248px] shrink-0">
               {/* Mobile: countdown grande horizontal com destaque real */}
               <div className="flex md:hidden items-center justify-between gap-3 px-3.5 py-3">
                 <div className="flex items-center gap-3 min-w-0">

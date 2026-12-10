@@ -41,6 +41,8 @@ tauri-specta = { version = "2.0.0-rc.25", features = ["javascript", "typescript"
 specta = { version = "2.0.0-rc", features = ["derive"] }
 specta-typescript = "0.0.12"
 rand = "0.8"
+base64 = "0.22"
+sha2 = "0.10"
 
 [dev-dependencies]
 iota_stronghold = "2.1.0"
@@ -53,7 +55,6 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-dialog = "2"
-base64 = "0.22"
 keyring = "3"
 
 [target.'cfg(target_os = "android")'.dependencies]

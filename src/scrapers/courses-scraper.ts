@@ -26,6 +26,8 @@ export interface CurriculumDiscipline {
   nature: 'Obrigatória' | 'Optativa' | 'Complementar';
   prerequisites_raw?: string;
   prerequisites: string[];
+  corequisites_raw?: string;
+  corequisites?: string[];
   equivalences_raw?: string;
   equivalences: string[];
   _action_params?: Record<string, string>;
@@ -301,6 +303,7 @@ export class CoursesScraper {
               nature: isOptativas ? 'Optativa' : isComplementares ? 'Complementar' : 'Obrigatória',
               level,
               prerequisites: [],
+              corequisites: [],
               equivalences: [],
               _action_params: actionDict,
             };
@@ -388,6 +391,18 @@ export class CoursesScraper {
             disc.prerequisites_raw = rawPrereq;
             const codes = [...rawPrereq.matchAll(/\b([A-Z]{3}\d{4})\b/g)].map((m) => m[1]);
             disc.prerequisites = Array.from(new Set(codes));
+          }
+        }
+
+        // Extrai co-requisitos ativos: busca a célula "Co-Requisitos:" nos Dados Gerais
+        // (evita pegar co-requisitos INATIVOS da tabela "Histórico de Co-Requisitos")
+        const coreqMatch = detailHtml.match(/<th[^>]*>\s*Co-?Requisitos:\s*<\/th>\s*<td[^>]*>([\s\S]*?)<\/td>/i);
+        if (coreqMatch) {
+          const rawCoreq = coreqMatch[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+          if (rawCoreq && rawCoreq !== '-') {
+            disc.corequisites_raw = rawCoreq;
+            const codes = [...rawCoreq.matchAll(/\b([A-Z]{3}\d{4})\b/g)].map((m) => m[1]);
+            disc.corequisites = Array.from(new Set(codes));
           }
         }
 

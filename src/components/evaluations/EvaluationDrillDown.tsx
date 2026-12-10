@@ -6,6 +6,7 @@ import {
   Card,
   Badge,
   Pagination,
+  SegmentedControl,
 } from "@/components/ui";
 import {
   ArrowLeft,
@@ -19,7 +20,12 @@ import {
 import { normalizeDepartmentDisplay } from "@/core";
 import { PAGE_SIZE, hasConsensusSeal, type DrillDownSummary } from "./types";
 import { ConsensusSeal } from "./ConsensusSeal";
+import {
+  hasAcademicProfileData,
+  ProfessorSigaaProfileSection,
+} from "./ProfessorSigaaProfileSection";
 import { ReviewCard } from "./ReviewCard";
+import { ScrollToTopFab } from "./ScrollToTopFab";
 
 export interface EvaluationDrillDownProps {
   icon: LucideIcon;
@@ -43,6 +49,9 @@ export const EvaluationDrillDown: React.FC<EvaluationDrillDownProps> = ({
   onBack,
 }) => {
   const reviews = summary.evaluations;
+  const showAcademicProfileTab = hasAcademicProfileData(summary.sigaaProfile);
+  const [activeTab, setActiveTab] = useState<"reviews" | "profile">("reviews");
+  const currentTab = showAcademicProfileTab ? activeTab : "reviews";
   const pageCount = Math.max(1, Math.ceil(reviews.length / PAGE_SIZE));
   const [page, setPage] = useState(1);
   const safePage = Math.min(page, pageCount);
@@ -99,7 +108,7 @@ export const EvaluationDrillDown: React.FC<EvaluationDrillDownProps> = ({
       />
 
       {/* Resumo do Professor */}
-      <Card className="bg-paper rounded-lg p-6 shadow-neo-sm md:shadow-neo space-y-4">
+      <Card className="bg-paper rounded-lg p-6 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) space-y-4">
         <div className="flex flex-wrap items-center gap-1.5">
           {summary.campuses.map((c) => (
             <Badge key={c} variant="outline" size="sm">
@@ -174,55 +183,74 @@ export const EvaluationDrillDown: React.FC<EvaluationDrillDownProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-x-4 pt-3 border-t-2 border-black/10 text-xs font-bold">
-          <span className="inline-flex items-center gap-1.5 text-ink-success">
-            <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
-            {summary.recommendYesCount}{" "}
-            {summary.recommendYesCount === 1 ? "recomenda" : "recomendam"}
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-neutral-700">
-            <HelpCircle className="w-4 h-4 stroke-[2.5]" />
-            {summary.recommendDependeCount}{" "}
-            {summary.recommendDependeCount === 1
-              ? 'responde "depende"'
-              : 'respondem "depende"'}
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-ink-error">
-            <XCircle className="w-4 h-4 stroke-[2.5]" />
-            {summary.recommendNoCount}{" "}
-            {summary.recommendNoCount === 1
-              ? "não recomenda"
-              : "não recomendam"}
-          </span>
+        <div className="pt-3 border-t-2 border-black/10 flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-x-4 text-xs font-bold">
+            <span className="inline-flex items-center gap-1.5 text-ink-success">
+              <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
+              {summary.recommendYesCount}{" "}
+              {summary.recommendYesCount === 1 ? "recomenda" : "recomendam"}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-neutral-700">
+              <HelpCircle className="w-4 h-4 stroke-[2.5]" />
+              {summary.recommendDependeCount}{" "}
+              {summary.recommendDependeCount === 1
+                ? 'responde "depende"'
+                : 'respondem "depende"'}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-ink-error">
+              <XCircle className="w-4 h-4 stroke-[2.5]" />
+              {summary.recommendNoCount}{" "}
+              {summary.recommendNoCount === 1
+                ? "não recomenda"
+                : "não recomendam"}
+            </span>
+          </div>
+
+          {showAcademicProfileTab && (
+            <SegmentedControl
+              ariaLabel="Alternar entre relatos e perfil acadêmico"
+              size="sm"
+              className="w-full md:w-fit shrink-0"
+              value={currentTab}
+              onValueChange={setActiveTab}
+              options={[
+                {
+                  value: "reviews",
+                  label: (
+                    <span className="whitespace-nowrap">
+                      Relatos ({reviews.length})
+                    </span>
+                  ),
+                },
+                {
+                  value: "profile",
+                  label: (
+                    <span className="whitespace-nowrap">Perfil Acadêmico</span>
+                  ),
+                },
+              ]}
+            />
+          )}
         </div>
       </Card>
 
-      {/* Lista de Relatos */}
-      <div className="space-y-4">
-        {pageItems.map((ev) => (
-          <ReviewCard key={ev.id} evaluation={ev} detailed />
-        ))}
+      {currentTab === "profile" ? (
+        <ProfessorSigaaProfileSection profile={summary.sigaaProfile} />
+      ) : (
+        <div className="space-y-4">
+          {pageItems.map((ev) => (
+            <ReviewCard key={ev.id} evaluation={ev} detailed />
+          ))}
 
-        <Pagination
-          page={safePage}
-          pageCount={pageCount}
-          onPageChange={handlePageChange}
-        />
-
-        {/* Botão de redundância para navegação no final da listagem (desktop) */}
-        <div className="hidden md:flex items-center justify-end pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onBack}
-            className="cursor-pointer flex items-center gap-1.5 font-bold"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Voltar</span>
-          </Button>
+          <Pagination
+            page={safePage}
+            pageCount={pageCount}
+            onPageChange={handlePageChange}
+          />
         </div>
-      </div>
+      )}
+
+      <ScrollToTopFab />
     </PageContainer>
   );
 };

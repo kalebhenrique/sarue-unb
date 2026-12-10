@@ -48,9 +48,15 @@ export const commands = {
 	fetchRuMenusCdn: () => typedError<string, string>(__TAURI_INVOKE("fetch_ru_menus_cdn")),
 	fetchAcademicCalendarsCdn: () => typedError<string, string>(__TAURI_INVOKE("fetch_academic_calendars_cdn")),
 	fetchStudentWallet: (matricula: string, senha: string) => typedError<StudentWalletSyncPayload, string>(__TAURI_INVOKE("fetch_student_wallet", { matricula, senha })),
+	fetchSigaaDocumentPdf: (documentKind: string, matricula: string, senha: string) => typedError<string, string>(__TAURI_INVOKE("fetch_sigaa_document_pdf", { documentKind, matricula, senha })),
+	fetchSigaaInstitutionalEvaluations: (matricula: string, senha: string) => typedError<InstitutionalEvaluation[], string>(__TAURI_INVOKE("fetch_sigaa_institutional_evaluations", { matricula, senha })),
+	fetchSigaaInstitutionalQuestionnaire: (matricula: string, senha: string, evaluationId: number) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("fetch_sigaa_institutional_questionnaire", { matricula, senha, evaluationId })),
+	saveSigaaInstitutionalEvaluationDraft: (matricula: string, senha: string, evaluationId: number, answers: { [key in string]: string | null }) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("save_sigaa_institutional_evaluation_draft", { matricula, senha, evaluationId, answers })),
+	submitSigaaInstitutionalEvaluation: (matricula: string, senha: string, evaluationId: number, answers: { [key in string]: string | null }) => typedError<InstitutionalEvaluationSubmitResult, string>(__TAURI_INVOKE("submit_sigaa_institutional_evaluation", { matricula, senha, evaluationId, answers })),
 	setMaxBrightness: (enable: boolean) => typedError<null, string>(__TAURI_INVOKE("set_max_brightness", { enable })),
 	shareImage: (base64Png: string, filename: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_image", { base64Png, filename, title })),
 	shareTextFile: (content: string, filename: string, mimeType: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_text_file", { content, filename, mimeType, title })),
+	savePdfFile: (base64Pdf: string, filename: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("save_pdf_file", { base64Pdf, filename, title })),
 	renderStudentCardPdf: (pdfBase64: string) => typedError<{
 	croppedDataUrl: string,
 	fullPageDataUrl: string,
@@ -73,6 +79,14 @@ export const commands = {
 	validateVaultDirectory: (location: string) => typedError<VaultValidationDto, string>(__TAURI_INVOKE("validate_vault_directory", { location })),
 	readVaultFiles: (location: string, filenames: string[]) => typedError<VaultFileDto[], string>(__TAURI_INVOKE("read_vault_files", { location, filenames })),
 	writeVaultFile: (location: string, filename: string, content: string) => typedError<null, string>(__TAURI_INVOKE("write_vault_file", { location, filename, content })),
+	googleCalendarIsConfigured: () => __TAURI_INVOKE<boolean>("google_calendar_is_configured"),
+	googleCalendarOauthStart: () => typedError<GoogleOAuthTokenResponse, string>(__TAURI_INVOKE("google_calendar_oauth_start")),
+	googleCalendarRefreshToken: (refreshToken: string) => typedError<GoogleOAuthTokenResponse, string>(__TAURI_INVOKE("google_calendar_refresh_token", { refreshToken })),
+	googleCalendarRevokeToken: (token: string) => typedError<null, string>(__TAURI_INVOKE("google_calendar_revoke_token", { token })),
+	googleCalendarEnsureCalendar: (accessToken: string, existingCalendarId: string | null) => typedError<GoogleCalendarInfo, string>(__TAURI_INVOKE("google_calendar_ensure_calendar", { accessToken, existingCalendarId })),
+	googleCalendarDeleteCalendar: (accessToken: string, calendarId: string) => typedError<null, string>(__TAURI_INVOKE("google_calendar_delete_calendar", { accessToken, calendarId })),
+	googleCalendarUpsertEvent: (accessToken: string, calendarId: string, event: GoogleCalendarEventInput, existingGoogleEventId: string | null) => typedError<GoogleCalendarUpsertResult, string>(__TAURI_INVOKE("google_calendar_upsert_event", { accessToken, calendarId, event, existingGoogleEventId })),
+	googleCalendarDeleteEvent: (accessToken: string, calendarId: string, googleEventId: string) => typedError<null, string>(__TAURI_INVOKE("google_calendar_delete_event", { accessToken, calendarId, googleEventId })),
 };
 
 /* Types */
@@ -113,6 +127,7 @@ export type Course = {
 	url: string | null,
 	absences?: number | null,
 	maxAbsences?: number | null,
+	teachingPlan?: TeachingPlan | null,
 };
 
 export type CourseCatalogItem = {
@@ -134,6 +149,8 @@ export type CurriculumDiscipline = {
 	nature: string,
 	prerequisites_raw?: string | null,
 	prerequisites?: string[],
+	corequisites_raw?: string | null,
+	corequisites?: string[],
 	equivalences_raw?: string | null,
 	equivalences?: string[],
 };
@@ -182,6 +199,84 @@ export type FileExportResult = {
 	path: string | null,
 };
 
+export type GoogleCalendarEventInput = {
+	localEventId: string,
+	summary: string,
+	description: string | null,
+	location: string | null,
+	date: string,
+	endDate: string | null,
+	startTime: string | null,
+	endTime: string | null,
+	allDay: boolean,
+};
+
+export type GoogleCalendarInfo = {
+	calendarId: string,
+	summary: string,
+};
+
+export type GoogleCalendarUpsertResult = {
+	googleEventId: string,
+};
+
+export type GoogleOAuthTokenResponse = {
+	accessToken: string,
+	refreshToken: string | null,
+	expiresAt: string,
+	scope: string | null,
+};
+
+export type InstitutionalEvaluation = {
+	sigaaId: number,
+	semester: string,
+	title: string,
+	respondentProfile: string | null,
+	distanceLearning: boolean,
+	responseStartsOn: string,
+	responseEndsOn: string,
+	answered: boolean,
+};
+
+export type InstitutionalEvaluationChoice = {
+	value: string,
+	label: string,
+};
+
+export type InstitutionalEvaluationComment = {
+	label: string,
+	field: string,
+	text: string | null,
+	instructorField: string | null,
+	instructorAnswer: string | null,
+	instructorChoices: InstitutionalEvaluationChoice[],
+};
+
+export type InstitutionalEvaluationQuestion = {
+	prompt: string,
+	field: string,
+	choices: InstitutionalEvaluationChoice[],
+	answer: string | null,
+};
+
+export type InstitutionalEvaluationSubmitResult = {
+	confirmation: string,
+};
+
+export type InstitutionalEvaluationTarget = {
+	classroomSigaaId: number,
+	classroomLabel: string,
+	instructor: string,
+	questions: InstitutionalEvaluationQuestion[],
+};
+
+export type InstitutionalQuestionnaire = {
+	evaluation: InstitutionalEvaluation,
+	instructions: string | null,
+	targets: InstitutionalEvaluationTarget[],
+	comments: InstitutionalEvaluationComment[],
+};
+
 export type NetworkStatus = {
 	connectionType: ConnectionType,
 	isMetered: boolean,
@@ -193,6 +288,21 @@ export type PickedVaultDirDto = {
 };
 
 export type PlatformType = "sigaa" | "aprender3" | "teams";
+
+export type ProfessorDegree = {
+	level: string,
+	start_year?: string | null,
+	end_year?: string | null,
+	course?: string | null,
+	institution?: string | null,
+};
+
+export type ProfessorTaughtDiscipline = {
+	semester: string,
+	code: string,
+	name?: string | null,
+	occurrences: number,
+};
 
 export type RenderedStudentCardDto = {
 	croppedDataUrl: string,
@@ -255,6 +365,13 @@ export type ScrapedProfessor = {
 	department_ids?: string[],
 	discipline_codes?: string[],
 	photo_url?: string | null,
+	sigaa_url?: string | null,
+	lattes_url?: string | null,
+	email?: string | null,
+	description?: string | null,
+	interests?: string | null,
+	education?: ProfessorDegree[],
+	taught_disciplines?: ProfessorTaughtDiscipline[],
 };
 
 export type SemesterOption = {
@@ -304,6 +421,32 @@ export type SyncResult = {
 	courses: Course[],
 	syncedAt: string,
 	errors: Partial<{ [key in PlatformType]: string }> | null,
+};
+
+export type TeachingPlan = {
+	methodology: string | null,
+	assessmentProcedures: string | null,
+	officeHours: string | null,
+	schedule?: TeachingPlanScheduleEntry[],
+	assessments?: TeachingPlanAssessment[],
+	basicReferences?: TeachingPlanReference[],
+	complementaryReferences?: TeachingPlanReference[],
+};
+
+export type TeachingPlanAssessment = {
+	date: string,
+	description: string | null,
+};
+
+export type TeachingPlanReference = {
+	materialType: string | null,
+	description: string | null,
+};
+
+export type TeachingPlanScheduleEntry = {
+	startDate: string,
+	endDate: string,
+	description: string | null,
 };
 
 export type TeamsConnectResult = {

@@ -338,7 +338,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                 ? "integralization-percent-error"
                 : "integralization-percent-hint"
             }
-            className="w-full h-10 pl-3.5 pr-9 text-sm font-bold tabular-nums text-black bg-paper border-2 border-ink rounded-xl placeholder:text-neutral-500 focus:outline-hidden focus:ring-2 focus:ring-neo-blue"
+            className="w-full h-10 md:h-11 md:py-2.5 pl-3.5 pr-9 text-sm font-bold tabular-nums text-black bg-paper border-2 border-ink rounded-xl placeholder:text-neutral-500 focus:outline-hidden focus:ring-2 focus:ring-neo-blue"
           />
           <span
             aria-hidden="true"
@@ -387,7 +387,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                 : "Integralização"}
             </span>
             <div
-              className={`w-7 h-7 rounded-lg border-2 border-ink flex items-center justify-center text-ink ${
+              className={`w-7 h-7 shrink-0 rounded-lg border-2 border-ink flex items-center justify-center text-ink ${
                 metrics.isAlternativeCurriculum
                   ? "bg-neo-yellow"
                   : "bg-neo-green"
@@ -504,7 +504,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
             <span className="text-xs font-black uppercase tracking-wider text-neutral-600">
               Carga Horária
             </span>
-            <div className="w-7 h-7 rounded-lg bg-neo-yellow border-2 border-ink flex items-center justify-center text-ink">
+            <div className="w-7 h-7 shrink-0 rounded-lg bg-neo-yellow border-2 border-ink flex items-center justify-center text-ink">
               <Clock className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
             </div>
           </div>
@@ -551,10 +551,10 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
         {/* 3. Índices Acadêmicos */}
         <div className="bg-paper border-2 border-ink rounded-xl p-3 md:p-3.5 shadow-neo-sm md:shadow-neo flex flex-col">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-black uppercase tracking-wider text-neutral-600">
-              Índices Acadêmicos
+            <span className="min-w-0 text-xs font-black uppercase tracking-wider text-neutral-600">
+              Índices<span className="hidden md:inline"> Acadêmicos</span>
             </span>
-            <div className="w-7 h-7 rounded-lg bg-neo-purple border-2 border-ink flex items-center justify-center text-ink">
+            <div className="w-7 h-7 shrink-0 rounded-lg bg-neo-purple border-2 border-ink flex items-center justify-center text-ink">
               <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
             </div>
           </div>
@@ -596,10 +596,10 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
         {/* 4. Prazo de Conclusão */}
         <div className="bg-paper border-2 border-ink rounded-xl p-3 md:p-3.5 shadow-neo-sm md:shadow-neo flex flex-col">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-black uppercase tracking-wider text-neutral-600">
-              Prazo de Conclusão
+            <span className="min-w-0 text-xs font-black uppercase tracking-wider text-neutral-600">
+              Prazo<span className="hidden md:inline"> de Conclusão</span>
             </span>
-            <div className="w-7 h-7 rounded-lg bg-sticker-blue border-2 border-ink flex items-center justify-center text-ink">
+            <div className="w-7 h-7 shrink-0 rounded-lg bg-sticker-blue border-2 border-ink flex items-center justify-center text-ink">
               <CalendarClock className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
             </div>
           </div>

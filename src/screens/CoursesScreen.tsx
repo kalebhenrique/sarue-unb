@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useFeed } from "../hooks/useFeed";
+import { useMyCourse } from "../hooks/useMyCourse";
 import {
   Card,
   Badge,
@@ -17,6 +18,7 @@ import {
   toast,
   EmptyState,
   Skeleton,
+  SegmentedControl,
 } from "@/components/ui";
 import {
   GraduationCap,
@@ -37,10 +39,14 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { ScrollToTopFab } from "@/components/evaluations";
 import { UnmatchedCourseDialog } from "../components/UnmatchedCourseDialog";
 import {
   AbsenceSection,
   GradeFormulaSection,
+  PastSemestersView,
+  TeachingPlanSection,
+  hasTeachingPlanData,
   readAbsenceOverride,
   renderGradeSummaryBadge,
   writeAbsenceOverride,
@@ -50,6 +56,7 @@ import { FeedToolbar } from "../components/feed/FeedToolbar";
 import { useFeedSelection } from "../hooks/useFeedSelection";
 import {
   DEFAULT_GRADE_FORMULA,
+  buildAcademicHistoryReport,
   getDefaultAcademicSemester,
   getDisciplineGradeData,
   calculateAbsenceRisk,
@@ -69,7 +76,34 @@ const PLATFORM_LABELS: Record<PlatformType, string> = {
 // Evita que a abertura automática da modal de associação reabra em loop ao clicar no X
 let dismissedAutoUnmatchedSession = false;
 
+type CoursesViewMode = "current" | "history";
+let cachedCoursesView: CoursesViewMode = "current";
+
 export const CoursesScreen: React.FC = () => {
+  const {
+    profile: academicProfile,
+    curriculum: academicCurriculum,
+    disciplineNames: academicDisciplineNames,
+    isLoading: isLoadingAcademicProfile,
+  } = useMyCourse();
+  const [coursesView, setCoursesViewState] = useState<CoursesViewMode>(
+    () => cachedCoursesView,
+  );
+  const setCoursesView = (next: CoursesViewMode) => {
+    cachedCoursesView = next;
+    setCoursesViewState(next);
+  };
+
+  const academicHistoryReport = useMemo(
+    () =>
+      buildAcademicHistoryReport(
+        academicProfile,
+        academicCurriculum,
+        academicDisciplineNames,
+      ),
+    [academicProfile, academicCurriculum, academicDisciplineNames],
+  );
+
   const {
     disciplines,
     unmatchedCourses,
@@ -85,6 +119,58 @@ export const CoursesScreen: React.FC = () => {
     completeTasksBatch,
     archiveItemsBatch,
   } = useFeed();
+
+  // Soma a carga horária das disciplinas do semestre atual (padrão Minha Grade)
+  const currentSemesterTotalHours = useMemo(() => {
+    const workloadByCode = new Map<string, number>();
+    for (const d of academicProfile?.completedDisciplines ?? []) {
+      if (typeof d.workloadHours === "number" && d.workloadHours > 0) {
+        workloadByCode.set(d.code.toUpperCase(), d.workloadHours);
+      }
+    }
+    const currLists = [
+      academicCurriculum?.mandatoryDisciplines,
+      academicCurriculum?.electiveDisciplines,
+      academicCurriculum?.complementaryDisciplines,
+    ];
+    for (const list of currLists) {
+      for (const d of list ?? []) {
+        const key = d.code.toUpperCase();
+        if (!workloadByCode.has(key) && d.workloadHours > 0) {
+          workloadByCode.set(key, d.workloadHours);
+        }
+      }
+    }
+
+    const estimateHoursFromSchedule = (schedule?: string): number => {
+      if (!schedule) return 0;
+      let slots = 0;
+      const regex = /([2-7]+)[MTN]([1-6]+)/gi;
+      let match: RegExpExecArray | null;
+      while ((match = regex.exec(schedule)) !== null) {
+        slots += match[1].length * match[2].length;
+      }
+      return slots * 15;
+    };
+
+    let total = 0;
+    for (const d of disciplines) {
+      const code = (
+        d.code ||
+        d.sigaaCourse?.code ||
+        d.name.match(/\b([A-Z]{3}\d{4})\b/i)?.[1] ||
+        ""
+      )
+        .trim()
+        .toUpperCase();
+      if (code && workloadByCode.has(code)) {
+        total += workloadByCode.get(code)!;
+      } else {
+        total += estimateHoursFromSchedule(d.schedule || d.sigaaCourse?.schedule);
+      }
+    }
+    return total;
+  }, [disciplines, academicProfile, academicCurriculum]);
 
   const isMobile = useMediaQuery("(max-width: 767px)");
 
@@ -114,10 +200,12 @@ export const CoursesScreen: React.FC = () => {
   const DRILL_PAGE_SIZE = 25;
 
   const [drillPage, setDrillPage] = useState(1);
+  const [detailTab, setDetailTab] = useState<"feed" | "teaching-plan">("feed");
 
   const selectDiscipline = (discipline: Discipline | null) => {
     setSelectedDiscipline(discipline);
     setDrillPage(1);
+    setDetailTab("feed");
     setDrillPlatform("all");
     setGradeSheetOpen(false);
     setAbsenceSheetOpen(false);
@@ -407,10 +495,15 @@ export const CoursesScreen: React.FC = () => {
     resolvingCourse ??
     (!dismissedAutoUnmatched ? (unmatchedCourses[0] ?? null) : null);
 
-  if (isLoading && !hasLoadedOnce && !selectedDiscipline) {
+  if (
+    coursesView === "current" &&
+    isLoading &&
+    !hasLoadedOnce &&
+    !selectedDiscipline
+  ) {
     return (
       <PageContainer>
-        <PageHeader icon={GraduationCap} title="Disciplinas do Semestre" />
+        <PageHeader icon={GraduationCap} title="Disciplinas" />
         <div
           className="grid grid-cols-1 md:grid-cols-2 gap-4"
           role="status"
@@ -420,7 +513,7 @@ export const CoursesScreen: React.FC = () => {
           {[1, 2, 3, 4].map((i) => (
             <Card
               key={i}
-              className="bg-paper rounded-lg p-5 shadow-neo-sm md:shadow-(--neo-card-shadow) flex flex-col justify-between space-y-4"
+              className="bg-paper rounded-lg p-5 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) flex flex-col justify-between space-y-4"
             >
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
@@ -463,6 +556,16 @@ export const CoursesScreen: React.FC = () => {
               selectedDiscipline.sigaaCourse?.schedule,
           })
         : null;
+
+    const hasTeachingPlan = hasTeachingPlanData(selectedDiscipline.teachingPlan);
+    const effectiveDetailTab = hasTeachingPlan ? detailTab : "feed";
+    const handleDetailTabChange = (nextTab: string) => {
+      const normalized = nextTab === "teaching-plan" ? "teaching-plan" : "feed";
+      if (normalized === "teaching-plan" && isSelecting) {
+        selection.exit();
+      }
+      setDetailTab(normalized);
+    };
 
     // Meta SIGAA da disciplina: turma, professor, sala, horário e semestre —
     // itens sem dado não entram na linha
@@ -627,6 +730,22 @@ export const CoursesScreen: React.FC = () => {
                   </span>
                 </button>
               </div>
+
+              {hasTeachingPlan ? (
+                <div className="pt-2.5 border-t-2 border-black/10">
+                  <SegmentedControl
+                    size="sm"
+                    value={effectiveDetailTab}
+                    onValueChange={handleDetailTabChange}
+                    ariaLabel="Seções da disciplina"
+                    className="w-full grid grid-cols-2"
+                    options={[
+                      { value: "feed", label: "Mural" },
+                      { value: "teaching-plan", label: "Plano de Ensino" },
+                    ]}
+                  />
+                </div>
+              ) : null}
             </Card>
 
             <BottomSheet
@@ -842,11 +961,31 @@ export const CoursesScreen: React.FC = () => {
               onOverrideChange={handleAbsenceOverrideChange}
               embedded
             />
+
+            {hasTeachingPlan ? (
+              <div className="pt-3 border-t-2 border-black/10 flex justify-end">
+                <SegmentedControl
+                  size="sm"
+                  value={effectiveDetailTab}
+                  onValueChange={handleDetailTabChange}
+                  ariaLabel="Seções da disciplina"
+                  options={[
+                    { value: "feed", label: "Mural" },
+                    { value: "teaching-plan", label: "Plano de Ensino" },
+                  ]}
+                />
+              </div>
+            ) : null}
           </Card>
         )}
 
-        {/* Barra de Filtros e Busca da Disciplina (expande para baixo no modo Selecionar) */}
-        <FeedToolbar
+        {effectiveDetailTab === "teaching-plan" &&
+        selectedDiscipline.teachingPlan ? (
+          <TeachingPlanSection plan={selectedDiscipline.teachingPlan} />
+        ) : (
+          <>
+            {/* Barra de Filtros e Busca da Disciplina (expande para baixo no modo Selecionar) */}
+            <FeedToolbar
           searchQuery={drillSearchQuery}
           onSearchChange={updateDrillSearchQuery}
           searchPlaceholder="Buscar por título da tarefa, aviso ou conteúdo..."
@@ -933,24 +1072,76 @@ export const CoursesScreen: React.FC = () => {
             />
           </div>
         )}
+          </>
+        )}
+
+        <ScrollToTopFab />
       </PageContainer>
     );
   }
 
-  // View Principal: Lista de Disciplinas
+  // View Principal: Lista de Disciplinas (Semestre atual ou Semestres anteriores)
+  const viewSwitchOptions = [
+    { value: "current" as const, label: "Semestre atual" },
+    { value: "history" as const, label: "Anteriores" },
+  ];
+
+  const currentSemesterLabel =
+    disciplines[0]?.semester || getDefaultAcademicSemester().semester;
+
+  const historySummaryLabel = (() => {
+    const chrono = academicHistoryReport.chronologicalSemesters;
+    const count = chrono.length;
+    if (count === 0) return "Histórico acadêmico";
+    const range =
+      count > 1
+        ? `${chrono[0].label} – ${chrono[count - 1].label}`
+        : chrono[0].label;
+    return `${range} • ${count} ${count === 1 ? "período" : "períodos"}`;
+  })();
+
   return (
     <PageContainer>
-      {/* Título Padronizado da Página com Ícone da Sidebar */}
-      <PageHeader
-        icon={GraduationCap}
-        title="Disciplinas do Semestre"
-        count={disciplines.length > 0 ? disciplines.length : null}
-      />
+      {/* Título fixo da página à esquerda */}
+      <PageHeader icon={GraduationCap} title="Disciplinas" />
+
+      {/* Toolbar unificada full-width (padrão Minha Grade) */}
+      <div className="bg-paper border-2 border-ink rounded-xl p-2.5 md:p-4 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow)">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="inline-flex items-center h-9 px-1 text-xs sm:text-sm font-black text-black min-w-0">
+            <span className="truncate tabular-nums">
+              {coursesView === "current"
+                ? `${currentSemesterLabel} • ${disciplines.length} ${disciplines.length === 1 ? "disciplina" : "disciplinas"}${currentSemesterTotalHours > 0 ? ` (${currentSemesterTotalHours}h)` : ""}`
+                : historySummaryLabel}
+            </span>
+          </div>
+
+          <SegmentedControl<CoursesViewMode>
+            size="sm"
+            value={coursesView}
+            onValueChange={setCoursesView}
+            ariaLabel="Alternar entre semestre atual e semestres anteriores"
+            className="w-full sm:w-auto shrink-0 [&>button]:whitespace-nowrap sm:[&>button]:px-3.5"
+            options={viewSwitchOptions}
+          />
+        </div>
+      </div>
+
+      {coursesView === "history" ? (
+        <PastSemestersView
+          profile={academicProfile}
+          curriculum={academicCurriculum}
+          disciplineNames={academicDisciplineNames}
+          isLoading={isLoadingAcademicProfile}
+          report={academicHistoryReport}
+        />
+      ) : (
+        <>
 
       {/* Alerta caso haja disciplinas próximas do limite de faltas ou reprovadas */}
       {atRiskDisciplines.length > 0 ? (
         <>
-          <div className="md:hidden flex items-center gap-2 px-3 py-2 bg-pastel-red dark:bg-paper border-2 border-ink dark:border-l-[6px] dark:border-l-neo-danger rounded-lg text-xs font-extrabold text-black">
+          <div className="md:hidden flex items-center gap-2 px-3 py-2 bg-pastel-red dark:bg-paper shadow-(--neo-card-shadow-sm) border-2 border-ink dark:border-l-[6px] dark:border-l-neo-danger rounded-lg text-xs font-extrabold text-black">
             <AlertTriangle className="w-4 h-4 shrink-0 text-neo-coral stroke-[2.5]" />
             <span className="truncate">
               {atRiskDisciplines.length === 1
@@ -975,7 +1166,7 @@ export const CoursesScreen: React.FC = () => {
       {/* Alerta caso haja turmas do Aprender 3 ou Teams não associadas */}
       {unmatchedCourses.length > 0 ? (
         <>
-          <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
+          <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper shadow-(--neo-card-shadow-sm) border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
             <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
               <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 stroke-[2.5]" />
               <span className="truncate">
@@ -1053,7 +1244,7 @@ export const CoursesScreen: React.FC = () => {
                     selectDiscipline(discipline);
                   }
                 }}
-                className="cursor-pointer bg-paper rounded-lg p-5 shadow-neo-sm md:shadow-neo hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-neo-sm active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
+                className="cursor-pointer bg-paper rounded-lg p-5 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-(--neo-card-shadow-sm) active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
               >
                 <div>
                   {/* Topo do card com plataformas integradas alinhadas à esquerda */}
@@ -1235,7 +1426,7 @@ export const CoursesScreen: React.FC = () => {
                     });
                   }
                 }}
-                className="cursor-pointer bg-paper rounded-lg p-5 shadow-neo-sm md:shadow-neo hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-neo-sm active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
+                className="cursor-pointer bg-paper rounded-lg p-5 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-(--neo-card-shadow-sm) active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
               >
                 <div>
                   <div className="flex items-center gap-1.5 mb-2.5">
@@ -1307,6 +1498,8 @@ export const CoursesScreen: React.FC = () => {
           setResolvingCourse(null);
         }}
       />
+        </>
+      )}
     </PageContainer>
   );
 };

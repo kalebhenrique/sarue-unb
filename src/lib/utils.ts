@@ -34,3 +34,44 @@ export async function openExternalUrl(url: string): Promise<void> {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  '&Aacute;': 'Á', '&aacute;': 'á',
+  '&Agrave;': 'À', '&agrave;': 'à',
+  '&Acirc;': 'Â', '&acirc;': 'â',
+  '&Atilde;': 'Ã', '&atilde;': 'ã',
+  '&Eacute;': 'É', '&eacute;': 'é',
+  '&Ecirc;': 'Ê', '&ecirc;': 'ê',
+  '&Iacute;': 'Í', '&iacute;': 'í',
+  '&Oacute;': 'Ó', '&oacute;': 'ó',
+  '&Ocirc;': 'Ô', '&ocirc;': 'ô',
+  '&Otilde;': 'Õ', '&otilde;': 'õ',
+  '&Uacute;': 'Ú', '&uacute;': 'ú',
+  '&Ccedil;': 'Ç', '&ccedil;': 'ç',
+  '&ordm;': 'º', '&ordf;': 'ª',
+  '&nbsp;': ' ', '&amp;': '&',
+  '&lt;': '<', '&gt;': '>',
+  '&quot;': '"', '&apos;': "'",
+};
+
+/** Decodifica entidades HTML numéricas e nomeadas preservando quebras de linha. */
+export function decodeHtmlEntitiesText(raw: string | null | undefined): string | undefined {
+  if (!raw) return undefined;
+  let current = raw;
+  for (let pass = 0; pass < 2; pass++) {
+    const next = current
+      .replace(/&#(\d+);/g, (_, code) => {
+        const num = Number(code);
+        return Number.isFinite(num) ? String.fromCodePoint(num) : _;
+      })
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+        const num = parseInt(hex, 16);
+        return Number.isFinite(num) ? String.fromCodePoint(num) : _;
+      })
+      .replace(/&[a-zA-Z]+;/g, (entity) => NAMED_HTML_ENTITIES[entity] ?? entity);
+    if (next === current) break;
+    current = next;
+  }
+  const trimmed = current.trim();
+  return trimmed || undefined;
+}
+

@@ -71,6 +71,9 @@ jobs:
           Write-Host "SemVer: $semver | MSIX Quad Version: $quadVersion"
 
       - name: Build Tauri executable (production with embedded assets)
+        env:
+          SARUE_GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.SARUE_GOOGLE_DESKTOP_CLIENT_ID }}
+          SARUE_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.SARUE_GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: pnpm tauri build --no-bundle --config src-tauri/tauri.microsoftstore.conf.json
 
       - name: Package MSIX

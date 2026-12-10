@@ -87,6 +87,19 @@ Antes de começar, por favor leia nosso [Código de Conduta](CODE_OF_CONDUCT.md)
    pnpm install
    ```
 
+5. **Variáveis de Ambiente (`.env`)** _(opcional — necessário apenas para testar a sincronização automática com o Google Agenda)_:
+   - O projeto compila e executa normalmente sem `.env` (a exportação de arquivo `.ics` funciona 100% offline).
+   - Caso queira testar o login OAuth e a sincronização com o Google Agenda localmente, copie o modelo na raiz do projeto:
+
+     ```bash
+     cp .env.example .env
+     ```
+
+   - Preencha as variáveis abaixo no seu `.env` (o arquivo `.env` já está no `.gitignore` e é carregado automaticamente pelo wrapper `scripts/tauri-cli.mjs`):
+     - `SARUE_GOOGLE_DESKTOP_CLIENT_ID` e `SARUE_GOOGLE_DESKTOP_CLIENT_SECRET`: credenciais OAuth 2.0 do tipo **App para computador** (*Desktop app*) no Google Cloud Console.
+     - `SARUE_GOOGLE_ANDROID_CLIENT_ID`: credencial OAuth 2.0 do tipo **Android** (pacote `br.unb.sarue`) — o `scripts/tauri-cli.mjs` injeta automaticamente o `<intent-filter>` correspondente no `AndroidManifest.xml` gerado.
+   - No Google Cloud Console, ative a **Google Calendar API** e configure a **Google Auth Platform** com o escopo único `https://www.googleapis.com/auth/calendar.app.created` (acesso restrito exclusivamente à agenda secundária `"Saruê UnB"` criada pelo app).
+
 ---
 
 ## 💻 Executando o Projeto

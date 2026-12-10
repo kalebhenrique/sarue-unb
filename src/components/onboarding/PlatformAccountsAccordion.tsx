@@ -21,6 +21,7 @@ import {
   Video,
   ChevronDown,
   LogOut,
+  RefreshCw,
 } from "lucide-react";
 import type { PlatformType } from "@/core";
 import { useOptionalSync } from "@/context/SyncContext";
@@ -38,6 +39,7 @@ import {
   setDemoMode,
 } from "@/core";
 import { isMobileDevice } from "@/lib/platform";
+import { isTeamsReconnectableError } from "@/lib/error-messages";
 
 export interface PlatformAccountsAccordionProps {
   /** Título opcional do bloco (o onboarding usa; a Settings tem PageHeader próprio) */
@@ -433,6 +435,41 @@ export const PlatformAccountsAccordion: React.FC<
     }
   };
 
+  const isTeamsSessionExpired = Boolean(
+    teamsConnected &&
+      syncContext?.steps.teams.status === "error" &&
+      isTeamsReconnectableError(syncContext.steps.teams.message),
+  );
+  const isTeamsBusy =
+    isVerifying || Boolean(syncContext?.isReconnectingTeams);
+
+  const handleReconnectTeams = async () => {
+    setFormError(null);
+    setTeamsSuccessMsg(null);
+    updateVerifying(true);
+    try {
+      if (syncContext?.reconnectTeams) {
+        await syncContext.reconnectTeams();
+        emitActiveState({ teams: true });
+      } else {
+        const res = await saveTeams({ isConnected: true });
+        if (res.success) {
+          emitActiveState({ teams: true });
+          setTeamsSuccessMsg(
+            res.detail || "Microsoft Teams reconectado com sucesso!",
+          );
+          notifyFeedListeners();
+        } else {
+          setFormError(
+            res.error || "Falha ao reconectar no Microsoft Teams.",
+          );
+        }
+      }
+    } finally {
+      updateVerifying(false);
+    }
+  };
+
   const handleToggleTeams = async () => {
     setFormError(null);
     setTeamsSuccessMsg(null);
@@ -621,6 +658,7 @@ export const PlatformAccountsAccordion: React.FC<
         {platformRows.map((p, i) => {
           const isOpen = openPlatform === p.id;
           const isLocked = p.id !== "sigaa" && !sigaaSaved;
+          const isExpiredTeamsRow = p.id === "teams" && isTeamsSessionExpired;
           return (
             <motion.div
               key={p.id}
@@ -642,7 +680,13 @@ export const PlatformAccountsAccordion: React.FC<
                     ""
                   : // Adesivo do onboarding: sombra dura própria.
                     "shadow-(--neo-card-shadow)"
-              } ${p.isSaved ? "bg-pastel-green" : "bg-paper"} ${isLocked ? "opacity-60" : ""}`}
+              } ${
+                isExpiredTeamsRow
+                  ? "bg-pastel-yellow"
+                  : p.isSaved
+                    ? "bg-pastel-green"
+                    : "bg-paper"
+              } ${isLocked ? "opacity-60" : ""}`}
             >
               {/* Cabeçalho do adesivo */}
               <button
@@ -663,15 +707,25 @@ export const PlatformAccountsAccordion: React.FC<
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-bold text-black">{p.name}</div>
-                  <div className="text-xs font-medium text-neutral-600 truncate">
-                    {p.isSaved
-                      ? "Conectado"
-                      : isLocked
-                        ? "Conecte o SIGAA primeiro"
-                        : p.hint}
+                  <div
+                    className={`text-xs font-medium truncate ${
+                      isExpiredTeamsRow
+                        ? "text-ink-warning font-bold"
+                        : "text-neutral-600"
+                    }`}
+                  >
+                    {isExpiredTeamsRow
+                      ? "Sessão expirada — reconecte sua conta"
+                      : p.isSaved
+                        ? "Conectado"
+                        : isLocked
+                          ? "Conecte o SIGAA primeiro"
+                          : p.hint}
                   </div>
                 </div>
-                {p.isSaved ? (
+                {isExpiredTeamsRow ? (
+                  <AlertCircle className="w-5 h-5 text-ink-warning stroke-[2.5] shrink-0" />
+                ) : p.isSaved ? (
                   <motion.span
                     initial={animated ? { scale: 0, rotate: -20 } : false}
                     animate={{ scale: 1, rotate: 0 }}
@@ -899,8 +953,16 @@ export const PlatformAccountsAccordion: React.FC<
                               assim que suas turmas carregarem.
                             </p>
                           )}
-                          {teamsConnected &&
-                          (teamsSuccessMsg || allCredentials.teams?.email) ? (
+                          {teamsConnected && isTeamsSessionExpired ? (
+                            <div className="p-3 bg-pastel-yellow text-black border-2 border-ink rounded-lg text-xs font-bold flex items-start gap-2">
+                              <AlertCircle className="w-4 h-4 text-ink-warning stroke-[2.5] shrink-0 mt-0.5" />
+                              <span>
+                                {syncContext?.steps.teams.message ||
+                                  "Sessão do Microsoft Teams expirada. Reconecte sua conta para voltar a receber avisos novos."}
+                              </span>
+                            </div>
+                          ) : teamsConnected &&
+                            (teamsSuccessMsg || allCredentials.teams?.email) ? (
                             <div className="p-3 bg-pastel-green text-black border-2 border-ink rounded-lg text-xs font-bold flex items-center gap-2">
                               <CheckCircle2 className="w-4 h-4 text-ink-success stroke-[2.5] shrink-0" />
                               <span>
@@ -911,15 +973,34 @@ export const PlatformAccountsAccordion: React.FC<
                               </span>
                             </div>
                           ) : null}
-                          <div className="flex justify-end pt-1">
+                          <div className="flex flex-wrap justify-end gap-2 pt-1">
+                            {teamsConnected && !isMobileDevice() && (
+                              <Button
+                                type="button"
+                                variant={
+                                  isTeamsSessionExpired ? "yellow" : "outline"
+                                }
+                                size="md"
+                                isLoading={isTeamsBusy}
+                                disabled={isLoading || isTeamsBusy}
+                                onClick={handleReconnectTeams}
+                              >
+                                <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
+                                <span>
+                                  {isTeamsBusy
+                                    ? "Aguardando login no Teams..."
+                                    : "Reconectar Microsoft Teams"}
+                                </span>
+                              </Button>
+                            )}
                             <Button
                               variant={
                                 teamsConnected ? "destructive" : "default"
                               }
                               size="md"
-                              isLoading={isVerifying}
+                              isLoading={!teamsConnected && isTeamsBusy}
                               disabled={
-                                isLoading || isVerifying || isMobileDevice()
+                                isLoading || isTeamsBusy || isMobileDevice()
                               }
                               onClick={handleToggleTeams}
                             >
@@ -927,7 +1008,7 @@ export const PlatformAccountsAccordion: React.FC<
                               <span>
                                 {isMobileDevice()
                                   ? "Exclusivo para Desktop"
-                                  : isVerifying
+                                  : !teamsConnected && isTeamsBusy
                                     ? "Aguardando login no Teams..."
                                     : teamsConnected
                                       ? "Desconectar Microsoft Teams"

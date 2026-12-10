@@ -47,6 +47,21 @@ export interface ScrapedDiscipline {
   acronyms?: string[];
 }
 
+export interface ProfessorDegree {
+  level: string;
+  start_year?: string;
+  end_year?: string;
+  course?: string;
+  institution?: string;
+}
+
+export interface ProfessorTaughtDiscipline {
+  semester: string;
+  code: string;
+  name?: string;
+  occurrences: number;
+}
+
 export interface ScrapedProfessor {
   id: string;
   siape?: string;
@@ -56,6 +71,13 @@ export interface ScrapedProfessor {
   department_ids: string[];
   discipline_codes: string[];
   photo_url?: string;
+  sigaa_url?: string;
+  lattes_url?: string;
+  email?: string;
+  description?: string;
+  interests?: string;
+  education?: ProfessorDegree[];
+  taught_disciplines?: ProfessorTaughtDiscipline[];
 }
 
 const STOPWORDS = new Set([
@@ -752,6 +774,297 @@ export class GradeScraper {
 
     return Array.from(byNormName.values()).sort((a, b) =>
       a.name.localeCompare(b.name, "pt-BR"),
+    );
+  }
+
+  static parseProfessorProfileHtml(
+    siape: string,
+    sigaaUrl: string,
+    profileHtml: string,
+    disciplinesHtml?: string,
+  ): Partial<ScrapedProfessor> | null {
+    const profileSectionMatch = profileHtml.match(
+      /<div[^>]*id=["']perfil-docente["'][^>]*>([\s\S]*?)(?=<div[^>]*id=["']contato["']|<\/body>|$)/i,
+    );
+    if (!profileSectionMatch) {
+      return null;
+    }
+
+    const normalizeKey = (text: string) =>
+      decodeHtmlEntities(text)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+
+    const cleanFieldText = (rawHtml: string, multiline = false): string | undefined => {
+      const strippedTags = rawHtml
+        .replace(/<br\s*\/?>/gi, multiline ? "\n" : " ")
+        .replace(/<[^>]+>/g, " ");
+      const cleaned = multiline
+        ? strippedTags
+            .split("\n")
+            .map((line) => decodeHtmlEntities(line).replace(/\s+/g, " ").trim())
+            .filter(Boolean)
+            .join("\n")
+        : decodeHtmlEntities(strippedTags).replace(/\s+/g, " ").trim();
+      if (!cleaned) return undefined;
+      const key = normalizeKey(cleaned);
+      if (
+        key === "nao informado" ||
+        key === "nao informada" ||
+        key === "nao informados" ||
+        key === "nao informadas" ||
+        key === "link nao informado"
+      ) {
+        return undefined;
+      }
+      return cleaned;
+    };
+
+    const findDlDd = (sectionHtml: string, labelPrefix: string): string | undefined => {
+      const dlRegex = /<dl[^>]*>([\s\S]*?)<\/dl>/gi;
+      let m: RegExpExecArray | null;
+      while ((m = dlRegex.exec(sectionHtml)) !== null) {
+        const dtMatch = m[1].match(/<dt[^>]*>([\s\S]*?)<\/dt>/i);
+        const ddMatch = m[1].match(/<dd[^>]*>([\s\S]*?)<\/dd>/i);
+        if (!dtMatch || !ddMatch) continue;
+        const dtKey = normalizeKey(dtMatch[1].replace(/<[^>]+>/g, ""));
+        if (dtKey.startsWith(labelPrefix)) {
+          return ddMatch[1];
+        }
+      }
+      return undefined;
+    };
+
+    const profileBlock = profileSectionMatch[1];
+    const contactMatch = profileHtml.match(
+      /<div[^>]*id=["']contato["'][^>]*>([\s\S]*?)<\/div>/i,
+    );
+
+    const lattesDd = findDlDd(profileBlock, "curriculo lattes");
+    let lattesUrl: string | undefined;
+    if (lattesDd) {
+      const hrefMatch = lattesDd.match(/<a[^>]*href=["']([^"']+)["']/i);
+      if (hrefMatch) {
+        const href = decodeHtmlEntities(hrefMatch[1]).trim();
+        if (href.startsWith("http://") || href.startsWith("https://")) {
+          lattesUrl = href;
+        } else if (href.startsWith("/")) {
+          lattesUrl = `https://sigaa.unb.br${href}`;
+        }
+      }
+    }
+
+    const descriptionDd = findDlDd(profileBlock, "descricao pessoal");
+    const description = descriptionDd ? cleanFieldText(descriptionDd, true) : undefined;
+
+    const interestsDd = findDlDd(profileBlock, "areas de interesse");
+    const interests = interestsDd ? cleanFieldText(interestsDd, false) : undefined;
+
+    const emailDd = contactMatch
+      ? findDlDd(contactMatch[1], "endereco eletronico")
+      : undefined;
+    const email = emailDd ? cleanFieldText(emailDd, false) : undefined;
+
+    const LEVEL_LABELS: Record<string, string> = {
+      graduacao: "Graduação",
+      mestrado: "Mestrado",
+      doutorado: "Doutorado",
+      posdoutorado: "Pós-Doutorado",
+      especializacao: "Especialização",
+      aperfeicoamento: "Aperfeiçoamento",
+      cursotecnicoprofissionalizante: "Curso Técnico Profissionalizante",
+      ensinomediosegundograu: "Ensino Médio",
+      ensinofundamentalprimeirograu: "Ensino Fundamental",
+      livredocencia: "Livre Docência",
+      mestradoprofissionalizante: "Mestrado Profissionalizante",
+      residenciamedica: "Residência Médica",
+    };
+
+    const extractBalancedJson = (input: string): string | null => {
+      const trimmed = input.trimStart();
+      if (!trimmed.startsWith("{")) return null;
+      let depth = 0;
+      let inString = false;
+      let escaped = false;
+      for (let i = 0; i < trimmed.length; i++) {
+        const ch = trimmed[i];
+        if (inString) {
+          if (escaped) escaped = false;
+          else if (ch === "\\") escaped = true;
+          else if (ch === '"') inString = false;
+          continue;
+        }
+        if (ch === '"') inString = true;
+        else if (ch === "{") depth++;
+        else if (ch === "}") {
+          depth--;
+          if (depth === 0) return trimmed.slice(0, i + 1);
+        }
+      }
+      return null;
+    };
+
+    const cleanJsonStr = (val: unknown): string | undefined => {
+      if (typeof val !== "string") return undefined;
+      const decoded = decodeHtmlEntities(val).replace(/\s+/g, " ").trim();
+      return decoded || undefined;
+    };
+
+    const education: ProfessorDegree[] = [];
+    const curriculoMatch = profileHtml.match(/\bvar\s+curriculo\s*=\s*/);
+    if (curriculoMatch && curriculoMatch.index !== undefined) {
+      const jsonStr = extractBalancedJson(
+        profileHtml.slice(curriculoMatch.index + curriculoMatch[0].length),
+      );
+      if (jsonStr) {
+        try {
+          const parsed = JSON.parse(jsonStr) as {
+            dadosgerais?: {
+              formacaoacademicatitulacao?: Record<string, Array<Record<string, unknown>>>;
+            };
+          };
+          const formation = parsed?.dadosgerais?.formacaoacademicatitulacao;
+          if (formation && typeof formation === "object") {
+            for (const [sourceLevel, records] of Object.entries(formation)) {
+              const level = LEVEL_LABELS[sourceLevel];
+              if (!level || !Array.isArray(records)) continue;
+              for (const rec of records) {
+                if (!rec || typeof rec !== "object") continue;
+                const course =
+                  cleanJsonStr(rec.nomecurso) ||
+                  (sourceLevel === "posdoutorado" ? "Pós-Doutorado" : undefined);
+                education.push({
+                  level,
+                  start_year: cleanJsonStr(rec.anodeinicio),
+                  end_year: cleanJsonStr(rec.anodeconclusao),
+                  course,
+                  institution: cleanJsonStr(rec.nomeinstituicao),
+                });
+              }
+            }
+          }
+        } catch {
+          // JSON malformado no SIGAA: segue sem formação
+        }
+      }
+    }
+
+    const taughtDisciplines: ProfessorTaughtDiscipline[] = [];
+    if (disciplinesHtml) {
+      const discSection = disciplinesHtml.match(
+        /<div[^>]*id=["']turmas-graduacao["'][^>]*>([\s\S]*?)<\/table>/i,
+      );
+      if (discSection) {
+        const grouped = new Map<
+          string,
+          { semester: string; code: string; name?: string; occurrences: number }
+        >();
+        let currentSemester: string | undefined;
+        const trRegex = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+        let trMatch: RegExpExecArray | null;
+        while ((trMatch = trRegex.exec(discSection[1])) !== null) {
+          const rowHtml = trMatch[1];
+          const periodMatch = rowHtml.match(
+            /<td[^>]*class=["'][^"']*anoPeriodo[^"']*["'][^>]*>([\s\S]*?)<\/td>/i,
+          );
+          if (periodMatch) {
+            const sem = decodeHtmlEntities(periodMatch[1].replace(/<[^>]+>/g, ""))
+              .replace(/\s+/g, " ")
+              .trim();
+            if (sem) currentSemester = sem;
+            continue;
+          }
+          const codeMatch = rowHtml.match(
+            /<td[^>]*class=["'][^"']*codigo[^"']*["'][^>]*>([\s\S]*?)<\/td>/i,
+          );
+          if (codeMatch && currentSemester) {
+            const code = decodeHtmlEntities(codeMatch[1].replace(/<[^>]+>/g, ""))
+              .replace(/\s+/g, " ")
+              .trim();
+            if (!code) continue;
+            const tds = [...rowHtml.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(
+              (m) =>
+                decodeHtmlEntities(m[1].replace(/<[^>]+>/g, ""))
+                  .replace(/\s+/g, " ")
+                  .trim(),
+            );
+            const name = tds[1] && tds[1] !== code ? tds[1] : undefined;
+            const key = `${currentSemester}::${code}`;
+            const existing = grouped.get(key);
+            if (existing) {
+              existing.occurrences += 1;
+              if (!existing.name && name) existing.name = name;
+            } else {
+              grouped.set(key, {
+                semester: currentSemester,
+                code,
+                name,
+                occurrences: 1,
+              });
+            }
+          }
+        }
+        taughtDisciplines.push(
+          ...Array.from(grouped.values()).sort(
+            (a, b) =>
+              b.semester.localeCompare(a.semester) || a.code.localeCompare(b.code),
+          ),
+        );
+      }
+    }
+
+    return {
+      siape,
+      sigaa_url: sigaaUrl,
+      ...(lattesUrl ? { lattes_url: lattesUrl } : {}),
+      ...(email ? { email } : {}),
+      ...(description ? { description } : {}),
+      ...(interests ? { interests } : {}),
+      ...(education.length > 0 ? { education } : {}),
+      ...(taughtDisciplines.length > 0
+        ? { taught_disciplines: taughtDisciplines }
+        : {}),
+    };
+  }
+
+  async scrapeProfessorProfile(
+    siape: string,
+  ): Promise<Partial<ScrapedProfessor> | null> {
+    const trimmed = siape.trim();
+    if (!/^\d{1,12}$/.test(trimmed)) return null;
+
+    const jar = new CookieJar();
+    const sigaaUrl = `https://sigaa.unb.br/sigaa/public/docente/portal.jsf?siape=${trimmed}`;
+    const disciplinesUrl = `https://sigaa.unb.br/sigaa/public/docente/disciplinas.jsf?siape=${trimmed}`;
+
+    const headers = { "User-Agent": USER_AGENT };
+    const profileResp = await fetchWithRetry(sigaaUrl, { headers }, 2);
+    if (!profileResp.ok) return null;
+    jar.update(profileResp.headers);
+    const profileHtml = await profileResp.text();
+
+    let disciplinesHtml: string | undefined;
+    try {
+      const cookieHeader = jar.header();
+      const discHeaders: Record<string, string> = cookieHeader
+        ? { ...headers, Cookie: cookieHeader }
+        : headers;
+      const discResp = await fetchWithRetry(disciplinesUrl, { headers: discHeaders }, 1);
+      if (discResp.ok) {
+        disciplinesHtml = await discResp.text();
+      }
+    } catch {
+      // Disciplinas são opcionais se falharem
+    }
+
+    return GradeScraper.parseProfessorProfileHtml(
+      trimmed,
+      sigaaUrl,
+      profileHtml,
+      disciplinesHtml,
     );
   }
 }

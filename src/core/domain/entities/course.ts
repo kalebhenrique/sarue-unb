@@ -1,5 +1,31 @@
 import type { PlatformType } from './feed-item';
 
+export interface TeachingPlanScheduleEntry {
+  startDate: string;
+  endDate: string;
+  description?: string | null;
+}
+
+export interface TeachingPlanAssessment {
+  date: string;
+  description?: string | null;
+}
+
+export interface TeachingPlanReference {
+  materialType?: string | null;
+  description?: string | null;
+}
+
+export interface TeachingPlan {
+  methodology?: string | null;
+  assessmentProcedures?: string | null;
+  officeHours?: string | null;
+  schedule?: TeachingPlanScheduleEntry[];
+  assessments?: TeachingPlanAssessment[];
+  basicReferences?: TeachingPlanReference[];
+  complementaryReferences?: TeachingPlanReference[];
+}
+
 export interface Course {
   id: string;
   code: string;
@@ -15,6 +41,7 @@ export interface Course {
   url?: string;
   absences?: number;
   maxAbsences?: number;
+  teachingPlan?: TeachingPlan;
 }
 
 export interface CourseAssociation {
@@ -41,6 +68,7 @@ export interface Discipline {
   pendingAssignmentsCount?: number;
   absences?: number;
   maxAbsences?: number;
+  teachingPlan?: TeachingPlan;
 }
 
 export interface CourseCatalogItem {
@@ -62,6 +90,8 @@ export interface CurriculumDiscipline {
   nature: 'Obrigatória' | 'Optativa' | 'Complementar';
   prerequisitesRaw?: string;
   prerequisites: string[];
+  corequisitesRaw?: string;
+  corequisites?: string[];
   equivalencesRaw?: string;
   equivalences: string[];
 }

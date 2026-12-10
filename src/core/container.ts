@@ -9,6 +9,7 @@ import type { IOSNotifier } from './domain/interfaces/os-notifier.interface';
 import type { IProfessorEvaluationRepository } from './domain/interfaces/professor-evaluation-repo.interface';
 import type { IUserEventsRepository } from './domain/interfaces/user-events-repo.interface';
 import type { IVaultStoragePort } from './domain/interfaces/vault-storage.interface';
+import type { IGoogleCalendarRepository } from './domain/interfaces/google-calendar-repo.interface';
 
 import { SaveCredentialsUseCase } from './application/save-credentials.use-case';
 import { GetCredentialsUseCase } from './application/get-credentials.use-case';
@@ -23,7 +24,7 @@ import { SolveScheduleUseCase } from './application/solve-schedule.use-case';
 import { ManageGradeUseCase } from './application/manage-grade.use-case';
 import { ManageAcademicProfileUseCase } from './application/manage-academic-profile.use-case';
 import { GetFlowchartUseCase } from './application/get-flowchart.use-case';
-import { ParseHistoricoUseCase } from './application/parse-historico.use-case';
+import { ParseHistoricoUseCase } from './application/parse-transcript.use-case';
 import { GetAcademicCalendarUseCase } from './application/get-academic-calendar.use-case';
 import { CalculateIraUseCase } from './application/calculate-ira.use-case';
 import { BuildIraScenarioUseCase } from './application/build-ira-scenario.use-case';
@@ -32,6 +33,8 @@ import { EnterDemoModeUseCase } from './application/enter-demo-mode.use-case';
 import { GetProfessorEvaluationsUseCase } from './application/get-professor-evaluations.use-case';
 import { ManageUserEventsUseCase } from './application/manage-user-events.use-case';
 import { GetUnifiedCalendarEventsUseCase } from './application/get-unified-calendar-events.use-case';
+import { ExportCalendarIcsUseCase } from './application/export-calendar-ics.use-case';
+import { SyncGoogleCalendarUseCase } from './application/sync-google-calendar.use-case';
 
 import { StrongholdCredentialsRepository } from './infrastructure/stronghold-credentials.repo';
 import { TauriSyncRepository } from './infrastructure/tauri-sync.repo';
@@ -54,6 +57,8 @@ import { SqliteUserEventsRepository } from './infrastructure/sqlite-user-events.
 import { InMemoryUserEventsRepository } from './infrastructure/in-memory-user-events.repo';
 import { TauriVaultStorageAdapter } from './infrastructure/tauri-vault-storage.adapter';
 import { InMemoryVaultStorageAdapter } from './infrastructure/in-memory-vault-storage.adapter';
+import { TauriGoogleCalendarRepository } from './infrastructure/tauri-google-calendar.repo';
+import { InMemoryGoogleCalendarRepository } from './infrastructure/in-memory-google-calendar.repo';
 import { getNotificationSettings } from './infrastructure/notification-settings.service';
 
 function isTauriRuntime(): boolean {
@@ -72,6 +77,7 @@ export interface Repositories {
   professorEvaluationRepo: IProfessorEvaluationRepository;
   userEventsRepo: IUserEventsRepository;
   vaultStorage: IVaultStoragePort;
+  googleCalendarRepo: IGoogleCalendarRepository;
 }
 
 export interface UseCases {
@@ -96,6 +102,8 @@ export interface UseCases {
   getProfessorEvaluations: GetProfessorEvaluationsUseCase;
   manageUserEvents: ManageUserEventsUseCase;
   getUnifiedCalendarEvents: GetUnifiedCalendarEventsUseCase;
+  exportCalendarIcs: ExportCalendarIcsUseCase;
+  syncGoogleCalendar: SyncGoogleCalendarUseCase;
   enterDemoMode: EnterDemoModeUseCase;
 }
 
@@ -111,8 +119,13 @@ export interface ContainerOverrides {
 export function createContainer(overrides?: ContainerOverrides): Container {
   const tauri = isTauriRuntime();
 
+  const strongholdCredentialsRepo =
+    overrides?.repos?.credentialsRepo instanceof StrongholdCredentialsRepository
+      ? overrides.repos.credentialsRepo
+      : new StrongholdCredentialsRepository();
+
   const credentialsRepo: ICredentialsRepository =
-    overrides?.repos?.credentialsRepo ?? new StrongholdCredentialsRepository();
+    overrides?.repos?.credentialsRepo ?? strongholdCredentialsRepo;
 
   const syncRepo: ISyncRepository =
     overrides?.repos?.syncRepo ??
@@ -157,6 +170,12 @@ export function createContainer(overrides?: ContainerOverrides): Container {
     overrides?.repos?.vaultStorage ??
     (tauri ? new TauriVaultStorageAdapter() : new InMemoryVaultStorageAdapter());
 
+  const googleCalendarRepo: IGoogleCalendarRepository =
+    overrides?.repos?.googleCalendarRepo ??
+    (tauri
+      ? new TauriGoogleCalendarRepository(strongholdCredentialsRepo)
+      : new InMemoryGoogleCalendarRepository());
+
   const repos: Repositories = {
     credentialsRepo,
     syncRepo,
@@ -169,9 +188,15 @@ export function createContainer(overrides?: ContainerOverrides): Container {
     professorEvaluationRepo,
     userEventsRepo,
     vaultStorage,
+    googleCalendarRepo,
   };
 
   const getAcademicCalendar = new GetAcademicCalendarUseCase();
+  const getUnifiedCalendarEvents = new GetUnifiedCalendarEventsUseCase(
+    userEventsRepo,
+    getAcademicCalendar,
+    feedRepo,
+  );
 
   const manageGradeUseCase = new ManageGradeUseCase(gradeRepo);
 
@@ -207,10 +232,11 @@ export function createContainer(overrides?: ContainerOverrides): Container {
       gradeRepo,
     ),
     manageUserEvents: new ManageUserEventsUseCase(userEventsRepo),
-    getUnifiedCalendarEvents: new GetUnifiedCalendarEventsUseCase(
-      userEventsRepo,
-      getAcademicCalendar,
-      feedRepo,
+    getUnifiedCalendarEvents,
+    exportCalendarIcs: new ExportCalendarIcsUseCase(getUnifiedCalendarEvents),
+    syncGoogleCalendar: new SyncGoogleCalendarUseCase(
+      googleCalendarRepo,
+      getUnifiedCalendarEvents,
     ),
     enterDemoMode: new EnterDemoModeUseCase(
       feedRepo,

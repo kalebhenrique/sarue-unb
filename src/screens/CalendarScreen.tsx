@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, Plus, SlidersHorizontal } from 'lucide-react';
+import { Calendar as CalendarIcon, CalendarSync, Plus, SlidersHorizontal } from 'lucide-react';
 import {
   BottomSheet,
+  Button,
   Checkbox,
   FloatingActionButton,
   HeaderIconButton,
@@ -9,6 +10,7 @@ import {
   PageHeader,
 } from '@/components/ui';
 import { useCalendar } from '@/hooks/useCalendar';
+import { useCalendarSync } from '@/hooks/useCalendarSync';
 import {
   CalendarToolbar,
   CalendarMonthGrid,
@@ -16,6 +18,7 @@ import {
   CalendarAgendaView,
   CalendarEventDialog,
   CalendarDeleteDialog,
+  CalendarSyncDialog,
   buildCourseFilterOptions,
 } from '@/components/calendar';
 
@@ -61,6 +64,28 @@ export const CalendarScreen: React.FC = () => {
   } = useCalendar();
 
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
+  const [syncDialogOpen, setSyncDialogOpen] = useState(false);
+
+  const calendarSync = useCalendarSync();
+
+  const handleSaveManualEvent = async (
+    dto: Parameters<typeof saveManualEvent>[0],
+  ) => {
+    await saveManualEvent(dto);
+    calendarSync.triggerAutoSyncDebounced();
+  };
+
+  const handleDeleteManualEvent = async (id: string) => {
+    await deleteManualEvent(id);
+    calendarSync.triggerAutoSyncDebounced();
+  };
+
+  const handleToggleFeedTask = async (
+    event: Parameters<typeof toggleFeedTaskCompleted>[0],
+  ) => {
+    await toggleFeedTaskCompleted(event);
+    calendarSync.triggerAutoSyncDebounced();
+  };
 
   const courseOptions = useMemo(
     () => buildCourseFilterOptions(courses),
@@ -86,15 +111,43 @@ export const CalendarScreen: React.FC = () => {
       <PageHeader
         icon={CalendarIcon}
         title="Calendário"
-        mobileActions={
-          <HeaderIconButton
-            aria-label="Filtros do calendário"
-            hasActiveIndicator={hasActiveFilters}
-            active={filtersSheetOpen || hasActiveFilters}
-            onClick={() => setFiltersSheetOpen(true)}
+        actions={
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            onClick={() => setSyncDialogOpen(true)}
+            className="gap-2"
           >
-            <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
-          </HeaderIconButton>
+            <CalendarSync className="w-4 h-4 stroke-[2.5]" />
+            <span>Sincronizar</span>
+            {calendarSync.connectionState.isConnected ? (
+              <span
+                aria-label="Google Agenda conectado"
+                className="w-2.5 h-2.5 rounded-full bg-neo-green border border-ink"
+              />
+            ) : null}
+          </Button>
+        }
+        mobileActions={
+          <div className="flex items-center gap-1.5">
+            <HeaderIconButton
+              aria-label="Sincronizar agenda"
+              hasActiveIndicator={calendarSync.connectionState.isConnected}
+              active={syncDialogOpen}
+              onClick={() => setSyncDialogOpen(true)}
+            >
+              <CalendarSync className="w-4 h-4 stroke-[2.5]" />
+            </HeaderIconButton>
+            <HeaderIconButton
+              aria-label="Filtros do calendário"
+              hasActiveIndicator={hasActiveFilters}
+              active={filtersSheetOpen || hasActiveFilters}
+              onClick={() => setFiltersSheetOpen(true)}
+            >
+              <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
+            </HeaderIconButton>
+          </div>
         }
       />
 
@@ -143,7 +196,7 @@ export const CalendarScreen: React.FC = () => {
                 onAddEvent={(date) => openCreateDialog(date)}
                 onEditEvent={openEditDialog}
                 onDeleteEvent={setEventToDelete}
-                onToggleFeedTask={toggleFeedTaskCompleted}
+                onToggleFeedTask={handleToggleFeedTask}
               />
             </div>
           </div>
@@ -155,7 +208,7 @@ export const CalendarScreen: React.FC = () => {
               onAddEvent={() => openCreateDialog()}
               onEditEvent={openEditDialog}
               onDeleteEvent={setEventToDelete}
-              onToggleFeedTask={toggleFeedTaskCompleted}
+              onToggleFeedTask={handleToggleFeedTask}
             />
           </div>
         )}
@@ -171,7 +224,7 @@ export const CalendarScreen: React.FC = () => {
         prefilledDate={prefilledDate}
         prefilledEndDate={prefilledEndDate}
         courses={courses}
-        onSave={saveManualEvent}
+        onSave={handleSaveManualEvent}
         isSaving={isSaving}
       />
 
@@ -184,10 +237,28 @@ export const CalendarScreen: React.FC = () => {
         event={eventToDelete}
         onConfirm={async () => {
           if (eventToDelete) {
-            await deleteManualEvent(eventToDelete.id);
+            await handleDeleteManualEvent(eventToDelete.id);
           }
         }}
         isDeleting={isSaving}
+      />
+
+      {/* Modal de Sincronização (Google Agenda + Exportação .ics) */}
+      <CalendarSyncDialog
+        open={syncDialogOpen}
+        onOpenChange={setSyncDialogOpen}
+        connectionState={calendarSync.connectionState}
+        isOAuthConfigured={calendarSync.isOAuthConfigured}
+        prefs={calendarSync.prefs}
+        onUpdatePrefs={calendarSync.updatePrefs}
+        isConnecting={calendarSync.isConnecting}
+        isSyncing={calendarSync.isSyncing}
+        isDisconnecting={calendarSync.isDisconnecting}
+        isExportingIcs={calendarSync.isExportingIcs}
+        onConnectGoogle={calendarSync.connectGoogle}
+        onSyncGoogleNow={() => calendarSync.syncGoogleNow({ silent: false })}
+        onDisconnectGoogle={calendarSync.disconnectGoogle}
+        onExportIcs={calendarSync.exportIcs}
       />
       {/* Bottom Sheet de filtros no mobile */}
       <BottomSheet

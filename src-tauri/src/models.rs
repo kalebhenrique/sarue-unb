@@ -33,6 +33,44 @@ pub struct FeedItem {
     pub external_url: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeachingPlanScheduleEntry {
+    pub start_date: String,
+    pub end_date: String,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeachingPlanAssessment {
+    pub date: String,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeachingPlanReference {
+    pub material_type: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeachingPlan {
+    pub methodology: Option<String>,
+    pub assessment_procedures: Option<String>,
+    pub office_hours: Option<String>,
+    #[serde(default)]
+    pub schedule: Vec<TeachingPlanScheduleEntry>,
+    #[serde(default)]
+    pub assessments: Vec<TeachingPlanAssessment>,
+    #[serde(default)]
+    pub basic_references: Vec<TeachingPlanReference>,
+    #[serde(default)]
+    pub complementary_references: Vec<TeachingPlanReference>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Course {
@@ -53,6 +91,8 @@ pub struct Course {
     pub absences: Option<u32>,
     #[serde(default)]
     pub max_absences: Option<u32>,
+    #[serde(default)]
+    pub teaching_plan: Option<TeachingPlan>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -151,4 +191,68 @@ pub struct StudentWalletSyncPayload {
     pub ru_group: Option<u32>,
     pub ru_entries: Vec<RuStatementEntry>,
     pub cpf: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InstitutionalEvaluation {
+    pub sigaa_id: u32,
+    pub semester: String,
+    pub title: String,
+    pub respondent_profile: Option<String>,
+    pub distance_learning: bool,
+    pub response_starts_on: String,
+    pub response_ends_on: String,
+    pub answered: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InstitutionalEvaluationChoice {
+    pub value: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InstitutionalEvaluationQuestion {
+    pub prompt: String,
+    pub field: String,
+    pub choices: Vec<InstitutionalEvaluationChoice>,
+    pub answer: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InstitutionalEvaluationTarget {
+    pub classroom_sigaa_id: u32,
+    pub classroom_label: String,
+    pub instructor: String,
+    pub questions: Vec<InstitutionalEvaluationQuestion>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InstitutionalEvaluationComment {
+    pub label: String,
+    pub field: String,
+    pub text: Option<String>,
+    pub instructor_field: Option<String>,
+    pub instructor_answer: Option<String>,
+    pub instructor_choices: Vec<InstitutionalEvaluationChoice>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InstitutionalQuestionnaire {
+    pub evaluation: InstitutionalEvaluation,
+    pub instructions: Option<String>,
+    pub targets: Vec<InstitutionalEvaluationTarget>,
+    pub comments: Vec<InstitutionalEvaluationComment>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InstitutionalEvaluationSubmitResult {
+    pub confirmation: String,
 }

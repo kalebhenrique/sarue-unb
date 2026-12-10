@@ -15,6 +15,7 @@ import type {
   CurriculumStructure,
 } from "../domain/entities/course";
 import type { IGradeRepository } from "../domain/interfaces/grade-repo.interface";
+import { decodeHtmlEntitiesText } from "@/lib/utils";
 
 // Dados de demonstração para prévia no navegador (sem Tauri) e testes,
 // com IDs oficiais do SIGAA UnB. O container só instancia este repository
@@ -642,6 +643,24 @@ export class InMemoryGradeRepository implements IGradeRepository {
               department_ids?: string[];
               discipline_codes?: string[];
               photo_url?: string;
+              sigaa_url?: string;
+              lattes_url?: string;
+              email?: string;
+              description?: string;
+              interests?: string;
+              education?: Array<{
+                level: string;
+                start_year?: string;
+                end_year?: string;
+                course?: string;
+                institution?: string;
+              }>;
+              taught_disciplines?: Array<{
+                semester: string;
+                code: string;
+                name?: string;
+                occurrences: number;
+              }>;
             }>;
             if (Array.isArray(raw) && raw.length > 0) {
               this.professorsCache = raw.map((p) => ({
@@ -653,6 +672,24 @@ export class InMemoryGradeRepository implements IGradeRepository {
                 departmentIds: p.department_ids || [],
                 disciplineCodes: p.discipline_codes || [],
                 photoUrl: p.photo_url,
+                sigaaUrl: p.sigaa_url,
+                lattesUrl: p.lattes_url,
+                email: decodeHtmlEntitiesText(p.email),
+                description: decodeHtmlEntitiesText(p.description),
+                interests: decodeHtmlEntitiesText(p.interests),
+                education: p.education?.map((d) => ({
+                  level: decodeHtmlEntitiesText(d.level) ?? d.level,
+                  startYear: decodeHtmlEntitiesText(d.start_year),
+                  endYear: decodeHtmlEntitiesText(d.end_year),
+                  course: decodeHtmlEntitiesText(d.course),
+                  institution: decodeHtmlEntitiesText(d.institution),
+                })),
+                taughtDisciplines: p.taught_disciplines?.map((t) => ({
+                  semester: decodeHtmlEntitiesText(t.semester) ?? t.semester,
+                  code: decodeHtmlEntitiesText(t.code) ?? t.code,
+                  name: decodeHtmlEntitiesText(t.name),
+                  occurrences: t.occurrences,
+                })),
               }));
               return this.professorsCache;
             }
@@ -828,6 +865,8 @@ export class InMemoryGradeRepository implements IGradeRepository {
             nature: "Obrigatória" | "Optativa" | "Complementar";
             prerequisites_raw?: string | null;
             prerequisites?: string[];
+            corequisites_raw?: string | null;
+            corequisites?: string[];
             equivalences_raw?: string | null;
             equivalences?: string[];
           }
@@ -856,6 +895,8 @@ export class InMemoryGradeRepository implements IGradeRepository {
               nature: d.nature,
               prerequisitesRaw: d.prerequisites_raw ?? undefined,
               prerequisites: d.prerequisites || [],
+              corequisitesRaw: d.corequisites_raw ?? undefined,
+              corequisites: d.corequisites || [],
               equivalencesRaw: d.equivalences_raw ?? undefined,
               equivalences: d.equivalences || [],
             });

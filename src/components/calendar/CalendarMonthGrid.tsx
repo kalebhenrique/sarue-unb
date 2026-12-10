@@ -114,7 +114,7 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
   }, [days]);
 
   return (
-    <div className="bg-paper border-2 border-ink rounded-xl p-1.5 md:p-4 shadow-neo-sm md:shadow-[4px_4px_0px_0px_var(--neo-shadow)] select-none">
+    <div className="bg-paper border-2 border-ink rounded-xl p-1.5 md:p-4 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) select-none">
       {/* Cabeçalho dos Dias da Semana */}
       <div className="grid grid-cols-7 gap-1 md:gap-2 mb-1 md:mb-2 text-center">
         {WEEKDAYS.map((day, idx) => {

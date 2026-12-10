@@ -1,6 +1,7 @@
 package br.unb.sarue
 
 import android.content.ComponentCallbacks2
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
@@ -23,6 +24,26 @@ class MainActivity : TauriActivity() {
     }
 
     SarueSyncWorker.syncSchedule(this)
+    handleOAuthIntent(intent)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    handleOAuthIntent(intent)
+  }
+
+  private fun handleOAuthIntent(intent: Intent?) {
+    val data = intent?.data ?: return
+    val scheme = data.scheme ?: return
+    if (scheme.startsWith("com.googleusercontent.apps.") && data.path == "/oauth2redirect") {
+      try {
+        onGoogleOAuthRedirect(data.toString())
+      } catch (e: Throwable) {
+        Logger.error("Falha ao repassar callback OAuth do Google para o Rust: $e")
+      }
+      intent.data = null
+    }
   }
 
   override fun onStop() {
@@ -48,4 +69,5 @@ class MainActivity : TauriActivity() {
 
   private external fun initPlatformVerifier(context: Any)
   private external fun onAndroidTrimMemory(level: Int)
+  private external fun onGoogleOAuthRedirect(uri: String)
 }

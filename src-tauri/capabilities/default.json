@@ -12,6 +12,7 @@
     "core:window:allow-set-overlay-icon",
     "notification:default",
     "stronghold:default",
+    "stronghold:allow-remove-store-record",
     "sql:default",
     "sql:allow-execute",
     "sql:allow-select",

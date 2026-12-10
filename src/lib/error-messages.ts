@@ -47,7 +47,7 @@ const RAW_TECHNICAL_INDICATOR =
   /https?:\/\/\S+|error sending request|client error\s*\(|dns error|os error \d+|reqwest::|hyper::|serde_json|panicked at|stack backtrace|\bat\s+\S+\.(?:[jt]sx?|mjs|cjs|rs):\d+:\d+/i;
 
 const AUTH_ERROR_PATTERN =
-  /credenciais inv[áa]lidas|matr[íi]cula ou senha|cpf ou senha|senha incorret|usu[áa]rio ou senha|n[ãa]o autenticada|sess[ãa]o expirada/i;
+  /credenciais inv[áa]lidas|matr[íi]cula ou senha|cpf ou senha|senha incorret|usu[áa]rio ou senha|n[ãa]o autenticada|sess[ãa]o(?:\s+do\s+[\w\s]+?)?\s+expirada|reconecte sua conta/i;
 
 function extractRawMessage(error: unknown): string {
   if (typeof error === 'string') return error.trim();
@@ -96,4 +96,14 @@ export function humanizeError(
 export function isAuthErrorMessage(message: string | undefined | null): boolean {
   if (!message) return false;
   return AUTH_ERROR_PATTERN.test(message);
+}
+
+/**
+ * Indica se um erro do Microsoft Teams exige reconexão (sessão expirada ou janela fechada/cancelada).
+ */
+export function isTeamsReconnectableError(
+  message: string | undefined | null,
+): boolean {
+  if (!message) return false;
+  return isAuthErrorMessage(message) || /cancelado|fechada/i.test(message);
 }

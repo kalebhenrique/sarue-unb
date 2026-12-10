@@ -551,9 +551,14 @@
         "purpose": "Adesivo de card: cards, alerts, painéis, toolbars, nó do Fluxograma."
       },
       {
+        "name": "neo-card-shadow-sm",
+        "value": "2px 2px 0px 0px #000000",
+        "purpose": "Sombra de card no mobile via token; no escuro carrega o fio de luz interno (--neo-card-highlight: inset 0 1px 0 0 rgba(255,255,255,0.12))."
+      },
+      {
         "name": "neo-card-shadow",
         "value": "4px 4px 0px 0px #000000",
-        "purpose": "Sombra de card via token; no escuro carrega o fio de luz interno (inset 0 1px 0 rgba(255,255,255,0.08))."
+        "purpose": "Sombra de card a partir de md via token; no escuro carrega o fio de luz interno (--neo-card-highlight: inset 0 1px 0 0 rgba(255,255,255,0.12))."
       },
       {
         "name": "danger-tint",
@@ -849,7 +854,7 @@
       },
       {
         "name": "A Regra da Sombra Mobile",
-        "body": "Cards vestem neo-sm (2px) no mobile e neo (4px) a partir de md — em 360px o offset de 4px rouba espaço de conteúdo. A regra vive no componente: Card, Alert, EmptyState e ErrorBoundary nascem shadow-neo-sm md:shadow-(--neo-card-shadow); sombras costuradas a mao em telas usam o par shadow-neo-sm md:shadow-neo (banido shadow-neo fixo). Acao 2px, micro 1px; a fisica acompanha a escala do adesivo.",
+        "body": "Cards vestem neo-sm (2px) no mobile e neo (4px) a partir de md — em 360px o offset de 4px rouba espaço de conteúdo. A regra vive no componente: Card, Alert, EmptyState e ErrorBoundary nascem shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow), carregando --neo-card-highlight no escuro em todos os breakpoints (nunca em buttons/inputs soltos).",
         "section": "elevation"
       },
       {

@@ -316,4 +316,66 @@ describe("Consenso de dificuldade entre avaliações", () => {
       hasConsistentDifficultyConsensus(parseProfessorEvaluationsCsv(csv)),
     ).toBe(false);
   });
+
+  it("deve decodificar entidades HTML no perfil público do docente e formação acadêmica", () => {
+    const profileHtml = `
+      <div id="perfil-docente">
+        <dl><dt>Descrição Pessoal:</dt><dd>Pesquisa em Matem&#225;tica Aplicada.<br/>Docente na UnB.</dd></dl>
+        <dl><dt>Áreas de Interesse:</dt><dd>F&#237;sica Computacional, &#193;lgebra</dd></dl>
+        <dl><dt>Currículo Lattes:</dt><dd><a href="http://lattes.cnpq.br/1234567890123456">Lattes</a></dd></dl>
+      </div>
+      <div id="contato">
+        <dl><dt>Endereço Eletrônico:</dt><dd>prof@unb.br</dd></dl>
+      </div>
+      <script>
+        var curriculo = {"dadosgerais":{"nomecompleto":"TESTE","formacaoacademicatitulacao":{"doutorado":[{"anodeinicio":"2015","anodeconclusao":"2019","nomecurso":"Matem&#225;tica","nomeinstituicao":"Universidade de Bras&#237;lia"}],"mestrado":[{"anodeinicio":"2013","anodeconclusao":"2015","nomecurso":"F&#237;sica","nomeinstituicao":"Universidade Federal de Minas Gerais"}]}}};
+      </script>
+    `;
+
+    const disciplinesHtml = `
+      <div id="turmas-graduacao">
+        <table class="listagem">
+          <tr><td class="anoPeriodo">2025.2</td></tr>
+          <tr><td class="codigo">MAT0025</td><td>C&#225;lculo 1</td></tr>
+        </table>
+      </div>
+    `;
+
+    const parsed = GradeScraper.parseProfessorProfileHtml(
+      "1866200",
+      "https://sigaa.unb.br/sigaa/public/docente/portal.jsf?siape=1866200",
+      profileHtml,
+      disciplinesHtml,
+    );
+
+    expect(parsed).not.toBeNull();
+    expect(parsed?.description).toBe("Pesquisa em Matemática Aplicada.\nDocente na UnB.");
+    expect(parsed?.interests).toBe("Física Computacional, Álgebra");
+    expect(parsed?.email).toBe("prof@unb.br");
+    expect(parsed?.lattes_url).toBe("http://lattes.cnpq.br/1234567890123456");
+    expect(parsed?.education).toEqual([
+      {
+        level: "Doutorado",
+        start_year: "2015",
+        end_year: "2019",
+        course: "Matemática",
+        institution: "Universidade de Brasília",
+      },
+      {
+        level: "Mestrado",
+        start_year: "2013",
+        end_year: "2015",
+        course: "Física",
+        institution: "Universidade Federal de Minas Gerais",
+      },
+    ]);
+    expect(parsed?.taught_disciplines).toEqual([
+      {
+        semester: "2025.2",
+        code: "MAT0025",
+        name: "Cálculo 1",
+        occurrences: 1,
+      },
+    ]);
+  });
 });

@@ -3,5 +3,7 @@ export * from './ConsensusSeal';
 export * from './ReviewCard';
 export * from './CatalogCards';
 export * from './EvaluationDrillDown';
+export * from './ProfessorSigaaProfileSection';
+export * from './ScrollToTopFab';
 export * from './DisciplineDrillDown';
 export * from './EvaluationsToolbar';

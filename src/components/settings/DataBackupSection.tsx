@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BookMarked,
   Calendar,
+  CalendarCheck,
   Calculator,
   CheckSquare,
   Download,
@@ -29,7 +30,9 @@ import {
 } from "@/components/ui";
 import { SettingsSection } from "@/components/settings/SettingsSection";
 import { VaultSyncCard } from "@/components/settings/VaultSyncCard";
+import { CalendarSyncDialog } from "@/components/calendar";
 import { useContainer } from "@/context/ContainerContext";
+import { useCalendarSync } from "@/hooks/useCalendarSync";
 import { resetMyCourseCache } from "@/hooks/useMyCourse";
 import { resetGradeCache } from "@/hooks/useGrade";
 import {
@@ -253,6 +256,23 @@ export const DataBackupSection: React.FC<DataBackupSectionProps> = ({
   );
 
   const vaultSupported = repos.vaultStorage.isSupported();
+  const calendarSync = useCalendarSync();
+  const [syncDialogOpen, setSyncDialogOpen] = useState(false);
+
+  const formatGoogleLastSync = (iso?: string): string | null => {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+  const googleLastSyncLabel = formatGoogleLastSync(
+    calendarSync.connectionState.lastSyncedAt,
+  );
 
   return (
     <>
@@ -266,7 +286,7 @@ export const DataBackupSection: React.FC<DataBackupSectionProps> = ({
             />
           )}
 
-          {/* Bloco 2 — Backup manual */}
+          {/* Bloco 2 — Google Agenda */}
           <div
             className={
               vaultSupported
@@ -274,6 +294,46 @@ export const DataBackupSection: React.FC<DataBackupSectionProps> = ({
                 : undefined
             }
           >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
+              <div className="max-w-md min-w-0">
+                <span className="text-xs font-black text-black block">
+                  Google Agenda
+                </span>
+                <p className="text-xs font-semibold text-neutral-600 leading-snug mt-0.5">
+                  {calendarSync.connectionState.isConnected
+                    ? googleLastSyncLabel
+                      ? `Agenda "${calendarSync.connectionState.calendarName ?? "Saruê UnB"}" · Última sincronização: ${googleLastSyncLabel}`
+                      : `Agenda "${calendarSync.connectionState.calendarName ?? "Saruê UnB"}" conectada.`
+                    : "Sincronize seus prazos, eventos manuais e o calendário acadêmico da UnB."}
+                </p>
+              </div>
+
+              <div className="flex items-center shrink-0 w-full sm:w-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={() => setSyncDialogOpen(true)}
+                  className="w-full sm:w-auto"
+                >
+                  {calendarSync.connectionState.isConnected ? (
+                    <>
+                      <CalendarCheck className="w-4 h-4 stroke-[2.5]" />
+                      <span>Gerenciar</span>
+                    </>
+                  ) : (
+                    <>
+                      <Calendar className="w-4 h-4 stroke-[2.5]" />
+                      <span>Conectar</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Bloco 3 — Backup manual */}
+          <div className="border-t border-black/10 dark:border-white/10 pt-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
               <div className="max-w-md min-w-0">
                 <span className="text-xs font-black text-black block">
@@ -506,6 +566,23 @@ export const DataBackupSection: React.FC<DataBackupSectionProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CalendarSyncDialog
+        open={syncDialogOpen}
+        onOpenChange={setSyncDialogOpen}
+        connectionState={calendarSync.connectionState}
+        isOAuthConfigured={calendarSync.isOAuthConfigured}
+        prefs={calendarSync.prefs}
+        onUpdatePrefs={calendarSync.updatePrefs}
+        isConnecting={calendarSync.isConnecting}
+        isSyncing={calendarSync.isSyncing}
+        isDisconnecting={calendarSync.isDisconnecting}
+        isExportingIcs={calendarSync.isExportingIcs}
+        onConnectGoogle={calendarSync.connectGoogle}
+        onSyncGoogleNow={() => calendarSync.syncGoogleNow({ silent: false })}
+        onDisconnectGoogle={calendarSync.disconnectGoogle}
+        onExportIcs={calendarSync.exportIcs}
+      />
     </>
   );
 };

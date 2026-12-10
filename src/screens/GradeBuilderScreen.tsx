@@ -111,6 +111,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     activeMode,
     setActiveMode,
     hasEnrolledDisciplines,
+    isProfileLoading,
     enrolledConflicts,
     hasCourseProfile,
     catalogTab,
@@ -681,7 +682,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       {/* ABA 1: GRADE ATUAL (semestre corrente) */}
       {activeMode === "current" ? (
         <div className="space-y-4">
-          {!hasEnrolledDisciplines && currentEnrolledClasses.length === 0 ? (
+          {isProfileLoading ? null : !hasEnrolledDisciplines && currentEnrolledClasses.length === 0 ? (
             <EmptyState
               title="Nenhuma turma matriculada no semestre atual"
               description="Conecte seu SIGAA ou importe seu histórico para visualizar sua grade atual aqui. Você também pode montar um planejamento na aba Montar Grade."

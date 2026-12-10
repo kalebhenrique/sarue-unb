@@ -33,4 +33,10 @@ export const STORAGE_KEYS = {
   VAULT_CONFIG: 'sarue_vault_config_v1',
   VAULT_SYNC_STATE: 'sarue_vault_sync_state_v1',
   DEMO_MODE: 'sarue_demo_mode_v1',
+  GOOGLE_CALENDAR_SYNC_PREFS: 'sarue_google_calendar_sync_prefs_v1',
+  GOOGLE_CALENDAR_SYNC_META: 'sarue_google_calendar_sync_meta_v1',
+  APP_OPEN_COUNT: 'sarue_app_open_count_v1',
+  INSTITUTIONAL_EVALUATIONS_CACHE: 'sarue_institutional_evaluations_cache_v1',
+  INSTITUTIONAL_QUESTIONNAIRE_CACHE: 'sarue_institutional_questionnaire_cache_v1',
+  INSTITUTIONAL_EVALUATION_REMINDER: 'sarue_institutional_evaluation_reminder_v1',
 } as const;

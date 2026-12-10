@@ -5,4 +5,5 @@ export * from './CalendarAgendaView';
 export * from './CalendarEventCard';
 export * from './CalendarEventDialog';
 export * from './CalendarDeleteDialog';
+export * from './CalendarSyncDialog';
 export * from './calendar-colors';
