@@ -87,6 +87,23 @@ body {
   --color-ink-disc-orange: #c2410c;
   --color-ink-disc-sky: #0369a1;
 
+  /* Paleta de departamentos do Fluxograma: adesivos na família 400 (mesma
+     saturação/luminância dos vivos do sistema) + tinta de aresta variante
+     (mais escura no claro, seguindo o padrão ink-disc). Aresta remapa no
+     escuro para pastéis claros; adesivos ficam iguais nos dois temas. */
+  --color-dept-sky: #38bdf8;
+  --color-dept-sky-edge: #0369a1;
+  --color-dept-teal: #2dd4bf;
+  --color-dept-teal-edge: #0f766e;
+  --color-dept-lime: #a3e635;
+  --color-dept-lime-edge: #4d7c0f;
+  --color-dept-pink: #f472b6;
+  --color-dept-pink-edge: #be185d;
+  --color-dept-indigo: #818cf8;
+  --color-dept-indigo-edge: #4338ca;
+  --color-dept-fuchsia: #e879f9;
+  --color-dept-fuchsia-edge: #a21caf;
+
   --color-canvas: #e8eff8;
 
   /* Adesivos e estados promovidos a token (audit P3): vivos usados por
@@ -183,6 +200,14 @@ body {
   --color-ink-disc-purple: #e9d5ff;
   --color-ink-disc-orange: #fed7aa;
   --color-ink-disc-sky: #a5f3fc;
+
+  /* Arestas da paleta de departamentos no escuro: pastéis claros (>80% L). */
+  --color-dept-sky-edge: #7dd3fc;
+  --color-dept-teal-edge: #5eead4;
+  --color-dept-lime-edge: #bef264;
+  --color-dept-pink-edge: #f9a8d4;
+  --color-dept-indigo-edge: #a5b4fc;
+  --color-dept-fuchsia-edge: #f0abfc;
 
   /* A caneta do Fluxograma desenha em grafite — nem preto (some), nem
      giz (brilha). */

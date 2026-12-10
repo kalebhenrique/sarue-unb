@@ -39,8 +39,10 @@ import {
   ErrorBoundary,
   Alert,
   BottomSheet,
+  SegmentedControl,
 } from "@/components/ui";
 import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { FilterSelect } from "@/components/ui/filter-select";
 import {
   useStudentDocuments,
   STUDENT_DOCUMENT_OPTIONS,
@@ -52,12 +54,9 @@ import {
   ArrowLeftRight,
   RotateCcw,
   Search,
-  CheckCircle2,
-  Unlock,
   BookOpen,
   List,
   Network,
-  CircleDotDashed,
   MoreVertical,
   X,
   Calculator,
@@ -65,8 +64,7 @@ import {
   IdCard,
   Loader2,
   Download,
-  ChevronDown,
-  Palette,
+  Share2,
 } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 
@@ -116,6 +114,9 @@ function formatCourseTitle(name: string): string {
 // Modo de visualização persiste durante a sessão: voltar de outra aba não reseta
 let cachedViewMode: ViewMode = "list";
 
+// Modo de cor do mapa (status | departamento): mesma persistência de sessão
+let cachedMapColorMode: FlowchartColorMode = "status";
+
 export interface MyCourseScreenProps {
   /** Navega para a aba de Configurações (estados vazios ganham porta de saída). */
   onOpenSettings?: () => void;
@@ -152,14 +153,13 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
   const flowchartRef = React.useRef<FlowchartDiagramHandle>(null);
   const [isExportingMap, setIsExportingMap] = useState(false);
 
-  const handleExportMapPng = async (colorMode: FlowchartColorMode) => {
+  const handleExportMapPng = async () => {
     if (!flowchartRef.current || isExportingMap) return;
     setIsExportingMap(true);
     try {
       await flowchartRef.current.exportPng({
         courseTitle: courseTitleText || "Meu Curso",
         curriculumCode,
-        colorMode,
       });
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
@@ -186,6 +186,14 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
   const switchViewMode = (mode: ViewMode) => {
     cachedViewMode = mode;
     setViewMode(mode);
+  };
+
+  const [mapColorMode, setMapColorMode] =
+    useState<FlowchartColorMode>(cachedMapColorMode);
+
+  const switchMapColorMode = (mode: FlowchartColorMode) => {
+    cachedMapColorMode = mode;
+    setMapColorMode(mode);
   };
 
   const filteredDisciplinesForList = useMemo(() => {
@@ -561,65 +569,31 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                   value: FilterType;
                   label: string;
                   count: number;
-                  icon?: React.ComponentType<{ className?: string }>;
-                  title?: string;
-                  activeVariant: "outline" | "accent" | "primary" | "yellow";
-                  activeClass: string;
-                  inactiveClass: string;
                 }> = [
                   {
                     value: "all",
                     label: "Todas",
                     count: totalMandatory,
-                    activeVariant: "outline",
-                    activeClass:
-                      "bg-ink-deep text-white hover:bg-filter-hover dark:bg-slate-50 dark:text-ink dark:hover:bg-slate-200",
-                    inactiveClass: "hover:bg-paper",
                   },
                   {
                     value: "pending_mandatory",
                     label: "Faltam Cursar",
                     count: Math.max(0, totalMandatory - completedMandatory),
-                    icon: BookOpen,
-                    title: "Disciplinas obrigatórias que ainda faltam concluir",
-                    activeVariant: "outline",
-                    activeClass:
-                      "gap-1 bg-ink-deep text-white hover:bg-filter-hover dark:bg-slate-50 dark:text-ink dark:hover:bg-slate-200",
-                    inactiveClass: "gap-1",
                   },
                   {
                     value: "completed",
                     label: "Concluídas",
                     count: completedMandatory,
-                    icon: CheckCircle2,
-                    activeVariant: "accent",
-                    activeClass: "gap-1",
-                    inactiveClass:
-                      "gap-1 bg-pastel-green text-black dark:text-neo-green hover:bg-pastel-green",
                   },
                   {
                     value: "in_progress",
                     label: "Cursando",
                     count: flowchartData.metrics.inProgressCount || 0,
-                    icon: CircleDotDashed,
-                    title:
-                      "Disciplinas que você está matriculado neste semestre",
-                    activeVariant: "primary",
-                    activeClass: "gap-1",
-                    inactiveClass:
-                      "gap-1 bg-pastel-blue text-black dark:text-blue-ink hover:bg-pastel-blue",
                   },
                   {
                     value: "available",
                     label: "Disponíveis",
                     count: flowchartData.metrics.availableCount || 0,
-                    icon: Unlock,
-                    title:
-                      "Disciplinas liberadas para matrícula (pré-requisitos cumpridos)",
-                    activeVariant: "yellow",
-                    activeClass: "gap-1",
-                    inactiveClass:
-                      "gap-1 bg-pastel-yellow text-black dark:text-neo-yellow hover:bg-neo-yellow/40",
                   },
                 ];
                 const hasActiveSheetFilter = activeFilter !== "all";
@@ -798,111 +772,78 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                         </div>
 
                         {viewMode === "map" && (
-                          <div className="mt-3 md:hidden flex justify-end">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                render={
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={isExportingMap}
-                                    aria-label="Baixar mapa do fluxograma em PNG"
-                                    className="w-full aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
-                                  >
-                                    {isExportingMap ? (
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[2.5]" />
-                                    ) : (
-                                      <Download className="w-3.5 h-3.5 stroke-[2.5]" />
-                                    )}
-                                    Baixar PNG
-                                    <ChevronDown className="w-3.5 h-3.5 stroke-[2.5] opacity-75" />
-                                  </Button>
-                                }
-                              />
-                              <DropdownMenuContent align="end" className="min-w-56">
-                                <DropdownMenuItem
-                                  onClick={() => void handleExportMapPng("status")}
-                                >
-                                  <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
-                                  Estado atual do curso
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => void handleExportMapPng("generic")}
-                                >
-                                  <Palette className="w-4 h-4 stroke-[2.5]" />
-                                  Cores genéricas
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                          <div className="mt-3 md:hidden flex items-center gap-2">
+                            <SegmentedControl<FlowchartColorMode>
+                              className="flex-1"
+                              ariaLabel="Cores do mapa"
+                              options={[
+                                { value: "status", label: "Status" },
+                                { value: "department", label: "Departamento" },
+                              ]}
+                              value={mapColorMode}
+                              onValueChange={switchMapColorMode}
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isExportingMap}
+                              onClick={() => void handleExportMapPng()}
+                              aria-label="Compartilhar mapa do fluxograma em PNG"
+                              title="Compartilhar mapa em PNG"
+                              className="shrink-0 px-2.5 aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
+                            >
+                              {isExportingMap ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[2.5]" />
+                              ) : (
+                                <Share2 className="w-3.5 h-3.5 stroke-[2.5]" />
+                              )}
+                            </Button>
                           </div>
                         )}
 
                         <div className="hidden md:flex md:flex-wrap items-center gap-2 text-xs font-bold">
-                          {statusFilterOptions.map((opt) => {
-                            const isActive = activeFilter === opt.value;
-                            const Icon = opt.icon;
-                            return (
-                              <Button
-                                key={opt.value}
-                                type="button"
-                                variant={
-                                  isActive ? opt.activeVariant : "outline"
-                                }
-                                size="sm"
-                                onClick={() => setActiveFilter(opt.value)}
-                                aria-pressed={isActive}
-                                title={opt.title}
-                                className={`h-9 shrink-0 whitespace-nowrap ${
-                                  isActive ? opt.activeClass : opt.inactiveClass
-                                }`}
-                              >
-                                {Icon ? (
-                                  <Icon className="w-3.5 h-3.5 stroke-[2.5]" />
-                                ) : null}
-                                {opt.label} ({opt.count})
-                              </Button>
-                            );
-                          })}
+                          <FilterSelect
+                            label="Situação"
+                            value={activeFilter}
+                            active={activeFilter !== "all"}
+                            align="start"
+                            options={statusFilterOptions.map((opt) => ({
+                              value: opt.value,
+                              label: `${opt.label} (${opt.count})`,
+                            }))}
+                            onChange={(next) =>
+                              setActiveFilter(next as FilterType)
+                            }
+                          />
 
                           {viewMode === "map" && (
-                            <div className="ml-auto">
-                              <DropdownMenu>
-                                <DropdownMenuTrigger
-                                  render={
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      disabled={isExportingMap}
-                                      aria-label="Baixar mapa do fluxograma em PNG"
-                                      className="h-9 shrink-0 aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
-                                    >
-                                      {isExportingMap ? (
-                                        <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[2.5]" />
-                                      ) : (
-                                        <Download className="w-3.5 h-3.5 stroke-[2.5]" />
-                                      )}
-                                      Baixar PNG
-                                      <ChevronDown className="w-3.5 h-3.5 stroke-[2.5] opacity-75" />
-                                    </Button>
-                                  }
-                                />
-                                <DropdownMenuContent align="end" className="min-w-56">
-                                  <DropdownMenuItem
-                                    onClick={() => void handleExportMapPng("status")}
-                                  >
-                                    <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
-                                    Estado atual do curso
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onClick={() => void handleExportMapPng("generic")}
-                                  >
-                                    <Palette className="w-4 h-4 stroke-[2.5]" />
-                                    Cores genéricas
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                            <div className="ml-auto flex items-center gap-2">
+                              <SegmentedControl<FlowchartColorMode>
+                                ariaLabel="Cores do mapa"
+                                options={[
+                                  { value: "status", label: "Status" },
+                                  { value: "department", label: "Departamento" },
+                                ]}
+                                value={mapColorMode}
+                                onValueChange={switchMapColorMode}
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isExportingMap}
+                                onClick={() => void handleExportMapPng()}
+                                aria-label="Baixar mapa do fluxograma em PNG"
+                                className="h-9 shrink-0"
+                              >
+                                {isExportingMap ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin stroke-[2.5]" />
+                                ) : (
+                                  <Download className="w-3.5 h-3.5 stroke-[2.5]" />
+                                )}
+                                Baixar PNG
+                              </Button>
                             </div>
                           )}
                         </div>
@@ -930,6 +871,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                           <FlowchartDiagramLazy
                             ref={flowchartRef}
                             flowchartData={flowchartData}
+                            colorMode={mapColorMode}
                             visibleCodes={filteredCodesSet}
                             onToggle={toggleDiscipline}
                             onSendToGrade={(code, name) =>

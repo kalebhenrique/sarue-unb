@@ -6,15 +6,14 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
 import {
-  BookOpen,
   Check,
   CircleDotDashed,
   Lock,
   Unlock,
   CalendarPlus,
   RotateCcw,
+  type LucideIcon,
 } from "lucide-react";
 import {
   Button,
@@ -33,28 +32,32 @@ import {
   NODE_W,
   computeFlowchartLayout,
   buildOrthoPathsWithCrossings,
-  getSemesterColorIndex,
-  genericStickerColor,
   stickerColor,
   type DisciplineStatus,
   type FlowchartLayout,
   type Pt,
 } from "./flowchart-layout";
+import {
+  assignDepartmentColors,
+  departmentPrefix,
+  type DepartmentStyle,
+} from "./department-colors";
 
 type ToggleFn = (code: string, isEffectivelyCompleted: boolean) => void;
 
-export type FlowchartColorMode = "status" | "generic";
+export type FlowchartColorMode = "status" | "department";
 
 export interface FlowchartDiagramHandle {
   exportPng: (meta: {
     courseTitle: string;
     curriculumCode?: string | null;
-    colorMode?: FlowchartColorMode;
   }) => Promise<void>;
 }
 
 export interface FlowchartDiagramProps {
   flowchartData: FlowchartData;
+  /** Modo de cor dos cards: por status de conclusão ou por departamento */
+  colorMode: FlowchartColorMode;
   /** Códigos que passam busca + filtro atuais: os demais esmaecem (cadeias preservadas) */
   visibleCodes: Set<string>;
   onToggle: ToggleFn;
@@ -66,48 +69,48 @@ const PIN_R = 2.75;
 /** Contorno de tinta translúcido: define cores claras sem escurecer a seta */
 const CASING_OPACITY = 0.25;
 
-const SEMESTER_CARD_STYLES = [
-  { sticker: "bg-neo-yellow", name: "text-ink", meta: "text-ink/75", iconColor: "text-ink" },
-  { sticker: "bg-neo-blue", name: "text-white", meta: "text-white/90", iconColor: "text-white" },
-  { sticker: "bg-neo-purple", name: "text-ink", meta: "text-ink/75", iconColor: "text-ink" },
-  { sticker: "bg-[#fb923c]", name: "text-ink", meta: "text-ink/75", iconColor: "text-ink" },
-  { sticker: "bg-neo-coral", name: "text-ink", meta: "text-ink/75", iconColor: "text-ink" },
-  { sticker: "bg-neo-green", name: "text-ink", meta: "text-ink/75", iconColor: "text-ink" },
-] as const;
-
 // Vocabulário de status do sistema (adesivo por estado, mesmo idioma dos filtros)
 const STATUS_STYLE: Record<
   DisciplineStatus,
-  { sticker: string; name: string; meta: string; icon: React.ReactNode; label: string }
+  {
+    sticker: string;
+    name: string;
+    meta: string;
+    Icon: LucideIcon;
+    iconClass: string;
+    label: string;
+  }
 > = {
   completed: {
     sticker: "bg-neo-green",
     name: "text-ink",
     meta: "text-ink/70",
-    icon: <Check className="w-3.5 h-3.5 stroke-[3] text-ink" aria-hidden />,
+    Icon: Check,
+    iconClass: "text-ink stroke-[3]",
     label: "Concluída",
   },
   in_progress: {
     sticker: "bg-neo-blue",
     name: "text-white",
     meta: "text-white/90",
-    icon: (
-      <CircleDotDashed className="w-3.5 h-3.5 stroke-[2.5] text-white" aria-hidden />
-    ),
+    Icon: CircleDotDashed,
+    iconClass: "text-white stroke-[2.5]",
     label: "Cursando neste semestre",
   },
   available: {
     sticker: "bg-neo-yellow",
     name: "text-ink",
     meta: "text-ink/70",
-    icon: <Unlock className="w-3.5 h-3.5 stroke-[2.5] text-ink" aria-hidden />,
+    Icon: Unlock,
+    iconClass: "text-ink stroke-[2.5]",
     label: "Pronta: pré-requisitos concluídos",
   },
   locked: {
     sticker: "bg-neutral-100",
     name: "text-neutral-600",
     meta: "text-neutral-500",
-    icon: <Lock className="w-3.5 h-3.5 stroke-[2.5] text-neutral-500" aria-hidden />,
+    Icon: Lock,
+    iconClass: "text-neutral-500 stroke-[2.5]",
     label: "Bloqueada",
   },
 };
@@ -122,6 +125,8 @@ interface DisciplineCardProps {
   pos: Pt;
   dim: boolean;
   colorMode: FlowchartColorMode;
+  /** Estilo do departamento do card (apenas no modo departamento). */
+  deptStyle?: DepartmentStyle;
   hasOutgoing: boolean;
   corequisiteLabels?: string[];
   isMenuOpen: boolean;
@@ -140,6 +145,7 @@ const DisciplineCard = React.memo(function DisciplineCard({
   pos,
   dim,
   colorMode,
+  deptStyle,
   hasOutgoing,
   corequisiteLabels,
   isMenuOpen,
@@ -154,18 +160,22 @@ const DisciplineCard = React.memo(function DisciplineCard({
   const s = STATUS_STYLE[status];
   const isCompleted = status === "completed";
   const isOptativa = d.nature === "Optativa";
+  const byDepartment = colorMode === "department" && !!deptStyle;
+  const deptPrefix = departmentPrefix(d.code);
 
   let stickerBg = s.sticker;
   let textColor = s.name;
   let metaColor = s.meta;
+  let iconColor = s.iconClass;
+  // Modo departamento: adesivo via inline style (cor vem de var CSS)
+  let deptBg: string | undefined;
 
-  if (colorMode === "generic") {
-    const semStyle =
-      SEMESTER_CARD_STYLES[getSemesterColorIndex(d.level)] ??
-      SEMESTER_CARD_STYLES[0];
-    stickerBg = semStyle.sticker;
-    textColor = semStyle.name;
-    metaColor = semStyle.meta;
+  if (byDepartment && deptStyle) {
+    stickerBg = "";
+    deptBg = deptStyle.sticker;
+    textColor = deptStyle.name;
+    metaColor = deptStyle.meta;
+    iconColor = deptStyle.icon;
   } else if (isOptativa) {
     if (status === "available") {
       stickerBg = "bg-neo-purple";
@@ -193,14 +203,7 @@ const DisciplineCard = React.memo(function DisciplineCard({
         </span>
         {/* Status (concluída, cursando, disponível, bloqueada): só ícone, não é ação */}
         <span className="shrink-0 mt-px" title={s.label}>
-          {colorMode === "generic" ? (
-            <BookOpen
-              className={`w-3.5 h-3.5 stroke-[2.5] ${(SEMESTER_CARD_STYLES[getSemesterColorIndex(d.level)] ?? SEMESTER_CARD_STYLES[0]).iconColor}`}
-              aria-hidden
-            />
-          ) : (
-            s.icon
-          )}
+          <s.Icon className={`w-3.5 h-3.5 ${iconColor}`} aria-hidden />
         </span>
       </span>
 
@@ -222,9 +225,10 @@ const DisciplineCard = React.memo(function DisciplineCard({
     <button
       type="button"
       aria-label={`Opções para ${d.code} - ${d.name}`}
-      className={`w-[212px] h-[78px] min-h-[78px] p-2 flex flex-col justify-between gap-1 text-left border-2 border-ink rounded-lg shadow-neo-sm md:shadow-(--neo-card-shadow) cursor-pointer transition-[transform,box-shadow,opacity] duration-150 ease-out ${hoverMotion} active:translate-x-[2px] active:translate-y-[2px] md:active:translate-x-[4px] md:active:translate-y-[4px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 select-none ${stickerBg} ${
+      className={`w-[212px] h-[78px] min-h-[78px] p-2 flex flex-col justify-between gap-1 text-left border-2 border-ink rounded-lg shadow-neo-sm md:shadow-(--neo-card-shadow) cursor-pointer transition-[transform,box-shadow,opacity] duration-150 ease-out ${hoverMotion} active:translate-x-[2px] active:translate-y-[2px] md:active:translate-x-[4px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 select-none ${stickerBg} ${
         dim ? "opacity-30" : "opacity-100"
       }`}
+      style={deptBg ? { backgroundColor: deptBg } : undefined}
     />
   );
 
@@ -251,6 +255,7 @@ const DisciplineCard = React.memo(function DisciplineCard({
                 {d.code} • {d.workloadHours}h •{" "}
                 {d.level <= 0 ? "Optativa" : `${d.level}º semestre`}{" "}
                 {isOptativa ? "• Optativa de interesse" : ""}
+                {byDepartment ? ` • Dept. ${deptPrefix}` : ""}
               </p>
               <p className="font-bold">
                 {s.label}
@@ -330,8 +335,9 @@ const DisciplineCard = React.memo(function DisciplineCard({
         <span
           aria-hidden
           style={{
-            background:
-              colorMode === "generic" ? genericStickerColor(d) : stickerColor(d),
+            background: byDepartment
+              ? deptStyle?.sticker ?? stickerColor(d)
+              : stickerColor(d),
             borderColor: "color-mix(in srgb, var(--color-ink-edge) 35%, transparent)",
           }}
           className={`pointer-events-none absolute -right-[3px] top-1/2 -translate-y-1/2 w-1.5 h-1.5 border rounded-full transition-opacity duration-150 ${
@@ -348,9 +354,11 @@ const DisciplineCard = React.memo(function DisciplineCard({
 function FlowMinimap({
   layout,
   scrollRef,
+  deptStyles,
 }: {
   layout: FlowchartLayout;
   scrollRef: React.RefObject<HTMLDivElement | null>;
+  deptStyles: Map<string, DepartmentStyle> | null;
 }) {
   const [view, setView] = useState({ left: 0, top: 0, w: 0, h: 0 });
 
@@ -438,7 +446,8 @@ function FlowMinimap({
           {layout.discs.map((d) => {
             const p = layout.positions.get(d.code);
             if (!p) return null;
-            const bg = stickerColor(d);
+            const deptEntry = deptStyles?.get(departmentPrefix(d.code));
+            const bg = deptEntry ? deptEntry.sticker : stickerColor(d);
             return (
               <span
                 key={d.code}
@@ -520,14 +529,12 @@ export const FlowchartDiagram = React.forwardRef<
   FlowchartDiagramHandle,
   FlowchartDiagramProps
 >(function FlowchartDiagram(
-  { flowchartData, visibleCodes, onToggle, onSendToGrade },
+  { flowchartData, colorMode, visibleCodes, onToggle, onSendToGrade },
   ref,
 ) {
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [openCode, setOpenCode] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [exportColorMode, setExportColorMode] =
-    useState<FlowchartColorMode>("status");
   const scrollRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -565,6 +572,15 @@ export const FlowchartDiagram = React.forwardRef<
     for (const d of layout.discs) map.set(d.code, d);
     return map;
   }, [layout.discs]);
+
+  // Modo departamento: paleta curada distribuída alfabeticamente entre os
+  // departamentos presentes na matriz.
+  const deptStyles = useMemo(() => {
+    if (colorMode !== "department") return null;
+    return assignDepartmentColors(
+      layout.discs.map((d) => departmentPrefix(d.code)),
+    );
+  }, [colorMode, layout]);
 
   const renderedEdges = useMemo(() => {
     const discByCode = new Map<string, { disc: FlowchartDiscipline; variant: 0 | 1 }>();
@@ -626,14 +642,20 @@ export const FlowchartDiagram = React.forwardRef<
       const inChain = !!chain?.has(source) && !!chain?.has(target);
       const srcEntry = discByCode.get(source);
       const color = srcEntry
-        ? exportColorMode === "generic"
-          ? genericStickerColor(srcEntry.disc, srcEntry.variant)
+        ? colorMode === "department"
+          ? (() => {
+              const entry = deptStyles?.get(
+                departmentPrefix(srcEntry.disc.code),
+              );
+              if (!entry) return stickerColor(srcEntry.disc, srcEntry.variant);
+              return srcEntry.variant === 1 ? entry.edge : entry.sticker;
+            })()
           : stickerColor(srcEntry.disc, srcEntry.variant)
         : "var(--color-ink-edge)";
 
       return { id, path, targetX, ty, dim, inChain, color };
     });
-  }, [layout, chain, visibleCodes, exportColorMode]);
+  }, [layout, chain, visibleCodes, colorMode, deptStyles]);
 
   const handleHoverEnter = useCallback((code: string) => {
     setHoveredCode(code);
@@ -689,19 +711,9 @@ export const FlowchartDiagram = React.forwardRef<
       exportPng: async ({
         courseTitle,
         curriculumCode,
-        colorMode = "status",
       }) => {
         let exportHost: HTMLDivElement | null = null;
         try {
-          if (colorMode !== "status") {
-            flushSync(() => {
-              setExportColorMode(colorMode);
-            });
-            await new Promise<void>((resolve) => {
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-            });
-          }
-
           const stageNode = stageRef.current;
           if (!stageNode) {
             throw new Error("Mapa do fluxograma ainda não foi renderizado.");
@@ -807,8 +819,6 @@ export const FlowchartDiagram = React.forwardRef<
           exportInner.appendChild(header);
 
           const stageClone = stageNode.cloneNode(true) as HTMLDivElement;
-          // O clone já congelou as cores desejadas; restaura o diagrama visível imediatamente
-          setExportColorMode("status");
           stageClone.style.width = `${layout.width}px`;
           stageClone.style.height = `${layout.height}px`;
           stageClone.style.minWidth = "0";
@@ -899,7 +909,6 @@ export const FlowchartDiagram = React.forwardRef<
           document.body.removeChild(link);
         } finally {
           exportHost?.remove();
-          setExportColorMode("status");
         }
       },
     }),
@@ -1084,7 +1093,8 @@ export const FlowchartDiagram = React.forwardRef<
                   discipline={d}
                   pos={pos}
                   dim={dim}
-                  colorMode={exportColorMode}
+                  colorMode={colorMode}
+                  deptStyle={deptStyles?.get(departmentPrefix(d.code))}
                   hasOutgoing={layout.sources.has(d.code)}
                   corequisiteLabels={corequisiteLabels}
                   isMenuOpen={openCode === d.code}
@@ -1100,7 +1110,11 @@ export const FlowchartDiagram = React.forwardRef<
           </div>
         </div>
 
-        <FlowMinimap layout={layout} scrollRef={scrollRef} />
+        <FlowMinimap
+          layout={layout}
+          scrollRef={scrollRef}
+          deptStyles={deptStyles}
+        />
       </div>
     </DiagramErrorBoundary>
   );
