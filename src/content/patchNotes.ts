@@ -22,6 +22,26 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.7.0",
+    date: "10/12/2026",
+    title: "Google Agenda, Avaliação Institucional e Fluxograma Aprimorado+",
+    items: [
+      "Sincronização com Google Agenda: conecte sua conta e mantenha seus prazos e agendas em dia.",
+      "Avaliação Institucional: responda às avaliações do SIGAA direto pelo app, com lembrete na hora certa.",
+      "Disciplinas: visualize o desempenho geral e de semestres anteriores.",
+      "Disciplinas: plano de ensino.",
+      "Meu Curso: novos cards com integralização detalhada por categoria e prazo de conclusão (obrigado @marqueswill).",
+      "Meu Curso: possibilidade de baixar histórico acadêmico, carteirinha e diploma direto pelo app.",
+      "Fluxograma interativo: co-requisitos agrupados e novas formas de visualização.",
+      "Fluxograma interativo: exportação do mapa em PNG e arcos de salto nas setas de pré-requisitos.",
+      "Feed: corpo das postagens exibido direto na lista.",
+      "Catálogo de Docentes: acesso aos perfis SIGAA e Lattes de cada professor.",
+      "RU: compartilhar o cardápio do dia.",
+      "Correção do bug de não detectar fim de sessão no Teams.",
+      "Correções de diversos bugs e melhorias visuais.",
+    ],
+  },
+  {
     version: "0.6.0",
     date: "05/12/2026",
     title: "Montar Grade 2.0, Resumo do Semestre e Fluxograma Aprimorado",

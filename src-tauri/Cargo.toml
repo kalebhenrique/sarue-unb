@@ -1,6 +1,6 @@
 [package]
 name = "sarue_unb"
-version = "0.6.0"
+version = "0.7.0"
 description = "Saruê UnB — Assistente acadêmico para estudantes da UnB"
 authors = ["Kaleb Henrique <kaleb.dev@outlook.com>"]
 license = "Apache-2.0"
