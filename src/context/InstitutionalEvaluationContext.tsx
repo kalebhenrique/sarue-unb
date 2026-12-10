@@ -168,11 +168,15 @@ export const InstitutionalEvaluationProvider: React.FC<{
   );
 
   useEffect(() => {
-    void refresh(false);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void refresh(false);
+    });
     const unsubSync = subscribeToSyncComplete(() => {
       void refresh(true);
     });
     return () => {
+      active = false;
       unsubSync();
     };
   }, [refresh]);

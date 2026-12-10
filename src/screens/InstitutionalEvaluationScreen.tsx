@@ -268,7 +268,13 @@ export const InstitutionalEvaluationScreen: React.FC<
   }, [evaluationId, markAnswered, useCases.getCredentials]);
 
   useEffect(() => {
-    void loadQuestionnaire();
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadQuestionnaire();
+    });
+    return () => {
+      active = false;
+    };
   }, [loadQuestionnaire]);
 
   const totalTargets = questionnaire?.targets.length ?? 0;
