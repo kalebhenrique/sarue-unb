@@ -11,6 +11,7 @@ const CACHE_TTL_MS = 1000 * 60 * 60 * 4; // 4 horas
 
 interface CachedEvaluations {
   fetchedAt: number;
+  owner?: string;
   items: InstitutionalEvaluation[];
 }
 
@@ -97,9 +98,12 @@ export function readCachedEvaluations(): CachedEvaluations | null {
   }
 }
 
-export function writeCachedEvaluations(items: InstitutionalEvaluation[]): void {
+export function writeCachedEvaluations(
+  items: InstitutionalEvaluation[],
+  owner?: string,
+): void {
   try {
-    const payload: CachedEvaluations = { fetchedAt: Date.now(), items };
+    const payload: CachedEvaluations = { fetchedAt: Date.now(), owner, items };
     localStorage.setItem(
       STORAGE_KEYS.INSTITUTIONAL_EVALUATIONS_CACHE,
       JSON.stringify(payload),
@@ -173,6 +177,21 @@ export function clearCachedQuestionnaire(sigaaId: number): void {
       STORAGE_KEYS.INSTITUTIONAL_QUESTIONNAIRE_CACHE,
       JSON.stringify(map),
     );
+  } catch {
+    // storage indisponível
+  }
+}
+
+export function clearAllInstitutionalEvaluationData(
+  resetAppOpenCount = false,
+): void {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.INSTITUTIONAL_EVALUATIONS_CACHE);
+    localStorage.removeItem(STORAGE_KEYS.INSTITUTIONAL_QUESTIONNAIRE_CACHE);
+    localStorage.removeItem(STORAGE_KEYS.INSTITUTIONAL_EVALUATION_REMINDER);
+    if (resetAppOpenCount) {
+      localStorage.removeItem(STORAGE_KEYS.APP_OPEN_COUNT);
+    }
   } catch {
     // storage indisponível
   }

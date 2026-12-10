@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  clearAllInstitutionalEvaluationData,
   clearCachedQuestionnaire,
   fetchSigaaInstitutionalEvaluations,
   fetchSigaaInstitutionalQuestionnaire,
@@ -98,7 +99,7 @@ export const InstitutionalEvaluationProvider: React.FC<{
             const next = prev.map((item) =>
               item.sigaaId === sigaaId ? { ...item, answered: true } : item,
             );
-            writeCachedEvaluations(next);
+            writeCachedEvaluations(next, matricula);
             return next;
           });
         } else {
@@ -113,10 +114,37 @@ export const InstitutionalEvaluationProvider: React.FC<{
   const refresh = useCallback(
     async (force = false) => {
       if (isDemoModeActive()) {
-        setHasCheckedRemoteThisSession(true);
+        if (mountedRef.current) {
+          setEvaluations([]);
+          setActiveEvaluationId(null);
+          setHasCheckedRemoteThisSession(true);
+        }
         return;
       }
-      const cache = readCachedEvaluations();
+
+      const sigaa = await useCases.getCredentials.getSigaa();
+      if (!sigaa?.matricula || !sigaa?.senha) {
+        clearAllInstitutionalEvaluationData(false);
+        prefetchedIdsRef.current.clear();
+        if (mountedRef.current) {
+          setEvaluations([]);
+          setActiveEvaluationId(null);
+          setHasCheckedRemoteThisSession(true);
+        }
+        return;
+      }
+
+      const rawCache = readCachedEvaluations();
+      const cacheMatchesOwner = rawCache?.owner === sigaa.matricula;
+      if (rawCache && !cacheMatchesOwner) {
+        clearAllInstitutionalEvaluationData(false);
+        prefetchedIdsRef.current.clear();
+        if (mountedRef.current) {
+          setEvaluations([]);
+          setActiveEvaluationId(null);
+        }
+      }
+      const cache = cacheMatchesOwner ? rawCache : null;
       const cachedPending = cache ? getAvailableEvaluations(cache.items) : [];
       // Se há avaliação pendente no cache, revalida no SIGAA mesmo dentro do TTL de 4h
       // para detectar imediatamente caso o aluno tenha respondido pelo site do SIGAA.
@@ -133,17 +161,13 @@ export const InstitutionalEvaluationProvider: React.FC<{
 
       setIsLoading(true);
       try {
-        const sigaa = await useCases.getCredentials.getSigaa();
-        if (!sigaa?.matricula || !sigaa?.senha) {
-          return;
-        }
         const fetched = await fetchSigaaInstitutionalEvaluations(
           sigaa.matricula,
           sigaa.senha,
         );
         if (!mountedRef.current) return;
         setEvaluations(fetched);
-        writeCachedEvaluations(fetched);
+        writeCachedEvaluations(fetched, sigaa.matricula);
 
         // Pré-carrega o questionário da avaliação pendente em segundo plano
         // para abertura instantânea da tela.
@@ -228,11 +252,12 @@ export const InstitutionalEvaluationProvider: React.FC<{
 
   const markAnswered = useCallback((sigaaId: number) => {
     clearCachedQuestionnaire(sigaaId);
+    const owner = readCachedEvaluations()?.owner;
     setEvaluations((prev) => {
       const next = prev.map((item) =>
         item.sigaaId === sigaaId ? { ...item, answered: true } : item,
       );
-      writeCachedEvaluations(next);
+      writeCachedEvaluations(next, owner);
       return next;
     });
   }, []);

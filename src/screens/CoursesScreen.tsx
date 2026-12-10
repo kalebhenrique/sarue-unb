@@ -1141,7 +1141,7 @@ export const CoursesScreen: React.FC = () => {
       {/* Alerta caso haja disciplinas próximas do limite de faltas ou reprovadas */}
       {atRiskDisciplines.length > 0 ? (
         <>
-          <div className="md:hidden flex items-center gap-2 px-3 py-2 bg-pastel-red dark:bg-paper neo-card-highlight border-2 border-ink dark:border-l-[6px] dark:border-l-neo-danger rounded-lg text-xs font-extrabold text-black">
+          <div className="md:hidden flex items-center gap-2 px-3 py-2 bg-pastel-red dark:bg-paper shadow-(--neo-card-shadow-sm) border-2 border-ink dark:border-l-[6px] dark:border-l-neo-danger rounded-lg text-xs font-extrabold text-black">
             <AlertTriangle className="w-4 h-4 shrink-0 text-neo-coral stroke-[2.5]" />
             <span className="truncate">
               {atRiskDisciplines.length === 1
@@ -1166,7 +1166,7 @@ export const CoursesScreen: React.FC = () => {
       {/* Alerta caso haja turmas do Aprender 3 ou Teams não associadas */}
       {unmatchedCourses.length > 0 ? (
         <>
-          <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper neo-card-highlight border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
+          <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper shadow-(--neo-card-shadow-sm) border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
             <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
               <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 stroke-[2.5]" />
               <span className="truncate">

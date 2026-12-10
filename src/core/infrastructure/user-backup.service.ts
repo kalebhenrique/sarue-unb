@@ -1105,6 +1105,10 @@ export async function clearAllLocalUserData(
       window.localStorage.removeItem('sarue_grade_shifts');
       window.localStorage.removeItem(STORAGE_KEYS.GRADE_BLOCKED_SLOTS);
       window.localStorage.removeItem(STORAGE_KEYS.GRADE_LOCKED_CLASSES);
+      window.localStorage.removeItem(STORAGE_KEYS.INSTITUTIONAL_EVALUATIONS_CACHE);
+      window.localStorage.removeItem(STORAGE_KEYS.INSTITUTIONAL_QUESTIONNAIRE_CACHE);
+      window.localStorage.removeItem(STORAGE_KEYS.INSTITUTIONAL_EVALUATION_REMINDER);
+      window.localStorage.removeItem(STORAGE_KEYS.APP_OPEN_COUNT);
     } catch {}
   }
 }
