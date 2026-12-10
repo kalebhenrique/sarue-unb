@@ -67,8 +67,10 @@ fn instructor_prefix_re() -> &'static Regex {
 fn finalized_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"\b(?:finalizad|concluid|respondid|preenchid|enviad|realizad|registrad)[ao]s?\b")
-            .unwrap()
+        Regex::new(
+            r"\b(?:finalizad|concluid|respondid|preenchid|enviad|realizad|registrad)[ao]s?\b",
+        )
+        .unwrap()
     })
 }
 
@@ -162,7 +164,10 @@ fn resolve_sigaa_url(action: &str) -> String {
 fn parse_br_date_to_iso(br_date: &str) -> Result<String, String> {
     let parts: Vec<&str> = br_date.split('/').collect();
     if parts.len() != 3 {
-        return Err(format!("Data inválida na avaliação institucional: {}", br_date));
+        return Err(format!(
+            "Data inválida na avaliação institucional: {}",
+            br_date
+        ));
     }
     let day: u32 = parts[0]
         .parse()
@@ -303,7 +308,7 @@ fn merge_params(
 ) -> Vec<(String, String)> {
     let mut map: HashMap<String, String> = HashMap::new();
     let mut order: Vec<String> = Vec::new();
-    for (k, v) in base.into_iter().chain(overrides.into_iter()) {
+    for (k, v) in base.into_iter().chain(overrides) {
         if !map.contains_key(&k) {
             order.push(k.clone());
         }
@@ -375,7 +380,9 @@ fn parse_evaluations_listing(html: &str) -> Result<Vec<ParsedListingRow>, String
                 .map(|c| clean_text(c) == LIST_CAPTION)
                 .unwrap_or(false)
         })
-        .ok_or_else(|| "Tabela de avaliações institucionais não encontrada no SIGAA.".to_string())?;
+        .ok_or_else(|| {
+            "Tabela de avaliações institucionais não encontrada no SIGAA.".to_string()
+        })?;
 
     let tr_sel = Selector::parse("tr").unwrap();
     let cell_sel = Selector::parse("td, th").unwrap();
@@ -543,7 +550,10 @@ fn parse_target_header(
         .map_err(|_| "ID da turma inválido no cabeçalho da avaliação.".to_string())?;
     let label = clean_text(classroom);
     let raw_name = instructor.value().attr("title").unwrap_or("").trim();
-    let cleaned_name = instructor_prefix_re().replace(raw_name, "").trim().to_string();
+    let cleaned_name = instructor_prefix_re()
+        .replace(raw_name, "")
+        .trim()
+        .to_string();
     if label.is_empty() || cleaned_name.is_empty() {
         return Err("Turma ou docente ausente no cabeçalho da avaliação.".into());
     }
@@ -689,10 +699,8 @@ fn parse_targets(form: ElementRef<'_>) -> Result<Vec<InstitutionalEvaluationTarg
                     }
                 } else if row.select(&link_sel).next().is_some() {
                     columns.clear();
-                    let links: Vec<Option<ElementRef<'_>>> = cells
-                        .iter()
-                        .map(|c| c.select(&link_sel).next())
-                        .collect();
+                    let links: Vec<Option<ElementRef<'_>>> =
+                        cells.iter().map(|c| c.select(&link_sel).next()).collect();
                     if let Some(classroom) = links.first().copied().flatten() {
                         for (idx, cell) in cells.iter().enumerate().skip(1) {
                             if let Some(instructor) = cell.select(&acronym_sel).next() {
@@ -754,10 +762,7 @@ fn parse_comments(form: ElementRef<'_>) -> Result<Vec<InstitutionalEvaluationCom
                 .filter_map(|n| n.value().as_text().map(|t| t.text.as_ref()))
                 .collect::<Vec<_>>()
                 .join(" ");
-            let label = direct_text
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ");
+            let label = direct_text.split_whitespace().collect::<Vec<_>>().join(" ");
             let sel = td.select(&select_sel).next();
             (label, sel)
         } else {
@@ -858,7 +863,10 @@ fn normalize_answers(
             }
         } else if let Some(valid) = allowed_options.get(field) {
             if !valid.contains(&value) {
-                return Err(format!("Opção inválida para o campo `{}` da avaliação.", field));
+                return Err(format!(
+                    "Opção inválida para o campo `{}` da avaliação.",
+                    field
+                ));
             }
         } else {
             return Err(format!(
@@ -1064,7 +1072,9 @@ async fn open_questionnaire_html(
 ) -> Result<(InstitutionalEvaluation, String), String> {
     let (evaluation, intro_html) = follow_evaluation(client, sigaa_id, portal_html_hint).await?;
     if is_already_answered_page(&intro_html) {
-        return Err("ALREADY_ANSWERED: O SIGAA informa que esta avaliação já foi respondida.".into());
+        return Err(
+            "ALREADY_ANSWERED: O SIGAA informa que esta avaliação já foi respondida.".into(),
+        );
     }
     let (action, payload) = extract_intro_start_postback(&intro_html)?;
     let questionnaire_html = post_sigaa_form(client, &action, &payload).await?;
@@ -1281,7 +1291,8 @@ mod tests {
         let msg = read_write_confirmation(ok_html).unwrap();
         assert!(msg.is_some());
 
-        let err_html = r#"<ul class="erros"><li>Responda todas as perguntas obrigatórias.</li></ul>"#;
+        let err_html =
+            r#"<ul class="erros"><li>Responda todas as perguntas obrigatórias.</li></ul>"#;
         let err = read_write_confirmation(err_html).unwrap_err();
         assert!(err.contains("obrigatórias"));
     }
