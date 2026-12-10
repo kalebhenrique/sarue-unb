@@ -529,16 +529,13 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
           />
 
           {hasActiveFilters ? (
-            <Button
+            <button
               type="button"
-              variant="outline"
-              size="sm"
               onClick={clearAllFilters}
-              className="h-9 text-xs font-extrabold shrink-0"
+              className="cursor-pointer shrink-0 rounded-xs px-1 text-xs font-bold text-neutral-500 hover:text-black underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
             >
-              <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
-              Limpar
-            </Button>
+              Limpar filtros
+            </button>
           ) : null}
         </div>
 
