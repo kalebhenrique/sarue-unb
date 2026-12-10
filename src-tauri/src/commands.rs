@@ -465,6 +465,64 @@ pub async fn fetch_sigaa_document_pdf(
 
 #[command]
 #[specta::specta]
+pub async fn fetch_sigaa_institutional_evaluations(
+    matricula: String,
+    senha: String,
+) -> Result<Vec<crate::models::InstitutionalEvaluation>, String> {
+    crate::institutional_evaluation::list_institutional_evaluations(matricula.trim(), &senha).await
+}
+
+#[command]
+#[specta::specta]
+pub async fn fetch_sigaa_institutional_questionnaire(
+    matricula: String,
+    senha: String,
+    evaluation_id: u32,
+) -> Result<crate::models::InstitutionalQuestionnaire, String> {
+    crate::institutional_evaluation::get_institutional_questionnaire(
+        matricula.trim(),
+        &senha,
+        evaluation_id,
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
+pub async fn save_sigaa_institutional_evaluation_draft(
+    matricula: String,
+    senha: String,
+    evaluation_id: u32,
+    answers: std::collections::HashMap<String, Option<String>>,
+) -> Result<crate::models::InstitutionalQuestionnaire, String> {
+    crate::institutional_evaluation::save_institutional_evaluation_draft(
+        matricula.trim(),
+        &senha,
+        evaluation_id,
+        answers,
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
+pub async fn submit_sigaa_institutional_evaluation(
+    matricula: String,
+    senha: String,
+    evaluation_id: u32,
+    answers: std::collections::HashMap<String, Option<String>>,
+) -> Result<crate::models::InstitutionalEvaluationSubmitResult, String> {
+    crate::institutional_evaluation::submit_institutional_evaluation(
+        matricula.trim(),
+        &senha,
+        evaluation_id,
+        answers,
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
 pub fn solve_schedules(
     candidate_classes: Vec<crate::grade_scraper::ScrapedClass>,
     preference_shift: Option<char>,

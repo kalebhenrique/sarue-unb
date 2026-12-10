@@ -2,6 +2,7 @@ pub mod commands;
 pub mod google_calendar;
 pub mod grade_scraper;
 pub mod http_error;
+pub mod institutional_evaluation;
 pub mod models;
 pub mod moodle;
 pub mod schedule_solver;
@@ -87,6 +88,10 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::fetch_academic_calendars_cdn,
         commands::fetch_student_wallet,
         commands::fetch_sigaa_document_pdf,
+        commands::fetch_sigaa_institutional_evaluations,
+        commands::fetch_sigaa_institutional_questionnaire,
+        commands::save_sigaa_institutional_evaluation_draft,
+        commands::submit_sigaa_institutional_evaluation,
         commands::set_max_brightness,
         commands::share_image,
         commands::share_text_file,

@@ -148,7 +148,7 @@ impl SigaaClient {
         }
     }
 
-    async fn get_authenticated_portal(
+    pub(crate) async fn get_authenticated_portal(
         &self,
         matricula: &str,
         senha: &str,
