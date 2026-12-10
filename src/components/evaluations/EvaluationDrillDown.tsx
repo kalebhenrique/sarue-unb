@@ -250,20 +250,6 @@ export const EvaluationDrillDown: React.FC<EvaluationDrillDownProps> = ({
         </div>
       )}
 
-      {/* Botão de redundância para navegação no final da tela (desktop) */}
-      <div className="hidden md:flex items-center justify-end pt-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onBack}
-          className="cursor-pointer flex items-center gap-1.5 font-bold"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span>Voltar</span>
-        </Button>
-      </div>
-
       <ScrollToTopFab />
     </PageContainer>
   );
