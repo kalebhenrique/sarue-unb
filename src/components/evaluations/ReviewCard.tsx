@@ -1,35 +1,37 @@
-import React, { useState } from 'react';
-import { Card, Badge } from '@/components/ui';
+import React, { useState } from "react";
+import { Card, Badge } from "@/components/ui";
 import {
   BookOpen,
   Building2,
   MessageSquareQuote,
   ClipboardCheck,
   ChevronDown,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   normalizeDepartmentDisplay,
   normalizeText,
   type ProfessorEvaluation,
   type RecommendationType,
-} from '@/core';
+} from "@/core";
 
-export function getRecommendationBadge(rec: RecommendationType): React.ReactNode {
-  if (rec === 'sim') {
+export function getRecommendationBadge(
+  rec: RecommendationType,
+): React.ReactNode {
+  if (rec === "sim") {
     return (
       <Badge variant="success" size="sm">
         Recomenda
       </Badge>
     );
   }
-  if (rec === 'depende') {
+  if (rec === "depende") {
     return (
       <Badge variant="yellow" size="sm" title="Recomendaria, mas com ressalvas">
         Depende
       </Badge>
     );
   }
-  if (rec === 'nao') {
+  if (rec === "nao") {
     return (
       <Badge variant="urgent" size="sm">
         Não recomenda
@@ -61,34 +63,34 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
 
   const scoreDisplay =
     evaluation.didaticaScore !== null
-      ? evaluation.didaticaScore.toLocaleString('pt-BR', {
+      ? evaluation.didaticaScore.toLocaleString("pt-BR", {
           maximumFractionDigits: 1,
         })
-      : 'N/A';
+      : "N/A";
 
   const detailFields = [
-    { label: 'Monitoria', value: evaluation.hasMonitor },
-    { label: 'Importa-se', value: evaluation.caresAboutStudents },
-    { label: 'Aprendizado', value: evaluation.learnedContent },
-    { label: 'Resultado', value: evaluation.outcome },
+    { label: "Monitoria", value: evaluation.hasMonitor },
+    { label: "Importa-se", value: evaluation.caresAboutStudents },
+    { label: "Aprendizado", value: evaluation.learnedContent },
+    { label: "Resultado", value: evaluation.outcome },
   ].filter((d) => d.value);
 
   const showModality =
-    evaluation.modality && normalizeText(evaluation.modality) !== 'PRESENCIAL';
+    evaluation.modality && normalizeText(evaluation.modality) !== "PRESENCIAL";
 
   // Parâmetros em linha, com rótulos onde o valor não é autoexplicativo.
   const parameters = [
     evaluation.didaticaScore !== null
-      ? { label: 'Didática:', value: `${scoreDisplay}/10` }
+      ? { label: "Didática:", value: `${scoreDisplay}/10` }
       : null,
     evaluation.difficulty
-      ? { label: 'Dificuldade:', value: evaluation.difficulty }
+      ? { label: "Dificuldade:", value: evaluation.difficulty }
       : null,
     evaluation.workload
-      ? { label: 'Carga:', value: evaluation.workload }
+      ? { label: "Carga:", value: evaluation.workload }
       : null,
-    evaluation.material ? { label: '', value: evaluation.material } : null,
-    evaluation.attendance ? { label: '', value: evaluation.attendance } : null,
+    evaluation.material ? { label: "", value: evaluation.material } : null,
+    evaluation.attendance ? { label: "", value: evaluation.attendance } : null,
   ].filter((p): p is { label: string; value: string } => p !== null);
 
   return (
@@ -119,7 +121,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
                 </span>
               </>
             )}
-            {evaluation.semester && evaluation.semester !== '-' && (
+            {evaluation.semester && evaluation.semester !== "-" && (
               <>
                 <span className="text-neutral-500">·</span>
                 <span>{evaluation.semester}</span>
@@ -171,13 +173,13 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           {evaluation.evaluationMethods && (
             <span className="inline-flex items-center gap-1">
               <ClipboardCheck className="w-3.5 h-3.5 stroke-[2.5] text-neutral-500" />
-              <strong className="font-bold text-black">Avaliação:</strong>{' '}
+              <strong className="font-bold text-black">Avaliação:</strong>{" "}
               {evaluation.evaluationMethods}
             </span>
           )}
           {evaluation.timestamp && (
             <span className="text-[11px] font-bold text-neutral-600">
-              {evaluation.timestamp.split(' ')[0]}
+              {evaluation.timestamp.split(" ")[0]}
             </span>
           )}
           {detailed && detailFields.length > 0 && (
@@ -187,10 +189,10 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
               aria-expanded={showDetails}
               className="ml-auto cursor-pointer inline-flex items-center gap-1 text-xs font-bold text-neutral-600 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs"
             >
-              {showDetails ? 'Menos detalhes' : 'Mais detalhes'}
+              {showDetails ? "Menos detalhes" : "Mais detalhes"}
               <ChevronDown
                 className={`w-3.5 h-3.5 stroke-[2.5] transition-transform duration-150 ease-out ${
-                  showDetails ? 'rotate-180' : ''
+                  showDetails ? "rotate-180" : ""
                 }`}
               />
             </button>
