@@ -107,6 +107,8 @@ body {
      var(--neo-shadow); cards grandes usam shadow-(--neo-card-shadow),
      que no escuro carrega o highlight interno do topo da placa. */
   --neo-shadow: #000000;
+  --neo-card-highlight: 0 0 #0000;
+  --neo-card-shadow-sm: 2px 2px 0px 0px #000000;
   --neo-card-shadow: 4px 4px 0px 0px #000000;
 
   --shadow-neo-xs: 1px 1px 0px 0px var(--neo-shadow);
@@ -134,8 +136,9 @@ body {
      fio de luz interno no topo para saltar contra a base de corte. */
   --color-black: #f2f0e7;
   --neo-shadow: #000000;
-  --neo-card-shadow: 4px 4px 0px 0px #000000,
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  --neo-card-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  --neo-card-shadow-sm: 2px 2px 0px 0px #000000, var(--neo-card-highlight);
+  --neo-card-shadow: 4px 4px 0px 0px #000000, var(--neo-card-highlight);
 
   --color-neutral-50: #1a2130;
   --color-neutral-100: #232b3d;
@@ -188,6 +191,17 @@ body {
 
   /* Ring de foco: o offset acompanha a superfície local, não branco fixo. */
   --tw-ring-offset-color: var(--color-paper);
+}
+
+/* Utilitário semântico: fio de luz interno superior em superfícies elevadas no modo escuro. */
+@utility neo-card-highlight {
+  --tw-inset-shadow: var(--neo-card-highlight);
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
+
+/* Fio de luz interno superior em cards com shadow-neo* no modo escuro (nunca em buttons/inputs soltos nem duplicando --neo-card-shadow). */
+.dark :is(.shadow-neo, .shadow-neo-sm, .shadow-neo-lg):not(button):not(input):not([class*="neo-card-shadow"]) {
+  --tw-inset-shadow: var(--neo-card-highlight);
 }
 
 :root {
