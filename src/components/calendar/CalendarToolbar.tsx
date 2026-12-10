@@ -170,7 +170,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
   };
 
   return (
-    <div className="bg-paper border-2 border-ink rounded-xl p-2 md:p-4 shadow-neo-sm md:shadow-[4px_4px_0px_0px_var(--neo-shadow)] md:space-y-5">
+    <div className="bg-paper border-2 border-ink rounded-xl p-2 md:p-4 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) md:space-y-5">
       {/* Linha superior: Navegação de Mês/Ano + Hoje + Alternador Mês/Lista */}
       <div className="flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 md:gap-3">
         {/* Navegador de Mês + Hoje */}

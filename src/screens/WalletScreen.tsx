@@ -136,7 +136,7 @@ export const WalletScreen: React.FC = () => {
           disabled={!canOpenRuCard}
           onClick={canOpenRuCard ? () => setExpandedCard("ru") : undefined}
           aria-label="Abrir Carteirinha Estudantil Oficial em PDF em tela cheia"
-          className={`group relative w-full text-left bg-paper border-2 border-ink rounded-lg shadow-neo-sm md:shadow-neo overflow-hidden flex flex-col justify-between ${canOpenRuCard ? interactiveCardClasses : disabledCardClasses}`}
+          className={`group relative w-full text-left bg-paper border-2 border-ink rounded-lg shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) overflow-hidden flex flex-col justify-between ${canOpenRuCard ? interactiveCardClasses : disabledCardClasses}`}
         >
           {/* Faixa Superior Institucional UnB */}
           <div className="bg-neo-blue text-white px-4 py-2.5 border-b-2 border-ink flex items-center justify-between gap-2">
@@ -242,7 +242,7 @@ export const WalletScreen: React.FC = () => {
           disabled={!isLoggedIn}
           onClick={isLoggedIn ? () => setExpandedCard("bce") : undefined}
           aria-label="Abrir Cartão da Biblioteca Central BCE em tela cheia"
-          className={`group relative w-full text-left bg-paper border-2 border-ink rounded-lg shadow-neo-sm md:shadow-neo overflow-hidden flex flex-col justify-between ${isLoggedIn ? interactiveCardClasses : disabledCardClasses}`}
+          className={`group relative w-full text-left bg-paper border-2 border-ink rounded-lg shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) overflow-hidden flex flex-col justify-between ${isLoggedIn ? interactiveCardClasses : disabledCardClasses}`}
         >
           {/* Faixa Superior BCE */}
           <div className="bg-unb-green text-white px-4 py-2.5 border-b-2 border-ink flex items-center justify-between gap-2">

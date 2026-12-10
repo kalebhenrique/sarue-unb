@@ -94,7 +94,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
   ].filter((p): p is { label: string; value: string } => p !== null);
 
   return (
-    <Card className="bg-paper rounded-lg p-6 shadow-neo-sm md:shadow-neo space-y-4">
+    <Card className="bg-paper rounded-lg p-6 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) space-y-4">
       {/* Cabeçalho: Recomendação, SIGAA e Campus */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="space-y-1.5 min-w-0 flex-1">
@@ -139,7 +139,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
 
       {/* Feedback sincero em destaque */}
       {evaluation.feedback ? (
-        <div className="bg-cream border-2 border-ink rounded-lg p-3.5 shadow-neo-xs">
+        <div className="bg-cream border-2 border-ink rounded-lg p-3.5">
           <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-neutral-600 mb-1">
             <MessageSquareQuote className="w-3.5 h-3.5 stroke-[2.5] text-blue-ink shrink-0" />
             <span>Feedback Sincero</span>

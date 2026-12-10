@@ -82,7 +82,7 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
     return (
       <div
         key={dateStr}
-        className="bg-paper border-2 border-ink rounded-xl p-4 sm:p-5 shadow-[4px_4px_0px_0px_var(--neo-shadow)] transition-all"
+        className="bg-paper border-2 border-ink rounded-xl p-4 sm:p-5 shadow-(--neo-card-shadow) transition-all"
       >
         {/* Header da Data */}
         <div className="flex items-center justify-between pb-3 border-b-2 border-black/10 mb-3">
@@ -126,7 +126,7 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
 
   if (events.length === 0) {
     return (
-      <div className="bg-paper border-2 border-ink rounded-xl p-8 text-center shadow-[4px_4px_0px_0px_var(--neo-shadow)]">
+      <div className="bg-paper border-2 border-ink rounded-xl p-8 text-center shadow-(--neo-card-shadow)">
         <div className="w-16 h-16 rounded-xl bg-canvas border-2 border-ink flex items-center justify-center mx-auto mb-4 shadow-[2px_2px_0px_0px_var(--neo-shadow)]">
           <CalendarIcon className="w-8 h-8 text-neutral-500 stroke-[2.5]" />
         </div>

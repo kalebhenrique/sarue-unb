@@ -292,7 +292,7 @@ const DesktopMealColumn: React.FC<DesktopMealColumnProps> = ({
       className="min-w-0 bg-paper border-2 border-ink rounded-lg shadow-neo flex flex-col overflow-hidden"
     >
       {/* Cabeçalho da coluna de refeição */}
-      <header className="p-4 border-b-2 border-ink flex items-center justify-between gap-2.5 bg-paper">
+      <header className="p-4 border-b-2 border-ink flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="min-w-0">
             <h2 className="text-sm font-black text-black leading-tight truncate">
@@ -1085,14 +1085,14 @@ export const RuScreen: React.FC = () => {
                     aria-label="Pratos principais"
                     className="border-2 border-ink rounded-lg shadow-neo-sm md:shadow-neo overflow-hidden divide-y-2 divide-ink bg-paper"
                   >
-                    {formattedMeal.variations.map((variation) => {
+                    {formattedMeal.variations.map((variation, idx) => {
                       const style = getDietStyle(variation.diet);
                       const DietIcon = style.Icon;
 
                       return (
                         <div
                           key={variation.diet}
-                          className={`relative px-3.5 py-3 flex items-center justify-between gap-3 ${style.rowSurface}`}
+                          className={`relative px-3.5 py-3 flex items-center justify-between gap-3 ${style.rowSurface} ${idx === 0 ? "neo-card-highlight" : ""}`}
                         >
                           {/* Fita lateral no canto: APENAS no dark mode (no modo claro a linha toda tem a cor) */}
                           <div

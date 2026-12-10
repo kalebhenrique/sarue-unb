@@ -82,7 +82,7 @@ export const GradeToolbar: React.FC<GradeToolbarProps> = ({
   );
 
   return (
-    <div className="bg-paper border-2 border-ink rounded-xl p-2.5 md:p-4 shadow-neo-sm md:shadow-[4px_4px_0px_0px_var(--neo-shadow)] space-y-2.5 md:space-y-4">
+    <div className="bg-paper border-2 border-ink rounded-xl p-2.5 md:p-4 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) space-y-2.5 md:space-y-4">
       {/* Linha 1: Contexto do semestre à esquerda | Segmented Control [ Grade Atual | Montar Grade ] à direita */}
       <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2 min-w-0 flex-wrap">

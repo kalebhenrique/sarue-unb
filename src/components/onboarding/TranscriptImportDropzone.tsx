@@ -330,7 +330,7 @@ export const TranscriptImportDropzone: React.FC<
       />
 
       {!profile ? (
-        <div className="rounded-lg border-2 border-ink bg-paper shadow-neo-sm md:shadow-(--neo-card-shadow) p-4 md:p-5">
+        <div className="rounded-lg border-2 border-ink bg-paper shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) p-4 md:p-5">
           <div
             onDragEnter={handleDragOver}
             onDragOver={handleDragOver}
@@ -376,7 +376,7 @@ export const TranscriptImportDropzone: React.FC<
       ) : (
         <div
           aria-live="polite"
-          className="rounded-lg border-2 border-ink bg-pastel-green dark:bg-paper dark:border-t-[6px] dark:border-t-neo-green shadow-neo-sm md:shadow-(--neo-card-shadow) p-5"
+          className="rounded-lg border-2 border-ink bg-pastel-green dark:bg-paper dark:border-t-[6px] dark:border-t-neo-green shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) p-5"
         >
           <div className="flex items-start gap-3.5">
             <div

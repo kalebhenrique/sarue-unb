@@ -513,7 +513,7 @@ export const CoursesScreen: React.FC = () => {
           {[1, 2, 3, 4].map((i) => (
             <Card
               key={i}
-              className="bg-paper rounded-lg p-5 shadow-neo-sm md:shadow-(--neo-card-shadow) flex flex-col justify-between space-y-4"
+              className="bg-paper rounded-lg p-5 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) flex flex-col justify-between space-y-4"
             >
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
@@ -1106,7 +1106,7 @@ export const CoursesScreen: React.FC = () => {
       <PageHeader icon={GraduationCap} title="Disciplinas" />
 
       {/* Toolbar unificada full-width (padrão Minha Grade) */}
-      <div className="bg-paper border-2 border-ink rounded-xl p-2.5 md:p-4 shadow-neo-sm md:shadow-[4px_4px_0px_0px_var(--neo-shadow)]">
+      <div className="bg-paper border-2 border-ink rounded-xl p-2.5 md:p-4 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow)">
         <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="inline-flex items-center h-9 px-1 text-xs sm:text-sm font-black text-black min-w-0">
             <span className="truncate tabular-nums">
@@ -1141,7 +1141,7 @@ export const CoursesScreen: React.FC = () => {
       {/* Alerta caso haja disciplinas próximas do limite de faltas ou reprovadas */}
       {atRiskDisciplines.length > 0 ? (
         <>
-          <div className="md:hidden flex items-center gap-2 px-3 py-2 bg-pastel-red dark:bg-paper border-2 border-ink dark:border-l-[6px] dark:border-l-neo-danger rounded-lg text-xs font-extrabold text-black">
+          <div className="md:hidden flex items-center gap-2 px-3 py-2 bg-pastel-red dark:bg-paper neo-card-highlight border-2 border-ink dark:border-l-[6px] dark:border-l-neo-danger rounded-lg text-xs font-extrabold text-black">
             <AlertTriangle className="w-4 h-4 shrink-0 text-neo-coral stroke-[2.5]" />
             <span className="truncate">
               {atRiskDisciplines.length === 1
@@ -1166,7 +1166,7 @@ export const CoursesScreen: React.FC = () => {
       {/* Alerta caso haja turmas do Aprender 3 ou Teams não associadas */}
       {unmatchedCourses.length > 0 ? (
         <>
-          <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
+          <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper neo-card-highlight border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
             <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
               <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 stroke-[2.5]" />
               <span className="truncate">
@@ -1244,7 +1244,7 @@ export const CoursesScreen: React.FC = () => {
                     selectDiscipline(discipline);
                   }
                 }}
-                className="cursor-pointer bg-paper rounded-lg p-5 shadow-neo-sm md:shadow-neo hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-neo-sm active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
+                className="cursor-pointer bg-paper rounded-lg p-5 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-(--neo-card-shadow-sm) active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
               >
                 <div>
                   {/* Topo do card com plataformas integradas alinhadas à esquerda */}
@@ -1426,7 +1426,7 @@ export const CoursesScreen: React.FC = () => {
                     });
                   }
                 }}
-                className="cursor-pointer bg-paper rounded-lg p-5 shadow-neo-sm md:shadow-neo hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-neo-sm active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
+                className="cursor-pointer bg-paper rounded-lg p-5 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-(--neo-card-shadow-sm) active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
               >
                 <div>
                   <div className="flex items-center gap-1.5 mb-2.5">

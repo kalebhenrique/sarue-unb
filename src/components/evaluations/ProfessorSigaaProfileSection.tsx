@@ -128,7 +128,7 @@ export const ProfessorSigaaProfileSection: React.FC<
     <div className="space-y-4">
       {/* Card 1 — SOBRE & ÁREAS DE INTERESSE */}
       {hasAboutCard && (
-        <Card className="bg-paper rounded-lg p-5 sm:p-6 shadow-neo-sm md:shadow-neo space-y-4">
+        <Card className="bg-paper rounded-lg p-5 sm:p-6 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-black/10">
             <User className="w-5 h-5 stroke-[2.5] text-blue-ink shrink-0" />
             <h2 className="text-sm font-black uppercase tracking-tight text-black">
@@ -153,7 +153,7 @@ export const ProfessorSigaaProfileSection: React.FC<
 
       {/* Card 2 — FORMAÇÃO ACADÊMICA */}
       {hasEducationCard && (
-        <Card className="bg-paper rounded-lg p-5 sm:p-6 shadow-neo-sm md:shadow-neo space-y-4">
+        <Card className="bg-paper rounded-lg p-5 sm:p-6 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-black/10">
             <GraduationCap className="w-5 h-5 stroke-[2.5] text-blue-ink shrink-0" />
             <h2 className="text-sm font-black uppercase tracking-tight text-black">
@@ -227,7 +227,7 @@ export const ProfessorSigaaProfileSection: React.FC<
 
       {/* Card 3 — DISCIPLINAS MINISTRADAS */}
       {hasDisciplinesCard && (
-        <Card className="bg-paper rounded-lg p-5 sm:p-6 shadow-neo-sm md:shadow-neo space-y-4">
+        <Card className="bg-paper rounded-lg p-5 sm:p-6 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-black/10">
             <BookMarked className="w-5 h-5 stroke-[2.5] text-blue-ink shrink-0" />
             <h2 className="text-sm font-black uppercase tracking-tight text-black">

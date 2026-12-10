@@ -575,7 +575,7 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
           }
         />
       ) : (
-        <div className="bg-paper border-2 border-ink rounded-lg shadow-neo-sm md:shadow-(--neo-card-shadow) overflow-hidden">
+        <div className="bg-paper border-2 border-ink rounded-lg shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) overflow-hidden">
           <Accordion
             multiple
             value={accordionValue}
@@ -588,7 +588,7 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
                 value={semester.id}
                 className="border-0 border-t-2 border-ink first:border-t-0 scroll-mt-4"
               >
-                <AccordionTrigger className="px-4 py-2.5 bg-paper hover:bg-neutral-50 rounded-none">
+                <AccordionTrigger className="px-4 py-2.5 hover:bg-neutral-50 rounded-none">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-3 flex-1 min-w-0 mr-2 text-left">
                     <span className="text-[11px] font-black uppercase tracking-wider text-black tabular-nums truncate">
                       {semester.semesterOrder
