@@ -25,6 +25,7 @@ import {
 } from "./SyncStatusTooltip";
 import { DeadlineBell } from "./notifications/DeadlineBell";
 import { useDeadlines } from "../context/DeadlineContext";
+import { useInstitutionalEvaluation } from "../context/InstitutionalEvaluationContext";
 import { useUpdateAvailable } from "../hooks/useAppUpdater";
 import { useDesktopRuSidebar } from "../hooks/useDesktopRuSidebar";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -40,6 +41,7 @@ export type NavTab =
   | "calendar"
   | "my-course"
   | "evaluations"
+  | "institutional-evaluation"
   | "notifications"
   | "settings";
 
@@ -95,7 +97,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const hookHasUpdateAvailable = useUpdateAvailable();
   const hasUpdate = propHasUpdateAvailable ?? hookHasUpdateAvailable;
-  const { badgeCount } = useDeadlines();
+  const { badgeCount: deadlineBadgeCount } = useDeadlines();
+  const { pendingEvaluations } = useInstitutionalEvaluation();
+  const badgeCount = deadlineBadgeCount + pendingEvaluations.length;
   const { isHidden: isRuHiddenInDesktop } = useDesktopRuSidebar();
   const isMobile = useMediaQuery("(max-width: 767px)");
   const [mobileSyncDialogOpen, setMobileSyncDialogOpen] = React.useState(false);

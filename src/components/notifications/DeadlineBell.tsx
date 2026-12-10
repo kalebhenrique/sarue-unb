@@ -1,12 +1,18 @@
 import * as React from 'react';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
-import { Bell, BellOff, ExternalLink } from 'lucide-react';
+import { Bell, BellOff, ChevronRight, ClipboardCheck, ExternalLink } from 'lucide-react';
 import { Badge, Button, Checkbox } from '@/components/ui';
 import { useDeadlines } from '@/context/DeadlineContext';
+import { useInstitutionalEvaluation } from '@/context/InstitutionalEvaluationContext';
 import { useSync } from '@/context/SyncContext';
 import { useContainer } from '@/context/ContainerContext';
 import { cn, openExternalUrl } from '@/lib/utils';
-import type { DeadlineEntry, Discipline } from '@/core';
+import {
+  formatIsoDateBr,
+  getEvaluationDaysLeft,
+  type DeadlineEntry,
+  type Discipline,
+} from '@/core';
 
 const PLATFORM_LABELS: Record<string, string> = {
   aprender3: 'Aprender 3',
@@ -131,8 +137,10 @@ const DeadlineRow: React.FC<{
  */
 export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) => {
   const { entries, badgeCount, refresh } = useDeadlines();
+  const { pendingEvaluations, openEvaluation } = useInstitutionalEvaluation();
   const { lastSyncedAt } = useSync();
   const { useCases } = useContainer();
+  const totalBadgeCount = badgeCount + pendingEvaluations.length;
 
   const [open, setOpen] = React.useState(false);
   const [disciplines, setDisciplines] = React.useState<Discipline[]>([]);
@@ -197,21 +205,21 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
             variant="ghost"
             size="icon"
             aria-label={
-              badgeCount > 0
-                ? `Prazos: ${badgeCount} pendência(s)`
-                : 'Prazos'
+              totalBadgeCount > 0
+                ? `Notificações: ${totalBadgeCount} pendência(s)`
+                : 'Notificações'
             }
             className={cn('relative h-10 w-10 rounded-xl', className)}
           />
         }
       >
         <Bell className="size-5 stroke-[2.5]" />
-        {badgeCount > 0 ? (
+        {totalBadgeCount > 0 ? (
           <span
             className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center text-[11px] leading-none font-bold text-white bg-neo-danger border-2 border-ink rounded-full"
             aria-hidden
           >
-            {badgeCount > 9 ? '9+' : badgeCount}
+            {totalBadgeCount > 9 ? '9+' : totalBadgeCount}
           </span>
         ) : null}
       </PopoverPrimitive.Trigger>
@@ -235,9 +243,10 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
                   Prazos
                 </h3>
               </div>
-              {snapshot.length > 0 ? (
+              {snapshot.length + pendingEvaluations.length > 0 ? (
                 <Badge variant="urgent" size="sm">
-                  {snapshot.length} pendência{snapshot.length > 1 ? 's' : ''}
+                  {snapshot.length + pendingEvaluations.length} pendência
+                  {snapshot.length + pendingEvaluations.length > 1 ? 's' : ''}
                 </Badge>
               ) : lastSyncedAt ? (
                 <Badge variant="neutral" size="sm">Em dia</Badge>
@@ -246,7 +255,51 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
 
             {/* Seções de urgência */}
             <div className="overflow-y-auto overflow-x-hidden overscroll-contain">
-              {snapshot.length === 0 ? (
+              {pendingEvaluations.length > 0 && (
+                <section className="border-b-2 border-ink/15">
+                  <p className="px-4 pt-3 pb-1.5 text-[11px] font-black uppercase tracking-wider text-neutral-500">
+                    Avaliação Institucional ({pendingEvaluations.length})
+                  </p>
+                  <ul role="list" className="divide-y-2 divide-black/15">
+                    {pendingEvaluations.map((evaluation) => {
+                      const daysLeft = getEvaluationDaysLeft(evaluation.responseEndsOn);
+                      return (
+                        <li key={evaluation.sigaaId}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpen(false);
+                              openEvaluation(evaluation.sigaaId);
+                            }}
+                            className="w-full text-left flex items-center gap-2.5 px-4 py-3 hover:bg-neutral-200/60 transition-colors duration-150 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neo-blue"
+                          >
+                            <ClipboardCheck className="w-4 h-4 shrink-0 stroke-[2.5] text-blue-ink" />
+                            <div className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-bold text-black">
+                                {evaluation.title}
+                              </span>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-neutral-500">
+                                <Badge variant="sigaa" size="sm">Sigaa</Badge>
+                                <span className="tabular-nums">
+                                  Até {formatIsoDateBr(evaluation.responseEndsOn)}
+                                </span>
+                                {daysLeft <= 2 && (
+                                  <Badge variant="urgent" size="sm">
+                                    {daysLeft === 0 ? 'Hoje' : `${daysLeft}d`}
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            <ChevronRight className="w-4 h-4 shrink-0 text-neutral-500 stroke-[2.5]" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+
+              {snapshot.length === 0 && pendingEvaluations.length === 0 ? (
                 <div className="px-6 py-10 text-center space-y-3">
                   <div className="w-12 h-12 mx-auto bg-paper border-2 border-ink rounded-lg flex items-center justify-center">
                     <BellOff className="size-6 stroke-[2.5] text-blue-ink" />
