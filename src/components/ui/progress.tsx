@@ -36,7 +36,12 @@ function Progress({
       className={cn("relative w-full", className)}
       {...props}
     >
-      <div className="relative flex items-center w-full py-1.5 pr-2.5">
+      <div
+        className={cn(
+          "relative flex items-center w-full py-1.5",
+          stepsCount && stepsCount > 0 && "pr-2.5",
+        )}
+      >
         <ProgressPrimitive.Track
           data-slot="progress-track"
           className="relative h-3.5 w-full overflow-hidden rounded-full border-2 border-ink bg-paper"
