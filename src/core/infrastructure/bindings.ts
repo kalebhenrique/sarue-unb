@@ -49,6 +49,10 @@ export const commands = {
 	fetchAcademicCalendarsCdn: () => typedError<string, string>(__TAURI_INVOKE("fetch_academic_calendars_cdn")),
 	fetchStudentWallet: (matricula: string, senha: string) => typedError<StudentWalletSyncPayload, string>(__TAURI_INVOKE("fetch_student_wallet", { matricula, senha })),
 	fetchSigaaDocumentPdf: (documentKind: string, matricula: string, senha: string) => typedError<string, string>(__TAURI_INVOKE("fetch_sigaa_document_pdf", { documentKind, matricula, senha })),
+	fetchSigaaInstitutionalEvaluations: (matricula: string, senha: string) => typedError<InstitutionalEvaluation[], string>(__TAURI_INVOKE("fetch_sigaa_institutional_evaluations", { matricula, senha })),
+	fetchSigaaInstitutionalQuestionnaire: (matricula: string, senha: string, evaluationId: number) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("fetch_sigaa_institutional_questionnaire", { matricula, senha, evaluationId })),
+	saveSigaaInstitutionalEvaluationDraft: (matricula: string, senha: string, evaluationId: number, answers: { [key in string]: string | null }) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("save_sigaa_institutional_evaluation_draft", { matricula, senha, evaluationId, answers })),
+	submitSigaaInstitutionalEvaluation: (matricula: string, senha: string, evaluationId: number, answers: { [key in string]: string | null }) => typedError<InstitutionalEvaluationSubmitResult, string>(__TAURI_INVOKE("submit_sigaa_institutional_evaluation", { matricula, senha, evaluationId, answers })),
 	setMaxBrightness: (enable: boolean) => typedError<null, string>(__TAURI_INVOKE("set_max_brightness", { enable })),
 	shareImage: (base64Png: string, filename: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_image", { base64Png, filename, title })),
 	shareTextFile: (content: string, filename: string, mimeType: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_text_file", { content, filename, mimeType, title })),
@@ -221,6 +225,56 @@ export type GoogleOAuthTokenResponse = {
 	refreshToken: string | null,
 	expiresAt: string,
 	scope: string | null,
+};
+
+export type InstitutionalEvaluation = {
+	sigaaId: number,
+	semester: string,
+	title: string,
+	respondentProfile: string | null,
+	distanceLearning: boolean,
+	responseStartsOn: string,
+	responseEndsOn: string,
+	answered: boolean,
+};
+
+export type InstitutionalEvaluationChoice = {
+	value: string,
+	label: string,
+};
+
+export type InstitutionalEvaluationComment = {
+	label: string,
+	field: string,
+	text: string | null,
+	instructorField: string | null,
+	instructorAnswer: string | null,
+	instructorChoices: InstitutionalEvaluationChoice[],
+};
+
+export type InstitutionalEvaluationQuestion = {
+	prompt: string,
+	field: string,
+	choices: InstitutionalEvaluationChoice[],
+	answer: string | null,
+};
+
+export type InstitutionalEvaluationSubmitResult = {
+	confirmation: string,
+};
+
+export type InstitutionalEvaluationTarget = {
+	classroomSigaaId: number,
+	classroomLabel: string,
+	instructor: string,
+	questions: InstitutionalEvaluationQuestion[],
+};
+
+export type InstitutionalQuestionnaire = {
+	evaluation: InstitutionalEvaluation,
+	instructions: string | null,
+	targets: InstitutionalEvaluationTarget[],
+	comments: InstitutionalEvaluationComment[],
 };
 
 export type NetworkStatus = {

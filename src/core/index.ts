@@ -13,6 +13,7 @@ export * from './domain/entities/google-calendar-sync';
 export * from './domain/entities/notification-settings';
 export * from './domain/entities/user-backup';
 export * from './domain/entities/vault';
+export * from './domain/entities/institutional-evaluation';
 // Domain Utils
 export * from './domain/utils/grade-acronym';
 export * from './domain/utils/course-shift';
@@ -25,6 +26,7 @@ export * from './domain/utils/ru-menu-notification';
 export * from './domain/utils/ru-statement';
 export * from './domain/utils/semester-history';
 export * from './domain/utils/icalendar';
+export * from './domain/utils/institutional-evaluation';
 
 // Interfaces / Ports
 export * from './domain/interfaces/credentials-repo.interface';
@@ -85,6 +87,7 @@ export * from './infrastructure/vault-sync.service';
 export * from './infrastructure/student-documents.service';
 export * from './infrastructure/google-calendar-sync-settings.service';
 export * from './infrastructure/calendar-export.service';
+export * from './infrastructure/institutional-evaluation.service';
 export {
   isOnboardingNotificationsBlocked,
   setOnboardingNotificationsBlocked,
