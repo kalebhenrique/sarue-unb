@@ -309,7 +309,7 @@ export function useGrade() {
   );
 
   const { allCredentials, hasCredentials } = useCredentials();
-  const { profile, curriculum, flowchartData } = useMyCourse();
+  const { profile, curriculum, flowchartData, isLoading: isProfileLoading } = useMyCourse();
   const { courses: feedCourses } = useFeed();
 
   const [calendar, setCalendar] = useState<AcademicCalendar | null>(null);
@@ -552,8 +552,10 @@ export function useGrade() {
 
   const hasEnrolledDisciplines = enrolledDisciplines.length > 0;
   const [modeOverride, setModeOverride] = useState<GradeViewMode | null>(null);
+  // Enquanto o profile não carregou, defaulta 'current' para não piscar a aba
+  // "Montar Grade" antes de abrir em "Minha Grade" (usuário com grade ativa).
   const activeMode: GradeViewMode =
-    modeOverride ?? (hasEnrolledDisciplines ? 'current' : 'plan');
+    modeOverride ?? (profile !== null && !hasEnrolledDisciplines ? 'plan' : 'current');
   const setActiveMode = useCallback((mode: GradeViewMode) => {
     setModeOverride(mode);
   }, []);
@@ -1441,6 +1443,7 @@ export function useGrade() {
     activeMode,
     setActiveMode,
     hasEnrolledDisciplines,
+    isProfileLoading,
     enrolledConflicts,
     hasCourseProfile,
     catalogTab,
