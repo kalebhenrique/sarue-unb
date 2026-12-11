@@ -33,6 +33,8 @@ async function main() {
   const targetDept = getArg('--dept', '');
   const limitStr = getArg('--limit', '');
   const limit = limitStr ? parseInt(limitStr, 10) : undefined;
+  const shardStr = getArg('--shard', '');
+  const isSharded = Boolean(shardStr && shardStr.includes('/'));
 
   console.log(`[ProfessorsScraper] Iniciando coleta de docentes: ano=${year}, período=${period}`);
   console.log(`[ProfessorsScraper] Diretório de saída: ${outDir}`);
@@ -61,6 +63,11 @@ async function main() {
     if (Array.isArray(raw)) allDisciplines = raw;
   } catch {}
   if (allDisciplines.length === 0) {
+    if (isSharded) {
+      console.warn(
+        '[ProfessorsScraper] Aviso: sharding ativo sem classes.json; cada shard coletará todas as turmas ao vivo (lento). Baixe classes.json do gh-pages antes.'
+      );
+    }
     console.log('[ProfessorsScraper] classes.json ausente; coletando turmas ao vivo...');
     for (const dept of departments) {
       try {
@@ -85,6 +92,21 @@ async function main() {
     }
     if (limit && limit > 0) {
       docenteDepts = docenteDepts.slice(0, limit);
+    }
+
+    if (shardStr && shardStr.includes('/')) {
+      const [partStr, totalStr] = shardStr.split('/');
+      const part = parseInt(partStr, 10);
+      const total = parseInt(totalStr, 10);
+      if (part >= 1 && total >= 1 && part <= total) {
+        const chunkSize = Math.ceil(docenteDepts.length / total);
+        const start = (part - 1) * chunkSize;
+        const end = Math.min(start + chunkSize, docenteDepts.length);
+        console.log(
+          `[ProfessorsScraper] Sharding ativo: parte ${part} de ${total} (processando ${end - start} unidades: índices ${start} a ${end - 1} de ${docenteDepts.length}).`
+        );
+        docenteDepts = docenteDepts.slice(start, end);
+      }
     }
 
     console.log(
@@ -173,8 +195,14 @@ async function main() {
   const professorsPath = path.join(outDir, 'professors.json');
   await fs.writeFile(professorsPath, JSON.stringify(allProfessors, null, 2), 'utf-8');
   console.log(
-    `[ProfessorsScraper] Salvo: ${professorsPath} (${allProfessors.length} professores catalogados)`
+    `[ProfessorsScraper] Salvo: ${professorsPath} (${allProfessors.length} professores catalogados${isSharded ? ' — shard parcial, aguardando unificação' : ''})`
   );
+
+  if (isSharded) {
+    // Em modo shard, o total e a sincronização ficam a cargo do merge
+    // (scripts/merge-professors-shards.mjs), que enxerga todos os shards.
+    return;
+  }
 
   // Atualiza o total no grade-meta.json, se presente (publicado pelo workflow diário)
   const metaPath = path.join(outDir, 'grade-meta.json');
