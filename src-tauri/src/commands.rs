@@ -664,7 +664,7 @@ async fn fetch_cdn_json(
 ) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
-        .user_agent("Sarue-UnB/0.7.1 (Tauri)")
+        .user_agent("Sarue-UnB/0.7.2 (Tauri)")
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
 
@@ -1215,7 +1215,7 @@ pub async fn fetch_professor_evaluations_csv(force_refresh: bool) -> Result<Stri
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("Sarue-UnB/0.7.1 (Desktop App; Tauri)")
+        .user_agent("Sarue-UnB/0.7.2 (Desktop App; Tauri)")
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
 

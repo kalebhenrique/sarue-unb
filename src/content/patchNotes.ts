@@ -22,6 +22,15 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.7.2",
+    date: "11/12/2026",
+    title: "Docentes Muito Mais Rápido e Downloads Diretos no Android",
+    items: [
+      "Docentes: página carrega muito mais rápido.",
+      "Documentos: histórico e carteirinha são salvos direto na pasta Downloads no Android, sem abrir a tela de compartilhamento.",
+    ],
+  },
+  {
     version: "0.7.1",
     date: "11/12/2026",
     title: "Hotfix: Google Agenda Mais Estável e Ajustes no Montar Grade",
