@@ -65,20 +65,6 @@
     ]
   },
   {
-    "id": "702696",
-    "name": "ARTES CÊNICAS",
-    "degree": "Licenciatura",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "JULIA GUIMARAES MENDES",
-    "curricula_ids": [
-      "4005579",
-      "153",
-      "154"
-    ]
-  },
-  {
     "id": "414437",
     "name": "ARTES CÊNICAS",
     "degree": "Licenciatura",
@@ -93,6 +79,20 @@
       "150",
       "151",
       "152"
+    ]
+  },
+  {
+    "id": "702696",
+    "name": "ARTES CÊNICAS",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "JULIA GUIMARAES MENDES",
+    "curricula_ids": [
+      "4005579",
+      "153",
+      "154"
     ]
   },
   {
@@ -515,19 +515,6 @@
     ]
   },
   {
-    "id": "414181",
-    "name": "ARQUITETURA E URBANISMO",
-    "degree": "Arquiteto e Urbanista",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "LEANDRO DE SOUSA CRUZ",
-    "curricula_ids": [
-      "370",
-      "175"
-    ]
-  },
-  {
     "id": "414180",
     "name": "ARQUITETURA E URBANISMO",
     "degree": "Arquiteto e Urbanista",
@@ -539,6 +526,19 @@
       "369",
       "252",
       "67"
+    ]
+  },
+  {
+    "id": "414181",
+    "name": "ARQUITETURA E URBANISMO",
+    "degree": "Arquiteto e Urbanista",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "LEANDRO DE SOUSA CRUZ",
+    "curricula_ids": [
+      "370",
+      "175"
     ]
   },
   {
@@ -728,7 +728,6 @@
     "shift": "DIURNO",
     "campus": "BRASÍLIA",
     "modality": "Presencial",
-    "coordinator": "JOHN LENON CARDOSO GARDENGHI",
     "curricula_ids": [
       "16220281",
       "411",
@@ -742,7 +741,7 @@
     "shift": "DIURNO",
     "campus": "BRASÍLIA",
     "modality": "Presencial",
-    "coordinator": "MARCUS VINICIUS BATISTUTA",
+    "coordinator": "RENATO VILELA LOPES",
     "curricula_ids": [
       "17281739",
       "3695360",
@@ -844,21 +843,6 @@
     ]
   },
   {
-    "id": "414221",
-    "name": "DIREITO",
-    "degree": "Bacharelado",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "curricula_ids": [
-      "445",
-      "446",
-      "110",
-      "111",
-      "112"
-    ]
-  },
-  {
     "id": "414220",
     "name": "DIREITO",
     "degree": "Bacharelado",
@@ -874,6 +858,21 @@
     ]
   },
   {
+    "id": "414221",
+    "name": "DIREITO",
+    "degree": "Bacharelado",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "curricula_ids": [
+      "445",
+      "446",
+      "110",
+      "111",
+      "112"
+    ]
+  },
+  {
     "id": "414231",
     "name": "PEDAGOGIA",
     "degree": "Licenciatura",
@@ -886,6 +885,22 @@
       "291",
       "292",
       "120"
+    ]
+  },
+  {
+    "id": "414230",
+    "name": "PEDAGOGIA",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "FERNANDO BOMFIM MARIANA",
+    "curricula_ids": [
+      "466",
+      "398",
+      "20",
+      "21",
+      "22"
     ]
   },
   {
@@ -906,19 +921,19 @@
     ]
   },
   {
-    "id": "414230",
-    "name": "PEDAGOGIA",
+    "id": "414274",
+    "name": "EDUCAÇÃO FÍSICA",
     "degree": "Licenciatura",
-    "shift": "NOTURNO",
+    "shift": "DIURNO",
     "campus": "BRASÍLIA",
     "modality": "Presencial",
-    "coordinator": "FERNANDO BOMFIM MARIANA",
+    "coordinator": "JESSICA SERAFIM FRASSON",
     "curricula_ids": [
-      "466",
-      "398",
-      "20",
-      "21",
-      "22"
+      "16275955",
+      "480",
+      "481",
+      "242",
+      "27"
     ]
   },
   {
@@ -933,22 +948,6 @@
       "16275661",
       "362",
       "222"
-    ]
-  },
-  {
-    "id": "414274",
-    "name": "EDUCAÇÃO FÍSICA",
-    "degree": "Licenciatura",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "JESSICA SERAFIM FRASSON",
-    "curricula_ids": [
-      "16275955",
-      "480",
-      "481",
-      "242",
-      "27"
     ]
   },
   {
@@ -980,19 +979,6 @@
     ]
   },
   {
-    "id": "414715",
-    "name": "FILOSOFIA",
-    "degree": "Licenciatura",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "RODRIGO DE ALVARENGA FREIRE",
-    "curricula_ids": [
-      "360",
-      "191"
-    ]
-  },
-  {
     "id": "414713",
     "name": "FILOSOFIA",
     "degree": "Bacharelado",
@@ -1007,6 +993,19 @@
       "264",
       "482",
       "483"
+    ]
+  },
+  {
+    "id": "414715",
+    "name": "FILOSOFIA",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "RODRIGO DE ALVARENGA FREIRE",
+    "curricula_ids": [
+      "360",
+      "191"
     ]
   },
   {
@@ -1041,6 +1040,20 @@
     ]
   },
   {
+    "id": "702702",
+    "name": "CIÊNCIAS NATURAIS",
+    "degree": "Licenciatura",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "MARIA CRISTINA DE OLIVEIRA",
+    "curricula_ids": [
+      "4005581",
+      "299",
+      "253"
+    ]
+  },
+  {
     "id": "702703",
     "name": "CIÊNCIAS NATURAIS",
     "degree": "Licenciatura",
@@ -1053,20 +1066,6 @@
       "300",
       "141",
       "142"
-    ]
-  },
-  {
-    "id": "702702",
-    "name": "CIÊNCIAS NATURAIS",
-    "degree": "Licenciatura",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "MARIA CRISTINA DE OLIVEIRA",
-    "curricula_ids": [
-      "4005581",
-      "299",
-      "253"
     ]
   },
   {
@@ -1191,6 +1190,26 @@
     ]
   },
   {
+    "id": "414745",
+    "name": "HISTÓRIA",
+    "degree": "Licenciatura",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "LEA MARIA CARRER IAMASHITA",
+    "curricula_ids": [
+      "4005586",
+      "424",
+      "425",
+      "426",
+      "248",
+      "249",
+      "250",
+      "251",
+      "50"
+    ]
+  },
+  {
     "id": "414748",
     "name": "HISTÓRIA",
     "degree": "Licenciatura",
@@ -1224,26 +1243,6 @@
       "247",
       "49",
       "48"
-    ]
-  },
-  {
-    "id": "414745",
-    "name": "HISTÓRIA",
-    "degree": "Licenciatura",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "LEA MARIA CARRER IAMASHITA",
-    "curricula_ids": [
-      "4005586",
-      "424",
-      "425",
-      "426",
-      "248",
-      "249",
-      "250",
-      "251",
-      "50"
     ]
   },
   {
@@ -1388,22 +1387,6 @@
     ]
   },
   {
-    "id": "414663",
-    "name": "FÍSICA",
-    "degree": "Bacharelado",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "RAFAEL BESSE",
-    "curricula_ids": [
-      "323",
-      "324",
-      "28",
-      "29",
-      "4052096"
-    ]
-  },
-  {
     "id": "414657",
     "name": "FÍSICA",
     "degree": "Licenciatura",
@@ -1417,6 +1400,23 @@
       "30",
       "31",
       "32"
+    ]
+  },
+  {
+    "id": "414663",
+    "name": "FÍSICA",
+    "degree": "Bacharelado",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "RAFAEL BESSE",
+    "curricula_ids": [
+      "24581753",
+      "323",
+      "324",
+      "28",
+      "29",
+      "4052096"
     ]
   },
   {
@@ -1520,23 +1520,6 @@
     ]
   },
   {
-    "id": "414962",
-    "name": "PSICOLOGIA",
-    "degree": "Psicólogo",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "LARISSA MEDEIROS MARINHO DOS SANTOS",
-    "curricula_ids": [
-      "408",
-      "409",
-      "317",
-      "318",
-      "85",
-      "86"
-    ]
-  },
-  {
     "id": "414961",
     "name": "PSICOLOGIA",
     "degree": "Licenciatura",
@@ -1551,6 +1534,23 @@
       "316",
       "83",
       "84"
+    ]
+  },
+  {
+    "id": "414962",
+    "name": "PSICOLOGIA",
+    "degree": "Psicólogo",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "LARISSA MEDEIROS MARINHO DOS SANTOS",
+    "curricula_ids": [
+      "408",
+      "409",
+      "317",
+      "318",
+      "85",
+      "86"
     ]
   },
   {
@@ -1690,6 +1690,20 @@
     ]
   },
   {
+    "id": "414795",
+    "name": "LETRAS - LÍNGUA FRANCESA E RESPECTIVA LITERATURA",
+    "degree": "Bacharelado",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "MAURICIO OLIVEIRA SANTOS",
+    "curricula_ids": [
+      "21946158",
+      "380",
+      "196"
+    ]
+  },
+  {
     "id": "414796",
     "name": "LETRAS - LÍNGUA FRANCESA E RESPECTIVA LITERATURA",
     "degree": "Licenciatura",
@@ -1702,20 +1716,6 @@
       "381",
       "197",
       "198"
-    ]
-  },
-  {
-    "id": "414795",
-    "name": "LETRAS - LÍNGUA FRANCESA E RESPECTIVA LITERATURA",
-    "degree": "Bacharelado",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "MAURICIO OLIVEIRA SANTOS",
-    "curricula_ids": [
-      "21946158",
-      "380",
-      "196"
     ]
   },
   {
@@ -1814,7 +1814,6 @@
     "shift": "DIURNO",
     "campus": "BRASÍLIA",
     "modality": "Presencial",
-    "coordinator": "RONALDO MANGUEIRA LIMA JUNIOR",
     "curricula_ids": [
       "20155499",
       "193",
@@ -2204,20 +2203,6 @@
     ]
   },
   {
-    "id": "414764",
-    "name": "SERVIÇO SOCIAL",
-    "degree": "Bacharelado",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "MICHELLY FERREIRA MONTEIRO ELIAS",
-    "curricula_ids": [
-      "319",
-      "320",
-      "124"
-    ]
-  },
-  {
     "id": "414765",
     "name": "SERVIÇO SOCIAL",
     "degree": "Bacharelado",
@@ -2229,6 +2214,20 @@
       "171",
       "172",
       "173"
+    ]
+  },
+  {
+    "id": "414764",
+    "name": "SERVIÇO SOCIAL",
+    "degree": "Bacharelado",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "MARLENE DE JESUS SILVA SANTOS",
+    "curricula_ids": [
+      "319",
+      "320",
+      "124"
     ]
   },
   {
@@ -2264,22 +2263,6 @@
     ]
   },
   {
-    "id": "414551",
-    "name": "ARTES VISUAIS",
-    "degree": "Licenciatura",
-    "shift": "NOTURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "CHRISTUS MENEZES DA NOBREGA",
-    "curricula_ids": [
-      "470",
-      "388",
-      "389",
-      "14",
-      "15"
-    ]
-  },
-  {
     "id": "414553",
     "name": "ARTES VISUAIS",
     "degree": "Licenciatura",
@@ -2298,18 +2281,6 @@
     ]
   },
   {
-    "id": "414544",
-    "name": "ARTES VISUAIS",
-    "degree": "Licenciatura",
-    "shift": "DIURNO",
-    "campus": "BRASÍLIA",
-    "modality": "Presencial",
-    "coordinator": "LUISA DE ARAUJO GUNTHER",
-    "curricula_ids": [
-      "467"
-    ]
-  },
-  {
     "id": "414552",
     "name": "ARTES VISUAIS",
     "degree": "Bacharelado",
@@ -2324,6 +2295,34 @@
       "298",
       "477",
       "11"
+    ]
+  },
+  {
+    "id": "414544",
+    "name": "ARTES VISUAIS",
+    "degree": "Licenciatura",
+    "shift": "DIURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "LUISA DE ARAUJO GUNTHER",
+    "curricula_ids": [
+      "467"
+    ]
+  },
+  {
+    "id": "414551",
+    "name": "ARTES VISUAIS",
+    "degree": "Licenciatura",
+    "shift": "NOTURNO",
+    "campus": "BRASÍLIA",
+    "modality": "Presencial",
+    "coordinator": "CHRISTUS MENEZES DA NOBREGA",
+    "curricula_ids": [
+      "470",
+      "388",
+      "389",
+      "14",
+      "15"
     ]
   },
   {
