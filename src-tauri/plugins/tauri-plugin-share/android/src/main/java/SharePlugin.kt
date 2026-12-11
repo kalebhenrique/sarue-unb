@@ -49,6 +49,13 @@ class RenderStudentCardArgs {
   lateinit var pdfBase64: String
 }
 
+@InvokeArg
+class SavePdfFileArgs {
+  lateinit var base64Pdf: String
+  var filename: String = "documento.pdf"
+  var title: String? = null
+}
+
 @TauriPlugin
 class SharePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
@@ -305,6 +312,63 @@ class SharePlugin(private val activity: Activity) : Plugin(activity) {
     } catch (ex: Exception) {
       invoke.reject(ex.message ?: "Falha ao preparar arquivo para compartilhamento")
     }
+  }
+
+  /**
+   * Salva o PDF diretamente na pasta Downloads (MediaStore), sem share sheet.
+   * Sem permissão extra no Android 10+ (API 29+). Em versões anteriores rejeita
+   * para o chamador cair no fluxo de compartilhamento.
+   */
+  @Command
+  fun savePdfFile(invoke: Invoke) {
+    val args = try {
+      invoke.parseArgs(SavePdfFileArgs::class.java)
+    } catch (ex: Exception) {
+      invoke.reject(ex.message ?: "Argumentos inválidos para savePdfFile")
+      return
+    }
+
+    Thread {
+      var uri: android.net.Uri? = null
+      try {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+          invoke.reject("Salvamento direto requer Android 10 ou superior")
+          return@Thread
+        }
+        val cleanBase64 = args.base64Pdf.substringAfter("base64,", args.base64Pdf)
+        val pdfBytes = Base64.decode(cleanBase64, Base64.DEFAULT)
+
+        val sanitizedName = args.filename
+          .substringAfterLast('/')
+          .substringAfterLast('\\')
+          .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+          .ifBlank { "documento.pdf" }
+
+        val values = android.content.ContentValues().apply {
+          put(android.provider.MediaStore.Downloads.DISPLAY_NAME, sanitizedName)
+          put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/pdf")
+          put(
+            android.provider.MediaStore.Downloads.RELATIVE_PATH,
+            android.os.Environment.DIRECTORY_DOWNLOADS
+          )
+        }
+        val resolver = activity.contentResolver
+        uri = resolver.insert(
+          android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+          values
+        ) ?: throw IllegalStateException("Não foi possível criar o arquivo em Downloads")
+        resolver.openOutputStream(uri)?.use { it.write(pdfBytes) }
+          ?: throw IllegalStateException("Não foi possível escrever o arquivo em Downloads")
+
+        val ret = JSObject()
+        ret.put("outcome", "saved")
+        ret.put("path", "Download/$sanitizedName")
+        invoke.resolve(ret)
+      } catch (ex: Exception) {
+        try { uri?.let { activity.contentResolver.delete(it, null, null) } } catch (_: Exception) {}
+        invoke.reject(ex.message ?: "Falha ao salvar PDF em Downloads")
+      }
+    }.start()
   }
 
   @Command

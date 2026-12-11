@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { fetchSigaaDocumentPdf, saveStudentDocumentPdf } from "@/core";
 import { useCredentials } from "@/hooks/useCredentials";
 import { humanizeError } from "@/lib/error-messages";
+import { isMobileDevice } from "@/lib/platform";
 import { toast } from "@/components/ui/toast";
 
 export type StudentDocumentKind = "transcript" | "student-card" | "diploma";
@@ -101,7 +102,9 @@ export function useStudentDocuments() {
         }
         toast.add({
           title: `${option.label.replace(/^Baixar\s+/i, "")} salvo`,
-          description: `Arquivo ${option.filename} salvo e aberto.`,
+          description: isMobileDevice()
+            ? `Arquivo ${option.filename} salvo na pasta Downloads.`
+            : `Arquivo ${option.filename} salvo e aberto.`,
           type: "success",
         });
       } catch (err: unknown) {

@@ -1589,6 +1589,26 @@ pub async fn save_pdf_file(
 
     #[cfg(not(desktop))]
     {
+        #[cfg(target_os = "android")]
+        {
+            use base64::Engine as _;
+            let clean_b64 = base64_pdf
+                .split_once("base64,")
+                .map(|(_, rest)| rest)
+                .unwrap_or(&base64_pdf)
+                .trim()
+                .to_string();
+            if let Ok(path) = app
+                .share()
+                .save_pdf_file_to_downloads(clean_b64, filename.clone())
+            {
+                return Ok(FileExportResult {
+                    outcome: FileExportOutcome::Saved,
+                    path: Some(path),
+                });
+            }
+        }
+
         use tauri_plugin_share::ShareExt;
         app.share()
             .share_pdf_file(base64_pdf, filename, title)

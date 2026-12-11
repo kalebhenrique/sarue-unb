@@ -192,16 +192,60 @@ impl<R: Runtime> Share<R> {
             .map_err(Into::into)
     }
 
+    #[cfg(not(target_os = "android"))]
+    pub fn save_pdf_file_to_downloads(
+        &self,
+        base64_pdf: String,
+        filename: String,
+    ) -> Result<String> {
+        let _ = (base64_pdf, filename);
+        Err(Error::Tauri(tauri::Error::Io(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "Salvamento direto em Downloads não suportado nesta plataforma",
+        ))))
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn save_pdf_file_to_downloads(
+        &self,
+        base64_pdf: String,
+        filename: String,
+    ) -> Result<String> {
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct SavePdfResponse {
+            outcome: String,
+            path: String,
+        }
+        self.mobile_plugin_handle
+            .run_mobile_plugin::<SavePdfResponse>(
+                "savePdfFile",
+                SharePdfFileArgs {
+                    base64_pdf,
+                    filename,
+                    title: None,
+                },
+            )
+            .map(|r| r.path)
+            .map_err(Into::into)
+    }
+
     /// Renderiza e recorta a 1ª página do PDF da Carteirinha Estudantil usando `PdfRenderer` nativo no Android.
     /// Em Desktop/iOS retorna `Ok(None)` para acionar o fallback JS.
     #[cfg(not(target_os = "android"))]
-    pub fn render_student_card_pdf(&self, pdf_base64: String) -> Result<Option<RenderedStudentCard>> {
+    pub fn render_student_card_pdf(
+        &self,
+        pdf_base64: String,
+    ) -> Result<Option<RenderedStudentCard>> {
         let _ = pdf_base64;
         Ok(None)
     }
 
     #[cfg(target_os = "android")]
-    pub fn render_student_card_pdf(&self, pdf_base64: String) -> Result<Option<RenderedStudentCard>> {
+    pub fn render_student_card_pdf(
+        &self,
+        pdf_base64: String,
+    ) -> Result<Option<RenderedStudentCard>> {
         self.mobile_plugin_handle
             .run_mobile_plugin::<RenderedStudentCard>(
                 "renderStudentCardPdf",
