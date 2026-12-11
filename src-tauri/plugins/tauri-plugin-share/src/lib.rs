@@ -214,7 +214,6 @@ impl<R: Runtime> Share<R> {
         #[derive(serde::Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct SavePdfResponse {
-            outcome: String,
             path: String,
         }
         self.mobile_plugin_handle
