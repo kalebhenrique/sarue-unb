@@ -105,7 +105,7 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
           portal
           dragOnlyOnHandle
         >
-          <div className="flex flex-col max-h-[80dvh] pb-[env(safe-area-inset-bottom)]">
+          <div className="flex flex-col w-full min-w-0 max-h-[80dvh] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className="px-4 pb-3 border-b-2 border-ink/10 shrink-0">
               <h2 className="text-base font-extrabold tracking-tight text-black">
                 Departamento
@@ -122,7 +122,7 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
                   onChange={(e) => updateQuery(e.target.value)}
                   placeholder="Pesquisar departamento…"
                   aria-label="Pesquisar departamento"
-                  className="w-full h-10 bg-paper pl-9 pr-9 text-sm font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue placeholder:text-neutral-500"
+                  className="w-full h-10 bg-paper pl-9 pr-9 text-base font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue placeholder:text-neutral-500"
                 />
                 {query ? (
                   <button

@@ -217,7 +217,7 @@ const ClassCard = React.memo<ClassCardProps>(function ClassCard({
     <div
       className={`p-3 rounded-lg border-2 transition-[transform,box-shadow,background-color,border-color,opacity] ${
         isSelected
-          ? "border-ink bg-pastel-green shadow-(--neo-card-shadow-sm)"
+          ? "border-ink bg-pastel-green"
           : isUnavailable
             ? "border-black/20 bg-neutral-100 opacity-60"
             : "border-black/25 bg-paper"

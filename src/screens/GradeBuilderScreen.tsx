@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useCallback,
 } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useGrade } from "../hooks/useGrade";
 import type { NavTab } from "../components/Sidebar";
 import {
@@ -158,6 +159,39 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
   const isMobile = useMediaQuery("(max-width: 767px)");
   // Bottom sheet mobile: Grade Horária montada
   const [scheduleSheetOpen, setScheduleSheetOpen] = useState(false);
+  const [fabExpanded, setFabExpanded] = useState(false);
+  const shownFabHintSemestersRef = useRef<Set<string>>(new Set());
+  const shouldReduceMotion = useReducedMotion();
+
+  // Expande o FAB na primeira vez que uma disciplina é adicionada em cada semestre no mobile, recolhendo após 4s ou ao clicar
+  useEffect(() => {
+    const semKey = `${year}.${period}`;
+    if (
+      !isMobile ||
+      activeMode !== "plan" ||
+      selectedClasses.length === 0 ||
+      shownFabHintSemestersRef.current.has(semKey)
+    ) {
+      return;
+    }
+    shownFabHintSemestersRef.current.add(semKey);
+    setFabExpanded(true);
+  }, [isMobile, activeMode, selectedClasses.length, year, period]);
+
+  useEffect(() => {
+    if (!fabExpanded) return;
+    const timer = window.setTimeout(() => setFabExpanded(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [fabExpanded]);
+
+  // Recolhe o FAB ao trocar de semestre. Ajuste de estado durante render
+  // (padrão recomendado), evitando setState síncrono dentro de effect.
+  const [fabSemester, setFabSemester] = useState(`${year}.${period}`);
+  const currentSemesterKey = `${year}.${period}`;
+  if (fabSemester !== currentSemesterKey) {
+    setFabSemester(currentSemesterKey);
+    setFabExpanded(false);
+  }
 
   // Confirmação ao sair sem salvar
   const [pendingLeave, setPendingLeave] = useState<PendingLeaveAction | null>(
@@ -837,7 +871,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
             portal
             dragOnlyOnHandle
           >
-            <div className="px-3 max-h-[calc(90dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
+            <div className="px-3 max-h-[calc(90dvh-2rem)] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable] pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
               {renderPlanScheduleContent(true)}
             </div>
           </BottomSheet>
@@ -846,14 +880,43 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
             variant="primary"
             aria-label={`Visualizar grade horária (${selectedClasses.length} ${selectedClasses.length === 1 ? "turma" : "turmas"})`}
             title="Visualizar Grade Horária"
-            onClick={() => setScheduleSheetOpen(true)}
-            className="md:hidden"
+            onClick={() => {
+              setFabExpanded(false);
+              setScheduleSheetOpen(true);
+            }}
+            className="md:hidden w-auto min-w-14 px-3.5 gap-0"
           >
-            <SquareKanban className="w-6 h-6 stroke-[2.5]" />
+            <SquareKanban className="w-6 h-6 stroke-[2.5] shrink-0" />
+            <AnimatePresence initial={false}>
+              {fabExpanded ? (
+                <motion.span
+                  key="fab-label"
+                  initial={
+                    shouldReduceMotion
+                      ? { opacity: 0 }
+                      : { width: 0, opacity: 0, marginLeft: 0 }
+                  }
+                  animate={
+                    shouldReduceMotion
+                      ? { opacity: 1 }
+                      : { width: "auto", opacity: 1, marginLeft: 8 }
+                  }
+                  exit={
+                    shouldReduceMotion
+                      ? { opacity: 0 }
+                      : { width: 0, opacity: 0, marginLeft: 0 }
+                  }
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="overflow-hidden whitespace-nowrap text-sm font-black"
+                >
+                  Ver grade
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
             {selectedClasses.length > 0 ? (
               <span
                 aria-hidden="true"
-                className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1 rounded-full bg-neo-yellow text-ink border-2 border-ink text-[11px] font-black flex items-center justify-center shadow-neo-xs tabular-nums"
+                className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1 rounded-full bg-neo-yellow text-ink border-2 border-ink text-[11px] font-black flex items-center justify-center tabular-nums"
               >
                 {selectedClasses.length}
               </span>
