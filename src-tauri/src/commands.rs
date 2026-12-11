@@ -1591,7 +1591,6 @@ pub async fn save_pdf_file(
     {
         #[cfg(target_os = "android")]
         {
-            use base64::Engine as _;
             let clean_b64 = base64_pdf
                 .split_once("base64,")
                 .map(|(_, rest)| rest)
