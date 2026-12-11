@@ -19,8 +19,10 @@ class MainActivity : TauriActivity() {
 
     ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, insets ->
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-      v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-      insets.inset(bars.left, bars.top, bars.right, bars.bottom)
+      val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+      val bottomInset = maxOf(bars.bottom, ime.bottom)
+      v.setPadding(bars.left, bars.top, bars.right, bottomInset)
+      insets.inset(bars.left, bars.top, bars.right, bottomInset)
     }
 
     SarueSyncWorker.syncSchedule(this)

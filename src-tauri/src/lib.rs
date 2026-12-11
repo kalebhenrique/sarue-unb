@@ -113,6 +113,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::google_calendar_delete_calendar,
         commands::google_calendar_upsert_event,
         commands::google_calendar_delete_event,
+        commands::google_calendar_list_events,
     ])
 }
 

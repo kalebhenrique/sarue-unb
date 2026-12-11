@@ -1,36 +1,37 @@
 import type {
   GoogleCalendarConnectionState,
   GoogleCalendarEventMapping,
-} from '../domain/entities/google-calendar-sync';
-import type { UnifiedCalendarEvent } from '../domain/entities/user-calendar-event';
+} from "../domain/entities/google-calendar-sync";
+import type { UnifiedCalendarEvent } from "../domain/entities/user-calendar-event";
 import type {
   GoogleCalendarDisconnectOptions,
   IGoogleCalendarRepository,
+  RemoteGoogleCalendarEvent,
   UpsertGoogleCalendarEventResult,
-} from '../domain/interfaces/google-calendar-repo.interface';
+} from "../domain/interfaces/google-calendar-repo.interface";
 import {
   formatCalendarEventDescription,
   formatCalendarEventSummary,
-} from '../domain/utils/icalendar';
+} from "../domain/utils/icalendar";
 import {
   clearGoogleCalendarSyncMeta,
   getGoogleCalendarSyncMeta,
   saveGoogleCalendarSyncMeta,
-} from './google-calendar-sync-settings.service';
-import { getDatabase } from './sqlite-feed.repo';
-import type { StrongholdCredentialsRepository } from './stronghold-credentials.repo';
+} from "./google-calendar-sync-settings.service";
+import { getDatabase } from "./sqlite-feed.repo";
+import type { StrongholdCredentialsRepository } from "./stronghold-credentials.repo";
 
 async function getCommands() {
-  const { commands } = await import('./bindings');
+  const { commands } = await import("./bindings");
   return commands;
 }
 
 const GOOGLE_VAULT_KEYS = [
-  'google_cal_refresh_token',
-  'google_cal_access_token',
-  'google_cal_expires_at',
-  'google_cal_calendar_id',
-  'google_cal_calendar_name',
+  "google_cal_refresh_token",
+  "google_cal_access_token",
+  "google_cal_expires_at",
+  "google_cal_calendar_id",
+  "google_cal_calendar_name",
 ] as const;
 
 interface GoogleTokensSnapshot {
@@ -51,10 +52,13 @@ interface SqliteMappingRow {
 export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository {
   private tableInitialized = false;
 
-  constructor(private readonly strongholdRepo: StrongholdCredentialsRepository) {}
+  constructor(
+    private readonly strongholdRepo: StrongholdCredentialsRepository,
+  ) {}
 
   private async readTokens(): Promise<GoogleTokensSnapshot> {
-    const values = await this.strongholdRepo.readSecretValues(GOOGLE_VAULT_KEYS);
+    const values =
+      await this.strongholdRepo.readSecretValues(GOOGLE_VAULT_KEYS);
     return {
       refreshToken: values.google_cal_refresh_token ?? null,
       accessToken: values.google_cal_access_token ?? null,
@@ -93,21 +97,29 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
   }> {
     const snapshot = await this.readTokens();
     if (!snapshot.refreshToken && !snapshot.accessToken) {
-      throw new Error('Google Agenda não conectado.');
+      throw new Error("Google Agenda não conectado.");
     }
 
-    if (!forceRefresh && snapshot.accessToken && !this.isTokenExpiringSoon(snapshot.expiresAt)) {
+    if (
+      !forceRefresh &&
+      snapshot.accessToken &&
+      !this.isTokenExpiringSoon(snapshot.expiresAt)
+    ) {
       return { accessToken: snapshot.accessToken, snapshot };
     }
 
     if (!snapshot.refreshToken) {
-      throw new Error('GOOGLE_TOKEN_REVOKED: Sessão expirada. Conecte o Google Agenda novamente.');
+      throw new Error(
+        "GOOGLE_TOKEN_REVOKED: Sessão expirada. Conecte o Google Agenda novamente.",
+      );
     }
 
     const commands = await getCommands();
-    const res = await commands.googleCalendarRefreshToken(snapshot.refreshToken);
-    if (res.status === 'error') {
-      if (res.error.includes('GOOGLE_TOKEN_REVOKED')) {
+    const res = await commands.googleCalendarRefreshToken(
+      snapshot.refreshToken,
+    );
+    if (res.status === "error") {
+      if (res.error.includes("GOOGLE_TOKEN_REVOKED")) {
         await this.strongholdRepo.removeSecretValues(GOOGLE_VAULT_KEYS);
       }
       throw new Error(res.error);
@@ -141,7 +153,7 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
     return {
       isConnected: true,
       calendarId: tokens.calendarId ?? undefined,
-      calendarName: tokens.calendarName ?? 'Saruê UnB',
+      calendarName: tokens.calendarName ?? "Saruê UnB",
       lastSyncedAt: meta.lastSyncedAt,
       lastError: meta.lastError ?? undefined,
     };
@@ -150,7 +162,7 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
   async connect(): Promise<GoogleCalendarConnectionState> {
     const commands = await getCommands();
     const oauthRes = await commands.googleCalendarOauthStart();
-    if (oauthRes.status === 'error') {
+    if (oauthRes.status === "error") {
       throw new Error(oauthRes.error);
     }
 
@@ -162,7 +174,7 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
       accessToken,
       existing.calendarId,
     );
-    if (calRes.status === 'error') {
+    if (calRes.status === "error") {
       throw new Error(calRes.error);
     }
 
@@ -191,7 +203,10 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
     if (options?.deleteRemoteCalendar && tokens.calendarId) {
       try {
         const { accessToken } = await this.getValidAccessToken();
-        await commands.googleCalendarDeleteCalendar(accessToken, tokens.calendarId);
+        await commands.googleCalendarDeleteCalendar(
+          accessToken,
+          tokens.calendarId,
+        );
       } catch {
         // segue com a desconexão local mesmo se o dispositivo estiver offline
       }
@@ -210,15 +225,18 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
   async ensureCalendar(): Promise<string> {
     const commands = await getCommands();
     const { accessToken, snapshot } = await this.getValidAccessToken();
-    const res = await commands.googleCalendarEnsureCalendar(accessToken, snapshot.calendarId);
-    if (res.status === 'error') {
-      if (res.error.includes('GOOGLE_UNAUTHORIZED')) {
+    const res = await commands.googleCalendarEnsureCalendar(
+      accessToken,
+      snapshot.calendarId,
+    );
+    if (res.status === "error") {
+      if (res.error.includes("GOOGLE_UNAUTHORIZED")) {
         const refreshed = await this.getValidAccessToken(true);
         const retry = await commands.googleCalendarEnsureCalendar(
           refreshed.accessToken,
           refreshed.snapshot.calendarId,
         );
-        if (retry.status === 'error') throw new Error(retry.error);
+        if (retry.status === "error") throw new Error(retry.error);
         await this.strongholdRepo.writeSecretValues({
           google_cal_calendar_id: retry.data.calendarId,
           google_cal_calendar_name: retry.data.summary,
@@ -249,7 +267,7 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
     const db = await getDatabase();
     if (!db) return [];
     const rows = await db.select<SqliteMappingRow[]>(
-      'SELECT local_event_id, google_event_id, content_hash, updated_at FROM google_calendar_event_map',
+      "SELECT local_event_id, google_event_id, content_hash, updated_at FROM google_calendar_event_map",
     );
     return rows.map((r) => ({
       localEventId: r.local_event_id,
@@ -257,6 +275,30 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
       contentHash: r.content_hash,
       updatedAt: r.updated_at,
     }));
+  }
+
+  async listRemoteEvents(
+    calendarId: string,
+  ): Promise<RemoteGoogleCalendarEvent[]> {
+    const commands = await getCommands();
+    const { accessToken } = await this.getValidAccessToken();
+    const res = await commands.googleCalendarListEvents(
+      accessToken,
+      calendarId,
+    );
+    if (res.status === "error") {
+      if (res.error.includes("GOOGLE_UNAUTHORIZED")) {
+        const refreshed = await this.getValidAccessToken(true);
+        const retry = await commands.googleCalendarListEvents(
+          refreshed.accessToken,
+          calendarId,
+        );
+        if (retry.status === "error") throw new Error(retry.error);
+        return retry.data;
+      }
+      throw new Error(res.error);
+    }
+    return res.data;
   }
 
   async upsertEvent(
@@ -284,8 +326,8 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
       payload,
       existingGoogleEventId ?? null,
     );
-    if (res.status === 'error') {
-      if (res.error.includes('GOOGLE_UNAUTHORIZED')) {
+    if (res.status === "error") {
+      if (res.error.includes("GOOGLE_UNAUTHORIZED")) {
         const refreshed = await this.getValidAccessToken(true);
         const retry = await commands.googleCalendarUpsertEvent(
           refreshed.accessToken,
@@ -293,7 +335,7 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
           payload,
           existingGoogleEventId ?? null,
         );
-        if (retry.status === 'error') throw new Error(retry.error);
+        if (retry.status === "error") throw new Error(retry.error);
         return { googleEventId: retry.data.googleEventId };
       }
       throw new Error(res.error);
@@ -305,16 +347,20 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
   async deleteEvent(calendarId: string, googleEventId: string): Promise<void> {
     const commands = await getCommands();
     const { accessToken } = await this.getValidAccessToken();
-    const res = await commands.googleCalendarDeleteEvent(accessToken, calendarId, googleEventId);
-    if (res.status === 'error') {
-      if (res.error.includes('GOOGLE_UNAUTHORIZED')) {
+    const res = await commands.googleCalendarDeleteEvent(
+      accessToken,
+      calendarId,
+      googleEventId,
+    );
+    if (res.status === "error") {
+      if (res.error.includes("GOOGLE_UNAUTHORIZED")) {
         const refreshed = await this.getValidAccessToken(true);
         const retry = await commands.googleCalendarDeleteEvent(
           refreshed.accessToken,
           calendarId,
           googleEventId,
         );
-        if (retry.status === 'error') throw new Error(retry.error);
+        if (retry.status === "error") throw new Error(retry.error);
         return;
       }
       throw new Error(res.error);
@@ -332,7 +378,12 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
          google_event_id = excluded.google_event_id,
          content_hash = excluded.content_hash,
          updated_at = excluded.updated_at`,
-      [mapping.localEventId, mapping.googleEventId, mapping.contentHash, mapping.updatedAt],
+      [
+        mapping.localEventId,
+        mapping.googleEventId,
+        mapping.contentHash,
+        mapping.updatedAt,
+      ],
     );
   }
 
@@ -340,15 +391,16 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
     await this.ensureTable();
     const db = await getDatabase();
     if (!db) return;
-    await db.execute('DELETE FROM google_calendar_event_map WHERE local_event_id = $1', [
-      localEventId,
-    ]);
+    await db.execute(
+      "DELETE FROM google_calendar_event_map WHERE local_event_id = $1",
+      [localEventId],
+    );
   }
 
   async clearMappings(): Promise<void> {
     await this.ensureTable();
     const db = await getDatabase();
     if (!db) return;
-    await db.execute('DELETE FROM google_calendar_event_map');
+    await db.execute("DELETE FROM google_calendar_event_map");
   }
 }

@@ -949,6 +949,81 @@ pub async fn delete_google_event(
     ))
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleCalendarRemoteEvent {
+    pub google_event_id: String,
+    pub sarue_event_id: Option<String>,
+}
+
+pub async fn list_sarue_events(
+    access_token: &str,
+    calendar_id: &str,
+) -> Result<Vec<GoogleCalendarRemoteEvent>, String> {
+    let client = build_http_client()?;
+    let encoded_cal = url_encode(calendar_id);
+    let mut out: Vec<GoogleCalendarRemoteEvent> = Vec::new();
+    let mut page_token: Option<String> = None;
+
+    loop {
+        let mut url = format!(
+            "{}/calendars/{}/events?maxResults=250&singleEvents=true&showDeleted=false",
+            GOOGLE_CALENDAR_API_BASE, encoded_cal
+        );
+        if let Some(token) = &page_token {
+            url.push_str(&format!("&pageToken={}", url_encode(token)));
+        }
+
+        let resp = client
+            .get(&url)
+            .bearer_auth(access_token)
+            .send()
+            .await
+            .map_err(|e| format!("Falha ao listar eventos no Google Calendar: {e}"))?;
+
+        if resp.status() == StatusCode::UNAUTHORIZED {
+            return Err("GOOGLE_UNAUTHORIZED: Token expirado.".to_string());
+        }
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let body = resp.text().await.unwrap_or_default();
+            return Err(format!(
+                "Erro ao listar eventos no Google Calendar (HTTP {}): {}",
+                status.as_u16(),
+                body
+            ));
+        }
+
+        let body: serde_json::Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("Resposta inválida ao listar eventos: {e}"))?;
+
+        if let Some(items) = body["items"].as_array() {
+            for item in items {
+                let google_event_id = item["id"].as_str().unwrap_or_default().to_string();
+                if google_event_id.is_empty() {
+                    continue;
+                }
+                let sarue_event_id = item["extendedProperties"]["private"]["sarueEventId"]
+                    .as_str()
+                    .map(|s| s.to_string());
+                out.push(GoogleCalendarRemoteEvent {
+                    google_event_id,
+                    sarue_event_id,
+                });
+            }
+        }
+
+        match body["nextPageToken"].as_str() {
+            Some(token) => page_token = Some(token.to_string()),
+            None => break,
+        }
+    }
+
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

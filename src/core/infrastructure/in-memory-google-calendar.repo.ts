@@ -1,13 +1,14 @@
 import type {
   GoogleCalendarConnectionState,
   GoogleCalendarEventMapping,
-} from '../domain/entities/google-calendar-sync';
-import type { UnifiedCalendarEvent } from '../domain/entities/user-calendar-event';
+} from "../domain/entities/google-calendar-sync";
+import type { UnifiedCalendarEvent } from "../domain/entities/user-calendar-event";
 import type {
   GoogleCalendarDisconnectOptions,
   IGoogleCalendarRepository,
+  RemoteGoogleCalendarEvent,
   UpsertGoogleCalendarEventResult,
-} from '../domain/interfaces/google-calendar-repo.interface';
+} from "../domain/interfaces/google-calendar-repo.interface";
 
 export class InMemoryGoogleCalendarRepository implements IGoogleCalendarRepository {
   private connection: GoogleCalendarConnectionState = { isConnected: false };
@@ -26,11 +27,12 @@ export class InMemoryGoogleCalendarRepository implements IGoogleCalendarReposito
   }
 
   async connect(): Promise<GoogleCalendarConnectionState> {
-    const calendarId = this.connection.calendarId ?? `sarue-cal-${this.calendarSeq++}`;
+    const calendarId =
+      this.connection.calendarId ?? `sarue-cal-${this.calendarSeq++}`;
     this.connection = {
       isConnected: true,
       calendarId,
-      calendarName: 'Saruê UnB',
+      calendarName: "Saruê UnB",
       lastSyncedAt: this.connection.lastSyncedAt,
       lastError: undefined,
     };
@@ -47,11 +49,11 @@ export class InMemoryGoogleCalendarRepository implements IGoogleCalendarReposito
 
   async ensureCalendar(): Promise<string> {
     if (!this.connection.isConnected) {
-      throw new Error('Google Agenda não conectado.');
+      throw new Error("Google Agenda não conectado.");
     }
     if (!this.connection.calendarId) {
       this.connection.calendarId = `sarue-cal-${this.calendarSeq++}`;
-      this.connection.calendarName = 'Saruê UnB';
+      this.connection.calendarName = "Saruê UnB";
       this.remoteEvents.clear();
     }
     return this.connection.calendarId;
@@ -73,6 +75,23 @@ export class InMemoryGoogleCalendarRepository implements IGoogleCalendarReposito
     return Array.from(this.mappings.values()).map((m) => ({ ...m }));
   }
 
+  async listRemoteEvents(
+    calendarId: string,
+  ): Promise<RemoteGoogleCalendarEvent[]> {
+    if (
+      !this.connection.isConnected ||
+      this.connection.calendarId !== calendarId
+    ) {
+      return [];
+    }
+    return Array.from(this.remoteEvents.entries()).map(
+      ([googleEventId, ev]) => ({
+        googleEventId,
+        sarueEventId: ev.id,
+      }),
+    );
+  }
+
   async upsertEvent(
     _calendarId: string,
     event: UnifiedCalendarEvent,
@@ -82,11 +101,12 @@ export class InMemoryGoogleCalendarRepository implements IGoogleCalendarReposito
       this.simulateCalendarDeletedOnce = false;
       this.connection.calendarId = undefined;
       this.remoteEvents.clear();
-      throw new Error('CALENDAR_NOT_FOUND: Agenda remota foi removida.');
+      throw new Error("CALENDAR_NOT_FOUND: Agenda remota foi removida.");
     }
 
     this.upsertCalls++;
-    const googleEventId = existingGoogleEventId ?? `gcal_evt_${this.nextEventSeq++}`;
+    const googleEventId =
+      existingGoogleEventId ?? `gcal_evt_${this.nextEventSeq++}`;
     this.remoteEvents.set(googleEventId, { ...event });
     return { googleEventId };
   }
