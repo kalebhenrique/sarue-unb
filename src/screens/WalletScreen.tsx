@@ -100,11 +100,14 @@ export const WalletScreen: React.FC = () => {
     };
   }, [previewSourceUrl]);
 
-  const displayCardDataUrl =
+  // Evita flick portrait→landscape: enquanto a rotação roda, não exibe a imagem
+  // em pé (o placeholder é landscape, pode ir direto).
+  const isRotatingCard = Boolean(
     previewSourceUrl &&
-    landscapeCard?.source === previewSourceUrl
-      ? landscapeCard.dataUrl
-      : previewSourceUrl;
+      previewSourceUrl !== PLACEHOLDER_CARD_URL &&
+      landscapeCard?.source !== previewSourceUrl,
+  );
+  const displayCardDataUrl = isRotatingCard ? null : previewSourceUrl;
 
   const bceQrValue = wallet.cpfDigits || "";
   const hasOfficialPdf = Boolean(
@@ -171,6 +174,14 @@ export const WalletScreen: React.FC = () => {
                   className="block max-h-full max-w-full object-contain bg-white"
                 />
               </div>
+            </div>
+          ) : isRotatingCard ? (
+            <div
+              className="h-52 bg-white flex items-center justify-center"
+              role="status"
+              aria-label="Preparando carteirinha..."
+            >
+              <Loader2 className="w-6 h-6 animate-spin text-neutral-400" />
             </div>
           ) : (
             <div className="h-52 p-4 flex flex-col justify-between gap-3">
