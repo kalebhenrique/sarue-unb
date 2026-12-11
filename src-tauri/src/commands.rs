@@ -609,7 +609,7 @@ async fn fetch_cdn_json(
 ) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
-        .user_agent("Sarue-UnB/0.7.0 (Tauri)")
+        .user_agent("Sarue-UnB/0.7.1 (Tauri)")
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
 
@@ -1160,7 +1160,7 @@ pub async fn fetch_professor_evaluations_csv(force_refresh: bool) -> Result<Stri
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("Sarue-UnB/0.7.0 (Desktop App; Tauri)")
+        .user_agent("Sarue-UnB/0.7.1 (Desktop App; Tauri)")
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
 
@@ -2105,6 +2105,15 @@ pub async fn google_calendar_delete_event(
     google_event_id: String,
 ) -> Result<(), String> {
     crate::google_calendar::delete_google_event(&access_token, &calendar_id, &google_event_id).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn google_calendar_list_events(
+    access_token: String,
+    calendar_id: String,
+) -> Result<Vec<crate::google_calendar::GoogleCalendarRemoteEvent>, String> {
+    crate::google_calendar::list_sarue_events(&access_token, &calendar_id).await
 }
 
 #[cfg(test)]

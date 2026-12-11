@@ -22,6 +22,16 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.7.1",
+    date: "11/12/2026",
+    title: "Hotfix: Google Agenda Mais Estável e Ajustes no Montar Grade",
+    items: [
+      "Google Agenda: nova tentativa automática com backoff quando o Google limita as requisições, evitando falha na primeira sincronização.",
+      "Montar Grade: ajustes visuais nos painéis de seleção de curso, departamento e grade montada.",
+      "Android: campos de texto redimensionam a tela corretamente com o teclado aberto.",
+    ],
+  },
+  {
     version: "0.7.0",
     date: "10/12/2026",
     title: "Google Agenda, Avaliação Institucional e Fluxograma Aprimorado+",
