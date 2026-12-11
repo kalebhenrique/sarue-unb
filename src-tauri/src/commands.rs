@@ -399,8 +399,63 @@ pub async fn get_sigaa_semesters() -> Result<Vec<crate::grade_scraper::SemesterO
 
 #[command]
 #[specta::specta]
-pub async fn get_sigaa_professors() -> Result<Vec<crate::grade_scraper::ScrapedProfessor>, String> {
-    crate::grade_scraper::SigaaGradeScraper::fetch_professors().await
+pub async fn get_sigaa_professors(
+    app: AppHandle,
+) -> Result<Vec<crate::grade_scraper::ScrapedProfessor>, String> {
+    // Android: fetch_static_json não lê disco e o catálogo (~39 MB) seria
+    // baixado do CDN a cada sessão. Cacheia em disco local com TTL de 24 h
+    // (catálogo é regenerado pelo workflow trimestral scrape-professors.yml).
+    #[cfg(target_os = "android")]
+    {
+        const PROFESSORS_CACHE_TTL: std::time::Duration =
+            std::time::Duration::from_secs(24 * 60 * 60);
+        let cache_path = app
+            .path()
+            .app_local_data_dir()
+            .map(|dir| dir.join("professors-cache.json"));
+
+        if let Ok(path) = &cache_path {
+            if let Ok(meta) = std::fs::metadata(path) {
+                let is_fresh = meta
+                    .modified()
+                    .ok()
+                    .and_then(|m| m.elapsed().ok())
+                    .map(|age| age < PROFESSORS_CACHE_TTL)
+                    .unwrap_or(false);
+                if is_fresh {
+                    if let Ok(content) = std::fs::read_to_string(path) {
+                        if let Ok(cached) = serde_json::from_str::<
+                            Vec<crate::grade_scraper::ScrapedProfessor>,
+                        >(&content)
+                        {
+                            if !cached.is_empty() {
+                                crate::grade_scraper::SigaaGradeScraper::warm_professors_cache(
+                                    cached.clone(),
+                                );
+                                return Ok(cached);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let professors = crate::grade_scraper::SigaaGradeScraper::fetch_professors().await?;
+        if !professors.is_empty() {
+            if let Ok(path) = &cache_path {
+                if let Ok(json) = serde_json::to_string(&professors) {
+                    let _ = std::fs::write(path, json);
+                }
+            }
+        }
+        return Ok(professors);
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = &app;
+        crate::grade_scraper::SigaaGradeScraper::fetch_professors().await
+    }
 }
 
 #[command]

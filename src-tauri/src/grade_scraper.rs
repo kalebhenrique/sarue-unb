@@ -40,6 +40,12 @@ fn get_professors_lock() -> &'static RwLock<Option<Vec<ScrapedProfessor>>> {
     PROFESSORS_CACHE.get_or_init(|| RwLock::new(None))
 }
 
+static PROFESSORS_FETCH_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+
+fn get_professors_fetch_lock() -> &'static tokio::sync::Mutex<()> {
+    PROFESSORS_FETCH_LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
 type CourseCurriculaEntry = Option<(String, Vec<CurriculumStructure>)>;
 static COURSE_CURRICULA_CACHE: OnceLock<RwLock<CourseCurriculaEntry>> = OnceLock::new();
 
@@ -665,6 +671,14 @@ impl SigaaGradeScraper {
             }
         }
 
+        let _guard = get_professors_fetch_lock().lock().await;
+        {
+            let lock = get_professors_lock().read().await;
+            if let Some(cached) = &*lock {
+                return Ok(cached.clone());
+            }
+        }
+
         if let Ok(professors) =
             Self::fetch_static_json::<Vec<ScrapedProfessor>>("professors.json").await
         {
@@ -679,6 +693,17 @@ impl SigaaGradeScraper {
         // dentro do app; a síntese "catálogo a partir das turmas" vive apenas
         // no scraper (GradeScraper.buildProfessorsCatalog).
         Ok(Vec::new())
+    }
+
+    pub fn warm_professors_cache(professors: Vec<ScrapedProfessor>) {
+        if professors.is_empty() {
+            return;
+        }
+        if let Ok(mut lock) = get_professors_lock().try_write() {
+            if lock.is_none() {
+                *lock = Some(professors);
+            }
+        }
     }
 
     /// Lista padrão de departamentos UnB para contingência offline

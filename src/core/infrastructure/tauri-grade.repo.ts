@@ -31,6 +31,7 @@ let inMemoryLatestGrade: SavedGrade | null = null;
 let cachedDepartments: Department[] | null = null;
 let cachedSemesters: SemesterOption[] | null = null;
 let cachedProfessors: ScrapedProfessor[] | null = null;
+let cachedProfessorsInflight: Promise<ScrapedProfessor[]> | null = null;
 let cachedCoursesCatalog: CourseCatalogItem[] | null = null;
 const cachedCurriculaByCourse = new Map<string, CurriculumStructure[]>();
 const cachedClassesByScope = new Map<string, ScrapedDiscipline[]>();
@@ -98,47 +99,56 @@ export class TauriGradeRepository implements IGradeRepository {
     if (cachedProfessors && cachedProfessors.length > 0) {
       return cachedProfessors;
     }
-    try {
-      const { commands } = await import("@/core/infrastructure/bindings");
-      const response = await commands.getSigaaProfessors();
-      if (response.status === "error") {
-        throw new Error(response.error);
-      }
-      if (response.data && response.data.length > 0) {
-        cachedProfessors = response.data.map((p) => ({
-          id: p.id,
-          siape: p.siape ?? undefined,
-          name: p.name,
-          departmentId: p.department_id,
-          departmentName: p.department_name,
-          departmentIds: p.department_ids || [],
-          disciplineCodes: p.discipline_codes || [],
-          photoUrl: p.photo_url ?? undefined,
-          sigaaUrl: p.sigaa_url ?? undefined,
-          lattesUrl: p.lattes_url ?? undefined,
-          email: decodeHtmlEntitiesText(p.email),
-          description: decodeHtmlEntitiesText(p.description),
-          interests: decodeHtmlEntitiesText(p.interests),
-          education: p.education?.map((d) => ({
-            level: decodeHtmlEntitiesText(d.level) ?? d.level,
-            startYear: decodeHtmlEntitiesText(d.start_year),
-            endYear: decodeHtmlEntitiesText(d.end_year),
-            course: decodeHtmlEntitiesText(d.course),
-            institution: decodeHtmlEntitiesText(d.institution),
-          })),
-          taughtDisciplines: p.taught_disciplines?.map((t) => ({
-            semester: decodeHtmlEntitiesText(t.semester) ?? t.semester,
-            code: decodeHtmlEntitiesText(t.code) ?? t.code,
-            name: decodeHtmlEntitiesText(t.name),
-            occurrences: t.occurrences,
-          })),
-        }));
-        return cachedProfessors;
-      }
-    } catch {
-      // Fallback
+    if (cachedProfessorsInflight) {
+      return cachedProfessorsInflight;
     }
-    return this.fallbackRepo.getProfessors();
+    const request = (async () => {
+      try {
+        const { commands } = await import("@/core/infrastructure/bindings");
+        const response = await commands.getSigaaProfessors();
+        if (response.status === "error") {
+          throw new Error(response.error);
+        }
+        if (response.data && response.data.length > 0) {
+          cachedProfessors = response.data.map((p) => ({
+            id: p.id,
+            siape: p.siape ?? undefined,
+            name: p.name,
+            departmentId: p.department_id,
+            departmentName: p.department_name,
+            departmentIds: p.department_ids || [],
+            disciplineCodes: p.discipline_codes || [],
+            photoUrl: p.photo_url ?? undefined,
+            sigaaUrl: p.sigaa_url ?? undefined,
+            lattesUrl: p.lattes_url ?? undefined,
+            email: decodeHtmlEntitiesText(p.email),
+            description: decodeHtmlEntitiesText(p.description),
+            interests: decodeHtmlEntitiesText(p.interests),
+            education: p.education?.map((d) => ({
+              level: decodeHtmlEntitiesText(d.level) ?? d.level,
+              startYear: decodeHtmlEntitiesText(d.start_year),
+              endYear: decodeHtmlEntitiesText(d.end_year),
+              course: decodeHtmlEntitiesText(d.course),
+              institution: decodeHtmlEntitiesText(d.institution),
+            })),
+            taughtDisciplines: p.taught_disciplines?.map((t) => ({
+              semester: decodeHtmlEntitiesText(t.semester) ?? t.semester,
+              code: decodeHtmlEntitiesText(t.code) ?? t.code,
+              name: decodeHtmlEntitiesText(t.name),
+              occurrences: t.occurrences,
+            })),
+          }));
+          return cachedProfessors;
+        }
+      } catch {
+        // Fallback
+      }
+      return this.fallbackRepo.getProfessors();
+    })();
+    cachedProfessorsInflight = request.finally(() => {
+      cachedProfessorsInflight = null;
+    });
+    return cachedProfessorsInflight;
   }
 
   async getCoursesCatalog(): Promise<CourseCatalogItem[]> {
@@ -197,7 +207,10 @@ export class TauriGradeRepository implements IGradeRepository {
     year: string,
     period: string,
   ): Promise<ScrapedDiscipline[]> {
-    const normDept = !deptId || deptId.toUpperCase() === "ALL" || deptId === "*" ? "ALL" : deptId;
+    const normDept =
+      !deptId || deptId.toUpperCase() === "ALL" || deptId === "*"
+        ? "ALL"
+        : deptId;
     const scopeKey = `${year}.${period}:${normDept}`;
     const cachedScope = cachedClassesByScope.get(scopeKey);
     if (cachedScope && cachedScope.length > 0) {
