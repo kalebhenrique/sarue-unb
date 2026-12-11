@@ -13,10 +13,37 @@ import type {
 import type { GetUnifiedCalendarEventsUseCase } from './get-unified-calendar-events.use-case';
 
 const SYNC_CONCURRENCY = 4;
+const RATE_LIMIT_MAX_ATTEMPTS = 4;
+const RATE_LIMIT_BASE_DELAY_MS = 1000;
 
 function isCalendarNotFoundError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return msg.includes('CALENDAR_NOT_FOUND') || msg.includes('GOOGLE_CALENDAR_404');
+}
+
+function isRateLimitError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  const isQuotaStatus = /HTTP (403|429|500|503)\b/.test(msg);
+  const isQuotaBody =
+    /rateLimitExceeded|userRateLimitExceeded|quotaExceeded|backendError/i.test(msg);
+  return isQuotaStatus && isQuotaBody;
+}
+
+async function withRateLimitRetry<T>(fn: () => Promise<T>): Promise<T> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < RATE_LIMIT_MAX_ATTEMPTS; attempt++) {
+    if (attempt > 0) {
+      const delay = RATE_LIMIT_BASE_DELAY_MS * 2 ** (attempt - 1) + Math.random() * 500;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (!isRateLimitError(err)) throw err;
+    }
+  }
+  throw lastErr;
 }
 
 async function runWithConcurrency<T>(
@@ -140,10 +167,8 @@ export class SyncGoogleCalendarUseCase {
 
     try {
       await runWithConcurrency(upsertTasks, SYNC_CONCURRENCY, async ({ event, hash, existing }) => {
-        const result = await this.googleCalendarRepo.upsertEvent(
-          calendarId,
-          event,
-          existing?.googleEventId,
+        const result = await withRateLimitRetry(() =>
+          this.googleCalendarRepo.upsertEvent(calendarId, event, existing?.googleEventId),
         );
         await this.googleCalendarRepo.saveMapping({
           localEventId: event.id,
@@ -159,7 +184,9 @@ export class SyncGoogleCalendarUseCase {
       });
 
       await runWithConcurrency(deleteTasks, SYNC_CONCURRENCY, async (mapping) => {
-        await this.googleCalendarRepo.deleteEvent(calendarId, mapping.googleEventId);
+        await withRateLimitRetry(() =>
+          this.googleCalendarRepo.deleteEvent(calendarId, mapping.googleEventId),
+        );
         await this.googleCalendarRepo.deleteMapping(mapping.localEventId);
         deleted++;
       });
