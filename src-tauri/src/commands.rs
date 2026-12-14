@@ -475,6 +475,23 @@ pub async fn scrape_sigaa_classes(
 
 #[command]
 #[specta::specta]
+pub async fn search_sigaa_classes(
+    department_id: String,
+    year: String,
+    period: String,
+    query: String,
+) -> Result<Vec<crate::grade_scraper::ScrapedDiscipline>, String> {
+    crate::grade_scraper::SigaaGradeScraper::search_department_classes(
+        &department_id,
+        &year,
+        &period,
+        &query,
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
 pub async fn get_courses_catalog() -> Result<Vec<crate::grade_scraper::CourseCatalogItem>, String> {
     crate::grade_scraper::SigaaGradeScraper::fetch_courses_catalog().await
 }

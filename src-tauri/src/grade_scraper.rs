@@ -658,6 +658,43 @@ impl SigaaGradeScraper {
         }
     }
 
+    /// Filtra disciplinas/turmas por consulta textual (código, nome ou sigla, sem acentos)
+    /// diretamente em Rust, evitando varredura e normalização NFD na main thread JS.
+    pub async fn search_department_classes(
+        department_id: &str,
+        year: &str,
+        period: &str,
+        query: &str,
+    ) -> Result<Vec<ScrapedDiscipline>, String> {
+        let all = Self::scrape_department_classes(department_id, year, period).await?;
+        let normalized_q = normalize_pt_search_text(query);
+        if normalized_q.is_empty() {
+            return Ok(all);
+        }
+
+        let filtered = all
+            .into_iter()
+            .filter(|d| {
+                if normalize_pt_search_text(&d.code).contains(&normalized_q) {
+                    return true;
+                }
+                if normalize_pt_search_text(&d.name).contains(&normalized_q) {
+                    return true;
+                }
+                if let Some(acr) = &d.acronym {
+                    if normalize_pt_search_text(acr) == normalized_q {
+                        return true;
+                    }
+                }
+                d.acronyms
+                    .iter()
+                    .any(|a| normalize_pt_search_text(a) == normalized_q)
+            })
+            .collect();
+
+        Ok(filtered)
+    }
+
     /// Obtém o catálogo de docentes publicado em professors.json.
     /// Não raspa o SIGAA como fallback: se o catálogo estiver indisponível,
     /// degrada para uma lista vazia (avaliações sem docentes verificados).
@@ -1097,6 +1134,24 @@ impl SigaaGradeScraper {
     }
 }
 
+fn normalize_pt_search_text(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.trim().chars() {
+        let mapped = match ch {
+            'á' | 'à' | 'â' | 'ã' | 'ä' | 'Á' | 'À' | 'Â' | 'Ã' | 'Ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' | 'Í' | 'Ì' | 'Î' | 'Ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' | 'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' | 'Ú' | 'Ù' | 'Û' | 'Ü' => 'u',
+            'ç' | 'Ç' => 'c',
+            'ñ' | 'Ñ' => 'n',
+            other => other.to_ascii_lowercase(),
+        };
+        out.push(mapped);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1198,5 +1253,15 @@ mod tests {
             .expect("Deve aplicar defaults para campos opcionais ausentes");
         assert_eq!(parsed_disc[0].classes[0].teachers.len(), 0);
         assert_eq!(parsed_disc[0].classes[0].schedule_slots.len(), 0);
+    }
+
+    #[test]
+    fn test_normalize_pt_search_text() {
+        assert_eq!(normalize_pt_search_text("  Cálculo 1  "), "calculo 1");
+        assert_eq!(
+            normalize_pt_search_text("Organização e Arquitetura"),
+            "organizacao e arquitetura"
+        );
+        assert_eq!(normalize_pt_search_text("CIC0004"), "cic0004");
     }
 }

@@ -19,6 +19,7 @@ export const commands = {
 	getSigaaSemesters: () => typedError<SemesterOption[], string>(__TAURI_INVOKE("get_sigaa_semesters")),
 	getSigaaProfessors: () => typedError<ScrapedProfessor[], string>(__TAURI_INVOKE("get_sigaa_professors")),
 	scrapeSigaaClasses: (departmentId: string, year: string, period: string) => typedError<ScrapedDiscipline[], string>(__TAURI_INVOKE("scrape_sigaa_classes", { departmentId, year, period })),
+	searchSigaaClasses: (departmentId: string, year: string, period: string, query: string) => typedError<ScrapedDiscipline[], string>(__TAURI_INVOKE("search_sigaa_classes", { departmentId, year, period, query })),
 	getCoursesCatalog: () => typedError<CourseCatalogItem[], string>(__TAURI_INVOKE("get_courses_catalog")),
 	getCourseCurriculum: (courseId: string) => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("get_course_curriculum", { courseId })),
 	getAllCurricula: () => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("get_all_curricula")),

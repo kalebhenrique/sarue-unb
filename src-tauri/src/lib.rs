@@ -58,6 +58,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::get_sigaa_semesters,
         commands::get_sigaa_professors,
         commands::scrape_sigaa_classes,
+        commands::search_sigaa_classes,
         commands::get_courses_catalog,
         commands::get_course_curriculum,
         commands::get_all_curricula,
