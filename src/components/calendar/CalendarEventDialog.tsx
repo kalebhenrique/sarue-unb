@@ -15,7 +15,7 @@ import {
   Checkbox,
   DatePicker,
 } from "@/components/ui";
-import { Bell } from "lucide-react";
+import { Bell, Trash2 } from "lucide-react";
 import { getLocalTodayIso } from "@/hooks/useCalendar";
 import type {
   UserCalendarEvent,
@@ -33,6 +33,7 @@ interface CalendarEventDialogProps {
   prefilledEndDate?: string;
   courses?: Course[];
   onSave: (dto: CreateUserEventDTO | UpdateUserEventDTO) => Promise<void>;
+  onDelete?: (event: UserCalendarEvent) => void;
   isSaving?: boolean;
 }
 
@@ -58,6 +59,7 @@ interface CalendarEventFormProps {
   uniqueCourses: Course[];
   courseSelectItems: Array<{ value: string; label: string }>;
   onSave: (dto: CreateUserEventDTO | UpdateUserEventDTO) => Promise<void>;
+  onDelete?: (event: UserCalendarEvent) => void;
   onClose: () => void;
   isSaving: boolean;
 }
@@ -69,6 +71,7 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
   uniqueCourses,
   courseSelectItems,
   onSave,
+  onDelete,
   onClose,
   isSaving,
 }) => {
@@ -336,7 +339,13 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
         </div>
       )}
 
-      <DialogFooter className="pt-3">
+      <DialogFooter
+        className={
+          event && !isReadOnly && onDelete
+            ? "grid-cols-[auto_1fr_1fr] md:pt-3"
+            : "md:pt-3"
+        }
+      >
         {isReadOnly ? (
           <Button
             type="button"
@@ -349,6 +358,21 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
           </Button>
         ) : (
           <>
+            {event && onDelete && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="md"
+                onClick={() => onDelete(event)}
+                disabled={isSaving}
+                aria-label="Excluir evento"
+                title="Excluir evento"
+                className="w-10 px-0 md:w-auto md:px-4 md:mr-auto"
+              >
+                <Trash2 className="w-4 h-4 stroke-[2.5]" />
+                <span className="hidden md:inline">Excluir</span>
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -363,13 +387,18 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
               variant="primary"
               size="md"
               disabled={isSaving}
-              className="min-w-[120px]"
+              className="md:min-w-[120px]"
             >
-              {isSaving
-                ? "Salvando..."
-                : event
-                  ? "Salvar Alterações"
-                  : "Criar Evento"}
+              {isSaving ? (
+                "Salvando..."
+              ) : event ? (
+                <>
+                  <span className="md:hidden">Salvar</span>
+                  <span className="hidden md:inline">Salvar Alterações</span>
+                </>
+              ) : (
+                "Criar Evento"
+              )}
             </Button>
           </>
         )}
@@ -386,6 +415,7 @@ export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
   prefilledEndDate,
   courses = [],
   onSave,
+  onDelete,
   isSaving = false,
 }) => {
   // Deduplica disciplinas pelo código/nome
@@ -458,6 +488,7 @@ export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
             uniqueCourses={uniqueCourses}
             courseSelectItems={courseSelectItems}
             onSave={onSave}
+            onDelete={onDelete}
             onClose={() => onOpenChange(false)}
             isSaving={isSaving}
           />

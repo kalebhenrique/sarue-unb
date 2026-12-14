@@ -232,6 +232,16 @@ export const CalendarScreen: React.FC = () => {
         prefilledEndDate={prefilledEndDate}
         courses={courses}
         onSave={handleSaveManualEvent}
+        onDelete={(ev) => {
+          const target =
+            filteredEvents.find((item) => item.id === ev.id) ??
+            eventsForSelectedDate.find((item) => item.id === ev.id) ??
+            null;
+          closeEventDialog();
+          if (target) {
+            setEventToDelete(target);
+          }
+        }}
         isSaving={isSaving}
       />
 
