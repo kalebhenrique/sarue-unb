@@ -177,16 +177,10 @@ export const FeedToolbar: React.FC<FeedToolbarProps> = ({
       <BottomSheet
         open={filterSheetOpen}
         onClose={() => setFilterSheetOpen(false)}
-        role="dialog"
         aria-label="Filtros do feed"
-        backdrop
-        backdropClassName="z-40 md:hidden"
-        className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-        portal
-        dragOnlyOnHandle
       >
         <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-ink/10">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-black/10">
             <h2 className="text-base font-extrabold tracking-tight text-black">
               Filtros
             </h2>

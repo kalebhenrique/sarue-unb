@@ -166,7 +166,9 @@ export const CoursesScreen: React.FC = () => {
       if (code && workloadByCode.has(code)) {
         total += workloadByCode.get(code)!;
       } else {
-        total += estimateHoursFromSchedule(d.schedule || d.sigaaCourse?.schedule);
+        total += estimateHoursFromSchedule(
+          d.schedule || d.sigaaCourse?.schedule,
+        );
       }
     }
     return total;
@@ -251,8 +253,14 @@ export const CoursesScreen: React.FC = () => {
 
   const gradeSummaryBadge = useMemo(() => {
     if (!selectedDiscipline) return null;
-    if (liveGradeDraft && liveGradeDraft.disciplineId === selectedDiscipline.id) {
-      return renderGradeSummaryBadge(liveGradeDraft.formula, liveGradeDraft.grades);
+    if (
+      liveGradeDraft &&
+      liveGradeDraft.disciplineId === selectedDiscipline.id
+    ) {
+      return renderGradeSummaryBadge(
+        liveGradeDraft.formula,
+        liveGradeDraft.grades,
+      );
     }
     void absenceOverridesVersion;
     const stored = getDisciplineGradeData(selectedDiscipline);
@@ -276,7 +284,10 @@ export const CoursesScreen: React.FC = () => {
     if (overrideValue !== null) return overrideValue;
     const rawSigaa = d.absences ?? d.sigaaCourse?.absences ?? undefined;
     if (rawSigaa === undefined) return undefined;
-    return convertSigaaHoursToClassAbsences(rawSigaa, d.schedule || d.sigaaCourse?.schedule);
+    return convertSigaaHoursToClassAbsences(
+      rawSigaa,
+      d.schedule || d.sigaaCourse?.schedule,
+    );
   };
 
   // Plataformas que a disciplina efetivamente tem (SIGAA / Aprender 3 / Teams)
@@ -557,7 +568,9 @@ export const CoursesScreen: React.FC = () => {
           })
         : null;
 
-    const hasTeachingPlan = hasTeachingPlanData(selectedDiscipline.teachingPlan);
+    const hasTeachingPlan = hasTeachingPlanData(
+      selectedDiscipline.teachingPlan,
+    );
     const effectiveDetailTab = hasTeachingPlan ? detailTab : "feed";
     const handleDetailTabChange = (nextTab: string) => {
       const normalized = nextTab === "teaching-plan" ? "teaching-plan" : "feed";
@@ -593,7 +606,7 @@ export const CoursesScreen: React.FC = () => {
       getEffectiveAbsences(selectedDiscipline) !== undefined;
     const isAbsenceDanger = Boolean(
       drillAbsenceStatus &&
-        (drillAbsenceStatus.isExceeded || drillAbsenceStatus.isCritical),
+      (drillAbsenceStatus.isExceeded || drillAbsenceStatus.isCritical),
     );
     const isAbsenceWarn = Boolean(
       drillAbsenceStatus && drillAbsenceStatus.isAtRisk && !isAbsenceDanger,
@@ -622,9 +635,7 @@ export const CoursesScreen: React.FC = () => {
                 }
               />
               <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onClick={toggleShowArchived}
-                >
+                <DropdownMenuItem onClick={toggleShowArchived}>
                   <Archive className="w-4 h-4 stroke-[2.5]" />
                   {showArchived ? "Ver itens ativos" : "Ver Arquivados"}
                 </DropdownMenuItem>
@@ -751,16 +762,10 @@ export const CoursesScreen: React.FC = () => {
             <BottomSheet
               open={gradeSheetOpen}
               onClose={() => setGradeSheetOpen(false)}
-              role="dialog"
               aria-label="Calculadora de Nota"
-              backdrop
-              backdropClassName="z-40 md:hidden"
-              className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-              portal
-              dragOnlyOnHandle
             >
               <div className="px-4 h-[82dvh] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-                <div className="flex items-center gap-2.5 pb-3 mb-2 border-b-2 border-ink/10">
+                <div className="flex items-center gap-2.5 pb-3 mb-2 border-b-2 border-black/10">
                   <div className="w-8 h-8 rounded-lg bg-sticker-blue border-2 border-ink flex items-center justify-center text-ink shrink-0">
                     <Calculator className="w-4 h-4 stroke-[2.5]" />
                   </div>
@@ -787,16 +792,10 @@ export const CoursesScreen: React.FC = () => {
             <BottomSheet
               open={absenceSheetOpen}
               onClose={() => setAbsenceSheetOpen(false)}
-              role="dialog"
               aria-label="Controle de Faltas"
-              backdrop
-              backdropClassName="z-40 md:hidden"
-              className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-              portal
-              dragOnlyOnHandle
             >
               <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-                <div className="flex items-center gap-2.5 pb-3 mb-2 border-b-2 border-ink/10">
+                <div className="flex items-center gap-2.5 pb-3 mb-2 border-b-2 border-black/10">
                   <div className="w-8 h-8 rounded-lg bg-neo-yellow border-2 border-ink flex items-center justify-center text-ink shrink-0">
                     <CalendarX className="w-4 h-4 stroke-[2.5]" />
                   </div>
@@ -819,21 +818,17 @@ export const CoursesScreen: React.FC = () => {
             <BottomSheet
               open={detailsSheetOpen}
               onClose={() => setDetailsSheetOpen(false)}
-              role="dialog"
               aria-label="Detalhes da turma"
-              backdrop
-              backdropClassName="z-40 md:hidden"
-              className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-              portal
-              dragOnlyOnHandle
             >
               <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
-                <h2 className="text-base font-black text-black pb-2 border-b-2 border-ink/10">
+                <h2 className="text-base font-black text-black pb-2 border-b-2 border-black/10">
                   Detalhes da turma
                 </h2>
                 <div className="space-y-2 text-xs font-semibold text-neutral-700">
                   <div>
-                    <span className="font-extrabold text-black">Disciplina:</span>{" "}
+                    <span className="font-extrabold text-black">
+                      Disciplina:
+                    </span>{" "}
                     {selectedDiscipline.name}
                   </div>
                   {selectedDiscipline.code ? (
@@ -850,7 +845,9 @@ export const CoursesScreen: React.FC = () => {
                   ) : null}
                   {selectedDiscipline.professor ? (
                     <div>
-                      <span className="font-extrabold text-black">Docente:</span>{" "}
+                      <span className="font-extrabold text-black">
+                        Docente:
+                      </span>{" "}
                       {selectedDiscipline.professor}
                     </div>
                   ) : null}
@@ -862,13 +859,17 @@ export const CoursesScreen: React.FC = () => {
                   ) : null}
                   {selectedDiscipline.schedule ? (
                     <div>
-                      <span className="font-extrabold text-black">Horário:</span>{" "}
+                      <span className="font-extrabold text-black">
+                        Horário:
+                      </span>{" "}
                       {selectedDiscipline.schedule}
                     </div>
                   ) : null}
                   {selectedDiscipline.semester ? (
                     <div>
-                      <span className="font-extrabold text-black">Semestre:</span>{" "}
+                      <span className="font-extrabold text-black">
+                        Semestre:
+                      </span>{" "}
                       {selectedDiscipline.semester}
                     </div>
                   ) : null}
@@ -916,8 +917,8 @@ export const CoursesScreen: React.FC = () => {
                     }
                     className="font-black"
                   >
-                    {drillAbsenceStatus.absences}/{drillAbsenceStatus.maxAbsences}{" "}
-                    faltas
+                    {drillAbsenceStatus.absences}/
+                    {drillAbsenceStatus.maxAbsences} faltas
                   </Badge>
                 ) : selectedDiscipline.sigaaCourse ? (
                   <Badge variant="neutral" size="sm" className="font-bold">
@@ -986,92 +987,97 @@ export const CoursesScreen: React.FC = () => {
           <>
             {/* Barra de Filtros e Busca da Disciplina (expande para baixo no modo Selecionar) */}
             <FeedToolbar
-          searchQuery={drillSearchQuery}
-          onSearchChange={updateDrillSearchQuery}
-          searchPlaceholder="Buscar por título da tarefa, aviso ou conteúdo..."
-          searchAriaLabel="Buscar no feed da disciplina"
-          showPlatformFilter={drillPlatforms.length > 1}
-          platformValue={drillPlatform}
-          onPlatformChange={updateDrillPlatform}
-          platformOptions={drillPlatformOptions}
-          categoryValue={drillCategory}
-          onCategoryChange={updateDrillCategory}
-          hasActiveFilters={
-            Boolean(drillSearchQuery) ||
-            drillCategory !== "all" ||
-            drillPlatform !== "all"
-          }
-          onClearFilters={() => {
-            setDrillSearchQuery("");
-            setDrillCategory("all");
-            setDrillPlatform("all");
-            setDrillPage(1);
-          }}
-          showArchived={showArchived}
-          onToggleArchived={toggleShowArchived}
-          selectionMode={isSelecting}
-          selectedCount={selectedCount}
-          selectedTaskCount={selectedTaskCount}
-          allSelected={allSelected}
-          canSelect={disciplineFeedItems.length > 0}
-          onEnterSelection={selection.enter}
-          onExitSelection={selection.exit}
-          onToggleAllSelection={selection.toggleAll}
-          onBatchComplete={handleBatchComplete}
-          onBatchArchive={handleBatchArchive}
-          onBatchRestore={handleBatchRestore}
-        />
-
-        {/* Feed Filtrado desta Disciplina */}
-        {disciplineFeedItems.length === 0 ? (
-          <EmptyState
-            title={
-              showArchived
-                ? "Nenhum item arquivado nesta matéria"
-                : "Nenhuma publicação encontrada"
-            }
-            description={
-              showArchived && !drillSearchQuery && drillCategory === "all"
-                ? "Você ainda não arquivou nenhum aviso ou tarefa desta disciplina."
-                : drillSearchQuery || drillCategory !== "all"
-                  ? "Nenhum aviso ou tarefa encontrado para os filtros selecionados nesta matéria."
-                  : "Não há avisos ou tarefas registradas para esta disciplina até o momento."
-            }
-          />
-        ) : (
-          <div className={isSelecting ? "space-y-4 pb-40 md:pb-0" : "space-y-4"}>
-            <Card className="p-0 overflow-hidden">
-              {/* Contador do filtro: some quando não há filtro ativo */}
-              {drillSearchQuery ||
-              drillCategory !== "all" ||
-              drillPlatform !== "all" ? (
-                <div className="border-b-2 border-black/10 bg-canvas px-4 py-2 text-xs font-bold text-neutral-600 md:px-5">
-                  {disciplineFeedItems.length} de {disciplineAllItems.length}{" "}
-                  {disciplineFeedItems.length === 1
-                    ? "resultado"
-                    : "resultados"}
-                </div>
-              ) : null}
-              <FeedList
-                items={drillPageItems}
-                disciplines={disciplines}
-                showDiscipline={false}
-                onToggleComplete={toggleTaskCompleted}
-                onArchive={handleArchive}
-                onRestore={handleRestore}
-                selectionMode={isSelecting}
-                selectedIds={selectedIds}
-                onToggleSelect={selection.handleToggleSelect}
-              />
-            </Card>
-
-            <Pagination
-              page={safeDrillPage}
-              pageCount={drillPageCount}
-              onPageChange={setDrillPage}
+              searchQuery={drillSearchQuery}
+              onSearchChange={updateDrillSearchQuery}
+              searchPlaceholder="Buscar por título da tarefa, aviso ou conteúdo..."
+              searchAriaLabel="Buscar no feed da disciplina"
+              showPlatformFilter={drillPlatforms.length > 1}
+              platformValue={drillPlatform}
+              onPlatformChange={updateDrillPlatform}
+              platformOptions={drillPlatformOptions}
+              categoryValue={drillCategory}
+              onCategoryChange={updateDrillCategory}
+              hasActiveFilters={
+                Boolean(drillSearchQuery) ||
+                drillCategory !== "all" ||
+                drillPlatform !== "all"
+              }
+              onClearFilters={() => {
+                setDrillSearchQuery("");
+                setDrillCategory("all");
+                setDrillPlatform("all");
+                setDrillPage(1);
+              }}
+              showArchived={showArchived}
+              onToggleArchived={toggleShowArchived}
+              selectionMode={isSelecting}
+              selectedCount={selectedCount}
+              selectedTaskCount={selectedTaskCount}
+              allSelected={allSelected}
+              canSelect={disciplineFeedItems.length > 0}
+              onEnterSelection={selection.enter}
+              onExitSelection={selection.exit}
+              onToggleAllSelection={selection.toggleAll}
+              onBatchComplete={handleBatchComplete}
+              onBatchArchive={handleBatchArchive}
+              onBatchRestore={handleBatchRestore}
             />
-          </div>
-        )}
+
+            {/* Feed Filtrado desta Disciplina */}
+            {disciplineFeedItems.length === 0 ? (
+              <EmptyState
+                title={
+                  showArchived
+                    ? "Nenhum item arquivado nesta matéria"
+                    : "Nenhuma publicação encontrada"
+                }
+                description={
+                  showArchived && !drillSearchQuery && drillCategory === "all"
+                    ? "Você ainda não arquivou nenhum aviso ou tarefa desta disciplina."
+                    : drillSearchQuery || drillCategory !== "all"
+                      ? "Nenhum aviso ou tarefa encontrado para os filtros selecionados nesta matéria."
+                      : "Não há avisos ou tarefas registradas para esta disciplina até o momento."
+                }
+              />
+            ) : (
+              <div
+                className={
+                  isSelecting ? "space-y-4 pb-40 md:pb-0" : "space-y-4"
+                }
+              >
+                <Card className="p-0 overflow-hidden">
+                  {/* Contador do filtro: some quando não há filtro ativo */}
+                  {drillSearchQuery ||
+                  drillCategory !== "all" ||
+                  drillPlatform !== "all" ? (
+                    <div className="border-b-2 border-black/10 bg-canvas px-4 py-2 text-xs font-bold text-neutral-600 md:px-5">
+                      {disciplineFeedItems.length} de{" "}
+                      {disciplineAllItems.length}{" "}
+                      {disciplineFeedItems.length === 1
+                        ? "resultado"
+                        : "resultados"}
+                    </div>
+                  ) : null}
+                  <FeedList
+                    items={drillPageItems}
+                    disciplines={disciplines}
+                    showDiscipline={false}
+                    onToggleComplete={toggleTaskCompleted}
+                    onArchive={handleArchive}
+                    onRestore={handleRestore}
+                    selectionMode={isSelecting}
+                    selectedIds={selectedIds}
+                    onToggleSelect={selection.handleToggleSelect}
+                  />
+                </Card>
+
+                <Pagination
+                  page={safeDrillPage}
+                  pageCount={drillPageCount}
+                  onPageChange={setDrillPage}
+                />
+              </div>
+            )}
           </>
         )}
 
@@ -1137,367 +1143,381 @@ export const CoursesScreen: React.FC = () => {
         />
       ) : (
         <>
+          {/* Alerta caso haja disciplinas próximas do limite de faltas ou reprovadas */}
+          {atRiskDisciplines.length > 0 ? (
+            <>
+              <div className="md:hidden flex items-center gap-2 px-3 py-2 bg-pastel-red dark:bg-paper shadow-(--neo-card-shadow-sm) border-2 border-ink dark:border-l-[6px] dark:border-l-neo-danger rounded-lg text-xs font-extrabold text-black">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-neo-coral stroke-[2.5]" />
+                <span className="truncate">
+                  {atRiskDisciplines.length === 1
+                    ? "1 disciplina em situação crítica de faltas"
+                    : `${atRiskDisciplines.length} disciplinas em situação crítica de faltas`}
+                </span>
+              </div>
 
-      {/* Alerta caso haja disciplinas próximas do limite de faltas ou reprovadas */}
-      {atRiskDisciplines.length > 0 ? (
-        <>
-          <div className="md:hidden flex items-center gap-2 px-3 py-2 bg-pastel-red dark:bg-paper shadow-(--neo-card-shadow-sm) border-2 border-ink dark:border-l-[6px] dark:border-l-neo-danger rounded-lg text-xs font-extrabold text-black">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-neo-coral stroke-[2.5]" />
-            <span className="truncate">
-              {atRiskDisciplines.length === 1
-                ? "1 disciplina em situação crítica de faltas"
-                : `${atRiskDisciplines.length} disciplinas em situação crítica de faltas`}
-            </span>
-          </div>
+              <Alert
+                className="hidden md:flex"
+                variant="destructive"
+                title={
+                  atRiskDisciplines.length === 1
+                    ? "1 disciplina em situação crítica de faltas"
+                    : `${atRiskDisciplines.length} disciplinas em situação crítica de faltas`
+                }
+                description="Acompanhe a estimativa de aulas restantes para reprovação nos cards abaixo para não perder matérias por infrequência."
+              />
+            </>
+          ) : null}
 
-          <Alert
-            className="hidden md:flex"
-            variant="destructive"
-            title={
-              atRiskDisciplines.length === 1
-                ? "1 disciplina em situação crítica de faltas"
-                : `${atRiskDisciplines.length} disciplinas em situação crítica de faltas`
-            }
-            description="Acompanhe a estimativa de aulas restantes para reprovação nos cards abaixo para não perder matérias por infrequência."
-          />
-        </>
-      ) : null}
-
-      {/* Alerta caso haja turmas do Aprender 3 ou Teams não associadas */}
-      {unmatchedCourses.length > 0 ? (
-        <>
-          <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper shadow-(--neo-card-shadow-sm) border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
-            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 stroke-[2.5]" />
-              <span className="truncate">
-                {unmatchedCourses.length === 1
-                  ? "1 turma externa aguarda associação"
-                  : `${unmatchedCourses.length} turmas externas aguardam associação`}
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setResolvingCourse(unmatchedCourses[0])}
-              className="cursor-pointer shrink-0 px-2.5 py-1 rounded-md border-2 border-ink bg-neo-blue text-white font-black text-[11px]"
-            >
-              Associar
-            </button>
-          </div>
-
-          <Alert
-            className="hidden md:flex"
-            variant="yellow"
-            icon={AlertCircle}
-            title={
-              unmatchedCourses.length === 1
-                ? "1 turma externa aguarda associação"
-                : `${unmatchedCourses.length} turmas externas aguardam associação`
-            }
-            description="Associe para exibir os comunicados e tarefas na matéria oficial do SIGAA ou direcione para a seção Outros."
-            aside={
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={() => setResolvingCourse(unmatchedCourses[0])}
-                className="cursor-pointer shrink-0 flex items-center gap-1.5 text-xs bg-neo-blue text-white hover:bg-neo-blueHover"
-              >
-                <Link2 className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Associar Turma</span>
-              </Button>
-            }
-          />
-        </>
-      ) : null}
-
-      {disciplines.length === 0 ? (
-        <EmptyState
-          title="Nenhuma disciplina no semestre"
-          description='Clique em "Sincronizar" na barra lateral para carregar suas disciplinas do SIGAA e do Aprender 3.'
-        />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {disciplines.map((discipline) => {
-            const effectiveAbs = getEffectiveAbsences(discipline);
-            const absenceStatus =
-              effectiveAbs !== undefined
-                ? calculateAbsenceRisk({
-                    absences: effectiveAbs,
-                    maxAbsences:
-                      discipline.maxAbsences ??
-                      discipline.sigaaCourse?.maxAbsences,
-                    schedule:
-                      discipline.schedule || discipline.sigaaCourse?.schedule,
-                  })
-                : null;
-
-            return (
-              <Card
-                key={discipline.id}
-                onClick={() => selectDiscipline(discipline)}
-                role="button"
-                tabIndex={0}
-                aria-label={`Ver feed da disciplina ${discipline.name}`}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    selectDiscipline(discipline);
-                  }
-                }}
-                className="cursor-pointer bg-paper rounded-lg p-5 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-(--neo-card-shadow-sm) active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
-              >
-                <div>
-                  {/* Topo do card com plataformas integradas alinhadas à esquerda */}
-                  <div className="flex items-center gap-1.5 mb-2.5 flex-wrap">
-                    {discipline.sigaaCourse ? (
-                      <Badge variant="sigaa">SIGAA</Badge>
-                    ) : null}
-                    {discipline.aprenderCourses.length > 0 ? (
-                      <Badge variant="aprender3">
-                        Aprender 3
-                        {discipline.aprenderCourses.length > 1
-                          ? ` (${discipline.aprenderCourses.length})`
-                          : ""}
-                      </Badge>
-                    ) : null}
-                    {discipline.teamsCourses &&
-                    discipline.teamsCourses.length > 0 ? (
-                      <Badge variant="teams">
-                        Teams
-                        {discipline.teamsCourses.length > 1
-                          ? ` (${discipline.teamsCourses.length})`
-                          : ""}
-                      </Badge>
-                    ) : null}
-                    {absenceStatus ? (
-                      <Badge
-                        variant={
-                          absenceStatus.absences === 0
-                            ? "success"
-                            : absenceStatus.isExceeded ||
-                                absenceStatus.isCritical
-                              ? "urgent"
-                              : absenceStatus.isAtRisk
-                                ? "yellow"
-                                : "success"
-                        }
-                        title={
-                          absenceStatus.warningMessage ||
-                          `Faltas registradas: ${absenceStatus.absences} de no máximo ${absenceStatus.maxAbsences} aulas permitidas.`
-                        }
-                        className="font-black"
-                      >
-                        {absenceStatus.absences}/{absenceStatus.maxAbsences}{" "}
-                        faltas
-                      </Badge>
-                    ) : discipline.sigaaCourse ? (
-                      <Badge variant="neutral" className="font-bold">
-                        Sem registro no SIGAA
-                      </Badge>
-                    ) : null}
-                  </div>
-
-                  {/* Nome da disciplina */}
-                  <h3 className="text-base font-black text-black leading-snug mb-3 group-hover:text-blue-ink transition-colors">
-                    {discipline.code &&
-                    !discipline.name.startsWith(discipline.code)
-                      ? `${discipline.code} - ${discipline.name}`
-                      : discipline.name}
-                  </h3>
-
-                  {/* Informações detalhadas */}
-                  <div className="space-y-1.5 text-xs font-medium text-neutral-700">
-                    {discipline.professor ? (
-                      <div className="flex items-center gap-2">
-                        <User className="w-3.5 h-3.5 text-neutral-500 stroke-[2.5]" />
-                        <span className="truncate">{discipline.professor}</span>
-                      </div>
-                    ) : null}
-
-                    {discipline.classroom ? (
-                      <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-neutral-500 stroke-[2.5]" />
-                        <span className="truncate">{discipline.classroom}</span>
-                      </div>
-                    ) : null}
-
-                    {discipline.schedule ? (
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-3.5 h-3.5 text-neutral-500 stroke-[2.5]" />
-                        <span className="truncate">{discipline.schedule}</span>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-
-                {/* Rodapé com indicadores e atalho */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t-2 border-black/10 mt-4 text-xs font-bold">
-                  <span className="text-neutral-500">
-                    {discipline.semester}
+          {/* Alerta caso haja turmas do Aprender 3 ou Teams não associadas */}
+          {unmatchedCourses.length > 0 ? (
+            <>
+              <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper shadow-(--neo-card-shadow-sm) border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
+                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 stroke-[2.5]" />
+                  <span className="truncate">
+                    {unmatchedCourses.length === 1
+                      ? "1 turma externa aguarda associação"
+                      : `${unmatchedCourses.length} turmas externas aguardam associação`}
                   </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setResolvingCourse(unmatchedCourses[0])}
+                  className="cursor-pointer shrink-0 px-2.5 py-1 rounded-md border-2 border-ink bg-neo-blue text-white font-black text-[11px]"
+                >
+                  Associar
+                </button>
+              </div>
 
-                  <div className="flex items-center gap-2">
-                    {discipline.pendingAssignmentsCount !== undefined &&
-                    discipline.pendingAssignmentsCount > 0 ? (
-                      <div className="flex items-center gap-1 text-ink-success bg-pastel-green px-2 py-0.5 border border-black/20 rounded-md">
-                        <CheckSquare className="w-3.5 h-3.5 stroke-[2.5]" />
-                        <span>
-                          {discipline.pendingAssignmentsCount} entregas
+              <Alert
+                className="hidden md:flex"
+                variant="yellow"
+                icon={AlertCircle}
+                title={
+                  unmatchedCourses.length === 1
+                    ? "1 turma externa aguarda associação"
+                    : `${unmatchedCourses.length} turmas externas aguardam associação`
+                }
+                description="Associe para exibir os comunicados e tarefas na matéria oficial do SIGAA ou direcione para a seção Outros."
+                aside={
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    onClick={() => setResolvingCourse(unmatchedCourses[0])}
+                    className="cursor-pointer shrink-0 flex items-center gap-1.5 text-xs bg-neo-blue text-white hover:bg-neo-blueHover"
+                  >
+                    <Link2 className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Associar Turma</span>
+                  </Button>
+                }
+              />
+            </>
+          ) : null}
+
+          {disciplines.length === 0 ? (
+            <EmptyState
+              title="Nenhuma disciplina no semestre"
+              description='Clique em "Sincronizar" na barra lateral para carregar suas disciplinas do SIGAA e do Aprender 3.'
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {disciplines.map((discipline) => {
+                const effectiveAbs = getEffectiveAbsences(discipline);
+                const absenceStatus =
+                  effectiveAbs !== undefined
+                    ? calculateAbsenceRisk({
+                        absences: effectiveAbs,
+                        maxAbsences:
+                          discipline.maxAbsences ??
+                          discipline.sigaaCourse?.maxAbsences,
+                        schedule:
+                          discipline.schedule ||
+                          discipline.sigaaCourse?.schedule,
+                      })
+                    : null;
+
+                return (
+                  <Card
+                    key={discipline.id}
+                    onClick={() => selectDiscipline(discipline)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Ver feed da disciplina ${discipline.name}`}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        selectDiscipline(discipline);
+                      }
+                    }}
+                    className="cursor-pointer bg-paper rounded-lg p-5 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-(--neo-card-shadow-sm) active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
+                  >
+                    <div>
+                      {/* Topo do card com plataformas integradas alinhadas à esquerda */}
+                      <div className="flex items-center gap-1.5 mb-2.5 flex-wrap">
+                        {discipline.sigaaCourse ? (
+                          <Badge variant="sigaa">SIGAA</Badge>
+                        ) : null}
+                        {discipline.aprenderCourses.length > 0 ? (
+                          <Badge variant="aprender3">
+                            Aprender 3
+                            {discipline.aprenderCourses.length > 1
+                              ? ` (${discipline.aprenderCourses.length})`
+                              : ""}
+                          </Badge>
+                        ) : null}
+                        {discipline.teamsCourses &&
+                        discipline.teamsCourses.length > 0 ? (
+                          <Badge variant="teams">
+                            Teams
+                            {discipline.teamsCourses.length > 1
+                              ? ` (${discipline.teamsCourses.length})`
+                              : ""}
+                          </Badge>
+                        ) : null}
+                        {absenceStatus ? (
+                          <Badge
+                            variant={
+                              absenceStatus.absences === 0
+                                ? "success"
+                                : absenceStatus.isExceeded ||
+                                    absenceStatus.isCritical
+                                  ? "urgent"
+                                  : absenceStatus.isAtRisk
+                                    ? "yellow"
+                                    : "success"
+                            }
+                            title={
+                              absenceStatus.warningMessage ||
+                              `Faltas registradas: ${absenceStatus.absences} de no máximo ${absenceStatus.maxAbsences} aulas permitidas.`
+                            }
+                            className="font-black"
+                          >
+                            {absenceStatus.absences}/{absenceStatus.maxAbsences}{" "}
+                            faltas
+                          </Badge>
+                        ) : discipline.sigaaCourse ? (
+                          <Badge variant="neutral" className="font-bold">
+                            Sem registro no SIGAA
+                          </Badge>
+                        ) : null}
+                      </div>
+
+                      {/* Nome da disciplina */}
+                      <h3 className="text-base font-black text-black leading-snug mb-3 group-hover:text-blue-ink transition-colors">
+                        {discipline.code &&
+                        !discipline.name.startsWith(discipline.code)
+                          ? `${discipline.code} - ${discipline.name}`
+                          : discipline.name}
+                      </h3>
+
+                      {/* Informações detalhadas */}
+                      <div className="space-y-1.5 text-xs font-medium text-neutral-700">
+                        {discipline.professor ? (
+                          <div className="flex items-center gap-2">
+                            <User className="w-3.5 h-3.5 text-neutral-500 stroke-[2.5]" />
+                            <span className="truncate">
+                              {discipline.professor}
+                            </span>
+                          </div>
+                        ) : null}
+
+                        {discipline.classroom ? (
+                          <div className="flex items-center gap-2">
+                            <MapPin className="w-3.5 h-3.5 text-neutral-500 stroke-[2.5]" />
+                            <span className="truncate">
+                              {discipline.classroom}
+                            </span>
+                          </div>
+                        ) : null}
+
+                        {discipline.schedule ? (
+                          <div className="flex items-center gap-2">
+                            <Clock className="w-3.5 h-3.5 text-neutral-500 stroke-[2.5]" />
+                            <span className="truncate">
+                              {discipline.schedule}
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {/* Rodapé com indicadores e atalho */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t-2 border-black/10 mt-4 text-xs font-bold">
+                      <span className="text-neutral-500">
+                        {discipline.semester}
+                      </span>
+
+                      <div className="flex items-center gap-2">
+                        {discipline.pendingAssignmentsCount !== undefined &&
+                        discipline.pendingAssignmentsCount > 0 ? (
+                          <div className="flex items-center gap-1 text-ink-success bg-pastel-green px-2 py-0.5 border border-black/20 rounded-md">
+                            <CheckSquare className="w-3.5 h-3.5 stroke-[2.5]" />
+                            <span>
+                              {discipline.pendingAssignmentsCount} entregas
+                            </span>
+                          </div>
+                        ) : null}
+
+                        {discipline.unreadCount !== undefined &&
+                        discipline.unreadCount > 0 ? (
+                          <div className="flex items-center gap-1 text-blue-ink bg-pastel-blue px-2 py-0.5 border border-black/20 rounded-md">
+                            <MessageSquare className="w-3.5 h-3.5 stroke-[2.5]" />
+                            <span>{discipline.unreadCount} novos</span>
+                          </div>
+                        ) : null}
+
+                        <span className="text-neutral-800 text-[11px] underline decoration-2 group-hover:text-blue-ink font-extrabold ml-1">
+                          Ver feed →
                         </span>
                       </div>
-                    ) : null}
-
-                    {discipline.unreadCount !== undefined &&
-                    discipline.unreadCount > 0 ? (
-                      <div className="flex items-center gap-1 text-blue-ink bg-pastel-blue px-2 py-0.5 border border-black/20 rounded-md">
-                        <MessageSquare className="w-3.5 h-3.5 stroke-[2.5]" />
-                        <span>{discipline.unreadCount} novos</span>
-                      </div>
-                    ) : null}
-
-                    <span className="text-neutral-800 text-[11px] underline decoration-2 group-hover:text-blue-ink font-extrabold ml-1">
-                      Ver feed →
-                    </span>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Seção Outros: Equipes do Teams, Monitorias e Projetos */}
-      {otherCourses.length > 0 ? (
-        <div
-          id="other-courses-section"
-          className="space-y-4 pt-6 border-t-2 border-black/10"
-        >
-          <div className="flex items-center justify-between text-xs font-bold text-neutral-600 px-1">
-            <div className="flex items-center gap-2">
-              <Folder className="w-4 h-4 stroke-[2.5] text-blue-ink" />
-              <span className="text-sm font-black text-black">
-                Outras Equipes, Monitorias e Projetos ({otherCourses.length})
-              </span>
+                    </div>
+                  </Card>
+                );
+              })}
             </div>
-            <span className="text-neutral-500 font-semibold">
-              Teams & Aprender 3
-            </span>
-          </div>
+          )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {otherCourses.map((oc) => (
-              <Card
-                key={oc.id}
-                onClick={() => {
-                  selectDiscipline({
-                    id: oc.id,
-                    code: oc.code,
-                    name: oc.name,
-                    semester:
-                      oc.semester || getDefaultAcademicSemester().semester,
-                    professor: oc.professor,
-                    classroom: oc.classroom,
-                    teamsCourses: oc.platform === "teams" ? [oc] : [],
-                    aprenderCourses: oc.platform === "aprender3" ? [oc] : [],
-                    url: oc.url,
-                    unreadCount: oc.unreadCount,
-                    pendingAssignmentsCount: oc.pendingAssignmentsCount,
-                  });
-                }}
-                role="button"
-                tabIndex={0}
-                aria-label={`Ver feed de ${oc.name}`}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    selectDiscipline({
-                      id: oc.id,
-                      code: oc.code,
-                      name: oc.name,
-                      semester:
-                        oc.semester || getDefaultAcademicSemester().semester,
-                      professor: oc.professor,
-                      classroom: oc.classroom,
-                      teamsCourses: oc.platform === "teams" ? [oc] : [],
-                      aprenderCourses: oc.platform === "aprender3" ? [oc] : [],
-                      url: oc.url,
-                      unreadCount: oc.unreadCount,
-                      pendingAssignmentsCount: oc.pendingAssignmentsCount,
-                    });
-                  }
-                }}
-                className="cursor-pointer bg-paper rounded-lg p-5 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-(--neo-card-shadow-sm) active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
-              >
-                <div>
-                  <div className="flex items-center gap-1.5 mb-2.5">
-                    <Badge variant={oc.platform}>
-                      {oc.platform === "teams" ? "Teams" : "Aprender 3"}
-                    </Badge>
-                    {oc.code && oc.code !== oc.name ? (
-                      <span className="max-w-[180px] truncate text-[11px] font-bold bg-neutral-100 px-2 py-0.5 border border-black/20 rounded-md">
-                        {oc.code}
-                      </span>
-                    ) : null}
-                  </div>
+          {/* Seção Outros: Equipes do Teams, Monitorias e Projetos */}
+          {otherCourses.length > 0 ? (
+            <div
+              id="other-courses-section"
+              className="space-y-4 pt-6 border-t-2 border-black/10"
+            >
+              <div className="flex items-center justify-between text-xs font-bold text-neutral-600 px-1">
+                <div className="flex items-center gap-2">
+                  <Folder className="w-4 h-4 stroke-[2.5] text-blue-ink" />
+                  <span className="text-sm font-black text-black">
+                    Outras Equipes, Monitorias e Projetos ({otherCourses.length}
+                    )
+                  </span>
+                </div>
+                <span className="text-neutral-500 font-semibold">
+                  Teams & Aprender 3
+                </span>
+              </div>
 
-                  <h3 className="text-base md:text-lg font-black text-black leading-snug mb-3 group-hover:text-blue-ink transition-colors">
-                    {oc.name}
-                  </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {otherCourses.map((oc) => (
+                  <Card
+                    key={oc.id}
+                    onClick={() => {
+                      selectDiscipline({
+                        id: oc.id,
+                        code: oc.code,
+                        name: oc.name,
+                        semester:
+                          oc.semester || getDefaultAcademicSemester().semester,
+                        professor: oc.professor,
+                        classroom: oc.classroom,
+                        teamsCourses: oc.platform === "teams" ? [oc] : [],
+                        aprenderCourses:
+                          oc.platform === "aprender3" ? [oc] : [],
+                        url: oc.url,
+                        unreadCount: oc.unreadCount,
+                        pendingAssignmentsCount: oc.pendingAssignmentsCount,
+                      });
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Ver feed de ${oc.name}`}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        selectDiscipline({
+                          id: oc.id,
+                          code: oc.code,
+                          name: oc.name,
+                          semester:
+                            oc.semester ||
+                            getDefaultAcademicSemester().semester,
+                          professor: oc.professor,
+                          classroom: oc.classroom,
+                          teamsCourses: oc.platform === "teams" ? [oc] : [],
+                          aprenderCourses:
+                            oc.platform === "aprender3" ? [oc] : [],
+                          url: oc.url,
+                          unreadCount: oc.unreadCount,
+                          pendingAssignmentsCount: oc.pendingAssignmentsCount,
+                        });
+                      }
+                    }}
+                    className="cursor-pointer bg-paper rounded-lg p-5 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-neo-xs md:hover:translate-x-[2px] md:hover:translate-y-[2px] md:hover:shadow-(--neo-card-shadow-sm) active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:active:translate-x-[4px] md:active:translate-y-[4px] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out flex flex-col justify-between group"
+                  >
+                    <div>
+                      <div className="flex items-center gap-1.5 mb-2.5">
+                        <Badge variant={oc.platform}>
+                          {oc.platform === "teams" ? "Teams" : "Aprender 3"}
+                        </Badge>
+                        {oc.code && oc.code !== oc.name ? (
+                          <span className="max-w-[180px] truncate text-[11px] font-bold bg-neutral-100 px-2 py-0.5 border border-black/20 rounded-md">
+                            {oc.code}
+                          </span>
+                        ) : null}
+                      </div>
 
-                  {oc.classroom || oc.professor ? (
-                    <div className="space-y-1.5 text-xs font-medium text-neutral-700">
-                      {oc.professor ? (
-                        <div className="flex items-center gap-2">
-                          <User className="w-3.5 h-3.5 text-neutral-500 stroke-[2.5]" />
-                          <span className="truncate">{oc.professor}</span>
-                        </div>
-                      ) : null}
-                      {oc.classroom ? (
-                        <div className="flex items-center gap-2">
-                          <MapPin className="w-3.5 h-3.5 text-neutral-500 stroke-[2.5]" />
-                          <span className="truncate">{oc.classroom}</span>
+                      <h3 className="text-base md:text-lg font-black text-black leading-snug mb-3 group-hover:text-blue-ink transition-colors">
+                        {oc.name}
+                      </h3>
+
+                      {oc.classroom || oc.professor ? (
+                        <div className="space-y-1.5 text-xs font-medium text-neutral-700">
+                          {oc.professor ? (
+                            <div className="flex items-center gap-2">
+                              <User className="w-3.5 h-3.5 text-neutral-500 stroke-[2.5]" />
+                              <span className="truncate">{oc.professor}</span>
+                            </div>
+                          ) : null}
+                          {oc.classroom ? (
+                            <div className="flex items-center gap-2">
+                              <MapPin className="w-3.5 h-3.5 text-neutral-500 stroke-[2.5]" />
+                              <span className="truncate">{oc.classroom}</span>
+                            </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>
-                  ) : null}
-                </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t-2 border-black/10 mt-4 text-xs font-bold">
-                  <span className="text-neutral-500">
-                    {oc.semester || getDefaultAcademicSemester().semester}
-                  </span>
-                  <span className="text-neutral-800 text-[11px] underline decoration-2 group-hover:text-blue-ink font-extrabold">
-                    Ver publicações →
-                  </span>
-                </div>
-              </Card>
-            ))}
-          </div>
-        </div>
-      ) : null}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t-2 border-black/10 mt-4 text-xs font-bold">
+                      <span className="text-neutral-500">
+                        {oc.semester || getDefaultAcademicSemester().semester}
+                      </span>
+                      <span className="text-neutral-800 text-[11px] underline decoration-2 group-hover:text-blue-ink font-extrabold">
+                        Ver publicações →
+                      </span>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
-      {/* Modal de associação para turmas do Aprender 3 / Teams sem correspondência */}
-      <UnmatchedCourseDialog
-        course={activeResolvingCourse}
-        disciplines={disciplines}
-        isOpen={Boolean(activeResolvingCourse)}
-        pendingTotal={unmatchedCourses.length}
-        onAssociate={async (aprenderId, sigaaId) => {
-          await associateCourse(aprenderId, sigaaId, false);
-          const remaining = unmatchedCourses.filter((c) => c.id !== aprenderId);
-          setResolvingCourse(remaining[0] ?? null);
-        }}
-        onIgnore={async (aprenderId) => {
-          await associateCourse(aprenderId, null, true);
-          const remaining = unmatchedCourses.filter((c) => c.id !== aprenderId);
-          setResolvingCourse(remaining[0] ?? null);
-        }}
-        onClose={() => {
-          dismissedAutoUnmatchedSession = true;
-          setDismissedAutoUnmatched(true);
-          setResolvingCourse(null);
-        }}
-      />
+          {/* Modal de associação para turmas do Aprender 3 / Teams sem correspondência */}
+          <UnmatchedCourseDialog
+            course={activeResolvingCourse}
+            disciplines={disciplines}
+            isOpen={Boolean(activeResolvingCourse)}
+            pendingTotal={unmatchedCourses.length}
+            onAssociate={async (aprenderId, sigaaId) => {
+              await associateCourse(aprenderId, sigaaId, false);
+              const remaining = unmatchedCourses.filter(
+                (c) => c.id !== aprenderId,
+              );
+              setResolvingCourse(remaining[0] ?? null);
+            }}
+            onIgnore={async (aprenderId) => {
+              await associateCourse(aprenderId, null, true);
+              const remaining = unmatchedCourses.filter(
+                (c) => c.id !== aprenderId,
+              );
+              setResolvingCourse(remaining[0] ?? null);
+            }}
+            onClose={() => {
+              dismissedAutoUnmatchedSession = true;
+              setDismissedAutoUnmatched(true);
+              setResolvingCourse(null);
+            }}
+          />
         </>
       )}
     </PageContainer>

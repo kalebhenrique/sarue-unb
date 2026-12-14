@@ -655,13 +655,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
         <BottomSheet
           open={isEditOpen}
           onClose={handleCloseEdit}
-          role="dialog"
           aria-label="Editar integralização total"
-          backdrop
-          backdropClassName="z-40 md:hidden"
-          className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-          portal
-          dragOnlyOnHandle
         >
           <form
             onSubmit={handleSubmitEdit}

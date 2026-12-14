@@ -41,6 +41,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented";
+import { RuMenuSkeleton } from "@/components/ru/RuMenuSkeleton";
 import {
   Select,
   SelectTrigger,
@@ -996,22 +997,18 @@ export const RuScreen: React.FC = () => {
           <BottomSheet
             open={dayPickerOpen}
             onClose={() => setDayPickerOpen(false)}
-            backdrop
-            backdropClassName="md:hidden z-40"
+            dragOnlyOnHandle={false}
             id="ru-day-picker-sheet"
-            role="dialog"
             aria-modal="true"
             aria-label="Selecionar dia do cardápio"
-            className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-            portal
+            className="px-4"
           >
-            <div className="flex items-center gap-2 px-4 pb-3 border-b-2 border-black/15">
-              <Calendar className="w-4 h-4 stroke-[2.5] text-neo-blue shrink-0" />
+            <div className="flex items-center pb-3 border-b-2 border-black/10">
               <h2 className="text-base font-black text-black">
                 Selecionar dia
               </h2>
             </div>
-            <div className="px-3 pt-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            <div className="pt-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
               {dayPickerGrid}
             </div>
           </BottomSheet>
@@ -1025,43 +1022,7 @@ export const RuScreen: React.FC = () => {
         )}
 
         {isLoading && !formattedMeal ? (
-          isMobile ? (
-            <div className="space-y-3">
-              <div className="h-32 bg-neutral-200 rounded animate-pulse" />
-              <div className="grid grid-cols-2 gap-3">
-                <div className="h-32 bg-neutral-200 rounded animate-pulse" />
-                <div className="h-32 bg-neutral-200 rounded animate-pulse" />
-                <div className="h-32 bg-neutral-200 rounded animate-pulse" />
-                <div className="h-32 bg-neutral-200 rounded animate-pulse" />
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              {[0, 1, 2].map((colIdx) => (
-                <div
-                  key={colIdx}
-                  className="bg-paper border-2 border-ink rounded-lg p-4 shadow-neo space-y-4"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 bg-neutral-200 rounded animate-pulse shrink-0" />
-                    <div className="space-y-1.5 flex-1">
-                      <div className="h-4 w-24 bg-neutral-200 rounded animate-pulse" />
-                      <div className="h-3 w-16 bg-neutral-200 rounded animate-pulse" />
-                    </div>
-                  </div>
-                  <div className="space-y-2.5">
-                    <div className="h-14 bg-neutral-200 rounded animate-pulse" />
-                    <div className="h-14 bg-neutral-200 rounded animate-pulse" />
-                    <div className="h-14 bg-neutral-200 rounded animate-pulse" />
-                  </div>
-                  <div className="space-y-2.5 pt-2">
-                    <div className="h-16 bg-neutral-200 rounded animate-pulse" />
-                    <div className="h-16 bg-neutral-200 rounded animate-pulse" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )
+          <RuMenuSkeleton />
         ) : isMobile ? (
           formattedMeal ? (
             formattedMeal.isEmpty ? (

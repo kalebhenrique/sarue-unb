@@ -353,10 +353,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   return (
     <PageContainer>
-      {/* Mesma largura das demais telas: o PageContainer governa */}
-      <div className="space-y-6">
-        <PageHeader icon={Settings} title="Configurações" />
+      <PageHeader icon={Settings} title="Configurações" />
 
+      {/* Mesma largura das demais telas: o PageContainer governa */}
+      <div className="space-y-4 md:space-y-6">
         <ConnectedAccountsCard
           onTranscriptImported={() => setHasImportedTranscript(true)}
         />

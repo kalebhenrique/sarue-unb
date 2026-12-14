@@ -863,13 +863,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
           <BottomSheet
             open={scheduleSheetOpen}
             onClose={() => setScheduleSheetOpen(false)}
-            role="dialog"
             aria-label="Grade horária montada"
-            backdrop
-            backdropClassName="z-40 md:hidden"
-            className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-            portal
-            dragOnlyOnHandle
           >
             <div className="px-3 max-h-[calc(90dvh-2rem)] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable] pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
               {renderPlanScheduleContent(true)}

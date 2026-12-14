@@ -142,8 +142,7 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
   );
   const report = computedReport;
 
-  const hasSheetFilters =
-    mentionFilter !== "all" || situationFilter !== "all";
+  const hasSheetFilters = mentionFilter !== "all" || situationFilter !== "all";
   const hasActiveFilters = searchQuery.trim().length > 0 || hasSheetFilters;
 
   const mentionOptions = useMemo(() => {
@@ -308,7 +307,10 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
               Horas Aprovadas
             </span>
             <div className="w-7 h-7 rounded-lg bg-neo-yellow border-2 border-ink flex items-center justify-center text-ink shrink-0">
-              <History className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <History
+                className="w-3.5 h-3.5 stroke-[2.5]"
+                aria-hidden="true"
+              />
             </div>
           </div>
           <div className="text-xl md:text-2xl font-black text-black tabular-nums leading-none">
@@ -402,16 +404,10 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
       <BottomSheet
         open={filterSheetOpen}
         onClose={() => setFilterSheetOpen(false)}
-        role="dialog"
         aria-label="Filtros de semestres anteriores"
-        backdrop
-        backdropClassName="z-40 md:hidden"
-        className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-        portal
-        dragOnlyOnHandle
       >
         <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-ink/10">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-black/10">
             <h2 className="text-base font-extrabold tracking-tight text-black">
               Filtros
             </h2>

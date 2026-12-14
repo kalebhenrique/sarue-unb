@@ -1,5 +1,10 @@
-import React, { useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, CalendarSync, Plus, SlidersHorizontal } from 'lucide-react';
+import React, { useMemo, useState } from "react";
+import {
+  Calendar as CalendarIcon,
+  CalendarSync,
+  Plus,
+  SlidersHorizontal,
+} from "lucide-react";
 import {
   BottomSheet,
   Button,
@@ -8,9 +13,9 @@ import {
   HeaderIconButton,
   PageContainer,
   PageHeader,
-} from '@/components/ui';
-import { useCalendar } from '@/hooks/useCalendar';
-import { useCalendarSync } from '@/hooks/useCalendarSync';
+} from "@/components/ui";
+import { useCalendar } from "@/hooks/useCalendar";
+import { useCalendarSync } from "@/hooks/useCalendarSync";
 import {
   CalendarToolbar,
   CalendarMonthGrid,
@@ -20,7 +25,7 @@ import {
   CalendarDeleteDialog,
   CalendarSyncDialog,
   buildCourseFilterOptions,
-} from '@/components/calendar';
+} from "@/components/calendar";
 
 export const CalendarScreen: React.FC = () => {
   const {
@@ -96,13 +101,13 @@ export const CalendarScreen: React.FC = () => {
     !showAcademic ||
     !showManual ||
     !showFeedTasks ||
-    (Boolean(selectedCourse) && selectedCourse !== 'all');
+    (Boolean(selectedCourse) && selectedCourse !== "all");
 
   const handleResetFilters = () => {
     setShowAcademic(true);
     setShowManual(true);
     setShowFeedTasks(true);
-    setSelectedCourse('all');
+    setSelectedCourse("all");
   };
 
   return (
@@ -175,7 +180,7 @@ export const CalendarScreen: React.FC = () => {
         />
 
         {/* Conteúdo Principal do Calendário */}
-        {viewMode === 'month' ? (
+        {viewMode === "month" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Grade Mensal (7 colunas do grid do Tailwind) */}
             <div className="lg:col-span-7 xl:col-span-8">
@@ -183,7 +188,9 @@ export const CalendarScreen: React.FC = () => {
                 days={monthGridDays}
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
-                onAddEventOnDate={(startDate, endDate) => openCreateDialog(startDate, endDate)}
+                onAddEventOnDate={(startDate, endDate) =>
+                  openCreateDialog(startDate, endDate)
+                }
                 onEventClick={openEditDialog}
               />
             </div>
@@ -264,16 +271,10 @@ export const CalendarScreen: React.FC = () => {
       <BottomSheet
         open={filtersSheetOpen}
         onClose={() => setFiltersSheetOpen(false)}
-        role="dialog"
         aria-label="Filtros do calendário"
-        backdrop
-        backdropClassName="z-40 md:hidden"
-        className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-        portal
-        dragOnlyOnHandle
       >
         <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-ink/10">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-black/10">
             <h2 className="text-base font-extrabold tracking-tight text-black">
               Filtros do calendário
             </h2>
@@ -330,7 +331,7 @@ export const CalendarScreen: React.FC = () => {
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {courseOptions.map((opt) => {
-                    const selected = (selectedCourse || 'all') === opt.value;
+                    const selected = (selectedCourse || "all") === opt.value;
                     return (
                       <button
                         key={opt.value}
@@ -339,8 +340,8 @@ export const CalendarScreen: React.FC = () => {
                         onClick={() => setSelectedCourse(opt.value)}
                         className={`cursor-pointer px-3 py-1.5 text-xs font-bold rounded-lg border-2 border-ink text-left max-w-full truncate transition-colors ${
                           selected
-                            ? 'bg-neo-blue text-white'
-                            : 'bg-paper text-black hover:bg-neutral-100'
+                            ? "bg-neo-blue text-white"
+                            : "bg-paper text-black hover:bg-neutral-100"
                         }`}
                       >
                         {opt.label}

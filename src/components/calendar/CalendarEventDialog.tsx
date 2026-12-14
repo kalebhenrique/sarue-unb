@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from "react";
 import {
   Dialog,
   DialogContent,
@@ -14,16 +14,16 @@ import {
   SelectItem,
   Checkbox,
   DatePicker,
-} from '@/components/ui';
-import { Bell } from 'lucide-react';
-import { getLocalTodayIso } from '@/hooks/useCalendar';
+} from "@/components/ui";
+import { Bell } from "lucide-react";
+import { getLocalTodayIso } from "@/hooks/useCalendar";
 import type {
   UserCalendarEvent,
   CalendarEventCategory,
   CreateUserEventDTO,
   UpdateUserEventDTO,
   Course,
-} from '@/core';
+} from "@/core";
 
 interface CalendarEventDialogProps {
   open: boolean;
@@ -40,15 +40,15 @@ function resolveInitialCourseId(
   event: (UserCalendarEvent & { isReadOnly?: boolean }) | null,
   uniqueCourses: Course[],
 ): string {
-  if (!event) return '__none__';
+  if (!event) return "__none__";
   if (event.courseId) return event.courseId;
   if (event.courseCode) {
     const matched = uniqueCourses.find(
       (c) => c.code?.toLowerCase() === event.courseCode?.toLowerCase(),
     );
-    return matched ? matched.id : '__none__';
+    return matched ? matched.id : "__none__";
   }
-  return '__none__';
+  return "__none__";
 }
 
 interface CalendarEventFormProps {
@@ -72,14 +72,12 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
   onClose,
   isSaving,
 }) => {
-  const initialStart = event
-    ? event.date
-    : prefilledDate || getLocalTodayIso();
+  const initialStart = event ? event.date : prefilledDate || getLocalTodayIso();
   const initialEnd = event
     ? event.endDate || event.date
     : prefilledEndDate || initialStart;
 
-  const [title, setTitle] = useState(() => (event ? event.title : ''));
+  const [title, setTitle] = useState(() => (event ? event.title : ""));
   const [startDate, setStartDate] = useState(initialStart);
   const [endDate, setEndDate] = useState(initialEnd);
   const [selectedCourseId, setSelectedCourseId] = useState<string>(() =>
@@ -99,15 +97,15 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
       return;
     }
     if (!title.trim()) {
-      setError('Informe o título do evento.');
+      setError("Informe o título do evento.");
       return;
     }
     if (!startDate) {
-      setError('Informe a data de início.');
+      setError("Informe a data de início.");
       return;
     }
     if (endDate && endDate < startDate) {
-      setError('A data de término não pode ser anterior à data de início.');
+      setError("A data de término não pode ser anterior à data de início.");
       return;
     }
 
@@ -116,8 +114,8 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
     const resolvedCategory: CalendarEventCategory = event
       ? event.category
       : selectedCourse
-      ? 'class'
-      : 'personal';
+        ? "class"
+        : "personal";
 
     try {
       const dtoData = {
@@ -141,7 +139,8 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
         await onSave(dtoData);
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Falha ao salvar evento.';
+      const message =
+        err instanceof Error ? err.message : "Falha ao salvar evento.";
       setError(message);
     }
   };
@@ -163,7 +162,8 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
           htmlFor="event-title-input"
           className="text-xs font-black uppercase tracking-wider text-black block"
         >
-          Título do Evento {!isReadOnly && <span className="text-correction-red-strong">*</span>}
+          Título do Evento{" "}
+          {!isReadOnly && <span className="text-correction-red-strong">*</span>}
         </label>
         <textarea
           id="event-title-input"
@@ -193,17 +193,22 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
             if (val) setSelectedCourseId(val);
           }}
         >
-          <SelectTrigger id="event-course-select" className="w-full min-w-0 bg-paper disabled:opacity-75 disabled:cursor-not-allowed">
+          <SelectTrigger
+            id="event-course-select"
+            className="w-full min-w-0 bg-paper disabled:opacity-75 disabled:cursor-not-allowed"
+          >
             <SelectValue placeholder="Selecione a matéria">
               {(() => {
-                if (selectedCourseId === '__none__') {
+                if (selectedCourseId === "__none__") {
                   return (
                     <span className="text-xs font-bold text-neutral-500 truncate">
                       Nenhuma matéria vinculada (Geral)
                     </span>
                   );
                 }
-                const current = uniqueCourses.find((c) => c.id === selectedCourseId);
+                const current = uniqueCourses.find(
+                  (c) => c.id === selectedCourseId,
+                );
                 if (!current) {
                   return (
                     <span className="text-xs font-bold text-neutral-500 truncate">
@@ -215,20 +220,25 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                   current.code &&
                   current.code !== current.name &&
                   current.code.length <= 12 &&
-                  !current.name.startsWith(current.code)
+                  !current.name.startsWith(current.code),
                 );
                 const label = hasValidCode
                   ? `${current.code} - ${current.name}`
                   : current.name;
                 return (
-                  <span className="font-bold text-xs truncate min-w-0">{label}</span>
+                  <span className="font-bold text-xs truncate min-w-0">
+                    {label}
+                  </span>
                 );
               })()}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__none__" label="Nenhuma matéria vinculada (Geral)">
-              <span className="text-xs font-bold text-neutral-500">
+            <SelectItem
+              value="__none__"
+              label="Nenhuma matéria vinculada (Geral)"
+            >
+              <span className="font-bold">
                 Nenhuma matéria vinculada (Geral)
               </span>
             </SelectItem>
@@ -237,16 +247,12 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                 c.code &&
                 c.code !== c.name &&
                 c.code.length <= 12 &&
-                !c.name.startsWith(c.code)
+                !c.name.startsWith(c.code),
               );
               const label = hasValidCode ? `${c.code} - ${c.name}` : c.name;
               return (
-                <SelectItem
-                  key={c.id}
-                  value={c.id}
-                  label={label}
-                >
-                  <span className="font-bold text-xs truncate min-w-0">{label}</span>
+                <SelectItem key={c.id} value={c.id} label={label}>
+                  <span className="font-bold truncate min-w-0">{label}</span>
                 </SelectItem>
               );
             })}
@@ -257,7 +263,8 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
       {/* Período (Date Range) */}
       <div className="space-y-1.5 min-w-0">
         <label className="text-xs font-black uppercase tracking-wider text-black block">
-          Período do Evento {!isReadOnly && <span className="text-correction-red-strong">*</span>}
+          Período do Evento{" "}
+          {!isReadOnly && <span className="text-correction-red-strong">*</span>}
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center min-w-0">
           <div className="space-y-1 min-w-0">
@@ -358,7 +365,11 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
               disabled={isSaving}
               className="min-w-[120px]"
             >
-              {isSaving ? 'Salvando...' : event ? 'Salvar Alterações' : 'Criar Evento'}
+              {isSaving
+                ? "Salvando..."
+                : event
+                  ? "Salvar Alterações"
+                  : "Criar Evento"}
             </Button>
           </>
         )}
@@ -388,19 +399,19 @@ export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
       }
     }
     return Array.from(map.values()).sort((a, b) =>
-      (a.code || a.name).localeCompare(b.code || b.name)
+      (a.code || a.name).localeCompare(b.code || b.name),
     );
   }, [courses]);
 
   const courseSelectItems = useMemo(() => {
     const items = [
-      { value: '__none__', label: 'Nenhuma matéria vinculada (Geral)' },
+      { value: "__none__", label: "Nenhuma matéria vinculada (Geral)" },
       ...uniqueCourses.map((c) => {
         const hasValidCode = Boolean(
           c.code &&
           c.code !== c.name &&
           c.code.length <= 12 &&
-          !c.name.startsWith(c.code)
+          !c.name.startsWith(c.code),
         );
         return {
           value: c.id,
@@ -419,21 +430,21 @@ export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
         <DialogHeader>
           <DialogTitle>
             {isReadOnly
-              ? 'Detalhes do Evento'
+              ? "Detalhes do Evento"
               : event
-              ? 'Editar Evento'
-              : 'Novo Evento no Calendário'}
+                ? "Editar Evento"
+                : "Novo Evento no Calendário"}
           </DialogTitle>
           <DialogDescription>
             {isReadOnly
-              ? 'Informações do evento registradas no calendário.'
-              : 'Defina o título, a matéria associada e o período do compromisso.'}
+              ? "Informações do evento registradas no calendário."
+              : "Defina o título, a matéria associada e o período do compromisso."}
           </DialogDescription>
         </DialogHeader>
 
         {open && (
           <CalendarEventForm
-            key={`${event?.id ?? 'new'}-${prefilledDate ?? ''}-${prefilledEndDate ?? ''}`}
+            key={`${event?.id ?? "new"}-${prefilledDate ?? ""}-${prefilledEndDate ?? ""}`}
             event={event}
             prefilledDate={prefilledDate}
             prefilledEndDate={prefilledEndDate}

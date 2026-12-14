@@ -282,14 +282,8 @@ export const FeedbackWidget: React.FC<FeedbackWidgetProps> = ({
         <BottomSheet
           open={open}
           onClose={() => handleOpenChange(false)}
-          backdrop
-          dragOnlyOnHandle
-          portal
-          backdropClassName="z-50"
-          role="dialog"
           aria-modal="true"
           aria-label="Formulário de feedback"
-          className="fixed inset-x-0 bottom-0 z-50 w-full"
         >
           <div className="max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
             {feedbackContent}

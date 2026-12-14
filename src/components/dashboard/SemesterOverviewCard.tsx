@@ -394,13 +394,7 @@ export const SemesterOverviewCard: React.FC = () => {
         <BottomSheet
           open={deadlinesSheetOpen}
           onClose={() => setDeadlinesSheetOpen(false)}
-          role="dialog"
           aria-label="Prazos acadêmicos"
-          backdrop
-          backdropClassName="z-40 md:hidden"
-          className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-          portal
-          dragOnlyOnHandle
         >
           <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
             <div className="flex items-center gap-2 pb-2 border-b-2 border-black/10">

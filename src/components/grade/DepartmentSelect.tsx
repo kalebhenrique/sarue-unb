@@ -1,17 +1,17 @@
-import React from 'react';
-import { Popover } from '@base-ui/react/popover';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
-import { BottomSheet } from '@/components/ui/bottom-sheet';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import type { Department } from '@/core';
+import React from "react";
+import { Popover } from "@base-ui/react/popover";
+import { Check, ChevronDown, Search, X } from "lucide-react";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import type { Department } from "@/core";
 
-const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
+const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
 
 // Busca sem sensibilidade a acentos, maiúsculas ou pontuação ("ciencias" acha "Ciências")
 const normalizeText = (text: string) =>
   text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
 
@@ -38,7 +38,7 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
 }) => {
   const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
   const [open, setOpen] = React.useState(false);
-  const [query, setQuery] = React.useState('');
+  const [query, setQuery] = React.useState("");
   const mobileSearchRef = React.useRef<HTMLInputElement>(null);
   // Navegação por setas: índice ativo da lista filtrável (padrão combobox)
   const [activeIndex, setActiveIndex] = React.useState(0);
@@ -47,12 +47,15 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
     setActiveIndex(0);
   }, []);
   const allDepts = React.useMemo(() => {
-    if (departments.some((d) => d.id === 'ALL')) return departments;
-    return [{ id: 'ALL', name: 'Todos os departamentos (UnB Geral)' }, ...departments];
+    if (departments.some((d) => d.id === "ALL")) return departments;
+    return [
+      { id: "ALL", name: "Todos os departamentos (UnB Geral)" },
+      ...departments,
+    ];
   }, [departments]);
 
   const selectedName = React.useMemo(() => {
-    if (!value || value === 'ALL') return 'Todos os departamentos (UnB Geral)';
+    if (!value || value === "ALL") return "Todos os departamentos (UnB Geral)";
     return allDepts.find((d) => d.id === value)?.name;
   }, [allDepts, value]);
 
@@ -64,7 +67,7 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
 
   const closeSheet = React.useCallback(() => {
     setOpen(false);
-    updateQuery('');
+    updateQuery("");
   }, [updateQuery]);
 
   const pick = (id: string) => {
@@ -74,9 +77,9 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
 
   const triggerClasses = `flex w-full items-center justify-between gap-2 px-3 py-2 text-xs font-bold text-black focus:outline-hidden transition-[box-shadow,border-color,background-color] cursor-pointer select-none ${
     bare
-      ? 'h-full rounded-r-xl focus-visible:ring-2 focus-visible:ring-inset ring-neo-blue'
-      : 'h-10 rounded-xl border-2 border-ink bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-200 dark:hover:bg-neutral-300 dark:text-slate-50 focus:ring-2 focus:ring-neo-blue'
-  } ${triggerClassName ?? ''}`;
+      ? "h-full rounded-r-xl focus-visible:ring-2 focus-visible:ring-inset ring-neo-blue"
+      : "h-10 rounded-xl border-2 border-ink bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-200 dark:hover:bg-neutral-300 dark:text-slate-50 focus:ring-2 focus:ring-neo-blue"
+  } ${triggerClassName ?? ""}`;
 
   if (isMobile) {
     return (
@@ -89,30 +92,29 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
           aria-label="Selecionar departamento"
           className={triggerClasses}
         >
-          <span className="truncate text-left">{selectedName ?? 'Selecione o departamento'}</span>
-          <ChevronDown className={`w-4 h-4 stroke-[2.5] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+          <span className="truncate text-left">
+            {selectedName ?? "Selecione o departamento"}
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 stroke-[2.5] shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+          />
         </button>
 
         <BottomSheet
           open={open}
           onClose={closeSheet}
-          role="dialog"
           aria-modal="true"
           aria-label="Selecionar departamento"
-          backdrop
-          backdropClassName="z-40 md:hidden"
-          className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-          portal
-          dragOnlyOnHandle
+          className="px-4"
         >
           <div className="flex flex-col w-full min-w-0 max-h-[80dvh] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className="px-4 pb-3 border-b-2 border-ink/10 shrink-0">
+            <div className="pb-3 border-b-2 border-black/10 shrink-0">
               <h2 className="text-base font-extrabold tracking-tight text-black">
                 Departamento
               </h2>
             </div>
 
-            <div className="px-4 pt-3 pb-2 shrink-0">
+            <div className="pt-3 pb-2 shrink-0">
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 stroke-[2.5] pointer-events-none" />
                 <input
@@ -128,7 +130,7 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      updateQuery('');
+                      updateQuery("");
                       mobileSearchRef.current?.focus();
                     }}
                     aria-label="Limpar busca de departamento"
@@ -140,7 +142,11 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
               </div>
             </div>
 
-            <div role="listbox" aria-label="Lista de departamentos" className="px-2 pb-4 overflow-y-auto space-y-0.5 flex-1 min-h-0">
+            <div
+              role="listbox"
+              aria-label="Lista de departamentos"
+              className="pb-4 overflow-y-auto space-y-0.5 flex-1 min-h-0"
+            >
               {filtered.length === 0 ? (
                 <p className="p-6 text-center text-sm font-semibold text-neutral-600">
                   Nenhum departamento encontrado
@@ -157,8 +163,8 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
                       onClick={() => pick(dept.id)}
                       className={`relative flex w-full cursor-pointer select-none items-center gap-2 rounded-xl min-h-12 py-3 pr-10 pl-3.5 text-sm font-bold border-2 transition-colors text-left ${
                         isSelected
-                          ? 'bg-neo-blue text-white border-ink'
-                          : 'bg-transparent text-black border-transparent hover:bg-neutral-100'
+                          ? "bg-neo-blue text-white border-ink"
+                          : "bg-transparent text-black border-transparent hover:bg-neutral-100"
                       }`}
                     >
                       <span className="truncate">{dept.name}</span>
@@ -177,14 +183,29 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
   }
 
   return (
-    <Popover.Root open={open} onOpenChange={(next) => { setOpen(next); if (!next) updateQuery(''); }}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) updateQuery("");
+      }}
+    >
       <Popover.Trigger className={triggerClasses}>
-        <span className="truncate text-left">{selectedName ?? 'Selecione o departamento'}</span>
-        <ChevronDown className={`w-4 h-4 stroke-[2.5] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="truncate text-left">
+          {selectedName ?? "Selecione o departamento"}
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 stroke-[2.5] shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+        />
       </Popover.Trigger>
 
       <Popover.Portal>
-        <Popover.Positioner side="bottom" align="end" sideOffset={6} className="isolate z-50">
+        <Popover.Positioner
+          side="bottom"
+          align="end"
+          sideOffset={6}
+          className="isolate z-50"
+        >
           <Popover.Popup className="relative z-50 w-max min-w-[260px] max-w-[460px] rounded-lg border-2 border-ink bg-canvas text-black outline-hidden origin-(--transform-origin)">
             {/* Busca interna */}
             <div className="p-2 border-b-2 border-black/10">
@@ -194,27 +215,33 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
                   value={query}
                   onChange={(e) => updateQuery(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'ArrowDown') {
+                    if (e.key === "ArrowDown") {
                       e.preventDefault();
-                      setActiveIndex((i) => Math.min(i + 1, filtered.length - 1));
-                    } else if (e.key === 'ArrowUp') {
+                      setActiveIndex((i) =>
+                        Math.min(i + 1, filtered.length - 1),
+                      );
+                    } else if (e.key === "ArrowUp") {
                       e.preventDefault();
                       setActiveIndex((i) => Math.max(i - 1, 0));
-                    } else if (e.key === 'Home' && filtered.length > 0) {
+                    } else if (e.key === "Home" && filtered.length > 0) {
                       e.preventDefault();
                       setActiveIndex(0);
-                    } else if (e.key === 'End' && filtered.length > 0) {
+                    } else if (e.key === "End" && filtered.length > 0) {
                       e.preventDefault();
                       setActiveIndex(filtered.length - 1);
-                    } else if (e.key === 'Enter' && filtered[activeIndex]) {
+                    } else if (e.key === "Enter" && filtered[activeIndex]) {
                       e.preventDefault();
                       pick(filtered[activeIndex].id);
                     }
                   }}
                   role="combobox"
                   aria-expanded={open}
-                  aria-controls={open ? 'dept-listbox' : undefined}
-                  aria-activedescendant={open ? `dept-option-${filtered[activeIndex]?.id}` : undefined}
+                  aria-controls={open ? "dept-listbox" : undefined}
+                  aria-activedescendant={
+                    open
+                      ? `dept-option-${filtered[activeIndex]?.id}`
+                      : undefined
+                  }
                   autoFocus
                   placeholder="Pesquisar departamento…"
                   className="w-full h-8 bg-paper pl-9 pr-3 text-xs font-semibold text-black rounded-lg border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue placeholder:text-neutral-600"
@@ -223,7 +250,11 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
             </div>
 
             {/* Lista filtrável (listbox navegável por setas) */}
-            <div id="dept-listbox" role="listbox" className="p-1 max-h-64 overflow-y-auto">
+            <div
+              id="dept-listbox"
+              role="listbox"
+              className="p-1 max-h-64 overflow-y-auto"
+            >
               {filtered.length === 0 ? (
                 <p className="p-4 text-center text-xs font-semibold text-neutral-600">
                   Nenhum departamento encontrado
@@ -238,7 +269,7 @@ export const DepartmentSelect: React.FC<DepartmentSelectProps> = ({
                       id={`dept-option-${dept.id}`}
                       ref={(el) => {
                         if (el && isActive) {
-                          el.scrollIntoView({ block: 'nearest' });
+                          el.scrollIntoView({ block: "nearest" });
                         }
                       }}
                       type="button"

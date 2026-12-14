@@ -368,14 +368,8 @@ export const CalendarSyncDialog: React.FC<CalendarSyncDialogProps> = ({
       <BottomSheet
         open={open}
         onClose={() => handleClose(false)}
-        backdrop
-        dragOnlyOnHandle
-        portal
-        backdropClassName="z-50"
-        role="dialog"
         aria-modal="true"
         aria-label="Sincronizar agenda"
-        className="fixed inset-x-0 bottom-0 z-50 w-full"
       >
         <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4">
           <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-black/10">
