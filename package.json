@@ -6,7 +6,6 @@
   "packageManager": "pnpm@10.14.0",
   "scripts": {
     "dev": "node scripts/tauri-cli.mjs dev",
-    "web": "vite",
     "build": "tsc && vite build",
     "build:store": "tsc && vite build --mode store",
     "preview": "vite preview",
