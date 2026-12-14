@@ -47,6 +47,9 @@ function Select<Value = unknown>({
       unmount: () => {
         internalActionsRef.current?.unmount();
       },
+      close: () => {
+        internalActionsRef.current?.close();
+      },
     }),
     []
   );
