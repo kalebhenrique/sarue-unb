@@ -1,6 +1,9 @@
 import type { ProfessorEvaluation } from '../domain/entities/professor-evaluation';
 import { parseProfessorEvaluationsCsv } from '../domain/entities/professor-evaluation';
-import type { IProfessorEvaluationRepository } from '../domain/interfaces/professor-evaluation-repo.interface';
+import type {
+  IProfessorEvaluationRepository,
+  PreEnrichedEvaluationsBundle,
+} from '../domain/interfaces/professor-evaluation-repo.interface';
 import { InMemoryProfessorEvaluationRepository } from './in-memory-professor-evaluation.repo';
 import { getDatabase } from './sqlite-feed.repo';
 
@@ -9,6 +12,53 @@ export class TauriProfessorEvaluationRepository
 {
   private fallbackRepo = new InMemoryProfessorEvaluationRepository();
   private cache: ProfessorEvaluation[] | null = null;
+  private bundleCache: PreEnrichedEvaluationsBundle | null = null;
+
+  async getPreEnrichedBundle(
+    forceRefresh = false
+  ): Promise<PreEnrichedEvaluationsBundle | null> {
+    if (
+      !forceRefresh &&
+      this.bundleCache &&
+      this.bundleCache.evaluations.length > 0
+    ) {
+      return this.bundleCache;
+    }
+
+    try {
+      const { commands } = await import('@/core/infrastructure/bindings');
+      const response = await commands.fetchProfessorEvaluationsBundle(
+        Boolean(forceRefresh)
+      );
+      if (response.status === 'ok' && response.data) {
+        const parsed = JSON.parse(
+          response.data
+        ) as Partial<PreEnrichedEvaluationsBundle>;
+        if (Array.isArray(parsed.evaluations) && parsed.evaluations.length > 0) {
+          const bundle: PreEnrichedEvaluationsBundle = {
+            version: typeof parsed.version === 'number' ? parsed.version : 1,
+            generatedAt:
+              typeof parsed.generatedAt === 'string'
+                ? parsed.generatedAt
+                : new Date().toISOString(),
+            evaluations: parsed.evaluations,
+            profilesBySiape:
+              parsed.profilesBySiape &&
+              typeof parsed.profilesBySiape === 'object'
+                ? parsed.profilesBySiape
+                : {},
+          };
+          this.bundleCache = bundle;
+          this.cache = bundle.evaluations;
+          return bundle;
+        }
+      }
+    } catch {
+      // Fallback transparente para o fluxo legado caso o CDN ainda não tenha o bundle
+    }
+
+    return null;
+  }
 
   async getEvaluations(forceRefresh = false): Promise<ProfessorEvaluation[]> {
     if (!forceRefresh && this.cache && this.cache.length > 0) {
@@ -128,6 +178,7 @@ export class TauriProfessorEvaluationRepository
 
   async clearPersistedEvaluations(): Promise<void> {
     this.cache = null;
+    this.bundleCache = null;
     await this.fallbackRepo.clearPersistedEvaluations?.();
     const db = await getDatabase();
     if (db) {

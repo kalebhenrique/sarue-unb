@@ -1233,12 +1233,22 @@ fn get_evaluations_csv_lock() -> &'static tokio::sync::RwLock<Option<String>> {
     EVALUATIONS_CSV_CACHE.get_or_init(|| tokio::sync::RwLock::new(None))
 }
 
-/// Libera todos os caches estáticos em memória RAM do backend Rust (catálogos SIGAA + CSV de avaliações).
+/// Libera todos os caches estáticos em memória RAM do backend Rust (catálogos SIGAA + avaliações).
 pub fn clear_all_memory_caches() {
     crate::grade_scraper::SigaaGradeScraper::clear_memory_caches();
+    crate::professor_evaluations::clear_memory_cache();
     if let Ok(mut lock) = get_evaluations_csv_lock().try_write() {
         *lock = None;
     }
+}
+
+#[command]
+#[specta::specta]
+pub async fn fetch_professor_evaluations_bundle(
+    app: AppHandle,
+    force_refresh: bool,
+) -> Result<String, String> {
+    crate::professor_evaluations::fetch_pre_enriched_bundle(&app, force_refresh).await
 }
 
 #[command]

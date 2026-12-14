@@ -35,6 +35,7 @@
     "scrape:courses": "node --experimental-strip-types src/scrapers/courses-scraper.ts",
     "scrape:calendar": "node --experimental-strip-types src/scrapers/calendar-scraper.ts",
     "scrape:professors": "node --experimental-strip-types src/scrapers/professors-scraper.ts",
+    "scrape:evaluations": "tsx src/scrapers/professor-evaluations-scraper.ts",
     "scrape:ru": "node --experimental-strip-types src/scrapers/ru-scraper.ts",
     "scrape:all": "pnpm run scrape:grade && pnpm run scrape:courses && pnpm run data:split-curricula && pnpm run scrape:calendar",
     "data:split-curricula": "node scripts/split-curricula.mjs"

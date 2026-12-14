@@ -50,6 +50,7 @@ export const commands = {
 	backupVaultFile: (filename: string) => typedError<string, string>(__TAURI_INVOKE("backup_vault_file", { filename })),
 	restoreVaultFile: (filename: string) => typedError<null, string>(__TAURI_INVOKE("restore_vault_file", { filename })),
 	fetchProfessorEvaluationsCsv: (forceRefresh: boolean) => typedError<string, string>(__TAURI_INVOKE("fetch_professor_evaluations_csv", { forceRefresh })),
+	fetchProfessorEvaluationsBundle: (forceRefresh: boolean) => typedError<string, string>(__TAURI_INVOKE("fetch_professor_evaluations_bundle", { forceRefresh })),
 	setBackgroundRun: (enabled: boolean) => typedError<null, string>(__TAURI_INVOKE("set_background_run", { enabled })),
 	isBackgroundRunEnabled: () => typedError<boolean, string>(__TAURI_INVOKE("is_background_run_enabled")),
 	getSyncOnlyOnWifi: () => typedError<boolean, string>(__TAURI_INVOKE("get_sync_only_on_wifi")),
