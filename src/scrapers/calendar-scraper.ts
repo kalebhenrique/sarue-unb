@@ -41,7 +41,6 @@ function getCurrentAcademicSemester(now = new Date()): {
 } {
   const year = now.getFullYear();
   const month = now.getMonth() + 1; // 1-12
-  // 1º semestre: Jan-Jul, 2º semestre: Ago-Dez (inclui transição de dezembro antes do verão)
   const period = month >= 8 ? 2 : 1;
   return { year, period };
 }
@@ -185,8 +184,12 @@ export function parseCalendarText(
   // 2. Período Letivo
   // Ex: "22/07/2026 Primeiro dia letivo" e "19/12/2026 Último dia letivo"
   // ou (verão) "Período letivo:\n22/12/2026 a 22/02/2027"
-  const letivoIni = text.match(/(\d{2}\/\d{2}\/\d{4})\s*[-–]?\s*Primeiro dia letivo/i);
-  const letivoFim = text.match(/(\d{2}\/\d{2}\/\d{4})\s*[-–]?\s*[Úu]ltimo dia letivo/i);
+  const letivoIni = text.match(
+    /(\d{2}\/\d{2}\/\d{4})\s*[-–]?\s*Primeiro dia letivo/i,
+  );
+  const letivoFim = text.match(
+    /(\d{2}\/\d{2}\/\d{4})\s*[-–]?\s*[Úu]ltimo dia letivo/i,
+  );
   if (letivoIni && letivoFim) {
     result.periodoLetivo = {
       inicio: brDateToIso(letivoIni[1], year),
