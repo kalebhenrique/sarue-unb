@@ -23,15 +23,15 @@ jobs:
 
     steps:
       - name: Checkout do repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Instalar pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 10.14.0
 
       - name: Configurar Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: 'pnpm'
@@ -56,7 +56,7 @@ jobs:
             --out-dir "./dist-shard-$SHARD_NUM"
 
       - name: Upload artifact do shard
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: professors-shard-${{ matrix.shard == '1/2' && '1' || '2' }}
           path: ./dist-shard-*/professors.json
@@ -71,10 +71,10 @@ jobs:
 
     steps:
       - name: Checkout do repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -85,7 +85,7 @@ jobs:
             || echo "Aviso: grade-meta.json indisponível no gh-pages."
 
       - name: Baixar todos os artifacts dos shards
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: ./downloaded-shards
 
