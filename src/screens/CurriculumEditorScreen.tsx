@@ -1160,8 +1160,9 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
       {isFormOpen && (
         <Dialog open={isFormOpen} onOpenChange={(open) => !open && closeForm()}>
           <DialogContent
+            mobileFullscreen
             showCloseButton={true}
-            className="sm:max-w-lg min-w-0 box-border overflow-x-hidden"
+            className="md:max-w-lg min-w-0 box-border"
           >
             <DialogHeader className="w-full min-w-0 box-border">
               <DialogTitle>
@@ -1279,13 +1280,13 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
                 </p>
               </div>
 
-              <DialogFooter className="grid grid-cols-2 gap-2 pt-1 w-full min-w-0 box-border sm:flex sm:flex-row sm:justify-end">
+              <DialogFooter>
                 <Button
                   variant="outline"
                   size="md"
                   type="button"
                   onClick={closeForm}
-                  className="w-full sm:w-auto"
+                  className="w-full md:w-auto"
                 >
                   Cancelar
                 </Button>
@@ -1293,7 +1294,7 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
                   variant="primary"
                   size="md"
                   type="submit"
-                  className="w-full sm:w-auto"
+                  className="w-full md:w-auto"
                 >
                   {editingSource ? "Confirmar" : "Adicionar"}
                 </Button>

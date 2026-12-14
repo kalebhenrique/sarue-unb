@@ -426,7 +426,14 @@ export const CalendarEventDialog: React.FC<CalendarEventDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg min-w-0 max-w-[calc(100vw-2rem)] overflow-hidden">
+      <DialogContent
+        mobileFullscreen={!isReadOnly}
+        className={
+          isReadOnly
+            ? "sm:max-w-lg min-w-0 max-w-[calc(100vw-2rem)] overflow-hidden"
+            : "md:max-w-lg min-w-0"
+        }
+      >
         <DialogHeader>
           <DialogTitle>
             {isReadOnly

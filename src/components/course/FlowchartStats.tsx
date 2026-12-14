@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import {
-  BottomSheet,
   Button,
   Dialog,
   DialogContent,
@@ -24,7 +23,6 @@ import {
   DialogTitle,
   Progress,
 } from "@/components/ui";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 export interface CompletionDeadline {
   /** Semestre em que o aluno está ("Período Letivo Atual" do histórico). */
@@ -131,7 +129,6 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
   hasCustomIntegralization = false,
   onSaveIntegralization,
 }) => {
-  const isMobile = useMediaQuery("(max-width: 767px)");
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -651,61 +648,18 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
         </div>
       </div>
 
-      {showEditButton && isMobile && (
-        <BottomSheet
-          open={isEditOpen}
-          onClose={handleCloseEdit}
-          aria-label="Editar integralização total"
-        >
-          <form
-            onSubmit={handleSubmitEdit}
-            className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4"
-          >
-            <div className="flex items-center gap-2.5 pb-3 border-b-2 border-black/10">
-              <div
-                className="w-8 h-8 rounded-lg bg-neo-green border-2 border-ink flex items-center justify-center text-ink shrink-0"
-                aria-hidden="true"
-              >
-                <Award className="w-4 h-4 stroke-[2.5]" />
-              </div>
-              <h2 className="text-base font-black text-black">
-                Editar integralização total
-              </h2>
-            </div>
-
-            {editFormFields}
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                disabled={isSaving}
-                onClick={handleCloseEdit}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                isLoading={isSaving}
-              >
-                Salvar
-              </Button>
-            </div>
-          </form>
-        </BottomSheet>
-      )}
-
-      {showEditButton && !isMobile && (
+      {showEditButton && (
         <Dialog
           open={isEditOpen}
           onOpenChange={(open) => {
             if (!open) handleCloseEdit();
           }}
         >
-          <DialogContent showCloseButton={!isSaving} className="sm:max-w-md">
+          <DialogContent
+            mobileFullscreen
+            showCloseButton={!isSaving}
+            className="md:max-w-md"
+          >
             <DialogHeader>
               <DialogTitle>Editar integralização total</DialogTitle>
               <DialogDescription>
