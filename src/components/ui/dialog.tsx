@@ -4,11 +4,28 @@ import { X } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { useBackHandler } from "@/lib/android-back";
 
 function Dialog({
+  open,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+  useBackHandler(
+    () => {
+      (onOpenChange as ((nextOpen: boolean) => void) | undefined)?.(false);
+    },
+    Boolean(open && onOpenChange),
+    "overlay",
+  );
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      open={open}
+      onOpenChange={onOpenChange}
+      {...props}
+    />
+  );
 }
 
 function DialogTrigger({

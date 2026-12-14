@@ -28,6 +28,7 @@ import { useTheme } from "../context/ThemeContext";
 import { useCredentials } from "../hooks/useCredentials";
 import { CredentialsStep } from "@/components/onboarding/CredentialsStep";
 import { TranscriptImportDropzone } from "@/components/onboarding/TranscriptImportDropzone";
+import { useBackHandler } from "@/lib/android-back";
 import type { StudentAcademicProfile } from "@/core";
 
 export interface OnboardingScreenProps {
@@ -105,6 +106,8 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     }
     setStep(1);
   };
+
+  useBackHandler(handleBack, step > 1, "page");
 
   return (
     <div className="h-dvh overflow-hidden md:h-auto md:overflow-visible md:min-h-full bg-canvas bg-grid flex flex-col">

@@ -3,11 +3,20 @@ package br.unb.sarue
 import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.os.Bundle
+import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  private var webViewRef: WebView? = null
+
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    webViewRef = webView
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -27,6 +36,35 @@ class MainActivity : TauriActivity() {
 
     SarueSyncWorker.syncSchedule(this)
     handleOAuthIntent(intent)
+
+    onBackPressedDispatcher.addCallback(
+      this,
+      object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+          val wv = webViewRef
+          if (wv == null) {
+            isEnabled = false
+            onBackPressedDispatcher.onBackPressed()
+            isEnabled = true
+            return
+          }
+          wv.evaluateJavascript(
+            "(function(){ return typeof window.__sarueHandleAndroidBack === 'function' ? window.__sarueHandleAndroidBack() : false; })()",
+          ) { result ->
+            if (result != "true" && !isFinishing && !isDestroyed) {
+              isEnabled = false
+              onBackPressedDispatcher.onBackPressed()
+              isEnabled = true
+            }
+          }
+        }
+      },
+    )
+  }
+
+  override fun onDestroy() {
+    webViewRef = null
+    super.onDestroy()
   }
 
   override fun onNewIntent(intent: Intent) {

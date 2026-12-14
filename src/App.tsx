@@ -3,7 +3,7 @@ import { DashboardScreen } from "./screens/DashboardScreen";
 import { Sidebar, type NavTab } from "./components/Sidebar";
 import { AppBootSkeleton } from "./components/boot/AppBootSkeleton";
 import { ScreenSuspenseFallback } from "./components/boot/ScreenSuspenseFallback";
-import { TooltipProvider, Toaster, ErrorBoundary } from "@/components/ui";
+import { TooltipProvider, Toaster, ErrorBoundary, toast } from "@/components/ui";
 
 const SCREEN_LOADERS: Partial<Record<NavTab, () => Promise<unknown>>> = {
   courses: () => import("./screens/CoursesScreen"),
@@ -114,6 +114,7 @@ import {
 } from "./core";
 import { NAVIGATE_EVENT } from "./lib/utils";
 import { initSoundEffectsListener } from "./lib/sound-effects";
+import { installAndroidBackBridge } from "./lib/android-back";
 import { AccessibilityProvider } from "./context/AccessibilityContext";
 import { ThemeProvider } from "./context/ThemeContext";
 
@@ -197,6 +198,42 @@ const AppShell: React.FC = () => {
   // Inicializa o feedback sonoro de cliques mecânicos
   React.useEffect(() => {
     return initSoundEffectsListener();
+  }, []);
+
+  // Botão voltar do Android: fecha overlays/subtelas ou exige toque duplo com toast para sair
+  React.useEffect(() => {
+    const EXIT_CONFIRM_WINDOW_MS = 2200;
+    let lastRootBackAt = 0;
+    let exitToastId: string | null = null;
+
+    const clearExitPrompt = () => {
+      lastRootBackAt = 0;
+      if (exitToastId) {
+        toast.close(exitToastId);
+        exitToastId = null;
+      }
+    };
+
+    return installAndroidBackBridge(
+      () => {
+        const now = Date.now();
+        if (now - lastRootBackAt < EXIT_CONFIRM_WINDOW_MS) {
+          clearExitPrompt();
+          return false;
+        }
+        lastRootBackAt = now;
+        if (exitToastId) {
+          toast.close(exitToastId);
+        }
+        exitToastId = toast.add({
+          title: "Pressione voltar novamente para sair",
+          type: "info",
+          timeout: EXIT_CONFIRM_WINDOW_MS,
+        });
+        return true;
+      },
+      clearExitPrompt,
+    );
   }, []);
 
   // Preload gentil em idle das abas principais após o boot: mantém cold-start

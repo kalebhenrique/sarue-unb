@@ -9,6 +9,7 @@ import {
   type StudentWalletState,
 } from "@/hooks/useStudentWallet";
 import { useMaxBrightness } from "@/hooks/useMaxBrightness";
+import { useBackHandler } from "@/lib/android-back";
 
 export type WalletCardId = "ru" | "bce";
 
@@ -26,6 +27,7 @@ export const StudentCardModal: React.FC<StudentCardModalProps> = ({
   const shouldReduceMotion = useReducedMotion();
 
   useMaxBrightness(Boolean(card));
+  useBackHandler(onClose, Boolean(card), "overlay");
 
   const onCloseRef = useRef(onClose);
   useEffect(() => {

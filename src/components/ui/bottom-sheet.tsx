@@ -7,6 +7,7 @@ import {
   useReducedMotion,
 } from "motion/react";
 import { cn } from "@/lib/utils";
+import { useBackHandler } from "@/lib/android-back";
 
 export interface BottomSheetProps extends Omit<
   React.ComponentPropsWithoutRef<"div">,
@@ -54,6 +55,8 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 }) => {
   const shouldReduceMotion = useReducedMotion();
   const dragControls = useDragControls();
+
+  useBackHandler(onClose, open, "overlay");
 
   const content = (
     <AnimatePresence onExitComplete={onExitComplete}>
