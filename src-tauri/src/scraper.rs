@@ -16,7 +16,7 @@ pub fn apply_teams_webview_storage<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
     #[cfg(target_os = "macos")]
     {
         let _ = app;
-        builder.data_store_identifier(TEAMS_WEBVIEW_DATA_STORE_ID)
+        builder.profile_identifier(TEAMS_WEBVIEW_DATA_STORE_ID)
     }
     #[cfg(not(target_os = "macos"))]
     {
