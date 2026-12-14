@@ -62,6 +62,8 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::get_courses_catalog,
         commands::get_course_curriculum,
         commands::get_all_curricula,
+        commands::find_curricula_by_prefix,
+        commands::find_curriculum_by_id_or_code,
         commands::fetch_sigaa_academic_history,
         commands::solve_schedules,
         commands::check_schedule_conflicts,

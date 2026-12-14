@@ -95,6 +95,41 @@ export class TauriAcademicProfileRepository implements IAcademicProfileRepositor
     return this.fallbackRepo.getAllCurricula();
   }
 
+  async findCurriculaByPrefix(prefix: string): Promise<CurriculumStructure[]> {
+    if (!prefix.trim()) return [];
+    try {
+      const { commands } = await import('@/core/infrastructure/bindings');
+      const response = await commands.findCurriculaByPrefix(prefix.trim());
+      if (response.status === 'ok' && response.data) {
+        return mapCurriculaDtos(response.data);
+      }
+    } catch (e) {
+      console.warn('[TauriAcademicProfileRepository] Erro ao buscar currículos por prefixo via Rust:', e);
+    }
+    const all = await this.fallbackRepo.getAllCurricula();
+    return all.filter((c) => c.code.startsWith(prefix.trim()));
+  }
+
+  async findCurriculumByIdOrCode(
+    curriculumId?: string,
+    curriculumCode?: string
+  ): Promise<CurriculumStructure | null> {
+    if (!curriculumId && !curriculumCode) return null;
+    try {
+      const { commands } = await import('@/core/infrastructure/bindings');
+      const response = await commands.findCurriculumByIdOrCode(
+        curriculumId ?? null,
+        curriculumCode ?? null
+      );
+      if (response.status === 'ok' && response.data) {
+        return mapCurriculaDtos([response.data])[0] ?? null;
+      }
+    } catch (e) {
+      console.warn('[TauriAcademicProfileRepository] Erro ao localizar currículo via Rust:', e);
+    }
+    return null;
+  }
+
   async getCurriculaForCourse(courseId: string): Promise<CurriculumStructure[]> {
     if (!courseId) return [];
     const db = await getDatabase();

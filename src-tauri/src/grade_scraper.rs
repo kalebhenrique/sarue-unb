@@ -658,6 +658,111 @@ impl SigaaGradeScraper {
         }
     }
 
+    /// Filtra estruturas curriculares por prefixo de código diretamente em Rust,
+    /// evitando trafegar ~26 MB de `curricula.json` pela ponte IPC.
+    pub async fn find_curricula_by_prefix(
+        prefix: &str,
+    ) -> Result<Vec<CurriculumStructure>, String> {
+        let trimmed = prefix.trim();
+        if trimmed.is_empty() {
+            return Ok(vec![]);
+        }
+
+        let ensure_cached = || async {
+            {
+                let lock = get_curricula_lock().read().await;
+                if let Some(cached) = &*lock {
+                    return Ok(cached
+                        .iter()
+                        .filter(|c| c.code.starts_with(trimmed))
+                        .cloned()
+                        .collect::<Vec<_>>());
+                }
+            }
+
+            let all_curricula =
+                Self::fetch_static_json::<Vec<CurriculumStructure>>("curricula.json").await?;
+            let matched: Vec<CurriculumStructure> = all_curricula
+                .iter()
+                .filter(|c| c.code.starts_with(trimmed))
+                .cloned()
+                .collect();
+
+            let mut lock = get_curricula_lock().write().await;
+            *lock = Some(all_curricula);
+            Ok::<Vec<CurriculumStructure>, String>(matched)
+        };
+
+        match ensure_cached().await {
+            Ok(list) => Ok(list),
+            Err(e) => {
+                log::warn!(
+                    "[SigaaData] Erro ao buscar currículos por prefixo '{}': {}",
+                    trimmed,
+                    e
+                );
+                Ok(vec![])
+            }
+        }
+    }
+
+    /// Busca uma única matriz curricular por `id` ou `code` exato/prefixo em Rust,
+    /// sem serializar os ~26 MB do catálogo inteiro para a WebView.
+    pub async fn find_curriculum_by_id_or_code(
+        curriculum_id: Option<&str>,
+        curriculum_code: Option<&str>,
+    ) -> Result<Option<CurriculumStructure>, String> {
+        let target_id = curriculum_id.map(str::trim).filter(|s| !s.is_empty());
+        let target_code = curriculum_code.map(str::trim).filter(|s| !s.is_empty());
+        if target_id.is_none() && target_code.is_none() {
+            return Ok(None);
+        }
+
+        let pick = |list: &[CurriculumStructure]| -> Option<CurriculumStructure> {
+            if let Some(id) = target_id {
+                if let Some(found) = list.iter().find(|c| c.id == id) {
+                    return Some(found.clone());
+                }
+            }
+            if let Some(code) = target_code {
+                if let Some(found) = list.iter().find(|c| c.code == code) {
+                    return Some(found.clone());
+                }
+                if let Some(prefix) = code.split('/').next().filter(|p| !p.is_empty()) {
+                    if let Some(found) = list.iter().find(|c| c.code.starts_with(prefix)) {
+                        return Some(found.clone());
+                    }
+                }
+            }
+            None
+        };
+
+        {
+            let lock = get_curricula_lock().read().await;
+            if let Some(cached) = &*lock {
+                return Ok(pick(cached));
+            }
+        }
+
+        match Self::fetch_static_json::<Vec<CurriculumStructure>>("curricula.json").await {
+            Ok(all_curricula) => {
+                let found = pick(&all_curricula);
+                let mut lock = get_curricula_lock().write().await;
+                *lock = Some(all_curricula);
+                Ok(found)
+            }
+            Err(e) => {
+                log::warn!(
+                    "[SigaaData] Erro ao localizar currículo (id={:?}, code={:?}): {}",
+                    target_id,
+                    target_code,
+                    e
+                );
+                Ok(None)
+            }
+        }
+    }
+
     /// Filtra disciplinas/turmas por consulta textual (código, nome ou sigla, sem acentos)
     /// diretamente em Rust, evitando varredura e normalização NFD na main thread JS.
     pub async fn search_department_classes(

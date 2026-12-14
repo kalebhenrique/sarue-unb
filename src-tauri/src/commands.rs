@@ -512,6 +512,27 @@ pub async fn get_all_curricula() -> Result<Vec<crate::grade_scraper::CurriculumS
 
 #[command]
 #[specta::specta]
+pub async fn find_curricula_by_prefix(
+    prefix: String,
+) -> Result<Vec<crate::grade_scraper::CurriculumStructure>, String> {
+    crate::grade_scraper::SigaaGradeScraper::find_curricula_by_prefix(&prefix).await
+}
+
+#[command]
+#[specta::specta]
+pub async fn find_curriculum_by_id_or_code(
+    curriculum_id: Option<String>,
+    curriculum_code: Option<String>,
+) -> Result<Option<crate::grade_scraper::CurriculumStructure>, String> {
+    crate::grade_scraper::SigaaGradeScraper::find_curriculum_by_id_or_code(
+        curriculum_id.as_deref(),
+        curriculum_code.as_deref(),
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
 pub async fn fetch_sigaa_academic_history(
     matricula: String,
     senha: String,
