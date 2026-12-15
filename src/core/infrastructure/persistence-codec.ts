@@ -72,6 +72,7 @@ export function normalizeCurriculumStructure(raw: unknown): CurriculumStructure 
     shift: asOptionalString(c.shift),
     totalHours: asOptionalNumber(c.totalHours ?? c.total_hours),
     minElectiveHours: asOptionalNumber(c.minElectiveHours ?? c.min_elective_hours),
+    maxElectiveHours: asOptionalNumber(c.maxElectiveHours ?? c.max_elective_hours),
     minComplementaryHours: asOptionalNumber(c.minComplementaryHours ?? c.min_complementary_hours),
     mandatoryDisciplines: mapList(c.mandatoryDisciplines ?? c.mandatory_disciplines),
     electiveDisciplines: mapList(c.electiveDisciplines ?? c.elective_disciplines),

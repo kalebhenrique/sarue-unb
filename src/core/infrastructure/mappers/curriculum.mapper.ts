@@ -26,6 +26,7 @@ export interface RawCurriculumStructureDto {
   shift?: string | null;
   total_hours?: number | null;
   min_elective_hours?: number | null;
+  max_elective_hours?: number | null;
   min_complementary_hours?: number | null;
   mandatory_disciplines?: RawCurriculumDisciplineDto[];
   elective_disciplines?: RawCurriculumDisciplineDto[];
@@ -66,6 +67,7 @@ export function mapCurriculumStructureDto(
     shift: c.shift ?? undefined,
     totalHours: c.total_hours ?? undefined,
     minElectiveHours: c.min_elective_hours ?? undefined,
+    maxElectiveHours: c.max_elective_hours ?? undefined,
     minComplementaryHours: c.min_complementary_hours ?? undefined,
     mandatoryDisciplines: (c.mandatory_disciplines || []).map(
       mapCurriculumDisciplineDto,

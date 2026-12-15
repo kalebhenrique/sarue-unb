@@ -106,6 +106,7 @@ export interface CurriculumStructure {
   shift?: string;
   totalHours?: number;
   minElectiveHours?: number;
+  maxElectiveHours?: number;
   minComplementaryHours?: number;
   mandatoryDisciplines: CurriculumDiscipline[];
   electiveDisciplines: CurriculumDiscipline[];

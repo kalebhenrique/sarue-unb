@@ -43,6 +43,7 @@ export interface CurriculumStructure {
   shift?: string;
   total_hours?: number;
   min_elective_hours?: number;
+  max_elective_hours?: number;
   min_complementary_hours?: number;
   mandatory_disciplines: CurriculumDiscipline[];
   elective_disciplines: CurriculumDiscipline[];
@@ -320,16 +321,42 @@ export class CoursesScraper {
       }
     }
 
-    // Extrai prazos e cargas horárias oficiais da Tabela 0 do SIGAA
-    const totalMinMatch = html.match(/Total\s*M[ií]nima:\s*<\/th>\s*<td[^>]*>\s*(\d+)\s*h/i);
-    const optativaMinMatch = html.match(/Carga\s*Hor[aá]ria\s*Optativa\s*M[ií]nima:\s*<\/th>\s*<td[^>]*>\s*(\d+)\s*h/i);
-    const complementarMinMatch = html.match(/Carga\s*Hor[aá]ria\s*Complementar\s*M[ií]nima:\s*<\/th>\s*<td[^>]*>\s*(\d+)\s*h/i);
+    // Extrai cargas horárias oficiais da Tabela 0 do SIGAA decodificando entidades HTML e acentos
+    const metadata = new Map<string, string>();
+    const stripMeta = (raw: string) =>
+      decodeHtmlEntities(raw.replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim();
+    const normKey = (raw: string) =>
+      stripMeta(raw)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/:+$/, '')
+        .trim();
+    const metaRowRe = /<tr\b[^>]*>\s*<th\b[^>]*>([\s\S]*?)<\/th>\s*<td\b[^>]*>([\s\S]*?)<\/td>\s*<\/tr>/gi;
+    let metaMatch: RegExpExecArray | null;
+    while ((metaMatch = metaRowRe.exec(html)) !== null) {
+      const key = normKey(metaMatch[1]);
+      const val = stripMeta(metaMatch[2]);
+      if (key && val && !metadata.has(key)) {
+        metadata.set(key, val);
+      }
+    }
+    const parseMetaHours = (key: string): number | undefined => {
+      const val = metadata.get(key);
+      if (!val) return undefined;
+      const m = val.match(/(\d+)\s*h/i) || val.match(/^(\d+)$/);
+      return m ? parseInt(m[1], 10) : undefined;
+    };
 
     const mandatoryHours = mandatory.reduce((acc, d) => acc + d.workload_hours, 0);
-    const minElective = optativaMinMatch ? parseInt(optativaMinMatch[1], 10) : undefined;
-    const minComplementary = complementarMinMatch ? parseInt(complementarMinMatch[1], 10) : undefined;
-    const totalHours = totalMinMatch
-      ? parseInt(totalMinMatch[1], 10)
+    const minElective = parseMetaHours('carga horaria optativa minima');
+    const maxElective = parseMetaHours('carga horaria maxima de componentes eletivos');
+    const minComplementary = parseMetaHours('carga horaria complementar minima');
+    const totalMin = parseMetaHours('total minima');
+    const totalHours = totalMin
+      ? totalMin
       : mandatoryHours + (minElective || 0) + (minComplementary || 0);
 
     return {
@@ -342,6 +369,7 @@ export class CoursesScraper {
       shift,
       total_hours: totalHours > 0 ? totalHours : mandatoryHours,
       min_elective_hours: minElective,
+      max_elective_hours: maxElective,
       min_complementary_hours: minComplementary,
       mandatory_disciplines: mandatory,
       elective_disciplines: elective,
