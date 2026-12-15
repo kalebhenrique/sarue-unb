@@ -1,6 +1,10 @@
 import type { FileExportResult } from './bindings';
 
-export type SigaaDocumentKind = 'transcript' | 'student-card';
+export type SigaaDocumentKind =
+  | 'transcript'
+  | 'student-card'
+  | 'enrollment-certificate'
+  | 'grades-report';
 
 export async function fetchSigaaDocumentPdf(
   kind: SigaaDocumentKind,

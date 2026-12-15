@@ -5,6 +5,8 @@ import {
   BookOpenCheck,
   Maximize2,
   FileText,
+  FileCheck2,
+  ClipboardList,
   GraduationCap,
   Download,
   Loader2,
@@ -71,6 +73,8 @@ export const WalletScreen: React.FC = () => {
   const {
     hasSigaaCredentials,
     downloadingKind,
+    downloadingStep,
+    downloadingPercent,
     error: documentError,
     downloadDocument,
   } = useStudentDocuments();
@@ -107,7 +111,11 @@ export const WalletScreen: React.FC = () => {
       previewSourceUrl !== PLACEHOLDER_CARD_URL &&
       landscapeCard?.source !== previewSourceUrl,
   );
-  const displayCardDataUrl = isRotatingCard ? null : previewSourceUrl;
+  const displayCardDataUrl = isRotatingCard
+    ? null
+    : landscapeCard?.source === previewSourceUrl
+      ? landscapeCard.dataUrl
+      : previewSourceUrl;
 
   const bceQrValue = wallet.cpfDigits || "";
   const hasOfficialPdf = Boolean(
@@ -341,11 +349,13 @@ export const WalletScreen: React.FC = () => {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {STUDENT_DOCUMENT_OPTIONS.map((option) => {
             const IconMap: Record<StudentDocumentKind, typeof FileText> = {
               transcript: FileText,
               "student-card": IdCard,
+              "enrollment-certificate": FileCheck2,
+              "grades-report": ClipboardList,
               diploma: GraduationCap,
             };
             const DocIcon = IconMap[option.kind];
@@ -368,7 +378,7 @@ export const WalletScreen: React.FC = () => {
                     void downloadDocument(option.kind);
                   }
                 }}
-                className="w-full justify-between px-4 py-3 h-auto text-left"
+                className="relative overflow-hidden w-full justify-between px-4 py-3 h-auto text-left"
                 title={
                   !option.available
                     ? option.unavailableReason
@@ -383,11 +393,15 @@ export const WalletScreen: React.FC = () => {
                     <span className="font-extrabold text-sm leading-tight truncate">
                       {option.label}
                     </span>
-                    {!option.available && (
+                    {isPending && downloadingStep ? (
+                      <span className="text-xs font-bold text-blue-ink leading-tight truncate">
+                        {downloadingStep}
+                      </span>
+                    ) : !option.available ? (
                       <span className="text-xs font-bold text-neutral-500 leading-tight">
                         {option.unavailableReason}
                       </span>
-                    )}
+                    ) : null}
                   </span>
                 </span>
                 {isPending ? (
@@ -395,6 +409,17 @@ export const WalletScreen: React.FC = () => {
                 ) : (
                   <Download className="w-4 h-4 shrink-0 stroke-[2.5] opacity-75" />
                 )}
+                {isPending ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-1 bg-black/10 dark:bg-white/10"
+                  >
+                    <span
+                      className="block h-full bg-neo-blue transition-[width] duration-300 ease-out"
+                      style={{ width: `${Math.max(10, downloadingPercent)}%` }}
+                    />
+                  </span>
+                ) : null}
               </Button>
             );
           })}

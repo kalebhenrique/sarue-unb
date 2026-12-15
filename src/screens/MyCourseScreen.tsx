@@ -61,6 +61,8 @@ import {
   X,
   Calculator,
   FileText,
+  FileCheck2,
+  ClipboardList,
   IdCard,
   Loader2,
   Download,
@@ -126,8 +128,49 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
   onOpenSettings,
 }) => {
   const container = useContainer();
-  const { hasSigaaCredentials, downloadingKind, downloadDocument } =
-    useStudentDocuments();
+  const {
+    hasSigaaCredentials,
+    downloadingKind,
+    downloadingStep,
+    downloadingPercent,
+    downloadDocument,
+  } = useStudentDocuments();
+
+  const renderCircularProgress = (percent: number) => {
+    const r = 7;
+    const circumference = 2 * Math.PI * r;
+    const clamped = Math.max(12, Math.min(100, percent));
+    const offset = circumference * (1 - clamped / 100);
+    return (
+      <svg
+        viewBox="0 0 20 20"
+        className="w-4 h-4 shrink-0 -rotate-90"
+        aria-hidden="true"
+      >
+        <circle
+          cx="10"
+          cy="10"
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          className="text-black/10 dark:text-white/10"
+        />
+        <circle
+          cx="10"
+          cy="10"
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className="text-neo-blue transition-[stroke-dashoffset] duration-300 ease-out"
+        />
+      </svg>
+    );
+  };
   const {
     profile,
     curriculum,
@@ -293,6 +336,8 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
       const IconMap: Record<StudentDocumentKind, typeof FileText> = {
         transcript: FileText,
         "student-card": IdCard,
+        "enrollment-certificate": FileCheck2,
+        "grades-report": ClipboardList,
         diploma: GraduationCap,
       };
       const DocIcon = IconMap[option.kind];
@@ -311,12 +356,16 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
           }}
         >
           {isPending ? (
-            <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+            renderCircularProgress(downloadingPercent)
           ) : (
             <DocIcon className="w-4 h-4 stroke-[2.5]" />
           )}
           <span className="flex-1">{option.label}</span>
-          {!option.available ? (
+          {isPending && downloadingStep ? (
+            <span className="text-xs font-bold text-blue-ink">
+              {downloadingStep}
+            </span>
+          ) : !option.available ? (
             <span className="text-xs font-bold text-neutral-500">
               Indisponível
             </span>
@@ -355,11 +404,14 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
             <DropdownMenuTrigger
               render={
                 <HeaderIconButton
-                  aria-label="Mais ações do curso e documentos"
+                  aria-label={
+                    downloadingStep || "Mais ações do curso e documentos"
+                  }
+                  title={downloadingStep || "Mais ações do curso e documentos"}
                   hasActiveIndicator={overrideCount > 0}
                 >
                   {downloadingKind ? (
-                    <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                    renderCircularProgress(downloadingPercent)
                   ) : (
                     <MoreVertical className="w-4 h-4 stroke-[2.5]" />
                   )}
@@ -419,15 +471,21 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label="Menu de ações do curso e documentos"
+                    aria-label={
+                      downloadingStep || "Menu de ações do curso e documentos"
+                    }
                     className="aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
                   >
                     {downloadingKind ? (
-                      <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                      renderCircularProgress(downloadingPercent)
                     ) : (
                       <MoreVertical className="w-4 h-4 stroke-[2.5]" />
                     )}
-                    Menu
+                    {downloadingKind && downloadingStep ? (
+                      <span className="text-blue-ink">{downloadingStep}</span>
+                    ) : (
+                      "Menu"
+                    )}
                   </Button>
                 }
               />

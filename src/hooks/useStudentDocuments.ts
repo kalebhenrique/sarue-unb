@@ -5,8 +5,17 @@ import { humanizeError } from "@/lib/error-messages";
 import { isMobileDevice } from "@/lib/platform";
 import { toast } from "@/components/ui/toast";
 
-export type StudentDocumentKind = "transcript" | "student-card" | "diploma";
-export type DownloadableStudentDocumentKind = "transcript" | "student-card";
+export type StudentDocumentKind =
+  | "transcript"
+  | "student-card"
+  | "enrollment-certificate"
+  | "grades-report"
+  | "diploma";
+export type DownloadableStudentDocumentKind =
+  | "transcript"
+  | "student-card"
+  | "enrollment-certificate"
+  | "grades-report";
 
 export interface StudentDocumentOption {
   kind: StudentDocumentKind;
@@ -33,6 +42,20 @@ export const STUDENT_DOCUMENT_OPTIONS: readonly StudentDocumentOption[] = [
     available: true,
   },
   {
+    kind: "enrollment-certificate",
+    label: "Baixar atestado de matrícula",
+    filename: "atestado-matricula.pdf",
+    saveTitle: "Salvar atestado de matrícula",
+    available: true,
+  },
+  {
+    kind: "grades-report",
+    label: "Baixar relatório de notas",
+    filename: "relatorio-notas.pdf",
+    saveTitle: "Salvar relatório de notas",
+    available: true,
+  },
+  {
     kind: "diploma",
     label: "Baixar diploma",
     filename: "diploma.pdf",
@@ -51,6 +74,8 @@ export function useStudentDocuments() {
 
   const [downloadingKind, setDownloadingKind] =
     useState<DownloadableStudentDocumentKind | null>(null);
+  const [downloadingStep, setDownloadingStep] = useState<string | null>(null);
+  const [downloadingPercent, setDownloadingPercent] = useState<number>(0);
   const [error, setError] = useState<{
     kind: DownloadableStudentDocumentKind;
     message: string;
@@ -76,6 +101,30 @@ export function useStudentDocuments() {
 
       setError(null);
       setDownloadingKind(kind);
+      setDownloadingStep("Conectando ao SIGAA...");
+      setDownloadingPercent(15);
+
+      let unlisten: (() => void) | null = null;
+      if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+        try {
+          const { listen } = await import("@tauri-apps/api/event");
+          unlisten = await listen<{
+            kind?: string;
+            step?: string;
+            percent?: number;
+          }>("student-document-progress", (event) => {
+            if (event.payload?.kind && event.payload.kind !== kind) return;
+            if (event.payload?.step) {
+              setDownloadingStep(event.payload.step);
+            }
+            if (typeof event.payload?.percent === "number") {
+              setDownloadingPercent(event.payload.percent);
+            }
+          });
+        } catch {
+          // Segue sem listener de progresso se indisponível
+        }
+      }
 
       try {
         const base64Pdf = await fetchSigaaDocumentPdf(
@@ -83,6 +132,9 @@ export function useStudentDocuments() {
           sigaaCreds.matricula.trim(),
           sigaaCreds.senha,
         );
+
+        setDownloadingStep("Salvando arquivo...");
+        setDownloadingPercent(92);
 
         const saveData = await saveStudentDocumentPdf(
           base64Pdf,
@@ -120,7 +172,10 @@ export function useStudentDocuments() {
           type: "error",
         });
       } finally {
+        unlisten?.();
         setDownloadingKind(null);
+        setDownloadingStep(null);
+        setDownloadingPercent(0);
       }
     },
     [downloadingKind, sigaaCreds],
@@ -130,6 +185,8 @@ export function useStudentDocuments() {
     hasSigaaCredentials,
     isCheckingCredentials,
     downloadingKind,
+    downloadingStep,
+    downloadingPercent,
     error,
     downloadDocument,
   };
