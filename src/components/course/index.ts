@@ -8,6 +8,7 @@ export * from './FlowchartStats';
 export * from './GradeFormulaSection';
 export * from './MentionsDonutChart';
 export * from './MyCourseSkeleton';
+export * from './OutOfGradeCard';
 export * from './PastSemestersView';
 export * from './SemesterPerformanceChart';
 export * from './TeachingPlanSection';
