@@ -56,28 +56,12 @@ export const AbsenceSection: React.FC<AbsenceSectionProps> = ({
   forceExpanded = false,
   hideHeader = false,
 }) => {
-  const expandedStorageKey = `sarue:discipline_absences:${discipline.id}:expanded`;
   const contentId = `absence-content-${discipline.id}`;
 
-  const [isExpanded, setIsExpanded] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(expandedStorageKey);
-      return saved !== null ? saved === "true" : true;
-    } catch {
-      return true;
-    }
-  });
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
 
   const toggleExpanded = () => {
-    setIsExpanded((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(expandedStorageKey, String(next));
-      } catch {
-        // segue sem persistir
-      }
-      return next;
-    });
+    setIsExpanded((prev) => !prev);
   };
 
   const rawSigaaAbsences =

@@ -25,13 +25,13 @@ import type { Discipline, CalculationResult } from "@/core";
 
 interface GradeFormulaSectionProps {
   discipline: Discipline;
-  /** Quando embutido dentro de outro Card (evita sombras empilhadas) */
   embedded?: boolean;
-  /** Força expansão inicial/permanente e oculta o cabeçalho do acordeão (BottomSheet mobile) */
   forceExpanded?: boolean;
   hideHeader?: boolean;
-  /** Notifica o componente pai ao vivo quando fórmula ou notas mudam */
-  onDraftChange?: (draft: { formula: string; grades: Record<string, number | null> }) => void;
+  onDraftChange?: (draft: {
+    formula: string;
+    grades: Record<string, number | null>;
+  }) => void;
 }
 
 const formatGrade = (val: number, decimals: number = 1): string => {
@@ -112,17 +112,15 @@ export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
   hideHeader = false,
   onDraftChange,
 }) => {
-  const expandedStorageKey = `sarue:discipline_grades:${discipline.id}:expanded`;
-
-  // Fórmula matemática e notas hidratadas do cache local + SQLite (app_settings)
   const [formula, setFormulaState] = useState<string>(() => {
     return getDisciplineGradeData(discipline).formula || DEFAULT_GRADE_FORMULA;
   });
 
-  // Notas informadas por variável: { P1: 7.5, P2: null }
-  const [grades, setGradesState] = useState<Record<string, number | null>>(() => {
-    return getDisciplineGradeData(discipline).values;
-  });
+  const [grades, setGradesState] = useState<Record<string, number | null>>(
+    () => {
+      return getDisciplineGradeData(discipline).values;
+    },
+  );
 
   const dirtyRef = React.useRef(false);
   const saveTimerRef = React.useRef<number | null>(null);
@@ -240,17 +238,7 @@ export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
     return unsubscribe;
   }, [discipline]);
 
-  // Estado de expansão da seção
-  const [isExpanded, setIsExpanded] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(expandedStorageKey);
-      // Expandido por padrão se não houver preferência anterior
-      return saved !== null ? saved === "true" : true;
-    } catch {
-      return true;
-    }
-  });
-
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [isFormulaFocused, setIsFormulaFocused] = useState(false);
 
   // Garante flush imediato ao desmontar se houver edição pendente
@@ -260,18 +248,10 @@ export const GradeFormulaSection: React.FC<GradeFormulaSectionProps> = ({
     };
   }, [flushPendingSave]);
 
-  // Salva estado de expansão
   const toggleExpanded = () => {
-    setIsExpanded((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(expandedStorageKey, String(next));
-      } catch {}
-      return next;
-    });
+    setIsExpanded((prev) => !prev);
   };
 
-  // Validação e cálculo
   const validation = useMemo(() => validateFormula(formula), [formula]);
   const variables = useMemo(() => extractVariables(formula), [formula]);
 
