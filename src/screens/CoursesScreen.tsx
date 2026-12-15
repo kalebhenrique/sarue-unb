@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useFeed } from "../hooks/useFeed";
 import { useMyCourse } from "../hooks/useMyCourse";
+import { useDeadlines } from "../context/DeadlineContext";
 import {
   Card,
   Badge,
@@ -43,6 +44,7 @@ import { ScrollToTopFab } from "@/components/evaluations";
 import { UnmatchedCourseDialog } from "../components/UnmatchedCourseDialog";
 import {
   AbsenceSection,
+  CourseDocumentsSection,
   GradeFormulaSection,
   PastSemestersView,
   TeachingPlanSection,
@@ -86,6 +88,11 @@ export const CoursesScreen: React.FC = () => {
     disciplineNames: academicDisciplineNames,
     isLoading: isLoadingAcademicProfile,
   } = useMyCourse();
+  const { documentNotifications, dismissDocumentNotification } = useDeadlines();
+  const unreadDocumentIds = useMemo(
+    () => new Set(documentNotifications.map((n) => n.documentId)),
+    [documentNotifications],
+  );
   const [coursesView, setCoursesViewState] = useState<CoursesViewMode>(
     () => cachedCoursesView,
   );
@@ -176,8 +183,16 @@ export const CoursesScreen: React.FC = () => {
 
   const isMobile = useMediaQuery("(max-width: 767px)");
 
-  const [selectedDiscipline, setSelectedDiscipline] =
+  const [selectedDisciplineState, setSelectedDisciplineState] =
     useState<Discipline | null>(null);
+  const selectedDiscipline = useMemo(
+    () =>
+      selectedDisciplineState
+        ? (disciplines.find((d) => d.id === selectedDisciplineState.id) ??
+          selectedDisciplineState)
+        : null,
+    [selectedDisciplineState, disciplines],
+  );
   const [resolvingCourse, setResolvingCourse] = useState<Course | null>(null);
   const [gradeSheetOpen, setGradeSheetOpen] = useState(false);
   const [absenceSheetOpen, setAbsenceSheetOpen] = useState(false);
@@ -202,10 +217,12 @@ export const CoursesScreen: React.FC = () => {
   const DRILL_PAGE_SIZE = 25;
 
   const [drillPage, setDrillPage] = useState(1);
-  const [detailTab, setDetailTab] = useState<"feed" | "teaching-plan">("feed");
+  const [detailTab, setDetailTab] = useState<
+    "feed" | "teaching-plan" | "documents"
+  >("feed");
 
   const selectDiscipline = (discipline: Discipline | null) => {
-    setSelectedDiscipline(discipline);
+    setSelectedDisciplineState(discipline);
     setDrillPage(1);
     setDetailTab("feed");
     setDrillPlatform("all");
@@ -571,10 +588,32 @@ export const CoursesScreen: React.FC = () => {
     const hasTeachingPlan = hasTeachingPlanData(
       selectedDiscipline.teachingPlan,
     );
-    const effectiveDetailTab = hasTeachingPlan ? detailTab : "feed";
+    const courseDocuments =
+      selectedDiscipline.documents ??
+      selectedDiscipline.sigaaCourse?.documents ??
+      [];
+    const hasDocumentsTab = courseDocuments.length > 0;
+
+    const detailTabs: {
+      value: "feed" | "teaching-plan" | "documents";
+      label: string;
+    }[] = [{ value: "feed", label: "Mural" }];
+    if (hasTeachingPlan) {
+      detailTabs.push({ value: "teaching-plan", label: "Ementa" });
+    }
+    if (hasDocumentsTab) {
+      detailTabs.push({ value: "documents", label: "Documentos" });
+    }
+
+    const effectiveDetailTab = detailTabs.some((t) => t.value === detailTab)
+      ? detailTab
+      : "feed";
     const handleDetailTabChange = (nextTab: string) => {
-      const normalized = nextTab === "teaching-plan" ? "teaching-plan" : "feed";
-      if (normalized === "teaching-plan" && isSelecting) {
+      const normalized =
+        nextTab === "teaching-plan" || nextTab === "documents"
+          ? nextTab
+          : "feed";
+      if (normalized !== "feed" && isSelecting) {
         selection.exit();
       }
       setDetailTab(normalized);
@@ -742,18 +781,17 @@ export const CoursesScreen: React.FC = () => {
                 </button>
               </div>
 
-              {hasTeachingPlan ? (
+              {detailTabs.length > 1 ? (
                 <div className="pt-2.5 border-t-2 border-black/10">
                   <SegmentedControl
                     size="sm"
                     value={effectiveDetailTab}
                     onValueChange={handleDetailTabChange}
                     ariaLabel="Seções da disciplina"
-                    className="w-full grid grid-cols-2"
-                    options={[
-                      { value: "feed", label: "Mural" },
-                      { value: "teaching-plan", label: "Plano de Ensino" },
-                    ]}
+                    className={`w-full grid ${
+                      detailTabs.length === 3 ? "grid-cols-3" : "grid-cols-2"
+                    }`}
+                    options={detailTabs}
                   />
                 </div>
               ) : null}
@@ -963,17 +1001,14 @@ export const CoursesScreen: React.FC = () => {
               embedded
             />
 
-            {hasTeachingPlan ? (
+            {detailTabs.length > 1 ? (
               <div className="pt-3 border-t-2 border-black/10 flex justify-end">
                 <SegmentedControl
                   size="sm"
                   value={effectiveDetailTab}
                   onValueChange={handleDetailTabChange}
                   ariaLabel="Seções da disciplina"
-                  options={[
-                    { value: "feed", label: "Mural" },
-                    { value: "teaching-plan", label: "Plano de Ensino" },
-                  ]}
+                  options={detailTabs}
                 />
               </div>
             ) : null}
@@ -983,6 +1018,13 @@ export const CoursesScreen: React.FC = () => {
         {effectiveDetailTab === "teaching-plan" &&
         selectedDiscipline.teachingPlan ? (
           <TeachingPlanSection plan={selectedDiscipline.teachingPlan} />
+        ) : effectiveDetailTab === "documents" ? (
+          <CourseDocumentsSection
+            courseName={selectedDiscipline.name}
+            documents={courseDocuments}
+            unreadDocumentIds={unreadDocumentIds}
+            onDocumentOpened={(docId) => void dismissDocumentNotification(docId)}
+          />
         ) : (
           <>
             {/* Barra de Filtros e Busca da Disciplina (expande para baixo no modo Selecionar) */}

@@ -1,4 +1,5 @@
 export * from './AbsenceSection';
+export * from './CourseDocumentsSection';
 export * from './CurrentlyEnrolledPanel';
 export * from './CurriculumSelectorDialog';
 export * from './FlowchartCard';
