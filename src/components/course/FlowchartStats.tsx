@@ -93,16 +93,16 @@ const CategoryBar: React.FC<CategoryBreakdown> = ({
           {label}
         </span>
         {hasTotal && (
-          <span className="flex items-baseline gap-1 text-xs font-black tabular-nums">
-            <span className="text-black">{formatPercent(pct)}%</span>
+          <span className="flex items-baseline gap-2 text-xs font-black tabular-nums">
             {inProgressPct > 0 ? (
               <span
                 className="text-[11px] font-extrabold text-blue-ink"
                 title={`Estimativa ao concluir ${formatHours(inProgressHours)} cursando neste semestre (~${formatPercent(projectedPct)}%)`}
               >
-                +{formatPercent(inProgressPct)}% → {formatPercent(projectedPct)}%
+                +{formatPercent(inProgressPct)}%
               </span>
             ) : null}
+            <span className="text-black">{formatPercent(pct)}%</span>
           </span>
         )}
       </div>
@@ -133,11 +133,10 @@ const CategoryBar: React.FC<CategoryBreakdown> = ({
           />
         </div>
       )}
-      <p className="mt-1 text-[11px] font-bold text-neutral-500 tabular-nums">
-        {detail}
+      <p className="flex mt-1 text-[11px] gap-1.5 font-bold text-neutral-500 tabular-nums">
+        <span>{detail}</span>
         {inProgressHours > 0 ? (
           <span className="text-blue-ink font-extrabold">
-            {" "}
             (+{formatHours(inProgressHours)} cursando)
           </span>
         ) : null}
@@ -469,8 +468,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                       : `Estimativa para o semestre atual (~${formatPct(projectedSemesterPercent)}%)`
                   }
                 >
-                  +{formatPct(inProgressPercent)}% →{" "}
-                  {formatPct(projectedSemesterPercent)}%
+                  +{formatPct(inProgressPercent)}%
                 </span>
               ) : null}
             </div>
@@ -488,7 +486,10 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                   className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold text-neutral-600 hover:text-black hover:bg-neutral-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue cursor-pointer"
                 >
                   <span>Ver mais</span>
-                  <Info className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                  <Info
+                    className="w-3.5 h-3.5 stroke-[2.5]"
+                    aria-hidden="true"
+                  />
                 </PopoverPrimitive.Trigger>
                 <PopoverPrimitive.Portal>
                   <PopoverPrimitive.Positioner
@@ -616,7 +617,10 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
               Índices<span className="hidden md:inline"> Acadêmicos</span>
             </span>
             <div className="w-7 h-7 shrink-0 rounded-lg bg-neo-purple border-2 border-ink flex items-center justify-center text-ink">
-              <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <BookOpen
+                className="w-3.5 h-3.5 stroke-[2.5]"
+                aria-hidden="true"
+              />
             </div>
           </div>
 
@@ -661,7 +665,10 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
               Prazo<span className="hidden md:inline"> de Conclusão</span>
             </span>
             <div className="w-7 h-7 shrink-0 rounded-lg bg-sticker-blue border-2 border-ink flex items-center justify-center text-ink">
-              <CalendarClock className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <CalendarClock
+                className="w-3.5 h-3.5 stroke-[2.5]"
+                aria-hidden="true"
+              />
             </div>
           </div>
 
