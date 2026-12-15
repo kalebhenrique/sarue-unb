@@ -73,6 +73,26 @@ pub struct TeachingPlan {
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+pub struct CourseDocument {
+    pub id: String,
+    pub sigaa_id: Option<String>,
+    pub title: String,
+    pub description: Option<String>,
+    pub topic_title: Option<String>,
+    pub topic_period: Option<String>,
+    pub turma_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CourseDocumentDownloadDto {
+    pub base64: String,
+    pub filename: String,
+    pub mime_type: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 pub struct Course {
     pub id: String,
     pub code: String,
@@ -93,6 +113,8 @@ pub struct Course {
     pub max_absences: Option<u32>,
     #[serde(default)]
     pub teaching_plan: Option<TeachingPlan>,
+    #[serde(default)]
+    pub documents: Vec<CourseDocument>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]

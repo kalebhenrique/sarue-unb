@@ -592,6 +592,140 @@ pub async fn fetch_sigaa_document_pdf(
 
 #[command]
 #[specta::specta]
+pub async fn download_sigaa_course_document(
+    app: tauri::AppHandle,
+    turma_id: String,
+    course_name: String,
+    sigaa_id: Option<String>,
+    title: String,
+    matricula: String,
+    senha: String,
+) -> Result<crate::models::CourseDocumentDownloadDto, String> {
+    use tauri::Emitter;
+
+    let client = crate::sigaa::SigaaClient::new();
+    let trimmed_turma = turma_id.trim().to_string();
+    let trimmed_title = title.trim().to_string();
+    let trimmed_sigaa_id = sigaa_id.clone();
+
+    client
+        .download_course_document(
+            matricula.trim(),
+            &senha,
+            &trimmed_turma,
+            course_name.trim(),
+            sigaa_id.as_deref(),
+            &trimmed_title,
+            |step, percent| {
+                let _ = app.emit(
+                    "course-document-progress",
+                    serde_json::json!({
+                        "turmaId": trimmed_turma,
+                        "sigaaId": trimmed_sigaa_id,
+                        "title": trimmed_title,
+                        "step": step,
+                        "percent": percent,
+                    }),
+                );
+            },
+        )
+        .await
+}
+
+#[command]
+#[specta::specta]
+pub async fn save_course_document_file(
+    app: AppHandle,
+    base64_data: String,
+    filename: String,
+    mime_type: String,
+    title: Option<String>,
+) -> Result<FileExportResult, String> {
+    let _ = &mime_type;
+
+    #[cfg(desktop)]
+    {
+        use base64::Engine as _;
+
+        let ext = std::path::Path::new(&filename)
+            .extension()
+            .and_then(|e| e.to_str())
+            .filter(|e| !e.is_empty())
+            .unwrap_or("pdf");
+
+        let Some(path) = pick_desktop_save_path(
+            &app,
+            &filename,
+            title.as_deref().or(Some("Salvar arquivo da disciplina")),
+            "Documento da disciplina",
+            &[ext],
+        )
+        .await?
+        else {
+            return Ok(FileExportResult {
+                outcome: FileExportOutcome::Cancelled,
+                path: None,
+            });
+        };
+
+        let clean_b64 = base64_data
+            .split_once("base64,")
+            .map(|(_, rest)| rest)
+            .unwrap_or(&base64_data)
+            .trim();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(clean_b64)
+            .map_err(|e| format!("Arquivo inválido: {e}"))?;
+
+        tokio::fs::write(&path, bytes)
+            .await
+            .map_err(|e| format!("Falha ao salvar arquivo: {e}"))?;
+
+        let _ = tauri_plugin_opener::OpenerExt::opener(&app)
+            .open_path(path.to_string_lossy().as_ref(), None::<&str>);
+
+        Ok(FileExportResult {
+            outcome: FileExportOutcome::Saved,
+            path: Some(path.to_string_lossy().into_owned()),
+        })
+    }
+
+    #[cfg(not(desktop))]
+    {
+        #[cfg(target_os = "android")]
+        {
+            let clean_b64 = base64_data
+                .split_once("base64,")
+                .map(|(_, rest)| rest)
+                .unwrap_or(&base64_data)
+                .trim()
+                .to_string();
+            if mime_type == "application/pdf" {
+                if let Ok(path) = app
+                    .share()
+                    .save_pdf_file_to_downloads(clean_b64, filename.clone())
+                {
+                    return Ok(FileExportResult {
+                        outcome: FileExportOutcome::Saved,
+                        path: Some(path),
+                    });
+                }
+            }
+        }
+
+        use tauri_plugin_share::ShareExt;
+        app.share()
+            .share_pdf_file(base64_data, filename, title)
+            .map_err(|e| e.to_string())?;
+        Ok(FileExportResult {
+            outcome: FileExportOutcome::Shared,
+            path: None,
+        })
+    }
+}
+
+#[command]
+#[specta::specta]
 pub async fn fetch_sigaa_institutional_evaluations(
     matricula: String,
     senha: String,

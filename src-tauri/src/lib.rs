@@ -95,6 +95,8 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::fetch_academic_calendars_cdn,
         commands::fetch_student_wallet,
         commands::fetch_sigaa_document_pdf,
+        commands::download_sigaa_course_document,
+        commands::save_course_document_file,
         commands::fetch_sigaa_institutional_evaluations,
         commands::fetch_sigaa_institutional_questionnaire,
         commands::save_sigaa_institutional_evaluation_draft,

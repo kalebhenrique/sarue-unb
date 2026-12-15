@@ -1576,6 +1576,7 @@ pub fn parse_teams_bridge_payload(payload_str: &str) -> (Vec<FeedItem>, Vec<Cour
                 absences: None,
                 max_absences: None,
                 teaching_plan: None,
+                documents: Vec::new(),
             });
         }
     }
@@ -2178,6 +2179,7 @@ pub async fn enrich_teams_via_reqwest(
                 absences: None,
                 max_absences: None,
                 teaching_plan: None,
+                documents: Vec::new(),
             });
         }
     }

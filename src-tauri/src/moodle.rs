@@ -534,6 +534,7 @@ pub fn parse_moodle_courses_ws(json_val: &Value) -> Result<Vec<Course>, String> 
             absences: None,
             max_absences: None,
             teaching_plan: None,
+            documents: Vec::new(),
         });
     }
 
@@ -600,6 +601,7 @@ pub fn scrape_courses_html(html: &str) -> Vec<Course> {
             absences: None,
             max_absences: None,
             teaching_plan: None,
+            documents: Vec::new(),
         });
     }
 
@@ -1842,6 +1844,7 @@ mod tests {
             absences: None,
             max_absences: None,
             teaching_plan: None,
+            documents: Vec::new(),
         };
 
         let items = scrape_course_modules_html(html, &course, reference_now);

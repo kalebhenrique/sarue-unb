@@ -375,7 +375,6 @@ async fn render_html_to_pdf_windows(app: &AppHandle, html: String) -> Result<Str
 
 #[cfg(target_os = "linux")]
 async fn render_html_to_pdf_linux(app: &AppHandle, html: String) -> Result<String, String> {
-    use gtk::prelude::*;
     use std::sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex,
