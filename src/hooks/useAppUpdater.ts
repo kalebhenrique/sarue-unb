@@ -1,18 +1,22 @@
-import { useSyncExternalStore } from 'react';
-import { check, type Update, type DownloadEvent } from '@tauri-apps/plugin-updater';
-import { relaunch } from '@tauri-apps/plugin-process';
-import { getVersion } from '@tauri-apps/api/app';
-import { isMobileDevice } from '@/lib/platform';
-import { humanizeError } from '@/lib/error-messages';
+import { useSyncExternalStore } from "react";
+import {
+  check,
+  type Update,
+  type DownloadEvent,
+} from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { getVersion } from "@tauri-apps/api/app";
+import { isMobileDevice } from "@/lib/platform";
+import { humanizeError } from "@/lib/error-messages";
 
 export type UpdaterStatus =
-  | 'idle'
-  | 'checking'
-  | 'available'
-  | 'up-to-date'
-  | 'downloading'
-  | 'ready-to-restart'
-  | 'error';
+  | "idle"
+  | "checking"
+  | "available"
+  | "up-to-date"
+  | "downloading"
+  | "ready-to-restart"
+  | "error";
 
 export interface UpdateInfo {
   version: string;
@@ -35,20 +39,23 @@ interface UpdaterStore {
   progress: DownloadProgress | null;
   errorMessage: string | null;
   currentVersion: string;
+  whatsNewVersion: string | null;
   isPlayStoreBuild: boolean;
 }
 
+const LAST_SEEN_VERSION_KEY = "sarue:last_seen_app_version";
 const TARGET_STORE = import.meta.env.VITE_TARGET_STORE;
-const IS_MICROSOFT_STORE_TARGET = TARGET_STORE === 'microsoft';
+const IS_MICROSOFT_STORE_TARGET = TARGET_STORE === "microsoft";
 const IS_PLAY_STORE_TARGET =
-  TARGET_STORE === 'playstore' || TARGET_STORE === 'google';
+  TARGET_STORE === "playstore" || TARGET_STORE === "google";
 
 let store: UpdaterStore = {
-  status: 'idle',
+  status: "idle",
   updateInfo: null,
   progress: null,
   errorMessage: null,
-  currentVersion: '0.7.2',
+  currentVersion: "0.7.2",
+  whatsNewVersion: null,
   isPlayStoreBuild: IS_PLAY_STORE_TARGET,
 };
 
@@ -72,7 +79,7 @@ function getSnapshot(): UpdaterStore {
 }
 
 function isTauriRuntime(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
 export function isStoreManagedBuild(isPlayStoreBuild: boolean): boolean {
@@ -100,16 +107,15 @@ export async function detectPlayStoreInstall(): Promise<boolean> {
   if (isTauriRuntime()) {
     playStoreCheckPromise = (async () => {
       try {
-        const { commands } = await import('../core/infrastructure/bindings');
-        if (typeof commands.isPlayStoreInstall === 'function') {
+        const { commands } = await import("../core/infrastructure/bindings");
+        if (typeof commands.isPlayStoreInstall === "function") {
           const res = await commands.isPlayStoreInstall();
           playStoreCheckLoaded = true;
-          const isPlay = res.status === 'ok' && Boolean(res.data);
+          const isPlay = res.status === "ok" && Boolean(res.data);
           setStore({ isPlayStoreBuild: isPlay });
           return isPlay;
         }
       } catch {
-        // Fallback: assume .apk sideloaded se não foi instalado via Play Store
       } finally {
         playStoreCheckPromise = null;
       }
@@ -120,6 +126,36 @@ export async function detectPlayStoreInstall(): Promise<boolean> {
   return store.isPlayStoreBuild;
 }
 
+export function evaluateWhatsNewVersion(
+  installedVersion: string,
+): string | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const lastSeen = localStorage.getItem(LAST_SEEN_VERSION_KEY);
+    if (lastSeen === null) {
+      if (localStorage.length === 0) {
+        localStorage.setItem(LAST_SEEN_VERSION_KEY, installedVersion);
+        return null;
+      }
+      return installedVersion;
+    }
+    return lastSeen !== installedVersion ? installedVersion : null;
+  } catch {
+    return null;
+  }
+}
+
+export function dismissWhatsNewNotification(): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(LAST_SEEN_VERSION_KEY, store.currentVersion);
+    }
+  } catch {}
+  if (store.whatsNewVersion !== null) {
+    setStore({ whatsNewVersion: null });
+  }
+}
+
 export async function loadAppVersion(): Promise<string> {
   if (versionLoaded || versionLoading) return store.currentVersion;
 
@@ -128,10 +164,13 @@ export async function loadAppVersion(): Promise<string> {
     try {
       const v = await getVersion();
       versionLoaded = true;
-      setStore({ currentVersion: v });
+      setStore({
+        currentVersion: v,
+        whatsNewVersion: evaluateWhatsNewVersion(v),
+      });
       return v;
     } catch (err) {
-      console.warn('Não foi possível ler a versão do app:', err);
+      console.warn("Não foi possível ler a versão do app:", err);
     } finally {
       versionLoading = false;
     }
@@ -144,36 +183,33 @@ if (isTauriRuntime()) {
   void detectPlayStoreInstall();
 }
 
-/**
- * Abre o link de download do APK da última Release no navegador externo do Android.
- */
 export async function openApkDownload(): Promise<void> {
   const targetUrl =
     store.updateInfo?.apkDownloadUrl ||
     store.updateInfo?.releasePageUrl ||
-    'https://github.com/kalebhenrique/sarue-unb/releases/latest';
+    "https://github.com/kalebhenrique/sarue-unb/releases/latest";
 
   if (isTauriRuntime()) {
     try {
-      const { commands } = await import('../core/infrastructure/bindings');
+      const { commands } = await import("../core/infrastructure/bindings");
       await commands.openExternalUrl(targetUrl);
       return;
     } catch (err) {
-      console.warn('Falha ao abrir link do APK via Tauri:', err);
+      console.warn("Falha ao abrir link do APK via Tauri:", err);
     }
   }
 
-  if (typeof window !== 'undefined') {
-    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  if (typeof window !== "undefined") {
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
   }
 }
 
 function finishNoUpdate(silent: boolean): void {
   const nextStatus = silent
-    ? store.status === 'available'
-      ? 'idle'
+    ? store.status === "available"
+      ? "idle"
       : store.status
-    : 'up-to-date';
+    : "up-to-date";
   setStore({
     status: nextStatus,
     updateInfo: null,
@@ -182,20 +218,18 @@ function finishNoUpdate(silent: boolean): void {
 }
 
 function handleCheckError(err: unknown, silent: boolean, label: string): void {
-  const msg = humanizeError(err, 'Não foi possível verificar atualizações.');
+  const msg = humanizeError(err, "Não foi possível verificar atualizações.");
   if (!silent) {
     console.error(`Falha ao verificar atualizações (${label}):`, err);
-    setStore({ status: 'error', errorMessage: msg });
+    setStore({ status: "error", errorMessage: msg });
   } else {
-    console.warn(`[${label}] Verificação silenciosa em segundo plano falhou:`, err);
+    console.warn(
+      `[${label}] Verificação silenciosa em segundo plano falhou:`,
+      err,
+    );
   }
 }
 
-/**
- * Consulta se há atualizações disponíveis no GitHub Releases via Tauri plugin-updater (Desktop)
- * ou via comando nativo `checkApkReleaseUpdate` (Android APK, exceto builds `.aab` da Play Store).
- * Se silent=true, executa em segundo plano sem alterar status de erro na interface.
- */
 export async function checkForUpdates(silent = false): Promise<Update | null> {
   if (IS_MICROSOFT_STORE_TARGET || IS_PLAY_STORE_TARGET) {
     return null;
@@ -205,7 +239,7 @@ export async function checkForUpdates(silent = false): Promise<Update | null> {
     return null;
   }
 
-  if (store.status === 'downloading' || store.status === 'ready-to-restart') {
+  if (store.status === "downloading" || store.status === "ready-to-restart") {
     return pendingUpdate;
   }
 
@@ -222,21 +256,21 @@ export async function checkForUpdates(silent = false): Promise<Update | null> {
       }
 
       if (!silent) {
-        setStore({ status: 'checking', errorMessage: null });
+        setStore({ status: "checking", errorMessage: null });
       }
 
       try {
-        const { commands } = await import('../core/infrastructure/bindings');
-        if (typeof commands.checkApkReleaseUpdate !== 'function') {
+        const { commands } = await import("../core/infrastructure/bindings");
+        if (typeof commands.checkApkReleaseUpdate !== "function") {
           return null;
         }
         const res = await commands.checkApkReleaseUpdate();
-        if (res.status === 'error') {
+        if (res.status === "error") {
           throw new Error(res.error);
         }
         if (res.data) {
           setStore({
-            status: 'available',
+            status: "available",
             updateInfo: {
               version: res.data.version,
               currentVersion: res.data.currentVersion,
@@ -251,13 +285,13 @@ export async function checkForUpdates(silent = false): Promise<Update | null> {
           finishNoUpdate(silent);
         }
       } catch (err) {
-        handleCheckError(err, silent, 'Updater APK');
+        handleCheckError(err, silent, "Updater APK");
       }
       return null;
     }
 
     if (!silent) {
-      setStore({ status: 'checking', errorMessage: null });
+      setStore({ status: "checking", errorMessage: null });
     }
 
     try {
@@ -265,7 +299,7 @@ export async function checkForUpdates(silent = false): Promise<Update | null> {
       if (update?.available) {
         pendingUpdate = update;
         setStore({
-          status: 'available',
+          status: "available",
           updateInfo: {
             version: update.version,
             currentVersion: update.currentVersion,
@@ -280,7 +314,7 @@ export async function checkForUpdates(silent = false): Promise<Update | null> {
       finishNoUpdate(silent);
       return null;
     } catch (err) {
-      handleCheckError(err, silent, 'Updater');
+      handleCheckError(err, silent, "Updater");
       return null;
     }
   };
@@ -291,23 +325,20 @@ export async function checkForUpdates(silent = false): Promise<Update | null> {
   return inFlightCheck;
 }
 
-/**
- * Baixa os arquivos da atualização encontrada (sem disparar instalação imediata).
- */
 export async function downloadUpdate(): Promise<void> {
-  if (store.status === 'downloading') return;
+  if (store.status === "downloading") return;
   const update = pendingUpdate;
   if (!update) {
     setStore({
-      status: 'error',
-      errorMessage: 'Nenhuma atualização pronta para download.',
+      status: "error",
+      errorMessage: "Nenhuma atualização pronta para download.",
     });
     return;
   }
 
   try {
     setStore({
-      status: 'downloading',
+      status: "downloading",
       errorMessage: null,
       progress: { downloaded: 0, total: 0, percent: 0 },
     });
@@ -318,14 +349,14 @@ export async function downloadUpdate(): Promise<void> {
 
     const handleProgress = (event: DownloadEvent) => {
       switch (event.event) {
-        case 'Started':
+        case "Started":
           totalBytes = event.data.contentLength ?? 0;
           lastPercent = -1;
           setStore({
             progress: { downloaded: 0, total: totalBytes, percent: 0 },
           });
           break;
-        case 'Progress': {
+        case "Progress": {
           downloadedBytes += event.data.chunkLength;
           const pct =
             totalBytes > 0
@@ -343,88 +374,86 @@ export async function downloadUpdate(): Promise<void> {
           }
           break;
         }
-        case 'Finished':
+        case "Finished":
           setStore({
-            progress: { downloaded: totalBytes, total: totalBytes, percent: 100 },
+            progress: {
+              downloaded: totalBytes,
+              total: totalBytes,
+              percent: 100,
+            },
           });
           break;
       }
     };
 
     await update.download(handleProgress);
-    setStore({ status: 'ready-to-restart' });
+    setStore({ status: "ready-to-restart" });
   } catch (err) {
-    console.error('Falha no download da atualização:', err);
-    const msg = humanizeError(err, 'Não foi possível baixar a atualização.');
-    setStore({ status: 'error', errorMessage: msg });
+    console.error("Falha no download da atualização:", err);
+    const msg = humanizeError(err, "Não foi possível baixar a atualização.");
+    setStore({ status: "error", errorMessage: msg });
   }
 }
 
 export const downloadAndInstall = downloadUpdate;
 
-/**
- * Reinicia o aplicativo para concluir a instalação da nova versão.
- */
 export async function relaunchApp(): Promise<void> {
   const update = pendingUpdate;
   try {
     if (isTauriRuntime()) {
       try {
-        const { commands } = await import('../core/infrastructure/bindings');
+        const { commands } = await import("../core/infrastructure/bindings");
         await commands.prepareForUpdate();
       } catch (err) {
-        console.warn('Não foi possível sinalizar prepareForUpdate:', err);
+        console.warn("Não foi possível sinalizar prepareForUpdate:", err);
       }
     }
 
-    if (update && 'install' in update && typeof update.install === 'function') {
+    if (update && "install" in update && typeof update.install === "function") {
       await update.install();
     }
 
     await relaunch();
   } catch (err) {
-    console.error('Falha ao reiniciar o aplicativo:', err);
+    console.error("Falha ao reiniciar o aplicativo:", err);
     if (isTauriRuntime()) {
       try {
-        const { commands } = await import('../core/infrastructure/bindings');
+        const { commands } = await import("../core/infrastructure/bindings");
         await commands.cancelPrepareForUpdate();
       } catch (cancelErr) {
-        console.warn('Não foi possível restaurar estado via cancelPrepareForUpdate:', cancelErr);
+        console.warn(
+          "Não foi possível restaurar estado via cancelPrepareForUpdate:",
+          cancelErr,
+        );
       }
     }
-    const msg = humanizeError(err, 'Não foi possível aplicar a atualização.');
-    setStore({ status: 'error', errorMessage: msg });
+    const msg = humanizeError(err, "Não foi possível aplicar a atualização.");
+    setStore({ status: "error", errorMessage: msg });
   }
 }
 
 function hasPendingUpdateSnapshot(s: UpdaterStore): boolean {
   return (
     !isStoreManagedBuild(s.isPlayStoreBuild) &&
-    (s.status === 'available' ||
-      s.status === 'downloading' ||
-      s.status === 'ready-to-restart' ||
+    (s.status === "available" ||
+      s.status === "downloading" ||
+      s.status === "ready-to-restart" ||
       Boolean(s.updateInfo))
   );
 }
 
-/**
- * Hook reativo que retorna boolean indicando se há atualização pronta para o app.
- * Só aciona re-render quando a disponibilidade de fato mudar (evita ticks de download).
- */
 export function useUpdateAvailable(): boolean {
   return useSyncExternalStore(subscribe, () => hasPendingUpdateSnapshot(store));
 }
 
-/**
- * Hook focado apenas na versão instalada; não re-renderiza durante check/download.
- */
 export function useAppVersion(): string {
   return useSyncExternalStore(subscribe, () => store.currentVersion);
 }
 
-/**
- * Hook principal do atualizador do app com estado compartilhado entre os cards e a sidebar.
- */
+export function useWhatsNewVersion(): string | null {
+  return useSyncExternalStore(subscribe, () => store.whatsNewVersion);
+}
+
 export function useAppUpdater() {
   const state = useSyncExternalStore(subscribe, getSnapshot);
   const isStoreBuild = isStoreManagedBuild(state.isPlayStoreBuild);

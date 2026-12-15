@@ -26,7 +26,7 @@ import {
 import { DeadlineBell } from "./notifications/DeadlineBell";
 import { useDeadlines } from "../context/DeadlineContext";
 import { useInstitutionalEvaluation } from "../context/InstitutionalEvaluationContext";
-import { useUpdateAvailable } from "../hooks/useAppUpdater";
+import { useUpdateAvailable, useWhatsNewVersion } from "../hooks/useAppUpdater";
 import { useDesktopRuSidebar } from "../hooks/useDesktopRuSidebar";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useSimulatedSyncProgress } from "../hooks/useSimulatedSyncProgress";
@@ -68,6 +68,7 @@ export interface SidebarProps {
   onSyncPopoverOpenChange?: (open: boolean) => void;
   onReconnectTeams?: () => void;
   isReconnectingTeams?: boolean;
+  onOpenChangelog?: () => void;
 }
 
 export function shouldSpinMoreContinuously(
@@ -96,13 +97,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSyncPopoverOpenChange,
   onReconnectTeams,
   isReconnectingTeams = false,
+  onOpenChangelog,
 }) => {
   const hookHasUpdateAvailable = useUpdateAvailable();
+  const whatsNewVersion = useWhatsNewVersion();
   const hasUpdate = propHasUpdateAvailable ?? hookHasUpdateAvailable;
   const { badgeCount: deadlineBadgeCount } = useDeadlines();
   const { pendingEvaluations } = useInstitutionalEvaluation();
   const badgeCount =
-    deadlineBadgeCount + pendingEvaluations.length + (hasUpdate ? 1 : 0);
+    deadlineBadgeCount +
+    pendingEvaluations.length +
+    (hasUpdate ? 1 : 0) +
+    (whatsNewVersion ? 1 : 0);
   const { isHidden: isRuHiddenInDesktop } = useDesktopRuSidebar();
   const isMobile = useMediaQuery("(max-width: 767px)");
   const [mobileSyncDialogOpen, setMobileSyncDialogOpen] = React.useState(false);
@@ -608,7 +614,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : "top-0 left-[calc(100%-40px)] translate-x-0"
               }`}
             >
-              <DeadlineBell />
+              <DeadlineBell onOpenChangelog={onOpenChangelog} />
             </div>
           </div>
 

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Checkbox } from '@/components/ui';
 import {
+  AppUpdatedNotificationSection,
   AppUpdateNotificationSection,
   DEADLINE_SECTIONS,
   DeadlineNotificationRow,
@@ -20,7 +21,11 @@ import { useDeadlines } from '@/context/DeadlineContext';
 import { useInstitutionalEvaluation } from '@/context/InstitutionalEvaluationContext';
 import { useSync } from '@/context/SyncContext';
 import { useContainer } from '@/context/ContainerContext';
-import { useUpdateAvailable } from '@/hooks/useAppUpdater';
+import {
+  dismissWhatsNewNotification,
+  useUpdateAvailable,
+  useWhatsNewVersion,
+} from '@/hooks/useAppUpdater';
 import { cn } from '@/lib/utils';
 import {
   formatIsoDateBr,
@@ -34,7 +39,10 @@ import {
  * Sino de prazos no header de conteúdo: badge com as pendências e painel-inbox
  * ancorado seguindo estritamente o mesmo wrapper padrão de NotificationsScreen.
  */
-export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) => {
+export const DeadlineBell: React.FC<{
+  className?: string;
+  onOpenChangelog?: () => void;
+}> = ({ className, onOpenChangelog }) => {
   const {
     entries,
     documentNotifications,
@@ -49,8 +57,12 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
   const { lastSyncedAt } = useSync();
   const { useCases } = useContainer();
   const hasUpdateAvailable = useUpdateAvailable();
+  const whatsNewVersion = useWhatsNewVersion();
   const totalBadgeCount =
-    badgeCount + pendingEvaluations.length + (hasUpdateAvailable ? 1 : 0);
+    badgeCount +
+    pendingEvaluations.length +
+    (hasUpdateAvailable ? 1 : 0) +
+    (whatsNewVersion ? 1 : 0);
 
   const [open, setOpen] = React.useState(false);
   const [updateDialogOpen, setUpdateDialogOpen] = React.useState(false);
@@ -61,6 +73,9 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
   const [absenceSnapshot, setAbsenceSnapshot] = React.useState<
     AbsenceNotification[]
   >([]);
+  const [whatsNewSnapshot, setWhatsNewSnapshot] = React.useState<string | null>(
+    null,
+  );
   const [pendingDone, setPendingDone] = React.useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -69,16 +84,23 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
   >(new Set());
   const [pendingDismissedAbsences, setPendingDismissedAbsences] =
     React.useState<ReadonlySet<string>>(new Set());
+  const [pendingDismissedWhatsNew, setPendingDismissedWhatsNew] =
+    React.useState(false);
 
   const commitPendingChanges = React.useCallback(
     (
       doneSet: ReadonlySet<string>,
       docSet: ReadonlySet<string>,
       absenceSet: ReadonlySet<string>,
+      dismissWhatsNew: boolean,
     ) => {
       const doneIds = Array.from(doneSet);
       const docIds = Array.from(docSet);
       const absenceIds = Array.from(absenceSet);
+
+      if (dismissWhatsNew) {
+        dismissWhatsNewNotification();
+      }
 
       for (const id of absenceIds) {
         dismissAbsenceNotification(id);
@@ -109,12 +131,14 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
     pendingDone,
     pendingDismissedDocs,
     pendingDismissedAbsences,
+    pendingDismissedWhatsNew,
     commitPendingChanges,
   });
   pendingRefs.current = {
     pendingDone,
     pendingDismissedDocs,
     pendingDismissedAbsences,
+    pendingDismissedWhatsNew,
     commitPendingChanges,
   };
 
@@ -124,9 +148,10 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
         pendingDone: d,
         pendingDismissedDocs: docs,
         pendingDismissedAbsences: abs,
+        pendingDismissedWhatsNew: whatsNew,
         commitPendingChanges: commit,
       } = pendingRefs.current;
-      commit(d, docs, abs);
+      commit(d, docs, abs, whatsNew);
     };
   }, []);
 
@@ -151,18 +176,22 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
       setSnapshot(entries);
       setDocSnapshot(documentNotifications);
       setAbsenceSnapshot(absenceNotifications);
+      setWhatsNewSnapshot(whatsNewVersion);
       setPendingDone(new Set());
       setPendingDismissedDocs(new Set());
       setPendingDismissedAbsences(new Set());
+      setPendingDismissedWhatsNew(false);
     } else {
       commitPendingChanges(
         pendingDone,
         pendingDismissedDocs,
         pendingDismissedAbsences,
+        pendingDismissedWhatsNew,
       );
       setPendingDone(new Set());
       setPendingDismissedDocs(new Set());
       setPendingDismissedAbsences(new Set());
+      setPendingDismissedWhatsNew(false);
     }
     setOpen(nextOpen);
   };
@@ -188,7 +217,8 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
     docSnapshot.length +
     absenceSnapshot.length +
     pendingEvaluations.length +
-    (hasUpdateAvailable ? 1 : 0);
+    (hasUpdateAvailable ? 1 : 0) +
+    (whatsNewSnapshot ? 1 : 0);
 
   return (
     <>
@@ -263,6 +293,15 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
                 </div>
               ) : (
                 <div className="divide-y-2 divide-black/15">
+                  <AppUpdatedNotificationSection
+                    version={whatsNewSnapshot}
+                    isChecked={pendingDismissedWhatsNew}
+                    onToggle={setPendingDismissedWhatsNew}
+                    onOpenChangelog={() => {
+                      setOpen(false);
+                      onOpenChangelog?.();
+                    }}
+                  />
                   <AppUpdateNotificationSection
                     onOpenUpdate={() => {
                       setOpen(false);

@@ -90,8 +90,13 @@ const RuScreen = lazy(() =>
 const WalletScreen = lazy(() =>
   import("./screens/WalletScreen").then((m) => ({ default: m.WalletScreen })),
 );
+const PatchNotesView = lazy(() =>
+  import("./components/settings/PatchNotesView").then((m) => ({
+    default: m.PatchNotesView,
+  })),
+);
 import { useCredentials } from "./hooks/useCredentials";
-import { useUpdateAvailable } from "./hooks/useAppUpdater";
+import { useAppVersion, useUpdateAvailable } from "./hooks/useAppUpdater";
 import { useVaultSync } from "./hooks/useVaultSync";
 import { useDesktopRuSidebar } from "./hooks/useDesktopRuSidebar";
 import { useMediaQuery } from "./hooks/useMediaQuery";
@@ -154,6 +159,9 @@ const AppShell: React.FC = () => {
     steps: syncSteps,
   } = useSync();
   const hasUpdateAvailable = useUpdateAvailable();
+  const appVersion = useAppVersion();
+  const [changelogOpen, setChangelogOpen] = useState(false);
+  const openChangelog = React.useCallback(() => setChangelogOpen(true), []);
 
   const connectedPlatforms = [
     allCredentials.sigaa ? "SIGAA" : null,
@@ -344,6 +352,7 @@ const AppShell: React.FC = () => {
 
   const handleSelectTab = React.useCallback(
     (tab: NavTab) => {
+      setChangelogOpen(false);
       if (tab === effectiveTab) {
         mainRef.current?.scrollTo({ top: 0, behavior: "smooth" });
         return;
@@ -451,6 +460,7 @@ const AppShell: React.FC = () => {
             onSyncPopoverOpenChange={setSyncPopoverOpen}
             onReconnectTeams={reconnectTeams}
             isReconnectingTeams={isReconnectingTeams}
+            onOpenChangelog={openChangelog}
           />
 
           {/* Área Central de Conteúdo (Sem Header global, títulos direto no corpo) */}
@@ -466,6 +476,13 @@ const AppShell: React.FC = () => {
                 <Suspense
                   fallback={<ScreenSuspenseFallback tab={effectiveTab} />}
                 >
+                  {changelogOpen ? (
+                    <PatchNotesView
+                      currentVersion={appVersion}
+                      onBack={() => setChangelogOpen(false)}
+                    />
+                  ) : (
+                    <>
                   {effectiveTab === "home" && <DashboardScreen />}
                   {effectiveTab === "courses" && <CoursesScreen />}
                   {effectiveTab === "ru" && <RuScreen />}
@@ -492,7 +509,9 @@ const AppShell: React.FC = () => {
                       onConfirmNavigate={(nextTab) => setCurrentTab(nextTab)}
                     />
                   )}
-                  {effectiveTab === "notifications" && <NotificationsScreen />}
+                  {effectiveTab === "notifications" && (
+                    <NotificationsScreen onOpenChangelog={openChangelog} />
+                  )}
                   {effectiveTab === "settings" && (
                     <SettingsScreen
                       onResetCredentials={() => {
@@ -504,6 +523,8 @@ const AppShell: React.FC = () => {
                         setCurrentTab("home");
                       }}
                     />
+                  )}
+                    </>
                   )}
                 </Suspense>
               </ErrorBoundary>

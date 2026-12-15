@@ -12,6 +12,7 @@ import { Badge, Card, Checkbox, PageContainer, PageHeader } from '@/components/u
 import { toast } from '@/components/ui/toast';
 import { NotificationsSkeleton } from '@/components/notifications/NotificationsSkeleton';
 import {
+  AppUpdatedNotificationSection,
   AppUpdateNotificationSection,
   DEADLINE_SECTIONS,
   DeadlineNotificationRow,
@@ -24,7 +25,11 @@ import { useInstitutionalEvaluation } from '@/context/InstitutionalEvaluationCon
 import { useSync } from '@/context/SyncContext';
 import { useContainer } from '@/context/ContainerContext';
 import { useCredentials } from '@/hooks/useCredentials';
-import { useUpdateAvailable } from '@/hooks/useAppUpdater';
+import {
+  dismissWhatsNewNotification,
+  useUpdateAvailable,
+  useWhatsNewVersion,
+} from '@/hooks/useAppUpdater';
 import { humanizeError } from '@/lib/error-messages';
 import {
   downloadAndSaveCourseDocument,
@@ -33,7 +38,9 @@ import {
   type CourseDocumentNotification,
 } from '@/core';
 
-export const NotificationsScreen: React.FC = () => {
+export const NotificationsScreen: React.FC<{
+  onOpenChangelog?: () => void;
+}> = ({ onOpenChangelog }) => {
   const {
     entries,
     documentNotifications,
@@ -50,13 +57,15 @@ export const NotificationsScreen: React.FC = () => {
   const { useCases } = useContainer();
   const { allCredentials } = useCredentials();
   const hasUpdateAvailable = useUpdateAvailable();
+  const whatsNewVersion = useWhatsNewVersion();
   const [updateDialogOpen, setUpdateDialogOpen] = React.useState(false);
   const totalCount =
     entries.length +
     pendingEvaluations.length +
     documentNotifications.length +
     absenceNotifications.length +
-    (hasUpdateAvailable ? 1 : 0);
+    (hasUpdateAvailable ? 1 : 0) +
+    (whatsNewVersion ? 1 : 0);
 
   const [pendingDone, setPendingDone] = React.useState<ReadonlySet<string>>(
     new Set(),
@@ -66,13 +75,17 @@ export const NotificationsScreen: React.FC = () => {
   >(new Set());
   const [pendingDismissedAbsences, setPendingDismissedAbsences] =
     React.useState<ReadonlySet<string>>(new Set());
+  const [pendingDismissedWhatsNew, setPendingDismissedWhatsNew] =
+    React.useState(false);
 
   const pendingDoneRef = React.useRef(pendingDone);
   const pendingDismissedDocsRef = React.useRef(pendingDismissedDocs);
   const pendingDismissedAbsencesRef = React.useRef(pendingDismissedAbsences);
+  const pendingDismissedWhatsNewRef = React.useRef(pendingDismissedWhatsNew);
   pendingDoneRef.current = pendingDone;
   pendingDismissedDocsRef.current = pendingDismissedDocs;
   pendingDismissedAbsencesRef.current = pendingDismissedAbsences;
+  pendingDismissedWhatsNewRef.current = pendingDismissedWhatsNew;
 
   const actionsRef = React.useRef({
     useCases,
@@ -92,8 +105,18 @@ export const NotificationsScreen: React.FC = () => {
       const doneIds = Array.from(pendingDoneRef.current);
       const docIds = Array.from(pendingDismissedDocsRef.current);
       const absenceIds = Array.from(pendingDismissedAbsencesRef.current);
-      if (doneIds.length === 0 && docIds.length === 0 && absenceIds.length === 0) {
+      const dismissWhatsNew = pendingDismissedWhatsNewRef.current;
+      if (
+        doneIds.length === 0 &&
+        docIds.length === 0 &&
+        absenceIds.length === 0 &&
+        !dismissWhatsNew
+      ) {
         return;
+      }
+
+      if (dismissWhatsNew) {
+        dismissWhatsNewNotification();
       }
 
       const {
@@ -248,6 +271,11 @@ export const NotificationsScreen: React.FC = () => {
           </div>
         ) : (
           <div className="divide-y-2 divide-black/15">
+            <AppUpdatedNotificationSection
+              isChecked={pendingDismissedWhatsNew}
+              onToggle={setPendingDismissedWhatsNew}
+              onOpenChangelog={() => onOpenChangelog?.()}
+            />
             <AppUpdateNotificationSection
               onOpenUpdate={() => setUpdateDialogOpen(true)}
             />

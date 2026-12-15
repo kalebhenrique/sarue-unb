@@ -1,7 +1,11 @@
 import * as React from 'react';
 import { ChevronRight, Download, ExternalLink } from 'lucide-react';
 import { Badge, Checkbox } from '@/components/ui';
-import { useAppUpdater } from '@/hooks/useAppUpdater';
+import {
+  dismissWhatsNewNotification,
+  useAppUpdater,
+  useWhatsNewVersion,
+} from '@/hooks/useAppUpdater';
 import { isMobileDevice } from '@/lib/platform';
 import { cn, openExternalUrl } from '@/lib/utils';
 import type { DeadlineEntry } from '@/core';
@@ -253,6 +257,56 @@ export const AppUpdateNotificationSection: React.FC<{
         }
         trailing={
           <ChevronRight className="mt-0.5 w-4 h-4 shrink-0 text-neutral-500 stroke-[2.5]" />
+        }
+      />
+    </NotificationSection>
+  );
+};
+
+export const AppUpdatedNotificationSection: React.FC<{
+  version?: string | null;
+  isChecked: boolean;
+  onToggle: (checked: boolean) => void;
+  onOpenChangelog: () => void;
+}> = ({ version: propVersion, isChecked, onToggle, onOpenChangelog }) => {
+  const hookVersion = useWhatsNewVersion();
+  const version = propVersion !== undefined ? propVersion : hookVersion;
+  if (!version) return null;
+
+  return (
+    <NotificationSection title="Novidades" count={1}>
+      <NotificationItem
+        truncateTitle={false}
+        isDone={isChecked}
+        title={`Nova versão v${version} instalada`}
+        subtitle="Confira o que mudou no registro de alterações."
+        leading={
+          <Checkbox
+            checked={isChecked}
+            onCheckedChange={(checked) => onToggle(Boolean(checked))}
+            title={isChecked ? 'Desmarcar' : 'Marcar como visto'}
+            aria-label={`Marcar como visto: Nova versão v${version} instalada`}
+            className="mt-0.5 data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
+          />
+        }
+        meta={
+          <Badge variant="neutral" size="sm">
+            v{version}
+          </Badge>
+        }
+        trailing={
+          <button
+            type="button"
+            onClick={() => {
+              dismissWhatsNewNotification();
+              onOpenChangelog();
+            }}
+            title="Ver registro de alterações"
+            aria-label="Ver registro de alterações"
+            className="shrink-0 p-1.5 rounded-lg text-neutral-500 hover:text-black hover:bg-black/5 cursor-pointer transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
+          >
+            <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+          </button>
         }
       />
     </NotificationSection>
