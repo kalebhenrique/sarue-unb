@@ -65,6 +65,8 @@ export const commands = {
 	fetchAcademicCalendarsCdn: () => typedError<string, string>(__TAURI_INVOKE("fetch_academic_calendars_cdn")),
 	fetchStudentWallet: (matricula: string, senha: string) => typedError<StudentWalletSyncPayload, string>(__TAURI_INVOKE("fetch_student_wallet", { matricula, senha })),
 	fetchSigaaDocumentPdf: (documentKind: string, matricula: string, senha: string) => typedError<string, string>(__TAURI_INVOKE("fetch_sigaa_document_pdf", { documentKind, matricula, senha })),
+	downloadSigaaCourseDocument: (turmaId: string, courseName: string, sigaaId: string | null, title: string, matricula: string, senha: string) => typedError<CourseDocumentDownloadDto, string>(__TAURI_INVOKE("download_sigaa_course_document", { turmaId, courseName, sigaaId, title, matricula, senha })),
+	saveCourseDocumentFile: (base64Data: string, filename: string, mimeType: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("save_course_document_file", { base64Data, filename, mimeType, title })),
 	fetchSigaaInstitutionalEvaluations: (matricula: string, senha: string) => typedError<InstitutionalEvaluation[], string>(__TAURI_INVOKE("fetch_sigaa_institutional_evaluations", { matricula, senha })),
 	fetchSigaaInstitutionalQuestionnaire: (matricula: string, senha: string, evaluationId: number) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("fetch_sigaa_institutional_questionnaire", { matricula, senha, evaluationId })),
 	saveSigaaInstitutionalEvaluationDraft: (matricula: string, senha: string, evaluationId: number, answers: { [key in string]: string | null }) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("save_sigaa_institutional_evaluation_draft", { matricula, senha, evaluationId, answers })),
@@ -145,6 +147,7 @@ export type Course = {
 	absences?: number | null,
 	maxAbsences?: number | null,
 	teachingPlan?: TeachingPlan | null,
+	documents?: CourseDocument[],
 };
 
 export type CourseCatalogItem = {
@@ -156,6 +159,22 @@ export type CourseCatalogItem = {
 	modality: string,
 	coordinator?: string | null,
 	curricula_ids?: string[],
+};
+
+export type CourseDocument = {
+	id: string,
+	sigaaId: string | null,
+	title: string,
+	description: string | null,
+	topicTitle: string | null,
+	topicPeriod: string | null,
+	turmaId: string,
+};
+
+export type CourseDocumentDownloadDto = {
+	base64: string,
+	filename: string,
+	mimeType: string,
 };
 
 export type CurriculumDiscipline = {
