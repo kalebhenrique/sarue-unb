@@ -217,7 +217,7 @@ async fn render_html_to_pdf_windows(app: &AppHandle, html: String) -> Result<Str
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
     use tauri::{webview::PageLoadEvent, WebviewUrl, WebviewWindowBuilder};
     use webview2_com::{
-        Microsoft::Web::WebView2::Win32::{ICoreWebView2_7, ICoreWebView2Environment6},
+        Microsoft::Web::WebView2::Win32::{ICoreWebView2Environment6, ICoreWebView2_7},
         PrintToPdfCompletedHandler,
     };
     use windows::core::{Interface, HSTRING, PCWSTR};

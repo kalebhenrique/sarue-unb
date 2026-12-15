@@ -505,8 +505,7 @@ fn sanitize_cell_text(raw: &str) -> String {
 pub fn sanitize_and_prepare_print_html(html: &str) -> String {
     let script_re = Regex::new(r"(?is)<script\b[^>]*>[\s\S]*?</script>").unwrap();
     let noscript_re = Regex::new(r"(?is)<noscript\b[^>]*>[\s\S]*?</noscript>").unwrap();
-    let inline_handler_re =
-        Regex::new(r#"(?i)\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*')"#).unwrap();
+    let inline_handler_re = Regex::new(r#"(?i)\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*')"#).unwrap();
 
     let mut out = script_re.replace_all(html, "").into_owned();
     out = noscript_re.replace_all(&out, "").into_owned();
@@ -640,11 +639,7 @@ pub async fn inline_sigaa_resources(
     out
 }
 
-async fn fetch_text_asset(
-    client: &reqwest::Client,
-    url: &str,
-    max_bytes: usize,
-) -> Option<String> {
+async fn fetch_text_asset(client: &reqwest::Client, url: &str, max_bytes: usize) -> Option<String> {
     let res = client
         .get(url)
         .timeout(Duration::from_secs(8))
@@ -716,15 +711,24 @@ mod tests {
     #[test]
     fn resolves_only_official_sigaa_urls() {
         assert_eq!(
-            resolve_sigaa_asset_url("/shared/css/relatorio.css", "https://sigaa.unb.br/sigaa/portais/discente/discente.jsf"),
+            resolve_sigaa_asset_url(
+                "/shared/css/relatorio.css",
+                "https://sigaa.unb.br/sigaa/portais/discente/discente.jsf"
+            ),
             Some("https://sigaa.unb.br/shared/css/relatorio.css".to_string())
         );
         assert_eq!(
-            resolve_sigaa_asset_url("img/logo.png", "https://sigaa.unb.br/sigaa/portais/discente/discente.jsf"),
+            resolve_sigaa_asset_url(
+                "img/logo.png",
+                "https://sigaa.unb.br/sigaa/portais/discente/discente.jsf"
+            ),
             Some("https://sigaa.unb.br/sigaa/portais/discente/img/logo.png".to_string())
         );
         assert_eq!(
-            resolve_sigaa_asset_url("https://evil.example.com/x.png", "https://sigaa.unb.br/sigaa/"),
+            resolve_sigaa_asset_url(
+                "https://evil.example.com/x.png",
+                "https://sigaa.unb.br/sigaa/"
+            ),
             None
         );
         assert_eq!(
@@ -759,7 +763,9 @@ mod tests {
         );
         assert!(validate_report_html(&entity_html, HtmlDocumentKind::GradesReport).is_ok());
 
-        let latin1_bytes = b"<html><body><h2>Atestado de Matr\xedcula</h2><h3>Turmas Matriculadas: 1</h3>".to_vec();
+        let latin1_bytes =
+            b"<html><body><h2>Atestado de Matr\xedcula</h2><h3>Turmas Matriculadas: 1</h3>"
+                .to_vec();
         let mut padded = latin1_bytes;
         padded.extend(std::iter::repeat_n(b' ', 200));
         padded.extend_from_slice(b"</body></html>");
