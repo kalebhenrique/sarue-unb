@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useFeed } from "../hooks/useFeed";
+import { notifyFeedListeners, useFeed } from "../hooks/useFeed";
 import { useMyCourse } from "../hooks/useMyCourse";
 import { useDeadlines } from "../context/DeadlineContext";
 import {
@@ -30,7 +30,6 @@ import {
   MessageSquare,
   ArrowLeft,
   AlertCircle,
-  AlertTriangle,
   Archive,
   Calculator,
   CalendarX,
@@ -292,6 +291,7 @@ export const CoursesScreen: React.FC = () => {
     if (selectedDiscipline) {
       writeAbsenceOverride(selectedDiscipline, value);
       setAbsenceOverridesVersion((v) => v + 1);
+      notifyFeedListeners();
     }
   };
 
@@ -332,32 +332,6 @@ export const CoursesScreen: React.FC = () => {
     ],
     [drillPlatforms],
   );
-
-  // Avaliação do risco de faltas (regra de 25% da UnB)
-  const atRiskDisciplines = useMemo(() => {
-    return disciplines
-      .map((d) => {
-        const abs = getEffectiveAbsences(d);
-        if (abs === undefined) return null;
-        const status = calculateAbsenceRisk({
-          absences: abs,
-          maxAbsences: d.maxAbsences ?? d.sigaaCourse?.maxAbsences,
-          schedule: d.schedule || d.sigaaCourse?.schedule,
-        });
-        return { discipline: d, status };
-      })
-      .filter(
-        (
-          item,
-        ): item is {
-          discipline: Discipline;
-          status: ReturnType<typeof calculateAbsenceRisk>;
-        } => Boolean(item && (item.status.isAtRisk || item.status.isExceeded)),
-      );
-    // absenceOverridesVersion é dependência intencional: invalida o memo quando o ajuste
-    // manual de faltas muda (o valor vem de localStorage, não observável pelo React)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [disciplines, absenceOverridesVersion]);
 
   // Feed da disciplina (drill-down): filtragem e paginação calculadas no topo,
   // antes dos retornos antecipados, para os hooks do modo Selecionar manterem
@@ -1185,31 +1159,6 @@ export const CoursesScreen: React.FC = () => {
         />
       ) : (
         <>
-          {/* Alerta caso haja disciplinas próximas do limite de faltas ou reprovadas */}
-          {atRiskDisciplines.length > 0 ? (
-            <>
-              <div className="md:hidden flex items-center gap-2 px-3 py-2 bg-pastel-red dark:bg-paper shadow-(--neo-card-shadow-sm) border-2 border-ink dark:border-l-[6px] dark:border-l-neo-danger rounded-lg text-xs font-extrabold text-black">
-                <AlertTriangle className="w-4 h-4 shrink-0 text-neo-coral stroke-[2.5]" />
-                <span className="truncate">
-                  {atRiskDisciplines.length === 1
-                    ? "1 disciplina em situação crítica de faltas"
-                    : `${atRiskDisciplines.length} disciplinas em situação crítica de faltas`}
-                </span>
-              </div>
-
-              <Alert
-                className="hidden md:flex"
-                variant="destructive"
-                title={
-                  atRiskDisciplines.length === 1
-                    ? "1 disciplina em situação crítica de faltas"
-                    : `${atRiskDisciplines.length} disciplinas em situação crítica de faltas`
-                }
-                description="Acompanhe a estimativa de aulas restantes para reprovação nos cards abaixo para não perder matérias por infrequência."
-              />
-            </>
-          ) : null}
-
           {/* Alerta caso haja turmas do Aprender 3 ou Teams não associadas */}
           {unmatchedCourses.length > 0 ? (
             <>

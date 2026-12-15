@@ -208,15 +208,15 @@ export const AbsenceSection: React.FC<AbsenceSectionProps> = ({
                     Limite de faltas excedido
                   </p>
                   <p className="text-xs font-semibold text-neutral-800">
-                    Você faltou {status.absences} de {status.maxAbsences}{" "}
+                    Você registrou {status.absences} de {status.maxAbsences}{" "}
                     {status.maxAbsences === 1 ? "aula permitida" : "aulas permitidas"} —{" "}
                     {status.absences - status.maxAbsences}{" "}
                     {status.absences - status.maxAbsences === 1 ? "aula" : "aulas"} além do limite de
-                    25% da carga horária. Reprovado por faltas na UnB.
+                    25% da carga horária.
                   </p>
                   <p className="text-xs font-semibold text-neutral-800">
-                    Confira o lançamento no SIGAA, fale com o professor e
-                    verifique o prazo de trancamento.
+                    Confira se o lançamento no SIGAA está correto e converse com
+                    o professor para avaliar justificativas ou o prazo de trancamento.
                   </p>
                 </div>
               ) : (
@@ -235,9 +235,9 @@ export const AbsenceSection: React.FC<AbsenceSectionProps> = ({
                       />
                       <span>
                         {remainingClasses <= 0
-                          ? "O limite está no fim: a próxima aula perdida leva à reprovação."
+                          ? "Você atingiu o limite permitido: a próxima aula perdida ultrapassa os 25%. Se precisar faltar, converse com o professor."
                           : remainingClasses === 1
-                            ? `Resta apenas 1 aula (${status.hoursPerClass}h) antes da reprovação por faltas.`
+                            ? `Resta apenas 1 aula (${status.hoursPerClass}h) antes de atingir o limite de faltas.`
                             : `Restam ${remainingClasses} aulas (${status.hoursPerClass}h cada) antes de atingir o limite.`}
                       </span>
                     </div>
