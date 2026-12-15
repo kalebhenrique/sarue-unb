@@ -1,15 +1,9 @@
-export * from './AbsenceSection';
-export * from './CourseDocumentsSection';
+export * from './CourseSelect';
 export * from './CurrentlyEnrolledPanel';
 export * from './CurriculumSelectorDialog';
 export * from './FlowchartCard';
 export type { FlowchartDiagramProps } from './FlowchartDiagram';
 export * from './FlowchartList';
 export * from './FlowchartStats';
-export * from './GradeFormulaSection';
-export * from './MentionsDonutChart';
 export * from './MyCourseSkeleton';
 export * from './OutOfGradeCard';
-export * from './PastSemestersView';
-export * from './SemesterPerformanceChart';
-export * from './TeachingPlanSection';

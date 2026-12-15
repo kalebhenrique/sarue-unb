@@ -7,7 +7,7 @@ import {
   CurriculumSelectorDialog,
   MyCourseSkeleton,
   OutOfGradeCard,
-} from "../components/course";
+} from "../components/my-course";
 import { IraCalculatorScreen } from "./IraCalculatorScreen";
 import { CurriculumEditorScreen } from "./CurriculumEditorScreen";
 import { useContainer } from "../context/ContainerContext";
@@ -16,10 +16,10 @@ import { estimateCompletionSemester } from "@/core";
 import type {
   FlowchartColorMode,
   FlowchartDiagramHandle,
-} from "../components/course/FlowchartDiagram";
+} from "../components/my-course/FlowchartDiagram";
 
 const FlowchartDiagramLazy = React.lazy(() =>
-  import("../components/course/FlowchartDiagram").then((m) => ({
+  import("../components/my-course/FlowchartDiagram").then((m) => ({
     default: m.FlowchartDiagram,
   })),
 );

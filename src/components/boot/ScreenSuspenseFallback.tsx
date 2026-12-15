@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, PageContainer, Skeleton } from '@/components/ui';
 import { FeedListSkeleton } from '@/components/feed/FeedListSkeleton';
-import { MyCourseSkeleton } from '@/components/course/MyCourseSkeleton';
+import { MyCourseSkeleton } from '@/components/my-course/MyCourseSkeleton';
 import { NotificationsSkeleton } from '@/components/notifications/NotificationsSkeleton';
 import { WalletSkeleton } from '@/components/wallet/WalletSkeleton';
 import { RuMenuSkeleton } from '@/components/ru/RuMenuSkeleton';

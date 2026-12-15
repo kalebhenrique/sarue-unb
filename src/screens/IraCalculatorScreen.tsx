@@ -4,7 +4,7 @@ import { useMyCourse } from "@/hooks/useMyCourse";
 import { useContainer } from "@/context/ContainerContext";
 import { PageContainer, PageHeader, Button, EmptyState } from "@/components/ui";
 import { ScrollToTopFab } from "@/components/evaluations";
-import { MyCourseSkeleton } from "@/components/course";
+import { MyCourseSkeleton } from "@/components/my-course";
 import { IraResultPanel, IraSemesterCard } from "@/components/ira";
 import type { IraMention, IraScenario } from "@/core";
 import {

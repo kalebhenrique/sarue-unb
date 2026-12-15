@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assignDepartmentColors,
   departmentPrefix,
-} from "../course/department-colors";
+} from "../my-course/department-colors";
 
 describe("departmentPrefix", () => {
   it("extrai as letras iniciais do código", () => {
