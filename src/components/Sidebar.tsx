@@ -101,7 +101,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const hasUpdate = propHasUpdateAvailable ?? hookHasUpdateAvailable;
   const { badgeCount: deadlineBadgeCount } = useDeadlines();
   const { pendingEvaluations } = useInstitutionalEvaluation();
-  const badgeCount = deadlineBadgeCount + pendingEvaluations.length;
+  const badgeCount =
+    deadlineBadgeCount + pendingEvaluations.length + (hasUpdate ? 1 : 0);
   const { isHidden: isRuHiddenInDesktop } = useDesktopRuSidebar();
   const isMobile = useMediaQuery("(max-width: 767px)");
   const [mobileSyncDialogOpen, setMobileSyncDialogOpen] = React.useState(false);

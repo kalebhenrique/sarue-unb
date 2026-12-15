@@ -9,15 +9,18 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Checkbox } from '@/components/ui';
 import {
+  AppUpdateNotificationSection,
   DEADLINE_SECTIONS,
   DeadlineNotificationRow,
   NotificationItem,
   NotificationSection,
 } from '@/components/notifications/NotificationItem';
+import { AppUpdateDialog } from '@/components/settings/AppUpdaterCard';
 import { useDeadlines } from '@/context/DeadlineContext';
 import { useInstitutionalEvaluation } from '@/context/InstitutionalEvaluationContext';
 import { useSync } from '@/context/SyncContext';
 import { useContainer } from '@/context/ContainerContext';
+import { useUpdateAvailable } from '@/hooks/useAppUpdater';
 import { cn } from '@/lib/utils';
 import {
   formatIsoDateBr,
@@ -45,9 +48,12 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
   const { pendingEvaluations, openEvaluation } = useInstitutionalEvaluation();
   const { lastSyncedAt } = useSync();
   const { useCases } = useContainer();
-  const totalBadgeCount = badgeCount + pendingEvaluations.length;
+  const hasUpdateAvailable = useUpdateAvailable();
+  const totalBadgeCount =
+    badgeCount + pendingEvaluations.length + (hasUpdateAvailable ? 1 : 0);
 
   const [open, setOpen] = React.useState(false);
+  const [updateDialogOpen, setUpdateDialogOpen] = React.useState(false);
   const [snapshot, setSnapshot] = React.useState<DeadlineEntry[]>([]);
   const [docSnapshot, setDocSnapshot] = React.useState<
     CourseDocumentNotification[]
@@ -181,9 +187,11 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
     snapshot.length +
     docSnapshot.length +
     absenceSnapshot.length +
-    pendingEvaluations.length;
+    pendingEvaluations.length +
+    (hasUpdateAvailable ? 1 : 0);
 
   return (
+    <>
     <PopoverPrimitive.Root open={open} onOpenChange={handleOpenChange}>
       <PopoverPrimitive.Trigger
         render={
@@ -255,6 +263,12 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
                 </div>
               ) : (
                 <div className="divide-y-2 divide-black/15">
+                  <AppUpdateNotificationSection
+                    onOpenUpdate={() => {
+                      setOpen(false);
+                      setUpdateDialogOpen(true);
+                    }}
+                  />
                   {absenceSnapshot.length > 0 && (
                     <NotificationSection
                       title="Faltas"
@@ -461,5 +475,10 @@ export const DeadlineBell: React.FC<{ className?: string }> = ({ className }) =>
         </PopoverPrimitive.Positioner>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
+    <AppUpdateDialog
+      open={updateDialogOpen}
+      onOpenChange={setUpdateDialogOpen}
+    />
+    </>
   );
 };

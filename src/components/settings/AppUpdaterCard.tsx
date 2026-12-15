@@ -37,15 +37,106 @@ const statusMessage = (updater: UpdaterState): string => {
   }
 };
 
+const UpdateProgressBar: React.FC<{
+  version?: string;
+  percent: number;
+  labelPrefix?: string;
+}> = ({ version, percent, labelPrefix = "Baixando" }) => (
+  <div>
+    <div className="w-full h-3 bg-neutral-200 rounded-full overflow-hidden border-2 border-ink">
+      <div
+        className="h-full bg-neo-blue transition-[width] duration-300"
+        style={{ width: `${percent}%` }}
+      />
+    </div>
+    <div className="flex justify-between text-[11px] font-bold text-neutral-600 mt-1.5">
+      <span>
+        {labelPrefix} {version ? `${version}...` : "..."}
+      </span>
+      <span>{percent}%</span>
+    </div>
+  </div>
+);
+
+const UpdatePrimaryActionButton: React.FC<{
+  updater: UpdaterState;
+  isMobileApk: boolean;
+  className?: string;
+  downloadLabel?: string;
+  onAfterApkClick?: () => void;
+}> = ({
+  updater,
+  isMobileApk,
+  className,
+  downloadLabel = "Baixar Atualização",
+  onAfterApkClick,
+}) => {
+  const isDownloading = updater.status === "downloading";
+  const downloadPct = updater.progress?.percent ?? 0;
+
+  if (isMobileApk) {
+    return (
+      <Button
+        type="button"
+        variant="primary"
+        size="md"
+        className={className}
+        onClick={() => {
+          void updater.openApkDownload();
+          onAfterApkClick?.();
+        }}
+      >
+        {onAfterApkClick ? (
+          <ExternalLink className="w-4 h-4 stroke-[2.5]" />
+        ) : (
+          <Download className="w-4 h-4 stroke-[2.5]" />
+        )}
+        <span>
+          {onAfterApkClick
+            ? "Baixar APK"
+            : `Baixar APK (${updater.updateInfo?.version ?? ""})`}
+        </span>
+      </Button>
+    );
+  }
+
+  if (updater.status === "ready-to-restart") {
+    return (
+      <Button
+        type="button"
+        variant="accent"
+        size="md"
+        className={className}
+        onClick={() => void updater.relaunchApp()}
+      >
+        <RotateCcw className="w-4 h-4 stroke-[2.5]" />
+        <span>Reiniciar e Aplicar</span>
+      </Button>
+    );
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="primary"
+      size="md"
+      className={className}
+      isLoading={isDownloading}
+      onClick={() => void updater.downloadUpdate()}
+    >
+      <Download className="w-4 h-4 stroke-[2.5]" />
+      <span>{isDownloading ? `Baixando ${downloadPct}%` : downloadLabel}</span>
+    </Button>
+  );
+};
+
 export interface AppUpdateDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 /**
- * Dialog de atualização disponível exibido ao tocar no botão de atualização na Home.
- * No Android (.apk) oferece download direto do APK da última Release no GitHub;
- * no Desktop permite baixar e aplicar a atualização pelo auto-updater.
+ * Dialog de atualização disponível exibido ao tocar no botão de atualização na Home ou Notificações.
  */
 export const AppUpdateDialog: React.FC<AppUpdateDialogProps> = ({
   open,
@@ -77,18 +168,10 @@ export const AppUpdateDialog: React.FC<AppUpdateDialogProps> = ({
         </DialogHeader>
 
         {isDownloading && updater.progress ? (
-          <div className="space-y-1.5">
-            <div className="w-full h-3 bg-neutral-200 rounded-full overflow-hidden border-2 border-ink">
-              <div
-                className="h-full bg-neo-blue transition-[width] duration-300"
-                style={{ width: `${downloadPct}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[11px] font-bold text-neutral-600">
-              <span>Baixando {updater.updateInfo?.version}...</span>
-              <span>{downloadPct}%</span>
-            </div>
-          </div>
+          <UpdateProgressBar
+            version={updater.updateInfo?.version}
+            percent={downloadPct}
+          />
         ) : null}
 
         <DialogFooter className="gap-2">
@@ -100,44 +183,11 @@ export const AppUpdateDialog: React.FC<AppUpdateDialogProps> = ({
           >
             <span>Depois</span>
           </Button>
-
-          {isMobileApk ? (
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={() => {
-                void updater.openApkDownload();
-                onOpenChange(false);
-              }}
-            >
-              <ExternalLink className="w-4 h-4 stroke-[2.5]" />
-              <span>Baixar APK</span>
-            </Button>
-          ) : updater.status === "ready-to-restart" ? (
-            <Button
-              type="button"
-              variant="accent"
-              size="md"
-              onClick={() => void updater.relaunchApp()}
-            >
-              <RotateCcw className="w-4 h-4 stroke-[2.5]" />
-              <span>Reiniciar e Aplicar</span>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              isLoading={isDownloading}
-              onClick={() => void updater.downloadUpdate()}
-            >
-              <Download className="w-4 h-4 stroke-[2.5]" />
-              <span>
-                {isDownloading ? `Baixando ${downloadPct}%` : "Baixar Atualização"}
-              </span>
-            </Button>
-          )}
+          <UpdatePrimaryActionButton
+            updater={updater}
+            isMobileApk={isMobileApk}
+            onAfterApkClick={() => onOpenChange(false)}
+          />
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -153,15 +203,13 @@ export const AppUpdaterCard: React.FC = () => {
   const isChecking = updater.status === "checking";
   const isMobileApk = isMobileDevice();
 
-  const isStoreBuild = import.meta.env.VITE_TARGET_STORE === "microsoft";
-
   // Em builds .aab (Google Play Store), o card não deve ser exibido
   if (isMobileApk && !updater.isApkUpdaterSupported) {
     return null;
   }
 
   // Na versão distribuída pela Microsoft Store, a entrega e atualização são gerenciadas pelo SO
-  if (isStoreBuild) {
+  if (updater.isMicrosoftStoreBuild) {
     return (
       <SettingsSection icon={Sparkles} label="Atualizações do aplicativo">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -178,9 +226,12 @@ export const AppUpdaterCard: React.FC = () => {
     );
   }
 
+  const showPrimaryAction =
+    updater.status === "ready-to-restart" ||
+    updater.status === "available" ||
+    isDownloading;
+
   return (
-    // Mesma seção padrão das demais (ícone w-4 + rótulo gritado): a tela
-    // inteira compartilha uma anatomia só de cabeçalho.
     <SettingsSection icon={Sparkles} label="Atualizações do aplicativo">
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <p className="text-xs font-semibold text-neutral-600">
@@ -188,44 +239,12 @@ export const AppUpdaterCard: React.FC = () => {
         </p>
 
         <div className="flex items-center gap-2 w-full sm:w-auto sm:shrink-0">
-          {updater.status === "ready-to-restart" ? (
-            <Button
-              type="button"
-              variant="accent"
-              size="md"
+          {showPrimaryAction ? (
+            <UpdatePrimaryActionButton
+              updater={updater}
+              isMobileApk={isMobileApk}
               className="w-full sm:w-auto"
-              onClick={() => updater.relaunchApp()}
-            >
-              <RotateCcw className="w-4 h-4 stroke-[2.5]" />
-              <span>Reiniciar e Aplicar</span>
-            </Button>
-          ) : updater.status === "available" ? (
-            isMobileApk ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                className="w-full sm:w-auto"
-                onClick={() => void updater.openApkDownload()}
-              >
-                <Download className="w-4 h-4 stroke-[2.5]" />
-                <span>Baixar APK ({updater.updateInfo?.version})</span>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                className="w-full sm:w-auto"
-                isLoading={isDownloading}
-                onClick={() => updater.downloadUpdate()}
-              >
-                <Download className="w-4 h-4 stroke-[2.5]" />
-                <span>
-                  {isDownloading ? `Baixando ${downloadPct}%` : "Baixar Atualização"}
-                </span>
-              </Button>
-            )
+            />
           ) : (
             <Button
               type="button"
@@ -233,7 +252,7 @@ export const AppUpdaterCard: React.FC = () => {
               size="md"
               className="w-full sm:w-auto"
               isLoading={isChecking}
-              onClick={() => updater.checkForUpdates()}
+              onClick={() => void updater.checkForUpdates()}
             >
               <RefreshCw className="w-4 h-4 stroke-[2.5]" />
               <span>{isChecking ? "Verificando..." : "Verificar Atualizações"}</span>
@@ -242,23 +261,15 @@ export const AppUpdaterCard: React.FC = () => {
         </div>
       </div>
 
-      {/* Barra de progresso durante o download */}
-      {isDownloading && updater.progress && (
+      {isDownloading && updater.progress ? (
         <div className="mt-4 pt-3 border-t-2 border-ink/10">
-          <div className="w-full h-3 bg-neutral-200 rounded-full overflow-hidden border-2 border-ink">
-            <div
-              className="h-full bg-neo-blue transition-[width] duration-300"
-              style={{ width: `${downloadPct}%` }}
-            />
-          </div>
-          <div className="flex justify-between text-[11px] font-bold text-neutral-600 mt-1.5">
-            <span>
-              Baixando arquivos da versão {updater.updateInfo?.version}...
-            </span>
-            <span>{downloadPct}%</span>
-          </div>
+          <UpdateProgressBar
+            version={updater.updateInfo?.version}
+            percent={downloadPct}
+            labelPrefix="Baixando arquivos da versão"
+          />
         </div>
-      )}
+      ) : null}
     </SettingsSection>
   );
 };

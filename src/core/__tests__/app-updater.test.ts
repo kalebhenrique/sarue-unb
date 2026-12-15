@@ -14,6 +14,7 @@ import {
   checkForUpdates,
   downloadUpdate,
   downloadAndInstall,
+  isStoreManagedBuild,
   relaunchApp,
   __setUpdaterStoreForTesting,
   __getUpdaterStoreForTesting,
@@ -176,5 +177,10 @@ describe('App Updater & Sidebar Indicator', () => {
     expect(mockInstall).toHaveBeenCalled();
     expect(__getUpdaterStoreForTesting().status).toBe('error');
     expect(__getUpdaterStoreForTesting().errorMessage).toBe('Signature mismatch');
+  });
+
+  it('isStoreManagedBuild oculta notificações de atualização em builds da Play Store', () => {
+    expect(isStoreManagedBuild(true)).toBe(true);
+    expect(isStoreManagedBuild(false)).toBe(false);
   });
 });

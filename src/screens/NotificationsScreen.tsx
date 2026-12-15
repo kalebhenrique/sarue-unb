@@ -12,16 +12,19 @@ import { Badge, Card, Checkbox, PageContainer, PageHeader } from '@/components/u
 import { toast } from '@/components/ui/toast';
 import { NotificationsSkeleton } from '@/components/notifications/NotificationsSkeleton';
 import {
+  AppUpdateNotificationSection,
   DEADLINE_SECTIONS,
   DeadlineNotificationRow,
   NotificationItem,
   NotificationSection,
 } from '@/components/notifications/NotificationItem';
+import { AppUpdateDialog } from '@/components/settings/AppUpdaterCard';
 import { useDeadlines } from '@/context/DeadlineContext';
 import { useInstitutionalEvaluation } from '@/context/InstitutionalEvaluationContext';
 import { useSync } from '@/context/SyncContext';
 import { useContainer } from '@/context/ContainerContext';
 import { useCredentials } from '@/hooks/useCredentials';
+import { useUpdateAvailable } from '@/hooks/useAppUpdater';
 import { humanizeError } from '@/lib/error-messages';
 import {
   downloadAndSaveCourseDocument,
@@ -46,11 +49,14 @@ export const NotificationsScreen: React.FC = () => {
   const { lastSyncedAt } = useSync();
   const { useCases } = useContainer();
   const { allCredentials } = useCredentials();
+  const hasUpdateAvailable = useUpdateAvailable();
+  const [updateDialogOpen, setUpdateDialogOpen] = React.useState(false);
   const totalCount =
     entries.length +
     pendingEvaluations.length +
     documentNotifications.length +
-    absenceNotifications.length;
+    absenceNotifications.length +
+    (hasUpdateAvailable ? 1 : 0);
 
   const [pendingDone, setPendingDone] = React.useState<ReadonlySet<string>>(
     new Set(),
@@ -242,6 +248,9 @@ export const NotificationsScreen: React.FC = () => {
           </div>
         ) : (
           <div className="divide-y-2 divide-black/15">
+            <AppUpdateNotificationSection
+              onOpenUpdate={() => setUpdateDialogOpen(true)}
+            />
             {absenceNotifications.length > 0 && (
               <NotificationSection
                 title="Faltas"
@@ -468,6 +477,10 @@ export const NotificationsScreen: React.FC = () => {
         )}
       </Card>
       )}
+      <AppUpdateDialog
+        open={updateDialogOpen}
+        onOpenChange={setUpdateDialogOpen}
+      />
     </PageContainer>
   );
 };

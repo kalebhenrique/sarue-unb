@@ -1,6 +1,8 @@
 import * as React from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ChevronRight, Download, ExternalLink } from 'lucide-react';
 import { Badge, Checkbox } from '@/components/ui';
+import { useAppUpdater } from '@/hooks/useAppUpdater';
+import { isMobileDevice } from '@/lib/platform';
 import { cn, openExternalUrl } from '@/lib/utils';
 import type { DeadlineEntry } from '@/core';
 
@@ -198,5 +200,61 @@ export const DeadlineNotificationRow: React.FC<{
         ) : undefined
       }
     />
+  );
+};
+
+export const AppUpdateNotificationSection: React.FC<{
+  onOpenUpdate: () => void;
+}> = ({ onOpenUpdate }) => {
+  const { hasUpdateAvailable, updateInfo, currentVersion, status, progress } =
+    useAppUpdater();
+
+  if (!hasUpdateAvailable) return null;
+
+  const isDownloading = status === 'downloading';
+  const downloadPct = progress?.percent ?? 0;
+
+  const subtitle =
+    status === 'ready-to-restart'
+      ? 'Download concluído. Toque para reiniciar e aplicar.'
+      : isDownloading
+        ? `Baixando atualização (${downloadPct}%)...`
+        : isMobileDevice()
+          ? 'Toque para baixar a nova versão.'
+          : 'Toque para baixar e instalar a nova versão.';
+
+  return (
+    <NotificationSection title="Atualização" count={1}>
+      <NotificationItem
+        truncateTitle={false}
+        title={
+          updateInfo?.version
+            ? `Nova versão ${updateInfo.version} disponível`
+            : 'Nova atualização disponível'
+        }
+        subtitle={subtitle}
+        isBusy={isDownloading}
+        progressPercent={isDownloading ? downloadPct : undefined}
+        onClick={onOpenUpdate}
+        leading={
+          <Download className="mt-0.5 w-4 h-4 shrink-0 stroke-[2.5] text-blue-ink" />
+        }
+        meta={
+          <>
+            <Badge variant="neutral" size="sm">
+              Atual {currentVersion}
+            </Badge>
+            {updateInfo?.version ? (
+              <Badge variant="neutral" size="sm">
+                Nova {updateInfo.version}
+              </Badge>
+            ) : null}
+          </>
+        }
+        trailing={
+          <ChevronRight className="mt-0.5 w-4 h-4 shrink-0 text-neutral-500 stroke-[2.5]" />
+        }
+      />
+    </NotificationSection>
   );
 };
