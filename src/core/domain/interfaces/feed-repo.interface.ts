@@ -1,5 +1,9 @@
 import type { FeedItem, PlatformType, FeedItemType } from '../entities/feed-item';
-import type { Course, CourseAssociation } from '../entities/course';
+import type {
+  Course,
+  CourseAssociation,
+  CourseDocumentNotification,
+} from '../entities/course';
 
 export interface FeedFilterOptions {
   platform?: PlatformType | 'all';
@@ -21,5 +25,8 @@ export interface IFeedRepository {
   saveCourses(courses: Course[]): Promise<void>;
   getAssociations(): Promise<CourseAssociation[]>;
   saveAssociation(association: CourseAssociation): Promise<void>;
+  getUnreadDocumentNotifications?(): Promise<CourseDocumentNotification[]>;
+  dismissDocumentNotification?(id: string): Promise<void>;
+  dismissDocumentNotificationsByCourse?(courseId: string): Promise<void>;
   clear(): Promise<void>;
 }

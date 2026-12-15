@@ -193,6 +193,7 @@ export class SaveCredentialsUseCase {
               absences: c.absences ?? undefined,
               maxAbsences: c.maxAbsences ?? undefined,
               teachingPlan: c.teachingPlan ?? undefined,
+              documents: c.documents ?? [],
             }));
             await this.feedRepo.saveCourses(domainCourses);
           }

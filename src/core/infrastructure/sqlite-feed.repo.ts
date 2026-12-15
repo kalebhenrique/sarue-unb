@@ -1,5 +1,11 @@
 import type { FeedItem, PlatformType, FeedItemType } from '../domain/entities/feed-item';
-import type { Course, CourseAssociation, TeachingPlan } from '../domain/entities/course';
+import type {
+  Course,
+  CourseAssociation,
+  CourseDocument,
+  CourseDocumentNotification,
+  TeachingPlan,
+} from '../domain/entities/course';
 import type { IFeedRepository, FeedFilterOptions } from '../domain/interfaces/feed-repo.interface';
 
 import type Database from '@tauri-apps/plugin-sql';
@@ -40,6 +46,20 @@ interface SqliteCourseRow {
   absences: number | null;
   max_absences: number | null;
   teaching_plan: string | null;
+  documents: string | null;
+}
+
+interface SqliteCourseDocumentNotificationRow {
+  id: string;
+  course_id: string;
+  course_code: string;
+  course_name: string;
+  turma_id: string;
+  sigaa_id: string | null;
+  document_id: string;
+  document_title: string;
+  topic_title: string | null;
+  detected_at: string;
 }
 
 function parseTeachingPlanJson(raw: string | null | undefined): TeachingPlan | undefined {
@@ -47,6 +67,16 @@ function parseTeachingPlanJson(raw: string | null | undefined): TeachingPlan | u
   try {
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? (parsed as TeachingPlan) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseCourseDocumentsJson(raw: string | null | undefined): CourseDocument[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CourseDocument[]) : undefined;
   } catch {
     return undefined;
   }
@@ -66,9 +96,9 @@ let cachedDbPromise: Promise<Database | null> | null = null;
 const inMemoryItems = new Map<string, FeedItem>();
 const inMemoryCourses = new Map<string, Course>();
 const inMemoryAssociations = new Map<string, CourseAssociation>();
+const inMemoryDocumentNotifications = new Map<string, CourseDocumentNotification>();
 
-
-const SQLITE_HOUSEKEEPING_KEY = 'sarue_sqlite_housekeeping_v5';
+const SQLITE_HOUSEKEEPING_KEY = 'sarue_sqlite_housekeeping_v6';
 const SQLITE_BATCH_CHUNK_SIZE = 25;
 
 function hasCompletedHousekeeping(): boolean {
@@ -106,6 +136,29 @@ export async function getDatabase(): Promise<Database | null> {
           await db.execute('PRAGMA synchronous = NORMAL;');
         } catch {}
 
+        // Garante que a coluna documents e a tabela de notificações existam mesmo se o housekeeping já rodou antes
+        try {
+          const courseCols = await db.select<{ name: string }[]>(
+            'PRAGMA table_info(courses);'
+          );
+          if (courseCols.length > 0 && !courseCols.some((c) => c.name === 'documents')) {
+            await db.execute('ALTER TABLE courses ADD COLUMN documents TEXT;');
+          }
+          await db.execute(`CREATE TABLE IF NOT EXISTS course_document_notifications (
+            id TEXT PRIMARY KEY,
+            course_id TEXT NOT NULL,
+            course_code TEXT NOT NULL,
+            course_name TEXT NOT NULL,
+            turma_id TEXT NOT NULL,
+            sigaa_id TEXT,
+            document_id TEXT NOT NULL,
+            document_title TEXT NOT NULL,
+            topic_title TEXT,
+            detected_at TEXT NOT NULL,
+            dismissed INTEGER NOT NULL DEFAULT 0
+          );`);
+        } catch {}
+
         if (!hasCompletedHousekeeping()) {
           // Garante compatibilidade transparente com bases locais legadas pré-migrações (roda 1x por versão)
           try { await db.execute('ALTER TABLE courses ADD COLUMN url TEXT;'); } catch {}
@@ -113,6 +166,22 @@ export async function getDatabase(): Promise<Database | null> {
           try { await db.execute('ALTER TABLE courses ADD COLUMN absences INTEGER;'); } catch {}
           try { await db.execute('ALTER TABLE courses ADD COLUMN max_absences INTEGER;'); } catch {}
           try { await db.execute('ALTER TABLE courses ADD COLUMN teaching_plan TEXT;'); } catch {}
+          try { await db.execute('ALTER TABLE courses ADD COLUMN documents TEXT;'); } catch {}
+          try {
+            await db.execute(`CREATE TABLE IF NOT EXISTS course_document_notifications (
+              id TEXT PRIMARY KEY,
+              course_id TEXT NOT NULL,
+              course_code TEXT NOT NULL,
+              course_name TEXT NOT NULL,
+              turma_id TEXT NOT NULL,
+              sigaa_id TEXT,
+              document_id TEXT NOT NULL,
+              document_title TEXT NOT NULL,
+              topic_title TEXT,
+              detected_at TEXT NOT NULL,
+              dismissed INTEGER NOT NULL DEFAULT 0
+            );`);
+          } catch {}
           try { await db.execute('ALTER TABLE feed_items ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0;'); } catch {}
           try { await db.execute('ALTER TABLE feed_items ADD COLUMN external_url TEXT;'); } catch {}
           try {
@@ -477,6 +546,7 @@ export class SqliteFeedRepository implements IFeedRepository {
           absences: row.absences !== null && row.absences !== undefined ? Number(row.absences) : undefined,
           maxAbsences: row.max_absences !== null && row.max_absences !== undefined ? Number(row.max_absences) : undefined,
           teachingPlan: parseTeachingPlanJson(row.teaching_plan),
+          documents: parseCourseDocumentsJson(row.documents),
         }));
 
         for (const c of courses) {
@@ -502,11 +572,59 @@ export class SqliteFeedRepository implements IFeedRepository {
       }
     }
 
+    const db = await getDatabase();
+    const prevDocsByCourseId = new Map<string, Set<string>>();
+
+    if (db) {
+      try {
+        const prevRows: { id: string; documents: string | null }[] = await db.select(
+          "SELECT id, documents FROM courses WHERE platform = 'sigaa'"
+        );
+        for (const r of prevRows) {
+          if (r.documents !== null && r.documents !== undefined) {
+            const parsed = parseCourseDocumentsJson(r.documents) ?? [];
+            prevDocsByCourseId.set(r.id, new Set(parsed.map((d) => d.id)));
+          }
+        }
+      } catch {}
+    } else {
+      for (const [id, existing] of inMemoryCourses.entries()) {
+        if (existing.platform === 'sigaa' && existing.documents !== undefined) {
+          prevDocsByCourseId.set(id, new Set(existing.documents.map((d) => d.id)));
+        }
+      }
+    }
+
+    const newlyDetectedNotifications: CourseDocumentNotification[] = [];
+    const detectedAt = new Date().toISOString();
     for (const course of newCourses) {
+      if (course.platform === 'sigaa' && Array.isArray(course.documents)) {
+        const prevIds = prevDocsByCourseId.get(course.id);
+        // Só notifica se a turma já possuía snapshot anterior de documentos (evita spam inicial)
+        if (prevIds) {
+          for (const doc of course.documents) {
+            if (!prevIds.has(doc.id)) {
+              const notif: CourseDocumentNotification = {
+                id: doc.id,
+                courseId: course.id,
+                courseCode: course.code,
+                courseName: course.name,
+                turmaId: doc.turmaId,
+                sigaaId: doc.sigaaId ?? null,
+                documentId: doc.id,
+                documentTitle: doc.title,
+                topicTitle: doc.topicTitle ?? null,
+                detectedAt,
+              };
+              newlyDetectedNotifications.push(notif);
+              inMemoryDocumentNotifications.set(notif.id, notif);
+            }
+          }
+        }
+      }
       inMemoryCourses.set(course.id, { ...course });
     }
 
-    const db = await getDatabase();
     if (db) {
       try {
         if (hasTeamsCourses) {
@@ -533,21 +651,102 @@ export class SqliteFeedRepository implements IFeedRepository {
                 course.url ?? null,
                 course.absences ?? null,
                 course.maxAbsences ?? null,
-                course.teachingPlan ? JSON.stringify(course.teachingPlan) : null
+                course.teachingPlan ? JSON.stringify(course.teachingPlan) : null,
+                course.documents ? JSON.stringify(course.documents) : null
               );
-              return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}, $${base + 14}, $${base + 15})`;
+              return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}, $${base + 14}, $${base + 15}, $${base + 16})`;
             })
             .join(', ');
 
           await db.execute(
             `INSERT OR REPLACE INTO courses (
-              id, code, name, semester, platform, professor, classroom, schedule, turma, unread_count, pending_assignments_count, url, absences, max_absences, teaching_plan
+              id, code, name, semester, platform, professor, classroom, schedule, turma, unread_count, pending_assignments_count, url, absences, max_absences, teaching_plan, documents
             ) VALUES ${valuesPlaceholders}`,
             params
           );
         }
+
+        for (const n of newlyDetectedNotifications) {
+          await db.execute(
+            `INSERT OR IGNORE INTO course_document_notifications (
+              id, course_id, course_code, course_name, turma_id, sigaa_id, document_id, document_title, topic_title, detected_at, dismissed
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0)`,
+            [
+              n.id,
+              n.courseId,
+              n.courseCode,
+              n.courseName,
+              n.turmaId,
+              n.sigaaId ?? null,
+              n.documentId,
+              n.documentTitle,
+              n.topicTitle ?? null,
+              n.detectedAt,
+            ]
+          );
+        }
       } catch (e) {
         console.warn('Erro ao salvar turmas no SQLite:', e);
+      }
+    }
+  }
+
+  async getUnreadDocumentNotifications(): Promise<CourseDocumentNotification[]> {
+    const db = await getDatabase();
+    if (db) {
+      try {
+        const rows: SqliteCourseDocumentNotificationRow[] = await db.select(
+          'SELECT * FROM course_document_notifications WHERE dismissed = 0 ORDER BY detected_at DESC'
+        );
+        return rows.map((r) => ({
+          id: r.id,
+          courseId: r.course_id,
+          courseCode: r.course_code,
+          courseName: r.course_name,
+          turmaId: r.turma_id,
+          sigaaId: r.sigaa_id,
+          documentId: r.document_id,
+          documentTitle: r.document_title,
+          topicTitle: r.topic_title,
+          detectedAt: r.detected_at,
+        }));
+      } catch (e) {
+        console.warn('Erro ao carregar notificações de documentos:', e);
+      }
+    }
+    return Array.from(inMemoryDocumentNotifications.values());
+  }
+
+  async dismissDocumentNotification(id: string): Promise<void> {
+    inMemoryDocumentNotifications.delete(id);
+    const db = await getDatabase();
+    if (db) {
+      try {
+        await db.execute(
+          'UPDATE course_document_notifications SET dismissed = 1 WHERE id = $1',
+          [id]
+        );
+      } catch (e) {
+        console.warn('Erro ao dispensar notificação de documento:', e);
+      }
+    }
+  }
+
+  async dismissDocumentNotificationsByCourse(courseId: string): Promise<void> {
+    for (const [id, item] of inMemoryDocumentNotifications.entries()) {
+      if (item.courseId === courseId) {
+        inMemoryDocumentNotifications.delete(id);
+      }
+    }
+    const db = await getDatabase();
+    if (db) {
+      try {
+        await db.execute(
+          'UPDATE course_document_notifications SET dismissed = 1 WHERE course_id = $1',
+          [courseId]
+        );
+      } catch (e) {
+        console.warn('Erro ao dispensar notificações de documentos da turma:', e);
       }
     }
   }
@@ -602,6 +801,7 @@ export class SqliteFeedRepository implements IFeedRepository {
     inMemoryItems.clear();
     inMemoryCourses.clear();
     inMemoryAssociations.clear();
+    inMemoryDocumentNotifications.clear();
 
     const db = await getDatabase();
     if (db) {
@@ -609,6 +809,7 @@ export class SqliteFeedRepository implements IFeedRepository {
         await db.execute('DELETE FROM feed_items');
         await db.execute('DELETE FROM courses');
         await db.execute('DELETE FROM course_associations');
+        await db.execute('DELETE FROM course_document_notifications');
       } catch (e) {
         console.warn('Erro ao limpar banco SQLite:', e);
       }
