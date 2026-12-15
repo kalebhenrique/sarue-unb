@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod google_calendar;
 pub mod grade_scraper;
+pub mod html_pdf;
 pub mod http_error;
 pub mod institutional_evaluation;
 pub mod models;
@@ -10,6 +11,7 @@ pub mod schedule_solver;
 pub mod scraper;
 pub mod settings;
 pub mod sigaa;
+pub mod sigaa_documents;
 #[cfg(desktop)]
 pub mod tray;
 pub mod vault;

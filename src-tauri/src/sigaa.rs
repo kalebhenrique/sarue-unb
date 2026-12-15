@@ -3756,6 +3756,128 @@ impl SigaaClient {
             .unwrap_or_else(|| format!("Não foi possível emitir o PDF {document_label}.")))
     }
 
+    pub async fn fetch_document_html(
+        &self,
+        matricula: &str,
+        senha: &str,
+        kind: crate::sigaa_documents::HtmlDocumentKind,
+    ) -> Result<String, String> {
+        let (active_client, mut page_html, _) =
+            self.get_authenticated_portal(matricula, senha).await?;
+
+        let resolve_action = |portal: &str| -> String {
+            match kind {
+                crate::sigaa_documents::HtmlDocumentKind::EnrollmentCertificate => {
+                    let re = Regex::new(
+                        r#"(?i)(menu_form_menu_discente_discente_menu:A\]#\{[^}]*atestado[^}]*\})"#,
+                    );
+                    re.ok()
+                        .and_then(|r| r.captures(portal))
+                        .and_then(|c| c.get(1))
+                        .map(|m| m.as_str().to_string())
+                        .unwrap_or_else(|| {
+                            "menu_form_menu_discente_discente_menu:A]#{ portalDiscente.atestadoMatricula }"
+                                .to_string()
+                        })
+                }
+                crate::sigaa_documents::HtmlDocumentKind::GradesReport => {
+                    let re = Regex::new(
+                        r#"(?i)(menu_form_menu_discente_discente_menu:A\]#\{[^}]*(?:consultarNotas|relatorioNotasAluno[^}]*gerarRelatorio|gerarRelatorio)[^}]*\})"#,
+                    );
+                    re.ok()
+                        .and_then(|r| r.captures(portal))
+                        .and_then(|c| c.get(1))
+                        .map(|m| m.as_str().to_string())
+                        .unwrap_or_else(|| {
+                            "menu_form_menu_discente_discente_menu:A]#{ relatorioNotasAluno.gerarRelatorio }"
+                                .to_string()
+                        })
+                }
+            }
+        };
+
+        let mut last_error: Option<String> = None;
+
+        for attempt in 0..2 {
+            if attempt == 1 {
+                if let Ok(reloaded) = Self::reload_portal_discente(&active_client).await {
+                    page_html = reloaded;
+                }
+            }
+
+            let mut action = resolve_action(&page_html);
+            if attempt == 1 && action.contains(' ') {
+                action = action.replace(' ', "");
+            }
+
+            let (vs, id_val) = Self::extract_portal_viewstate_and_id(&page_html);
+            let mut form_data = HashMap::new();
+            form_data.insert("menu:form_menu_discente", "menu:form_menu_discente");
+            if !id_val.is_empty() {
+                form_data.insert("id", &id_val);
+            }
+            form_data.insert("jscook_action", &action);
+            form_data.insert("javax.faces.ViewState", &vs);
+
+            let res = active_client
+                .post(DISCENTE_URL)
+                .header(REFERER, DISCENTE_URL)
+                .form(&form_data)
+                .send()
+                .await
+                .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
+
+            crate::http_error::check_http_status("SIGAA", res.status())?;
+            let final_url = res.url().to_string();
+            let raw_bytes = res
+                .bytes()
+                .await
+                .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
+            let raw_html = crate::sigaa_documents::decode_sigaa_html_bytes(&raw_bytes);
+
+            if let Some(portal_msg) = Self::extract_sigaa_portal_errors(&raw_html) {
+                Self::update_or_clear_session_cache(&active_client, None).await;
+                return Err(portal_msg);
+            }
+
+            match crate::sigaa_documents::validate_report_html(&raw_html, kind) {
+                Ok(()) => {
+                    let prepared = match kind {
+                        crate::sigaa_documents::HtmlDocumentKind::EnrollmentCertificate => {
+                            crate::sigaa_documents::prefill_schedule_grid_from_scripts(&raw_html)
+                        }
+                        crate::sigaa_documents::HtmlDocumentKind::GradesReport => raw_html,
+                    };
+                    let inlined = crate::sigaa_documents::inline_sigaa_resources(
+                        &active_client,
+                        &prepared,
+                        &final_url,
+                    )
+                    .await;
+                    let sanitized =
+                        crate::sigaa_documents::sanitize_and_prepare_print_html(&inlined);
+
+                    Self::update_or_clear_session_cache(&active_client, None).await;
+                    return Ok(sanitized);
+                }
+                Err(err) => {
+                    log::warn!(
+                        "[SigaaClient] Validação HTML falhou (tentativa {}, action='{}', bytes={}, url={})",
+                        attempt + 1,
+                        action,
+                        raw_bytes.len(),
+                        final_url
+                    );
+                    last_error = Some(err);
+                }
+            }
+        }
+
+        Self::update_or_clear_session_cache(&active_client, None).await;
+        Err(last_error
+            .unwrap_or_else(|| format!("Não foi possível emitir o relatório {}.", kind.label())))
+    }
+
     /// Extrai parâmetros do formulário de autenticação CAS SSO
     pub fn extract_cas_form_params(html: &str) -> Result<(String, String, String, String), String> {
         let lt_re = Regex::new(r#"name="lt"\s+value="([^"]+)""#).map_err(|e| e.to_string())?;

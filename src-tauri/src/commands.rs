@@ -546,13 +546,47 @@ pub async fn fetch_sigaa_academic_history(
 #[command]
 #[specta::specta]
 pub async fn fetch_sigaa_document_pdf(
+    app: tauri::AppHandle,
     document_kind: String,
     matricula: String,
     senha: String,
 ) -> Result<String, String> {
+    use tauri::Emitter;
+
+    let kind = document_kind.trim();
     let client = crate::sigaa::SigaaClient::new();
+    let _ = app.emit(
+        "student-document-progress",
+        serde_json::json!({ "kind": kind, "step": "Consultando SIGAA...", "percent": 30 }),
+    );
+
+    if let Some(html_kind) = crate::sigaa_documents::HtmlDocumentKind::from_kind_str(kind) {
+        let sigaa_started = std::time::Instant::now();
+        let html = client
+            .fetch_document_html(matricula.trim(), &senha, html_kind)
+            .await?;
+        let sigaa_ms = sigaa_started.elapsed().as_millis();
+
+        let _ = app.emit(
+            "student-document-progress",
+            serde_json::json!({ "kind": kind, "step": "Gerando PDF...", "percent": 70 }),
+        );
+
+        let render_started = std::time::Instant::now();
+        let pdf_base64 = crate::html_pdf::render_html_to_pdf(&app, html).await?;
+        let render_ms = render_started.elapsed().as_millis();
+
+        log::info!(
+            "[Documents] Relatório HTML '{}' emitido: sigaa={}ms, pdf={}ms",
+            kind,
+            sigaa_ms,
+            render_ms
+        );
+        return Ok(pdf_base64);
+    }
+
     client
-        .fetch_document_pdf(matricula.trim(), &senha, document_kind.trim())
+        .fetch_document_pdf(matricula.trim(), &senha, kind)
         .await
 }
 

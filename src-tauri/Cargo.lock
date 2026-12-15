@@ -3490,6 +3490,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-javascript-core"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a1e6550c4caed348956ce3370c9ffeca70bb1dbed4fa96112e7c6170e074586"
+dependencies = [
+ "objc2",
+ "objc2-core-foundation",
+]
+
+[[package]]
 name = "objc2-osa-kit"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3599,6 +3609,8 @@ dependencies = [
  "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-foundation",
+ "objc2-javascript-core",
+ "objc2-security",
 ]
 
 [[package]]
@@ -4581,13 +4593,17 @@ name = "sarue_unb"
 version = "0.7.2"
 dependencies = [
  "base64 0.22.1",
+ "block2",
  "chrono",
  "fax",
+ "gtk",
  "image",
  "iota_stronghold",
  "jni 0.22.4",
  "keyring",
  "log",
+ "objc2-foundation",
+ "objc2-web-kit",
  "pdf-extract",
  "rand 0.8.8",
  "regex",
@@ -4617,6 +4633,9 @@ dependencies = [
  "tauri-plugin-window-state",
  "tauri-specta",
  "tokio",
+ "webkit2gtk",
+ "webview2-com",
+ "windows 0.62.2",
  "zeroize",
 ]
 
