@@ -61,13 +61,25 @@ interface CategoryBreakdown {
   label: string;
   total?: number;
   pending?: number;
+  inProgress?: number;
 }
 
-const CategoryBar: React.FC<CategoryBreakdown> = ({ label, total, pending }) => {
+const CategoryBar: React.FC<CategoryBreakdown> = ({
+  label,
+  total,
+  pending,
+  inProgress,
+}) => {
   const hasTotal = total != null && total > 0;
   const remaining = Math.max(0, pending ?? 0);
   const done = hasTotal ? Math.max(0, Math.min(total, total - remaining)) : 0;
   const pct = hasTotal ? (done / total) * 100 : 0;
+  const inProgressHours = Math.max(0, inProgress ?? 0);
+  const effectiveInProgress = hasTotal
+    ? Math.min(remaining, inProgressHours)
+    : inProgressHours;
+  const inProgressPct = hasTotal ? (effectiveInProgress / total) * 100 : 0;
+  const projectedPct = hasTotal ? Math.min(100, pct + inProgressPct) : 0;
   const detail = hasTotal
     ? `${formatHours(done)} de ${formatHours(total)}`
     : pending != null
@@ -81,8 +93,16 @@ const CategoryBar: React.FC<CategoryBreakdown> = ({ label, total, pending }) => 
           {label}
         </span>
         {hasTotal && (
-          <span className="text-xs font-black text-black tabular-nums">
-            {formatPercent(pct)}%
+          <span className="flex items-baseline gap-1 text-xs font-black tabular-nums">
+            <span className="text-black">{formatPercent(pct)}%</span>
+            {inProgressPct > 0 ? (
+              <span
+                className="text-[11px] font-extrabold text-blue-ink"
+                title={`Estimativa ao concluir ${formatHours(inProgressHours)} cursando neste semestre (~${formatPercent(projectedPct)}%)`}
+              >
+                +{formatPercent(inProgressPct)}% → {formatPercent(projectedPct)}%
+              </span>
+            ) : null}
           </span>
         )}
       </div>
@@ -94,16 +114,33 @@ const CategoryBar: React.FC<CategoryBreakdown> = ({ label, total, pending }) => 
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuetext={detail}
-          className="w-full h-2.5 bg-neutral-100 border-2 border-ink rounded-full overflow-hidden"
+          className="relative w-full h-2.5 bg-neutral-100 border-2 border-ink rounded-full overflow-hidden"
         >
+          {inProgressPct > 0 ? (
+            <div
+              aria-hidden="true"
+              className={`absolute inset-y-0 left-0 h-full bg-neo-blue transition-[width] duration-500 motion-reduce:transition-none ${
+                projectedPct < 100 ? "border-r-2 border-ink" : ""
+              }`}
+              style={{ width: `${projectedPct}%` }}
+            />
+          ) : null}
           <div
-            className="h-full bg-neo-green transition-[width] duration-500 motion-reduce:transition-none"
+            className={`relative z-10 h-full bg-neo-green transition-[width] duration-500 motion-reduce:transition-none ${
+              pct > 0 && pct < 100 ? "border-r-2 border-ink" : ""
+            }`}
             style={{ width: `${pct}%` }}
           />
         </div>
       )}
       <p className="mt-1 text-[11px] font-bold text-neutral-500 tabular-nums">
         {detail}
+        {inProgressHours > 0 ? (
+          <span className="text-blue-ink font-extrabold">
+            {" "}
+            (+{formatHours(inProgressHours)} cursando)
+          </span>
+        ) : null}
       </p>
     </div>
   );
@@ -170,6 +207,16 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
   const percentual = Number.isFinite(rawPercentual)
     ? Math.max(0, Math.min(100, rawPercentual))
     : 0;
+  const inProgressHours = Math.max(0, metrics.inProgressHours ?? 0);
+  const rawInProgressPercent = metrics.inProgressProgressPercentage ?? 0;
+  const inProgressPercent = Number.isFinite(rawInProgressPercent)
+    ? Math.max(0, Math.min(100 - percentual, rawInProgressPercent))
+    : 0;
+  const projectedSemesterPercent = Math.min(
+    100,
+    Math.round((percentual + inProgressPercent) * 10) / 10,
+  );
+  const formatPct = (val: number) => val.toFixed(1).replace(".0", "");
   const obrigatoriaTotal = metrics.chObrigatoriaTotal;
   const totalCurriculo = Math.max(
     metrics.chTotalCurriculo ?? metrics.totalHours ?? 0,
@@ -190,12 +237,14 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
       label: "Obrigatória",
       total: obrigatoriaTotal,
       pending: metrics.chObrigatoriaPendente ?? metrics.remainingHours,
+      inProgress: metrics.chObrigatoriaCursando,
     },
     {
       key: "optativa",
       label: "Optativa",
       total: metrics.chOptativaTotal,
       pending: metrics.chOptativaPendente,
+      inProgress: metrics.chOptativaCursando,
     },
   ];
   if ((metrics.chComplementarTotal ?? 0) > 0) {
@@ -204,6 +253,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
       label: "Complementar",
       total: metrics.chComplementarTotal,
       pending: metrics.chComplementarPendente,
+      inProgress: metrics.chComplementarCursando,
     });
   }
 
@@ -399,9 +449,9 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
           </div>
 
           <div className="flex items-center justify-between gap-x-2 gap-y-1 mb-2 flex-wrap">
-            <div className="flex items-baseline gap-1.5 min-w-0">
+            <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
               <span className="text-xl md:text-2xl font-black text-black tabular-nums">
-                {percentual.toFixed(1).replace(".0", "")}%
+                {formatPct(percentual)}%
               </span>
               <span className="text-xs font-bold text-neutral-600 truncate">
                 {metrics.isAlternativeCurriculum
@@ -410,6 +460,19 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                     ? "projetado"
                     : "integralizado"}
               </span>
+              {inProgressPercent > 0 ? (
+                <span
+                  className="text-xs font-extrabold text-blue-ink tabular-nums"
+                  title={
+                    inProgressHours > 0
+                      ? `Estimativa ao concluir as ${inProgressHours}h cursando neste semestre (~${formatPct(projectedSemesterPercent)}%)`
+                      : `Estimativa para o semestre atual (~${formatPct(projectedSemesterPercent)}%)`
+                  }
+                >
+                  +{formatPct(inProgressPercent)}% →{" "}
+                  {formatPct(projectedSemesterPercent)}%
+                </span>
+              ) : null}
             </div>
 
             <div className="ml-auto flex items-center gap-2">
@@ -456,6 +519,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
 
           <Progress
             value={percentual}
+            secondaryValue={inProgressPercent}
             aria-label="Percentual de integralização do curso"
             className="mt-auto"
           />

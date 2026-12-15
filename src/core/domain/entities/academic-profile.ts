@@ -94,6 +94,8 @@ export interface FlowchartMetrics {
   remainingHours: number;
   availableCount: number;
   inProgressCount: number;
+  inProgressHours?: number;
+  inProgressProgressPercentage?: number;
   ira?: number;
   mp?: number;
   chObrigatoriaTotal?: number;
@@ -103,6 +105,9 @@ export interface FlowchartMetrics {
   chTotalCurriculo?: number;
   chComplementarPendente?: number;
   chComplementarTotal?: number;
+  chObrigatoriaCursando?: number;
+  chOptativaCursando?: number;
+  chComplementarCursando?: number;
   percentualIntegralizado?: number;
   isSimulated?: boolean;
   isAlternativeCurriculum?: boolean;
