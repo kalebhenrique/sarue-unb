@@ -215,7 +215,6 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
     100,
     Math.round((percentual + inProgressPercent) * 10) / 10,
   );
-  const formatPct = (val: number) => val.toFixed(1).replace(".0", "");
   const obrigatoriaTotal = metrics.chObrigatoriaTotal;
   const totalCurriculo = Math.max(
     metrics.chTotalCurriculo ?? metrics.totalHours ?? 0,
@@ -450,7 +449,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
           <div className="flex items-center justify-between gap-x-2 gap-y-1 mb-2 flex-wrap">
             <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
               <span className="text-xl md:text-2xl font-black text-black tabular-nums">
-                {formatPct(percentual)}%
+                {formatPercent(percentual)}%
               </span>
               <span className="text-xs font-bold text-neutral-600 truncate">
                 {metrics.isAlternativeCurriculum
@@ -464,11 +463,11 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                   className="text-xs font-extrabold text-blue-ink tabular-nums"
                   title={
                     inProgressHours > 0
-                      ? `Estimativa ao concluir as ${inProgressHours}h cursando neste semestre (~${formatPct(projectedSemesterPercent)}%)`
-                      : `Estimativa para o semestre atual (~${formatPct(projectedSemesterPercent)}%)`
+                      ? `Estimativa ao concluir as ${inProgressHours}h cursando neste semestre (~${formatPercent(projectedSemesterPercent)}%)`
+                      : `Estimativa para o semestre atual (~${formatPercent(projectedSemesterPercent)}%)`
                   }
                 >
-                  +{formatPct(inProgressPercent)}%
+                  +{formatPercent(inProgressPercent)}%
                 </span>
               ) : null}
             </div>

@@ -8,6 +8,7 @@ import type {
   ElectiveCompletedDiscipline,
 } from '../domain/entities/academic-profile';
 import type { CurriculumStructure, CurriculumDiscipline } from '../domain/entities/course';
+import { computeWorkloadProjection } from '../domain/utils/workload-projection';
 
 export class GetFlowchartUseCase {
   execute(
@@ -529,23 +530,32 @@ export class GetFlowchartUseCase {
       effectiveProgressPercentage = profile.percentualIntegralizado;
     }
 
-    let chObrigatoriaCursando = 0;
-    let chOptativaCursando = 0;
-    let chComplementarCursando = 0;
-    const mandatoryCodeSet = new Set(enrichedMandatory.map((d) => d.code));
-    for (const d of allInProgressDisciplines) {
-      const h = d.workloadHours || 0;
-      const natureLower = (d.nature || '').toLowerCase();
-      if (mandatoryCodeSet.has(d.code) || natureLower.includes('obrig')) {
-        chObrigatoriaCursando += h;
-      } else if (natureLower.includes('complementar')) {
-        chComplementarCursando += h;
-      } else {
-        chOptativaCursando += h;
-      }
-    }
-    const inProgressHours =
-      chObrigatoriaCursando + chOptativaCursando + chComplementarCursando;
+    const completedForProjection = [
+      ...(profile.completedDisciplines || [])
+        .filter((d) => d.isCompleted && !manualUncompleted.has(d.code))
+        .map((d) => ({ code: d.code, workloadHours: d.workloadHours })),
+      ...(profile.manualCompletedCodes || []).map((code) => ({
+        code,
+        workloadHours: resolveDiscInfo(code).hours,
+      })),
+    ];
+
+    const projection = computeWorkloadProjection({
+      curriculum,
+      completedDisciplines: completedForProjection,
+      inProgressDisciplines: allInProgressDisciplines.map((d) => ({
+        code: d.code,
+        workloadHours: d.workloadHours,
+      })),
+      pendingMandatory: effectiveChObrigatoriaPendente,
+      pendingOptional: effectiveChOptativaPendente ?? 0,
+      pendingComplementary: chComplementarPendenteValue ?? 0,
+    });
+
+    const chObrigatoriaCursando = projection.mandatory;
+    const chOptativaCursando = projection.optional;
+    const chComplementarCursando = projection.complementary;
+    const inProgressHours = projection.total;
     const remainingPercentCapacity = Math.max(
       0,
       Math.round((100 - effectiveProgressPercentage) * 10) / 10,
