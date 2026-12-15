@@ -11,6 +11,13 @@ data/
 target
 src-tauri/target
 src-tauri/gen/schemas
+
+# Android / Gradle plugin builds
+src-tauri/plugins/*/android/.tauri/
+src-tauri/plugins/*/android/build/
+src-tauri/plugins/*/android/.gradle/
+src-tauri/plugins/*/android/.cxx/
+src-tauri/plugins/*/android/.kotlin/
 *.hold
 vault.salt
 salt.txt
