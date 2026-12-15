@@ -10,15 +10,21 @@ import React, {
 import { useContainer } from './ContainerContext';
 import { subscribeToFeedUpdates } from '../hooks/useFeed';
 import { subscribeToSyncComplete } from './SyncContext';
-import type { DeadlineEntry, Discipline } from '@/core';
+import type {
+  CourseDocumentNotification,
+  DeadlineEntry,
+  Discipline,
+} from '@/core';
 
 interface DeadlineContextValue {
   entries: DeadlineEntry[];
+  documentNotifications: CourseDocumentNotification[];
   badgeCount: number;
   disciplines: Discipline[];
   isLoading: boolean;
   hasLoadedOnce: boolean;
   refresh: () => Promise<void>;
+  dismissDocumentNotification: (id: string) => Promise<void>;
 }
 
 const DeadlineContext = createContext<DeadlineContextValue | null>(null);
@@ -31,8 +37,11 @@ const DeadlineContext = createContext<DeadlineContextValue | null>(null);
 export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { useCases } = useContainer();
+  const { useCases, repos } = useContainer();
   const [entries, setEntries] = useState<DeadlineEntry[]>([]);
+  const [documentNotifications, setDocumentNotifications] = useState<
+    CourseDocumentNotification[]
+  >([]);
   const [badgeCount, setBadgeCount] = useState<number>(0);
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -51,13 +60,16 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
   const refresh = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     try {
-      const [result, disciplinesResult] = await Promise.all([
+      const [result, disciplinesResult, docNotifications] = await Promise.all([
         useCases.evaluateDeadlines.execute(),
         useCases.getCourses.getDisciplines().catch(() => null),
+        repos.feedRepo.getUnreadDocumentNotifications?.().catch(() => []) ??
+          Promise.resolve([]),
       ]);
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
       setEntries(result.entries);
-      setBadgeCount(result.badgeCount);
+      setDocumentNotifications(docNotifications);
+      setBadgeCount(result.badgeCount + docNotifications.length);
       if (disciplinesResult) {
         setDisciplines(disciplinesResult.disciplines);
       }
@@ -70,7 +82,19 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsLoading(false);
       }
     }
-  }, [useCases]);
+  }, [useCases, repos]);
+
+  const dismissDocumentNotification = useCallback(
+    async (id: string) => {
+      setDocumentNotifications((prev) => {
+        const next = prev.filter((item) => item.id !== id);
+        setBadgeCount((count) => Math.max(0, count - (prev.length - next.length)));
+        return next;
+      });
+      await repos.feedRepo.dismissDocumentNotification?.(id);
+    },
+    [repos],
+  );
 
   useEffect(() => {
     let active = true;
@@ -95,13 +119,24 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
   const value = useMemo(
     () => ({
       entries,
+      documentNotifications,
       badgeCount,
       disciplines,
       isLoading,
       hasLoadedOnce,
       refresh,
+      dismissDocumentNotification,
     }),
-    [entries, badgeCount, disciplines, isLoading, hasLoadedOnce, refresh],
+    [
+      entries,
+      documentNotifications,
+      badgeCount,
+      disciplines,
+      isLoading,
+      hasLoadedOnce,
+      refresh,
+      dismissDocumentNotification,
+    ],
   );
 
   return (

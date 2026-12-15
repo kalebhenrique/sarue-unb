@@ -1,15 +1,29 @@
 import * as React from 'react';
-import { Bell, BellOff, ChevronRight, ClipboardCheck, ExternalLink } from 'lucide-react';
+import {
+  Bell,
+  BellOff,
+  ChevronRight,
+  ClipboardCheck,
+  Download,
+  ExternalLink,
+  FileText,
+  Loader2,
+} from 'lucide-react';
 import { Badge, Card, Checkbox, PageContainer, PageHeader } from '@/components/ui';
+import { toast } from '@/components/ui/toast';
 import { NotificationsSkeleton } from '@/components/notifications/NotificationsSkeleton';
 import { useDeadlines } from '@/context/DeadlineContext';
 import { useInstitutionalEvaluation } from '@/context/InstitutionalEvaluationContext';
 import { useSync } from '@/context/SyncContext';
 import { useContainer } from '@/context/ContainerContext';
+import { useCredentials } from '@/hooks/useCredentials';
+import { humanizeError } from '@/lib/error-messages';
 import { cn, openExternalUrl } from '@/lib/utils';
 import {
+  downloadAndSaveCourseDocument,
   formatIsoDateBr,
   getEvaluationDaysLeft,
+  type CourseDocumentNotification,
   type DeadlineEntry,
 } from '@/core';
 
@@ -126,15 +140,33 @@ const NotificationRow: React.FC<{
 };
 
 export const NotificationsScreen: React.FC = () => {
-  const { entries, disciplines, isLoading, hasLoadedOnce, refresh } = useDeadlines();
+  const {
+    entries,
+    documentNotifications,
+    disciplines,
+    isLoading,
+    hasLoadedOnce,
+    refresh,
+    dismissDocumentNotification,
+  } = useDeadlines();
   const { pendingEvaluations, openEvaluation } = useInstitutionalEvaluation();
   const { lastSyncedAt } = useSync();
   const { useCases } = useContainer();
-  const totalCount = entries.length + pendingEvaluations.length;
+  const { allCredentials } = useCredentials();
+  const totalCount =
+    entries.length + pendingEvaluations.length + documentNotifications.length;
 
   const [pendingDone, setPendingDone] = React.useState<ReadonlySet<string>>(
     new Set(),
   );
+  const [downloadingDocId, setDownloadingDocId] = React.useState<string | null>(
+    null,
+  );
+  const [downloadingDocStep, setDownloadingDocStep] = React.useState<
+    string | null
+  >(null);
+  const [downloadingDocPercent, setDownloadingDocPercent] =
+    React.useState<number>(0);
 
   const isInitialLoad = isLoading && !hasLoadedOnce;
 
@@ -142,6 +174,60 @@ export const NotificationsScreen: React.FC = () => {
     setPendingDone((prev) => new Set(prev).add(id));
     await useCases.getFeed.markAsCompleted(id, true);
     void refresh();
+  };
+
+  const handleDownloadCourseDocument = async (
+    notif: CourseDocumentNotification,
+  ) => {
+    if (downloadingDocId !== null) return;
+    const sigaa = allCredentials.sigaa;
+    if (!sigaa?.matricula?.trim() || !sigaa?.senha) {
+      toast.add({
+        title: 'Conta do SIGAA necessária',
+        description: 'Conecte sua conta do SIGAA para baixar arquivos.',
+        type: 'error',
+      });
+      return;
+    }
+
+    setDownloadingDocId(notif.id);
+    setDownloadingDocStep('Conectando ao SIGAA...');
+    setDownloadingDocPercent(15);
+    try {
+      const { exportResult, filename } = await downloadAndSaveCourseDocument({
+        turmaId: notif.turmaId,
+        courseName: notif.courseName,
+        sigaaId: notif.sigaaId,
+        title: notif.documentTitle,
+        matricula: sigaa.matricula.trim(),
+        senha: sigaa.senha,
+        onProgress: (step, percent) => {
+          setDownloadingDocStep(step);
+          setDownloadingDocPercent(percent);
+        },
+      });
+      await dismissDocumentNotification(notif.id);
+      if (exportResult.outcome === 'saved') {
+        toast.add({
+          title: 'Arquivo salvo',
+          description: filename,
+          type: 'success',
+        });
+      }
+    } catch (err) {
+      toast.add({
+        title: 'Erro ao baixar arquivo',
+        description: humanizeError(
+          err,
+          'Não foi possível baixar o arquivo do SIGAA.',
+        ),
+        type: 'error',
+      });
+    } finally {
+      setDownloadingDocId(null);
+      setDownloadingDocStep(null);
+      setDownloadingDocPercent(0);
+    }
   };
 
   const disciplineNames = React.useMemo(() => {
@@ -232,6 +318,104 @@ export const NotificationsScreen: React.FC = () => {
                           </div>
                           <ChevronRight className="w-4 h-4 shrink-0 text-neutral-500 stroke-[2.5]" />
                         </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            {documentNotifications.length > 0 && (
+              <section>
+                <p className="px-4 pt-3.5 pb-1.5 text-[11px] font-black uppercase tracking-wider text-blue-ink">
+                  Novos arquivos ({documentNotifications.length})
+                </p>
+                <ul role="list" className="divide-y-2 divide-black/15">
+                  {documentNotifications.map((notif) => {
+                    const disciplineLabel =
+                      disciplineNames.get(notif.courseName) ||
+                      notif.courseName ||
+                      notif.courseCode;
+                    const isDownloading = downloadingDocId === notif.id;
+                    return (
+                      <li
+                        key={notif.id}
+                        aria-busy={isDownloading}
+                        className="relative overflow-hidden flex items-start gap-3 px-4 py-3.5 hover:bg-neutral-200/60 transition-colors duration-150"
+                      >
+                        <Checkbox
+                          checked={false}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              void dismissDocumentNotification(notif.id);
+                            }
+                          }}
+                          title="Marcar como visto"
+                          aria-label={`Marcar como visto: ${notif.documentTitle}`}
+                          className="mt-0.5 data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <span
+                            title={notif.documentTitle}
+                            className="block truncate text-sm font-bold text-black"
+                          >
+                            {notif.documentTitle}
+                          </span>
+                          {isDownloading && downloadingDocStep ? (
+                            <span className="mt-0.5 block truncate text-xs font-bold text-blue-ink">
+                              {downloadingDocStep}
+                            </span>
+                          ) : (
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 min-w-0 text-[11px] font-semibold text-neutral-500">
+                              <Badge variant="sigaa" size="sm" className="shrink-0">
+                                Sigaa
+                              </Badge>
+                              {disciplineLabel ? (
+                                <Badge
+                                  variant="neutral"
+                                  size="sm"
+                                  className="min-w-0 max-w-[180px]"
+                                  title={notif.courseName}
+                                >
+                                  <span className="min-w-0 truncate">
+                                    {disciplineLabel}
+                                    {notif.courseCode ? ` · ${notif.courseCode}` : ''}
+                                  </span>
+                                </Badge>
+                              ) : null}
+                              {notif.topicTitle ? (
+                                <span className="inline-flex items-center gap-1 min-w-0 truncate text-neutral-500">
+                                  <FileText className="w-3 h-3 shrink-0 stroke-[2.5]" />
+                                  <span className="truncate">{notif.topicTitle}</span>
+                                </span>
+                              ) : null}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={downloadingDocId !== null}
+                          onClick={() => void handleDownloadCourseDocument(notif)}
+                          title="Baixar arquivo do SIGAA"
+                          aria-label={`Baixar ${notif.documentTitle}`}
+                          className="shrink-0 p-1.5 rounded-lg text-neutral-500 hover:text-black hover:bg-black/5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
+                        >
+                          {isDownloading ? (
+                            <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                          ) : (
+                            <Download className="w-4 h-4 stroke-[2.5]" />
+                          )}
+                        </button>
+                        {isDownloading ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-x-0 bottom-0 h-1 bg-black/10 dark:bg-white/10"
+                          >
+                            <span
+                              className="block h-full bg-neo-blue transition-[width] duration-300 ease-out"
+                              style={{ width: `${Math.max(10, downloadingDocPercent)}%` }}
+                            />
+                          </span>
+                        ) : null}
                       </li>
                     );
                   })}
