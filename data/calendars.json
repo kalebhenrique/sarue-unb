@@ -1,11 +1,58 @@
 [
   {
+    "semester": "2027.1",
+    "year": "2027",
+    "period": "1",
+    "label": "2027 • 1º semestre",
+    "isCurrent": false,
+    "updatedAt": "2026-12-15T03:23:59.358Z",
+    "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/12/2027_1_Calend_Mat_Grad_11_12_2026.pdf",
+    "periodoAulas": {
+      "inicio": "2027-03-15",
+      "fim": "2027-07-16",
+      "raw": "15/03/2027 a 16/07/2027"
+    },
+    "periodoLetivo": {
+      "inicio": "2027-02-23",
+      "fim": "2027-07-20",
+      "raw": "23/02/2027 a 20/07/2027"
+    },
+    "periodoMatricula": {
+      "inicio": "2027-02-24",
+      "fim": "2027-03-01",
+      "raw": "24/02 a 01/03/2027"
+    },
+    "periodoRematricula": {
+      "inicio": "2027-03-05",
+      "fim": "2027-03-08",
+      "raw": "05/03 e 08/03/2027"
+    },
+    "periodoMatriculaExtraordinaria": {
+      "inicio": "2027-03-10",
+      "fim": "2027-03-15",
+      "raw": "10/03 a 15/03/2027"
+    },
+    "periodoRetirada": {
+      "inicio": "2027-03-10",
+      "fim": "2027-03-15",
+      "raw": "10/03 a 15/03/2027"
+    },
+    "periodoTrancamentoParcial": {
+      "limite": "2027-05-15",
+      "raw": "Até 15/05/2027"
+    },
+    "periodoTrancamentoGeral": {
+      "limite": "2027-06-15",
+      "raw": "Até 15/06/2027"
+    }
+  },
+  {
     "semester": "2026.4",
     "year": "2026",
     "period": "4",
     "label": "2026 • 4º semestre",
     "isCurrent": false,
-    "updatedAt": "2026-12-10T21:58:41.157Z",
+    "updatedAt": "2026-12-15T03:23:56.453Z",
     "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/11/2026_4_Calend_Ativ_Grad_04_11_2026.pdf",
     "periodoAulas": {
       "inicio": "2027-01-11",
@@ -38,7 +85,7 @@
     "period": "2",
     "label": "2026 • 2º semestre",
     "isCurrent": true,
-    "updatedAt": "2026-12-10T21:58:43.242Z",
+    "updatedAt": "2026-12-15T03:23:59.704Z",
     "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/06/2026_2_Calend_Mat_Grad_25_06_2026.pdf",
     "periodoAulas": {
       "inicio": "2026-08-10",
@@ -85,7 +132,7 @@
     "period": "1",
     "label": "2026 • 1º semestre",
     "isCurrent": false,
-    "updatedAt": "2026-12-10T21:58:43.540Z",
+    "updatedAt": "2026-12-15T03:23:59.917Z",
     "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/02/2026_1_Calend_Mat_Grad_27_02_2026.pdf",
     "periodoAulas": {
       "inicio": "2026-03-16",
