@@ -13,10 +13,13 @@ import {
   Unlock,
   CalendarPlus,
   RotateCcw,
+  ChevronLeft,
+  ChevronRight,
   type LucideIcon,
 } from "lucide-react";
 import {
   Button,
+  PageHeader,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -48,6 +51,7 @@ type ToggleFn = (code: string, isEffectivelyCompleted: boolean) => void;
 export type FlowchartColorMode = "status" | "department";
 
 export interface FlowchartDiagramHandle {
+  openFullscreen: () => void;
   exportPng: (meta: {
     courseTitle: string;
     curriculumCode?: string | null;
@@ -535,10 +539,96 @@ export const FlowchartDiagram = React.forwardRef<
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [openCode, setOpenCode] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [activeSemesterIdx, setActiveSemesterIdx] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const lockSemesterSyncUntilRef = useRef<number>(0);
+
+  const exitFullscreen = useCallback(() => {
+    setIsFullscreen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !openCode) {
+        exitFullscreen();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isFullscreen, openCode, exitFullscreen]);
 
   const layout = useMemo(() => computeFlowchartLayout(flowchartData), [flowchartData]);
+
+  // Sincroniza o rótulo do semestre atual com a coluna mais próxima do centro visível
+  useEffect(() => {
+    if (!isFullscreen || layout.columns.length === 0) return;
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const syncActiveSemester = () => {
+      if (performance.now() < lockSemesterSyncUntilRef.current) return;
+      const centerX = el.scrollLeft + el.clientWidth / 2;
+      let closestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < layout.columns.length; i++) {
+        const colCenter = layout.columns[i].x + NODE_W / 2;
+        const dist = Math.abs(colCenter - centerX);
+        if (dist < bestDist) {
+          bestDist = dist;
+          closestIdx = i;
+        }
+      }
+      setActiveSemesterIdx((prev) => (prev === closestIdx ? prev : closestIdx));
+    };
+
+    const unlockSync = () => {
+      lockSemesterSyncUntilRef.current = 0;
+    };
+
+    syncActiveSemester();
+    el.addEventListener("scroll", syncActiveSemester, { passive: true });
+    el.addEventListener("touchstart", unlockSync, { passive: true });
+    el.addEventListener("wheel", unlockSync, { passive: true });
+    el.addEventListener("pointerdown", unlockSync, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", syncActiveSemester);
+      el.removeEventListener("touchstart", unlockSync);
+      el.removeEventListener("wheel", unlockSync);
+      el.removeEventListener("pointerdown", unlockSync);
+    };
+  }, [isFullscreen, layout.columns]);
+
+  const scrollToSemester = useCallback(
+    (idx: number) => {
+      if (layout.columns.length === 0) return;
+      const clamped = Math.max(0, Math.min(layout.columns.length - 1, idx));
+      setActiveSemesterIdx(clamped);
+      const col = layout.columns[clamped];
+      const el = scrollRef.current;
+      if (!el || !col) return;
+      const prefersReducedMotion =
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // Evita que eventos intermediários do scroll suave sobrescrevam o semestre alvo
+      lockSemesterSyncUntilRef.current =
+        performance.now() + (prefersReducedMotion ? 100 : 750);
+      el.scrollTo({
+        left: Math.max(0, col.x - 16),
+        top: 0,
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+      });
+    },
+    [layout.columns],
+  );
 
   // Enquanto um menu estiver aberto, ele fixa o destaque na disciplina clicada
   // e em seus pré-requisitos, evitando estado de hover preso em dois cards.
@@ -708,6 +798,7 @@ export const FlowchartDiagram = React.forwardRef<
   useImperativeHandle(
     ref,
     () => ({
+      openFullscreen: () => setIsFullscreen(true),
       exportPng: async ({
         courseTitle,
         curriculumCode,
@@ -819,6 +910,7 @@ export const FlowchartDiagram = React.forwardRef<
           exportInner.appendChild(header);
 
           const stageClone = stageNode.cloneNode(true) as HTMLDivElement;
+          stageClone.style.transform = "";
           stageClone.style.width = `${layout.width}px`;
           stageClone.style.height = `${layout.height}px`;
           stageClone.style.minWidth = "0";
@@ -925,20 +1017,71 @@ export const FlowchartDiagram = React.forwardRef<
     );
   }
 
+  const currentSemesterCol = layout.columns[activeSemesterIdx] ?? layout.columns[0];
+
   return (
     <DiagramErrorBoundary key={flowchartData.curriculum?.id ?? "map"}>
       <div
-        className="relative h-[62dvh] min-h-[380px] max-h-[560px] sm:h-[560px] w-full bg-canvas"
+        className={
+          isFullscreen
+            ? "fixed inset-0 z-50 h-dvh w-screen bg-canvas flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+            : "relative h-[62dvh] min-h-[380px] max-h-[560px] sm:h-[560px] w-full bg-canvas"
+        }
         data-testid="flowchart-diagram"
       >
+        {isFullscreen && (
+          <header className="shrink-0 bg-paper border-b-2 border-ink px-4 py-3 space-y-2.5">
+            <PageHeader
+              title="Fluxograma Interativo"
+              onBack={exitFullscreen}
+              backLabel="Voltar para Meu Curso"
+            />
+            {layout.columns.length > 0 && (
+              <div className="flex items-center w-full border-2 border-ink rounded-xl bg-canvas overflow-hidden shadow-[2px_2px_0px_0px_var(--neo-shadow)]">
+                <button
+                  type="button"
+                  onClick={() => scrollToSemester(activeSemesterIdx - 1)}
+                  disabled={activeSemesterIdx <= 0}
+                  title="Semestre anterior"
+                  aria-label="Semestre anterior"
+                  className="h-10 w-11 shrink-0 flex items-center justify-center hover:bg-neutral-200 dark:hover:bg-neutral-300 transition-colors text-black active:translate-y-px cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSemester(activeSemesterIdx)}
+                  title="Ir para o início e topo do semestre atual"
+                  aria-label={`Ir para o topo de ${currentSemesterCol?.label ?? "Semestre"}`}
+                  className="cursor-pointer flex-1 min-w-0 h-10 px-3 border-x-2 border-ink flex items-center justify-center text-center bg-paper hover:bg-neutral-100 dark:hover:bg-neutral-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neo-blue"
+                >
+                  <span className="font-black text-sm tracking-tight text-black block truncate">
+                    {currentSemesterCol?.label ?? ""}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSemester(activeSemesterIdx + 1)}
+                  disabled={activeSemesterIdx >= layout.columns.length - 1}
+                  title="Próximo semestre"
+                  aria-label="Próximo semestre"
+                  className="h-10 w-11 shrink-0 flex items-center justify-center hover:bg-neutral-200 dark:hover:bg-neutral-300 transition-colors text-black active:translate-y-px cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              </div>
+            )}
+          </header>
+        )}
+
         <div
           ref={scrollRef}
           tabIndex={0}
           role="region"
           aria-label="Fluxograma do curso por semestre"
           onPointerDown={handlePointerDown}
-          className={`h-full w-full overflow-auto overscroll-contain focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-inset ${
-            dragging ? "cursor-grabbing select-none" : "sm:cursor-grab"
+          className={`${isFullscreen ? "flex-1 min-h-0" : "h-full"} w-full overflow-auto overscroll-contain select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-inset ${
+            dragging ? "cursor-grabbing" : "sm:cursor-grab"
           }`}
         >
           {/* Stage com dimensões exatas do fluxo e papel quadriculado de 32px */}
