@@ -10,21 +10,52 @@ import React, {
 import { useContainer } from './ContainerContext';
 import { subscribeToFeedUpdates } from '../hooks/useFeed';
 import { subscribeToSyncComplete } from './SyncContext';
-import type {
-  CourseDocumentNotification,
-  DeadlineEntry,
-  Discipline,
+import {
+  evaluateAbsenceNotifications,
+  getDisciplineAbsenceOverride,
+  type AbsenceNotification,
+  type CourseDocumentNotification,
+  type DeadlineEntry,
+  type Discipline,
 } from '@/core';
+
+const DISMISSED_ABSENCE_NOTIFICATIONS_KEY =
+  'sarue:dismissed_absence_notifications';
+
+function readDismissedAbsenceIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DISMISSED_ABSENCE_NOTIFICATIONS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.filter((v): v is string => typeof v === 'string'));
+    }
+  } catch {}
+  return new Set();
+}
+
+function persistDismissedAbsenceId(id: string): void {
+  try {
+    const current = readDismissedAbsenceIds();
+    current.add(id);
+    localStorage.setItem(
+      DISMISSED_ABSENCE_NOTIFICATIONS_KEY,
+      JSON.stringify(Array.from(current)),
+    );
+  } catch {}
+}
 
 interface DeadlineContextValue {
   entries: DeadlineEntry[];
   documentNotifications: CourseDocumentNotification[];
+  absenceNotifications: AbsenceNotification[];
   badgeCount: number;
   disciplines: Discipline[];
   isLoading: boolean;
   hasLoadedOnce: boolean;
   refresh: () => Promise<void>;
   dismissDocumentNotification: (id: string) => Promise<void>;
+  dismissAbsenceNotification: (id: string) => void;
 }
 
 const DeadlineContext = createContext<DeadlineContextValue | null>(null);
@@ -41,6 +72,9 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
   const [entries, setEntries] = useState<DeadlineEntry[]>([]);
   const [documentNotifications, setDocumentNotifications] = useState<
     CourseDocumentNotification[]
+  >([]);
+  const [absenceNotifications, setAbsenceNotifications] = useState<
+    AbsenceNotification[]
   >([]);
   const [badgeCount, setBadgeCount] = useState<number>(0);
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
@@ -67,9 +101,20 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
           Promise.resolve([]),
       ]);
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
+      const nextDisciplines = disciplinesResult?.disciplines ?? [];
+      const nextAbsenceNotifications = evaluateAbsenceNotifications(
+        nextDisciplines,
+        getDisciplineAbsenceOverride,
+        readDismissedAbsenceIds(),
+      );
       setEntries(result.entries);
       setDocumentNotifications(docNotifications);
-      setBadgeCount(result.badgeCount + docNotifications.length);
+      setAbsenceNotifications(nextAbsenceNotifications);
+      setBadgeCount(
+        result.badgeCount +
+          docNotifications.length +
+          nextAbsenceNotifications.length,
+      );
       if (disciplinesResult) {
         setDisciplines(disciplinesResult.disciplines);
       }
@@ -96,6 +141,18 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
     [repos],
   );
 
+  const dismissAbsenceNotification = useCallback((id: string) => {
+    persistDismissedAbsenceId(id);
+    setAbsenceNotifications((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      const removed = prev.length - next.length;
+      if (removed > 0) {
+        setBadgeCount((count) => Math.max(0, count - removed));
+      }
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(() => {
@@ -120,22 +177,26 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
     () => ({
       entries,
       documentNotifications,
+      absenceNotifications,
       badgeCount,
       disciplines,
       isLoading,
       hasLoadedOnce,
       refresh,
       dismissDocumentNotification,
+      dismissAbsenceNotification,
     }),
     [
       entries,
       documentNotifications,
+      absenceNotifications,
       badgeCount,
       disciplines,
       isLoading,
       hasLoadedOnce,
       refresh,
       dismissDocumentNotification,
+      dismissAbsenceNotification,
     ],
   );
 
