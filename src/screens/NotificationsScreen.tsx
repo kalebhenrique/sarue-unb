@@ -5,160 +5,113 @@ import {
   ChevronRight,
   ClipboardCheck,
   Download,
-  ExternalLink,
   FileText,
   Loader2,
 } from 'lucide-react';
 import { Badge, Card, Checkbox, PageContainer, PageHeader } from '@/components/ui';
 import { toast } from '@/components/ui/toast';
 import { NotificationsSkeleton } from '@/components/notifications/NotificationsSkeleton';
+import {
+  DEADLINE_SECTIONS,
+  DeadlineNotificationRow,
+  NotificationItem,
+  NotificationSection,
+} from '@/components/notifications/NotificationItem';
 import { useDeadlines } from '@/context/DeadlineContext';
 import { useInstitutionalEvaluation } from '@/context/InstitutionalEvaluationContext';
 import { useSync } from '@/context/SyncContext';
 import { useContainer } from '@/context/ContainerContext';
 import { useCredentials } from '@/hooks/useCredentials';
 import { humanizeError } from '@/lib/error-messages';
-import { cn, openExternalUrl } from '@/lib/utils';
 import {
   downloadAndSaveCourseDocument,
   formatIsoDateBr,
   getEvaluationDaysLeft,
   type CourseDocumentNotification,
-  type DeadlineEntry,
 } from '@/core';
-
-const PLATFORM_LABELS: Record<string, string> = {
-  aprender3: 'Aprender 3',
-  sigaa: 'Sigaa',
-  teams: 'Teams',
-};
-
-const formatDate = (dateStr: string) => {
-  const date = new Date(dateStr);
-  if (Number.isNaN(date.getTime())) return dateStr;
-  return date.toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
-const SECTIONS: {
-  urgency: DeadlineEntry['urgency'];
-  label: string;
-  labelClass: string;
-}[] = [
-  { urgency: 'overdue', label: 'Atrasadas', labelClass: 'text-ink-error' },
-  { urgency: 'today', label: 'Vence hoje', labelClass: 'text-ink-error' },
-  { urgency: 'tomorrow', label: 'Amanhã', labelClass: 'text-neutral-500' },
-  { urgency: 'week', label: 'Próximos dias', labelClass: 'text-neutral-500' },
-];
-
-const NotificationRow: React.FC<{
-  entry: DeadlineEntry;
-  disciplineLabel?: string;
-  isDone?: boolean;
-  onComplete: (id: string) => void;
-}> = ({ entry, disciplineLabel, isDone, onComplete }) => {
-  const item = entry.item;
-  const isOverdue = entry.urgency === 'overdue';
-
-  return (
-    <li
-      className={cn(
-        'flex items-start gap-3 px-4 py-3.5 transition-colors duration-150',
-        isOverdue
-          ? 'bg-pastel-red hover:bg-red-100'
-          : 'hover:bg-neutral-200/60',
-      )}
-    >
-      <Checkbox
-        checked={isDone}
-        onCheckedChange={(checked) => {
-          if (checked && !isDone) {
-            onComplete(item.id);
-          }
-        }}
-        title={isDone ? 'Concluído' : 'Marcar como concluído'}
-        aria-label={isDone ? `Concluído: ${item.title}` : `Concluir: ${item.title}`}
-        className="mt-0.5 data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
-      />
-
-      <div className="min-w-0 flex-1">
-        <span
-          title={item.title}
-          className={cn(
-            'block truncate text-sm font-bold',
-            isDone ? 'text-neutral-600 line-through' : 'text-black',
-          )}
-        >
-          {item.title}
-        </span>
-
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 min-w-0 text-[11px] font-semibold text-neutral-500">
-          <Badge variant={item.platform} size="sm" className="shrink-0">
-            {PLATFORM_LABELS[item.platform] ?? item.platform}
-          </Badge>
-          {disciplineLabel ? (
-            <Badge
-              variant="neutral"
-              size="sm"
-              className="min-w-0 max-w-[160px]"
-              title={item.courseName}
-            >
-              <span className="min-w-0 truncate">
-                {disciplineLabel}
-                {item.courseCode ? ` · ${item.courseCode}` : ''}
-              </span>
-            </Badge>
-          ) : null}
-          <span
-            className={cn(
-              'shrink-0 whitespace-nowrap',
-              isOverdue ? 'text-ink-error' : 'text-neutral-500',
-            )}
-          >
-            {isOverdue ? 'Encerrou em' : 'Entrega'} {formatDate(item.dueDate!)}
-          </span>
-        </div>
-      </div>
-
-      {item.externalUrl ? (
-        <button
-          type="button"
-          onClick={() => openExternalUrl(item.externalUrl!)}
-          title={`Abrir no ${PLATFORM_LABELS[item.platform] ?? item.platform}`}
-          aria-label={`Abrir no ${PLATFORM_LABELS[item.platform] ?? item.platform}: ${item.title}`}
-          className="shrink-0 p-1.5 rounded-lg text-neutral-500 hover:text-black hover:bg-black/5 cursor-pointer transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
-        >
-          <ExternalLink className="w-4 h-4 stroke-[2.5]" />
-        </button>
-      ) : null}
-    </li>
-  );
-};
 
 export const NotificationsScreen: React.FC = () => {
   const {
     entries,
     documentNotifications,
+    absenceNotifications,
     disciplines,
     isLoading,
     hasLoadedOnce,
     refresh,
     dismissDocumentNotification,
+    dismissAbsenceNotification,
   } = useDeadlines();
   const { pendingEvaluations, openEvaluation } = useInstitutionalEvaluation();
   const { lastSyncedAt } = useSync();
   const { useCases } = useContainer();
   const { allCredentials } = useCredentials();
   const totalCount =
-    entries.length + pendingEvaluations.length + documentNotifications.length;
+    entries.length +
+    pendingEvaluations.length +
+    documentNotifications.length +
+    absenceNotifications.length;
 
   const [pendingDone, setPendingDone] = React.useState<ReadonlySet<string>>(
     new Set(),
   );
+  const [pendingDismissedDocs, setPendingDismissedDocs] = React.useState<
+    ReadonlySet<string>
+  >(new Set());
+  const [pendingDismissedAbsences, setPendingDismissedAbsences] =
+    React.useState<ReadonlySet<string>>(new Set());
+
+  const pendingDoneRef = React.useRef(pendingDone);
+  const pendingDismissedDocsRef = React.useRef(pendingDismissedDocs);
+  const pendingDismissedAbsencesRef = React.useRef(pendingDismissedAbsences);
+  pendingDoneRef.current = pendingDone;
+  pendingDismissedDocsRef.current = pendingDismissedDocs;
+  pendingDismissedAbsencesRef.current = pendingDismissedAbsences;
+
+  const actionsRef = React.useRef({
+    useCases,
+    dismissDocumentNotification,
+    dismissAbsenceNotification,
+    refresh,
+  });
+  actionsRef.current = {
+    useCases,
+    dismissDocumentNotification,
+    dismissAbsenceNotification,
+    refresh,
+  };
+
+  React.useEffect(() => {
+    return () => {
+      const doneIds = Array.from(pendingDoneRef.current);
+      const docIds = Array.from(pendingDismissedDocsRef.current);
+      const absenceIds = Array.from(pendingDismissedAbsencesRef.current);
+      if (doneIds.length === 0 && docIds.length === 0 && absenceIds.length === 0) {
+        return;
+      }
+
+      const {
+        useCases: uc,
+        dismissDocumentNotification: dismissDoc,
+        dismissAbsenceNotification: dismissAbsence,
+        refresh: refreshDeadlines,
+      } = actionsRef.current;
+
+      for (const id of absenceIds) {
+        dismissAbsence(id);
+      }
+
+      void Promise.all([
+        ...doneIds.map((id) => uc.getFeed.markAsCompleted(id, true)),
+        ...docIds.map((id) => dismissDoc(id)),
+      ]).then(() => {
+        if (doneIds.length > 0) {
+          void refreshDeadlines();
+        }
+      });
+    };
+  }, []);
+
   const [downloadingDocId, setDownloadingDocId] = React.useState<string | null>(
     null,
   );
@@ -170,10 +123,20 @@ export const NotificationsScreen: React.FC = () => {
 
   const isInitialLoad = isLoading && !hasLoadedOnce;
 
-  const handleComplete = async (id: string) => {
-    setPendingDone((prev) => new Set(prev).add(id));
-    await useCases.getFeed.markAsCompleted(id, true);
-    void refresh();
+  const toggleSetItem = (
+    setter: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>,
+    id: string,
+    checked: boolean,
+  ) => {
+    setter((prev) => {
+      const next = new Set(prev);
+      if (checked) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
   };
 
   const handleDownloadCourseDocument = async (
@@ -241,7 +204,7 @@ export const NotificationsScreen: React.FC = () => {
     return map;
   }, [disciplines]);
 
-  const grouped = SECTIONS.map((section) => ({
+  const grouped = DEADLINE_SECTIONS.map((section) => ({
     ...section,
     entries: entries.filter((e) => e.urgency === section.urgency),
   }));
@@ -279,118 +242,181 @@ export const NotificationsScreen: React.FC = () => {
           </div>
         ) : (
           <div className="divide-y-2 divide-black/15">
+            {absenceNotifications.length > 0 && (
+              <NotificationSection
+                title="Faltas"
+                count={absenceNotifications.length}
+              >
+                {absenceNotifications.map((notif) => {
+                  const isExceeded = notif.stage === 'exceeded';
+                  const isChecked = pendingDismissedAbsences.has(notif.id);
+                  return (
+                    <NotificationItem
+                      key={notif.id}
+                      isDone={isChecked}
+                      truncateTitle={false}
+                      title={
+                        isExceeded
+                          ? `Limite de faltas ultrapassado em ${notif.disciplineName}`
+                          : `Limite de faltas próximo em ${notif.disciplineName}`
+                      }
+                      subtitle={
+                        isExceeded
+                          ? `Você atingiu ${notif.absences} de ${notif.maxAbsences} faltas permitidas. Confira se os registros no SIGAA estão certos e converse com o professor para avaliar suas opções.`
+                          : `Resta apenas 1 aula (${notif.hoursPerClass}h) antes de ultrapassar o limite de faltas (${notif.absences}/${notif.maxAbsences}). Se precisar faltar ou tiver justificativa, vale conversar com o professor.`
+                      }
+                      leading={
+                        <Checkbox
+                          checked={isChecked}
+                          onCheckedChange={(checked) => {
+                            toggleSetItem(
+                              setPendingDismissedAbsences,
+                              notif.id,
+                              Boolean(checked),
+                            );
+                          }}
+                          title={isChecked ? 'Desmarcar' : 'Marcar como ciente'}
+                          aria-label={`Marcar como ciente: ${notif.disciplineName}`}
+                          className="mt-0.5 data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
+                        />
+                      }
+                      meta={
+                        <>
+                          <Badge variant="sigaa" size="sm" className="shrink-0">
+                            Sigaa
+                          </Badge>
+                          {notif.courseCode ? (
+                            <Badge variant="neutral" size="sm" className="shrink-0">
+                              {notif.courseCode}
+                            </Badge>
+                          ) : null}
+                          <Badge
+                            variant="neutral"
+                            size="sm"
+                            className="shrink-0 tabular-nums"
+                          >
+                            {notif.absences}/{notif.maxAbsences} faltas
+                          </Badge>
+                        </>
+                      }
+                    />
+                  );
+                })}
+              </NotificationSection>
+            )}
             {pendingEvaluations.length > 0 && (
-              <section>
-                <p className="px-4 pt-3.5 pb-1.5 text-[11px] font-black uppercase tracking-wider text-neutral-500">
-                  Avaliação Institucional ({pendingEvaluations.length})
-                </p>
-                <ul role="list" className="divide-y-2 divide-black/15">
-                  {pendingEvaluations.map((evaluation) => {
-                    const daysLeft = getEvaluationDaysLeft(evaluation.responseEndsOn);
-                    return (
-                      <li key={evaluation.sigaaId}>
-                        <button
-                          type="button"
-                          onClick={() => openEvaluation(evaluation.sigaaId)}
-                          className="w-full text-left flex items-center gap-3 px-4 py-3.5 hover:bg-neutral-200/60 transition-colors duration-150 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neo-blue"
-                        >
-                          <ClipboardCheck className="w-4 h-4 shrink-0 stroke-[2.5] text-blue-ink" />
-                          <div className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-bold text-black">
-                              {evaluation.title}
-                            </span>
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-neutral-500">
-                              <Badge variant="sigaa" size="sm">Sigaa</Badge>
-                              <Badge variant="neutral" size="sm">{evaluation.semester}</Badge>
-                              <span className="tabular-nums">
-                                Responda até {formatIsoDateBr(evaluation.responseEndsOn)}
-                              </span>
-                              {daysLeft <= 2 && (
-                                <Badge variant="urgent" size="sm">
-                                  {daysLeft === 0
-                                    ? 'Último dia hoje'
-                                    : daysLeft === 1
-                                      ? 'Resta 1 dia'
-                                      : `Restam ${daysLeft} dias`}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                          <ChevronRight className="w-4 h-4 shrink-0 text-neutral-500 stroke-[2.5]" />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
+              <NotificationSection
+                title="Avaliação Institucional"
+                count={pendingEvaluations.length}
+              >
+                {pendingEvaluations.map((evaluation) => {
+                  const daysLeft = getEvaluationDaysLeft(evaluation.responseEndsOn);
+                  return (
+                    <NotificationItem
+                      key={evaluation.sigaaId}
+                      title={evaluation.title}
+                      onClick={() => openEvaluation(evaluation.sigaaId)}
+                      leading={
+                        <ClipboardCheck className="mt-0.5 w-4 h-4 shrink-0 stroke-[2.5] text-blue-ink" />
+                      }
+                      meta={
+                        <>
+                          <Badge variant="sigaa" size="sm">Sigaa</Badge>
+                          <Badge variant="neutral" size="sm">{evaluation.semester}</Badge>
+                          <span className="tabular-nums">
+                            Responda até {formatIsoDateBr(evaluation.responseEndsOn)}
+                          </span>
+                          {daysLeft <= 2 && (
+                            <Badge variant="neutral" size="sm">
+                              {daysLeft === 0
+                                ? 'Último dia hoje'
+                                : daysLeft === 1
+                                  ? 'Resta 1 dia'
+                                  : `Restam ${daysLeft} dias`}
+                            </Badge>
+                          )}
+                        </>
+                      }
+                      trailing={
+                        <ChevronRight className="mt-0.5 w-4 h-4 shrink-0 text-neutral-500 stroke-[2.5]" />
+                      }
+                    />
+                  );
+                })}
+              </NotificationSection>
             )}
             {documentNotifications.length > 0 && (
-              <section>
-                <p className="px-4 pt-3.5 pb-1.5 text-[11px] font-black uppercase tracking-wider text-blue-ink">
-                  Novos arquivos ({documentNotifications.length})
-                </p>
-                <ul role="list" className="divide-y-2 divide-black/15">
-                  {documentNotifications.map((notif) => {
-                    const disciplineLabel =
-                      disciplineNames.get(notif.courseName) ||
-                      notif.courseName ||
-                      notif.courseCode;
-                    const isDownloading = downloadingDocId === notif.id;
-                    return (
-                      <li
-                        key={notif.id}
-                        aria-busy={isDownloading}
-                        className="relative overflow-hidden flex items-start gap-3 px-4 py-3.5 hover:bg-neutral-200/60 transition-colors duration-150"
-                      >
+              <NotificationSection
+                title="Novos arquivos"
+                count={documentNotifications.length}
+              >
+                {documentNotifications.map((notif) => {
+                  const disciplineLabel =
+                    disciplineNames.get(notif.courseName) ||
+                    notif.courseName ||
+                    notif.courseCode;
+                  const isDownloading = downloadingDocId === notif.id;
+                  const isChecked = pendingDismissedDocs.has(notif.id);
+                  return (
+                    <NotificationItem
+                      key={notif.id}
+                      isDone={isChecked}
+                      isBusy={isDownloading}
+                      title={notif.documentTitle}
+                      subtitle={
+                        isDownloading && downloadingDocStep ? (
+                          <span className="font-bold text-blue-ink">
+                            {downloadingDocStep}
+                          </span>
+                        ) : undefined
+                      }
+                      progressPercent={
+                        isDownloading ? downloadingDocPercent : undefined
+                      }
+                      leading={
                         <Checkbox
-                          checked={false}
+                          checked={isChecked}
                           onCheckedChange={(checked) => {
-                            if (checked) {
-                              void dismissDocumentNotification(notif.id);
-                            }
+                            toggleSetItem(
+                              setPendingDismissedDocs,
+                              notif.id,
+                              Boolean(checked),
+                            );
                           }}
-                          title="Marcar como visto"
+                          title={isChecked ? 'Desmarcar' : 'Marcar como visto'}
                           aria-label={`Marcar como visto: ${notif.documentTitle}`}
                           className="mt-0.5 data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
                         />
-                        <div className="min-w-0 flex-1">
-                          <span
-                            title={notif.documentTitle}
-                            className="block truncate text-sm font-bold text-black"
-                          >
-                            {notif.documentTitle}
-                          </span>
-                          {isDownloading && downloadingDocStep ? (
-                            <span className="mt-0.5 block truncate text-xs font-bold text-blue-ink">
-                              {downloadingDocStep}
-                            </span>
-                          ) : (
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 min-w-0 text-[11px] font-semibold text-neutral-500">
-                              <Badge variant="sigaa" size="sm" className="shrink-0">
-                                Sigaa
-                              </Badge>
-                              {disciplineLabel ? (
-                                <Badge
-                                  variant="neutral"
-                                  size="sm"
-                                  className="min-w-0 max-w-[180px]"
-                                  title={notif.courseName}
-                                >
-                                  <span className="min-w-0 truncate">
-                                    {disciplineLabel}
-                                    {notif.courseCode ? ` · ${notif.courseCode}` : ''}
-                                  </span>
-                                </Badge>
-                              ) : null}
-                              {notif.topicTitle ? (
-                                <span className="inline-flex items-center gap-1 min-w-0 truncate text-neutral-500">
-                                  <FileText className="w-3 h-3 shrink-0 stroke-[2.5]" />
-                                  <span className="truncate">{notif.topicTitle}</span>
+                      }
+                      meta={
+                        isDownloading && downloadingDocStep ? undefined : (
+                          <>
+                            <Badge variant="sigaa" size="sm" className="shrink-0">
+                              Sigaa
+                            </Badge>
+                            {disciplineLabel ? (
+                              <Badge
+                                variant="neutral"
+                                size="sm"
+                                className="min-w-0 max-w-[180px]"
+                                title={notif.courseName}
+                              >
+                                <span className="min-w-0 truncate">
+                                  {disciplineLabel}
+                                  {notif.courseCode ? ` · ${notif.courseCode}` : ''}
                                 </span>
-                              ) : null}
-                            </div>
-                          )}
-                        </div>
+                              </Badge>
+                            ) : null}
+                            {notif.topicTitle ? (
+                              <span className="inline-flex items-center gap-1 min-w-0 truncate text-neutral-500">
+                                <FileText className="w-3 h-3 shrink-0 stroke-[2.5]" />
+                                <span className="truncate">{notif.topicTitle}</span>
+                              </span>
+                            ) : null}
+                          </>
+                        )
+                      }
+                      trailing={
                         <button
                           type="button"
                           disabled={downloadingDocId !== null}
@@ -405,52 +431,37 @@ export const NotificationsScreen: React.FC = () => {
                             <Download className="w-4 h-4 stroke-[2.5]" />
                           )}
                         </button>
-                        {isDownloading ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute inset-x-0 bottom-0 h-1 bg-black/10 dark:bg-white/10"
-                          >
-                            <span
-                              className="block h-full bg-neo-blue transition-[width] duration-300 ease-out"
-                              style={{ width: `${Math.max(10, downloadingDocPercent)}%` }}
-                            />
-                          </span>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
+                      }
+                    />
+                  );
+                })}
+              </NotificationSection>
             )}
             {grouped.map(
               (section) =>
                 section.entries.length > 0 && (
-                  <section key={section.urgency}>
-                    <p
-                      className={cn(
-                        'px-4 pt-3.5 pb-1.5 text-[11px] font-black uppercase tracking-wider',
-                        section.labelClass,
-                      )}
-                    >
-                      {section.label} ({section.entries.length})
-                    </p>
-                    <ul role="list" className="divide-y-2 divide-black/15">
-                      {section.entries.map((entry) => (
-                        <NotificationRow
-                          key={entry.item.id}
-                          entry={entry}
-                          disciplineLabel={
-                            disciplineNames.get(entry.item.courseName) ||
-                            entry.item.courseName ||
-                            entry.item.courseCode ||
-                            undefined
-                          }
-                          isDone={pendingDone.has(entry.item.id)}
-                          onComplete={handleComplete}
-                        />
-                      ))}
-                    </ul>
-                  </section>
+                  <NotificationSection
+                    key={section.urgency}
+                    title={section.label}
+                    count={section.entries.length}
+                  >
+                    {section.entries.map((entry) => (
+                      <DeadlineNotificationRow
+                        key={entry.item.id}
+                        entry={entry}
+                        disciplineLabel={
+                          disciplineNames.get(entry.item.courseName) ||
+                          entry.item.courseName ||
+                          entry.item.courseCode ||
+                          undefined
+                        }
+                        isDone={pendingDone.has(entry.item.id)}
+                        onToggle={(id, checked) =>
+                          toggleSetItem(setPendingDone, id, checked)
+                        }
+                      />
+                    ))}
+                  </NotificationSection>
                 ),
             )}
           </div>
