@@ -62,7 +62,7 @@ import {
   Calculator,
   FileText,
   FileCheck2,
-  ClipboardList,
+  Numbers,
   IdCard,
   Loader2,
   Download,
@@ -339,7 +339,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
         transcript: FileText,
         "student-card": IdCard,
         "enrollment-certificate": FileCheck2,
-        "grades-report": ClipboardList,
+        "grades-report": Numbers,
         diploma: GraduationCap,
       };
       const DocIcon = IconMap[option.kind];
@@ -467,14 +467,32 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               </Button>
             )}
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setView("curriculum-editor")}
-            >
-              <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" />
-              Gerenciar Currículo
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={downloadingStep || "Documentos do curso"}
+                    className="aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
+                  >
+                    {downloadingKind ? (
+                      renderCircularProgress(downloadingPercent)
+                    ) : (
+                      <FileText className="w-3.5 h-3.5 stroke-[2.5]" />
+                    )}
+                    {downloadingKind && downloadingStep ? (
+                      <span className="text-blue-ink">{downloadingStep}</span>
+                    ) : (
+                      "Documentos"
+                    )}
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end" className="min-w-56">
+                {renderDocumentMenuItems()}
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -482,41 +500,33 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label={
-                      downloadingStep || "Menu de ações do curso e documentos"
-                    }
+                    aria-label="Opções de currículo"
                     className="aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
                   >
-                    {downloadingKind ? (
-                      renderCircularProgress(downloadingPercent)
-                    ) : (
-                      <MoreVertical className="w-4 h-4 stroke-[2.5]" />
-                    )}
-                    {downloadingKind && downloadingStep ? (
-                      <span className="text-blue-ink">{downloadingStep}</span>
-                    ) : (
-                      "Menu"
-                    )}
+                    <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Currículo
                   </Button>
                 }
               />
               <DropdownMenuContent align="end" className="min-w-56">
-                {profile && (
-                  <>
-                    <DropdownMenuItem onClick={() => setView("ira-calculator")}>
-                      <Calculator className="w-4 h-4 stroke-[2.5]" />
-                      Calculadora de IRA
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => setIsCurriculumDialogOpen(true)}
-                    >
-                      <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
-                      Trocar Matriz / Curso
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
-                {renderDocumentMenuItems()}
+                {profile ? (
+                  <DropdownMenuItem onClick={() => setView("ira-calculator")}>
+                    <Calculator className="w-4 h-4 stroke-[2.5]" />
+                    Calculadora de IRA
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem onClick={() => setView("curriculum-editor")}>
+                  <BookOpen className="w-4 h-4 stroke-[2.5]" />
+                  Gerenciar Currículo
+                </DropdownMenuItem>
+                {profile ? (
+                  <DropdownMenuItem
+                    onClick={() => setIsCurriculumDialogOpen(true)}
+                  >
+                    <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
+                    Trocar Matriz / Curso
+                  </DropdownMenuItem>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

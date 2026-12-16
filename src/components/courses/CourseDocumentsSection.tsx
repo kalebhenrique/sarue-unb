@@ -258,7 +258,7 @@ export const CourseDocumentsSection: React.FC<CourseDocumentsSectionProps> = ({
                     <Paperclip className="w-4 h-4 stroke-[2.5]" />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
-                    <span className="block text-sm font-bold text-black wrap-break-words">
+                    <span className="block text-sm font-bold text-black [overflow-wrap:anywhere]">
                       {entry.attachment.name}
                     </span>
                     {isDownloading && downloadingStep ? (
@@ -344,7 +344,7 @@ export const CourseDocumentsSection: React.FC<CourseDocumentsSectionProps> = ({
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      <span className="text-sm font-bold text-black wrap-break-words">
+                      <span className="text-sm font-bold text-black [overflow-wrap:anywhere]">
                         {doc.title}
                       </span>
                       {isNew ? (
@@ -364,7 +364,7 @@ export const CourseDocumentsSection: React.FC<CourseDocumentsSectionProps> = ({
                     ) : doc.description &&
                       doc.description.toLowerCase() !==
                         doc.title.toLowerCase() ? (
-                      <p className="text-xs font-medium text-neutral-600 leading-relaxed wrap-break-words">
+                      <p className="text-xs font-medium text-neutral-600 leading-relaxed [overflow-wrap:anywhere]">
                         {doc.description}
                       </p>
                     ) : null}
