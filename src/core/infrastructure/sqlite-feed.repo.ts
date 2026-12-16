@@ -1,4 +1,4 @@
-import type { FeedItem, PlatformType, FeedItemType } from '../domain/entities/feed-item';
+import type { FeedAttachment, FeedItem, PlatformType, FeedItemType } from '../domain/entities/feed-item';
 import type {
   Course,
   CourseAssociation,
@@ -28,6 +28,8 @@ interface SqliteFeedItemRow {
   is_completed: number;
   is_hidden: number; // coluna legada: representa "arquivado"
   external_url: string | null;
+  semester?: string | null;
+  attachments?: string | null;
 }
 
 interface SqliteCourseRow {
@@ -72,6 +74,16 @@ function parseTeachingPlanJson(raw: string | null | undefined): TeachingPlan | u
   }
 }
 
+function parseFeedAttachmentsJson(raw: string | null | undefined): FeedAttachment[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as FeedAttachment[]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function parseCourseDocumentsJson(raw: string | null | undefined): CourseDocument[] | undefined {
   if (!raw) return undefined;
   try {
@@ -94,6 +106,7 @@ let cachedDbPromise: Promise<Database | null> | null = null;
 
 // Espelho em memória para ambientes sem Tauri (testes unitários e prévia web)
 const inMemoryItems = new Map<string, FeedItem>();
+const inMemoryManuallyUnarchived = new Set<string>();
 const inMemoryCourses = new Map<string, Course>();
 const inMemoryAssociations = new Map<string, CourseAssociation>();
 const inMemoryDocumentNotifications = new Map<string, CourseDocumentNotification>();
@@ -136,29 +149,6 @@ export async function getDatabase(): Promise<Database | null> {
           await db.execute('PRAGMA synchronous = NORMAL;');
         } catch {}
 
-        // Garante que a coluna documents e a tabela de notificações existam mesmo se o housekeeping já rodou antes
-        try {
-          const courseCols = await db.select<{ name: string }[]>(
-            'PRAGMA table_info(courses);'
-          );
-          if (courseCols.length > 0 && !courseCols.some((c) => c.name === 'documents')) {
-            await db.execute('ALTER TABLE courses ADD COLUMN documents TEXT;');
-          }
-          await db.execute(`CREATE TABLE IF NOT EXISTS course_document_notifications (
-            id TEXT PRIMARY KEY,
-            course_id TEXT NOT NULL,
-            course_code TEXT NOT NULL,
-            course_name TEXT NOT NULL,
-            turma_id TEXT NOT NULL,
-            sigaa_id TEXT,
-            document_id TEXT NOT NULL,
-            document_title TEXT NOT NULL,
-            topic_title TEXT,
-            detected_at TEXT NOT NULL,
-            dismissed INTEGER NOT NULL DEFAULT 0
-          );`);
-        } catch {}
-
         if (!hasCompletedHousekeeping()) {
           // Garante compatibilidade transparente com bases locais legadas pré-migrações (roda 1x por versão)
           try { await db.execute('ALTER TABLE courses ADD COLUMN url TEXT;'); } catch {}
@@ -166,22 +156,6 @@ export async function getDatabase(): Promise<Database | null> {
           try { await db.execute('ALTER TABLE courses ADD COLUMN absences INTEGER;'); } catch {}
           try { await db.execute('ALTER TABLE courses ADD COLUMN max_absences INTEGER;'); } catch {}
           try { await db.execute('ALTER TABLE courses ADD COLUMN teaching_plan TEXT;'); } catch {}
-          try { await db.execute('ALTER TABLE courses ADD COLUMN documents TEXT;'); } catch {}
-          try {
-            await db.execute(`CREATE TABLE IF NOT EXISTS course_document_notifications (
-              id TEXT PRIMARY KEY,
-              course_id TEXT NOT NULL,
-              course_code TEXT NOT NULL,
-              course_name TEXT NOT NULL,
-              turma_id TEXT NOT NULL,
-              sigaa_id TEXT,
-              document_id TEXT NOT NULL,
-              document_title TEXT NOT NULL,
-              topic_title TEXT,
-              detected_at TEXT NOT NULL,
-              dismissed INTEGER NOT NULL DEFAULT 0
-            );`);
-          } catch {}
           try { await db.execute('ALTER TABLE feed_items ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0;'); } catch {}
           try { await db.execute('ALTER TABLE feed_items ADD COLUMN external_url TEXT;'); } catch {}
           try {
@@ -333,6 +307,8 @@ export class SqliteFeedRepository implements IFeedRepository {
           isCompleted: Boolean(row.is_completed),
           isArchived: Boolean(row.is_hidden),
           externalUrl: row.external_url ?? undefined,
+          semester: row.semester ?? undefined,
+          attachments: parseFeedAttachmentsJson(row.attachments),
         }));
 
         // Atualiza espelho
@@ -414,6 +390,8 @@ export class SqliteFeedRepository implements IFeedRepository {
       const existing = inMemoryItems.get(item.id);
       inMemoryItems.set(item.id, {
         ...item,
+        semester: item.semester ?? existing?.semester,
+        attachments: item.attachments ?? existing?.attachments,
         isCompleted: Boolean(existing?.isCompleted || item.isCompleted),
         isArchived: Boolean(existing?.isArchived || item.isArchived),
       });
@@ -453,15 +431,19 @@ export class SqliteFeedRepository implements IFeedRepository {
                 item.dueDate ?? null,
                 item.isCompleted ? 1 : 0,
                 item.isArchived ? 1 : 0,
-                item.externalUrl ?? null
+                item.externalUrl ?? null,
+                item.semester ?? null,
+                item.attachments && item.attachments.length > 0
+                  ? JSON.stringify(item.attachments)
+                  : null
               );
-              return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13})`;
+              return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}, $${base + 14}, $${base + 15})`;
             })
             .join(', ');
 
           await db.execute(
             `INSERT INTO feed_items (
-              id, platform, title, content, course_name, course_code, author, item_type, created_at, due_date, is_completed, is_hidden, external_url
+              id, platform, title, content, course_name, course_code, author, item_type, created_at, due_date, is_completed, is_hidden, external_url, semester, attachments
             ) VALUES ${valuesPlaceholders}
             ON CONFLICT(id) DO UPDATE SET
               title = excluded.title,
@@ -473,7 +455,9 @@ export class SqliteFeedRepository implements IFeedRepository {
               created_at = excluded.created_at,
               due_date = excluded.due_date,
               is_completed = MAX(feed_items.is_completed, excluded.is_completed),
-              external_url = excluded.external_url;`,
+              external_url = excluded.external_url,
+              semester = COALESCE(excluded.semester, feed_items.semester),
+              attachments = COALESCE(excluded.attachments, feed_items.attachments);`,
             params
           );
         }
@@ -507,16 +491,65 @@ export class SqliteFeedRepository implements IFeedRepository {
     if (existing) {
       inMemoryItems.set(id, { ...existing, isArchived });
     }
+    if (isArchived) {
+      inMemoryManuallyUnarchived.delete(id);
+    } else {
+      inMemoryManuallyUnarchived.add(id);
+    }
 
     const db = await getDatabase();
     if (db) {
       try {
-        await db.execute('UPDATE feed_items SET is_hidden = $1 WHERE id = $2', [
-          isArchived ? 1 : 0,
-          id,
-        ]);
+        await db.execute(
+          'UPDATE feed_items SET is_hidden = $1, manually_unarchived = $2 WHERE id = $3',
+          [isArchived ? 1 : 0, isArchived ? 0 : 1, id],
+        );
       } catch (e) {
         console.warn('Erro ao atualizar status de arquivamento no SQLite:', e);
+      }
+    }
+  }
+
+  async autoArchiveItems(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    for (const id of ids) {
+      if (inMemoryManuallyUnarchived.has(id)) continue;
+      const existing = inMemoryItems.get(id);
+      if (existing && !existing.isArchived) {
+        inMemoryItems.set(id, { ...existing, isArchived: true });
+      }
+    }
+
+    const db = await getDatabase();
+    if (db) {
+      try {
+        for (let i = 0; i < ids.length; i += SQLITE_BATCH_CHUNK_SIZE) {
+          const chunk = ids.slice(i, i + SQLITE_BATCH_CHUNK_SIZE);
+          const placeholders = chunk.map((_, idx) => `$${idx + 1}`).join(', ');
+          await db.execute(
+            `UPDATE feed_items
+             SET is_hidden = 1
+             WHERE id IN (${placeholders})
+               AND (manually_unarchived = 0 OR manually_unarchived IS NULL)`,
+            chunk,
+          );
+        }
+      } catch (e) {
+        console.warn('Erro ao arquivar automaticamente itens no SQLite:', e);
+      }
+    }
+  }
+
+  async deleteItem(id: string): Promise<void> {
+    inMemoryItems.delete(id);
+    inMemoryManuallyUnarchived.delete(id);
+
+    const db = await getDatabase();
+    if (db) {
+      try {
+        await db.execute('DELETE FROM feed_items WHERE id = $1', [id]);
+      } catch (e) {
+        console.warn('Erro ao apagar item do feed no SQLite:', e);
       }
     }
   }

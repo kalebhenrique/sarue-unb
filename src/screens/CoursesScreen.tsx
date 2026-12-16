@@ -24,6 +24,7 @@ import { useDeadlines } from "../context/DeadlineContext";
 import {
   buildAcademicHistoryReport,
   getDefaultAcademicSemester,
+  isDisciplineGradedInProfile,
   isDisciplineUserDataHydrated,
   loadDisciplineUserData,
   subscribeToDisciplineUserData,
@@ -83,6 +84,14 @@ export const CoursesScreen: React.FC = () => {
     archiveItemsBatch,
   } = useFeed();
 
+  const visibleDisciplines = useMemo(
+    () =>
+      disciplines.filter(
+        (d) => !isDisciplineGradedInProfile(d, academicProfile),
+      ),
+    [disciplines, academicProfile],
+  );
+
   const currentSemesterTotalHours = useMemo(() => {
     const workloadByCode = new Map<string, number>();
     for (const d of academicProfile?.completedDisciplines ?? []) {
@@ -116,7 +125,7 @@ export const CoursesScreen: React.FC = () => {
     };
 
     let total = 0;
-    for (const d of disciplines) {
+    for (const d of visibleDisciplines) {
       const code = (
         d.code ||
         d.sigaaCourse?.code ||
@@ -134,7 +143,7 @@ export const CoursesScreen: React.FC = () => {
       }
     }
     return total;
-  }, [disciplines, academicProfile, academicCurriculum]);
+  }, [visibleDisciplines, academicProfile, academicCurriculum]);
 
   const [selectedDisciplineState, setSelectedDisciplineState] =
     useState<Discipline | null>(null);
@@ -221,7 +230,9 @@ export const CoursesScreen: React.FC = () => {
   ];
 
   const currentSemesterLabel =
-    disciplines[0]?.semester || getDefaultAcademicSemester().semester;
+    visibleDisciplines[0]?.semester ||
+    disciplines[0]?.semester ||
+    getDefaultAcademicSemester().semester;
 
   const historySummaryLabel = (() => {
     const chrono = academicHistoryReport.chronologicalSemesters;
@@ -243,7 +254,7 @@ export const CoursesScreen: React.FC = () => {
           <div className="inline-flex items-center h-9 px-1 text-xs sm:text-sm font-black text-black min-w-0">
             <span className="truncate tabular-nums">
               {coursesView === "current"
-                ? `${currentSemesterLabel} • ${disciplines.length} ${disciplines.length === 1 ? "disciplina" : "disciplinas"}${currentSemesterTotalHours > 0 ? ` (${currentSemesterTotalHours}h)` : ""}`
+                ? `${currentSemesterLabel} • ${visibleDisciplines.length} ${visibleDisciplines.length === 1 ? "disciplina" : "disciplinas"}${currentSemesterTotalHours > 0 ? ` (${currentSemesterTotalHours}h)` : ""}`
                 : historySummaryLabel}
             </span>
           </div>
@@ -315,14 +326,21 @@ export const CoursesScreen: React.FC = () => {
             </>
           ) : null}
 
-          {disciplines.length === 0 ? (
-            <EmptyState
-              title="Nenhuma disciplina no semestre"
-              description='Clique em "Sincronizar" na barra lateral para carregar suas disciplinas do SIGAA e do Aprender 3.'
-            />
+          {visibleDisciplines.length === 0 ? (
+            disciplines.length > 0 ? (
+              <EmptyState
+                title="Todas as menções do semestre já saíram"
+                description='As disciplinas deste semestre foram finalizadas. Confira suas menções na aba "Anteriores" e os avisos antigos em "Arquivados".'
+              />
+            ) : (
+              <EmptyState
+                title="Nenhuma disciplina no semestre"
+                description='Clique em "Sincronizar" na barra lateral para carregar suas disciplinas do SIGAA e do Aprender 3.'
+              />
+            )
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {disciplines.map((discipline) => (
+              {visibleDisciplines.map((discipline) => (
                 <DisciplineCard
                   key={discipline.id}
                   discipline={discipline}
@@ -341,7 +359,8 @@ export const CoursesScreen: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <Folder className="w-4 h-4 stroke-[2.5] text-blue-ink" />
                   <span className="text-sm font-black text-black">
-                    Outras Equipes, Monitorias e Projetos ({otherCourses.length})
+                    Outras Equipes, Monitorias e Projetos ({otherCourses.length}
+                    )
                   </span>
                 </div>
                 <span className="text-neutral-500 font-semibold">

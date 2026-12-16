@@ -21,6 +21,8 @@ export interface IFeedRepository {
   saveItems(items: FeedItem[]): Promise<void>;
   markItemAsCompleted(id: string, isCompleted: boolean): Promise<void>;
   archiveItem(id: string, isArchived: boolean): Promise<void>;
+  autoArchiveItems?(ids: string[]): Promise<void>;
+  deleteItem(id: string): Promise<void>;
   getCourses(): Promise<Course[]>;
   saveCourses(courses: Course[]): Promise<void>;
   getAssociations(): Promise<CourseAssociation[]>;

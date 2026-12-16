@@ -18,11 +18,13 @@ import {
   checkAndDisableRuNotificationsOnSemesterEnd,
   checkDueRuMenuNotification,
   checkIsAutoSyncAllowed,
+  doesFeedItemBelongToDiscipline,
   fetchAndCacheRuMenus,
   fetchAndCacheStudentWallet,
   getGoogleCalendarSyncPrefs,
   getNotificationSettings,
   getSavedRuCampus,
+  isDisciplineGradedInProfile,
   isOnboardingNotificationsBlocked,
   loadNotificationSettings,
   subscribeOnboardingNotificationsGate,
@@ -514,6 +516,34 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         if (isCancelled()) return;
         notifyMyCourseListeners();
 
+        // Arquiva automaticamente itens do feed de disciplinas que já tiveram menção lançada
+        try {
+          const { disciplines: currentDisciplines } =
+            await useCases.getCourses.getDisciplines();
+          const graded = currentDisciplines.filter((d) =>
+            isDisciplineGradedInProfile(d, result.profile),
+          );
+          if (graded.length > 0) {
+            const activeItems = await useCases.getFeed.execute({
+              onlyArchived: false,
+            });
+            const idsToArchive = activeItems
+              .filter((item) =>
+                graded.some((d) => doesFeedItemBelongToDiscipline(item, d)),
+              )
+              .map((item) => item.id);
+            if (idsToArchive.length > 0) {
+              await useCases.getFeed.autoArchiveItems(idsToArchive);
+              notifyFeedListeners();
+            }
+          }
+        } catch (archiveErr) {
+          console.warn(
+            "[SyncContext] Falha ao auto-arquivar itens de disciplinas com menção:",
+            archiveErr,
+          );
+        }
+
         const student = result.profile;
         studentCpf = student.cpf;
 
@@ -567,7 +597,12 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       }
     },
-    [updateStep, useCases.manageAcademicProfile],
+    [
+      updateStep,
+      useCases.getCourses,
+      useCases.getFeed,
+      useCases.manageAcademicProfile,
+    ],
   );
 
   const notifySyncSummary = useCallback(

@@ -17,6 +17,7 @@ import {
   ListChecks,
   Search,
   SlidersHorizontal,
+  Trash2,
   X,
 } from "lucide-react";
 import { ArchivedToggleButton } from "./ArchivedToggleButton";
@@ -54,6 +55,8 @@ export interface FeedToolbarProps {
   onBatchComplete: () => void;
   onBatchArchive: () => void;
   onBatchRestore: () => void;
+  onBatchDelete?: () => void;
+  selectedDeletableCount?: number;
 }
 
 const PLATFORM_OPTIONS: { value: PlatformType | "all"; label: string }[] = [
@@ -100,6 +103,8 @@ export const FeedToolbar: React.FC<FeedToolbarProps> = ({
   onBatchComplete,
   onBatchArchive,
   onBatchRestore,
+  onBatchDelete,
+  selectedDeletableCount = 0,
 }) => {
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const mobileSearchInputRef = React.useRef<HTMLInputElement>(null);
@@ -340,18 +345,38 @@ export const FeedToolbar: React.FC<FeedToolbarProps> = ({
                 ) : null}
 
                 {showArchived ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-9"
-                    disabled={selectedCount === 0}
-                    onClick={onBatchRestore}
-                    title="Devolve os itens selecionados ao feed ativo"
-                  >
-                    <ArchiveRestore className="w-3.5 h-3.5 stroke-[2.5]" />
-                    Desarquivar
-                  </Button>
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9"
+                      disabled={selectedCount === 0}
+                      onClick={onBatchRestore}
+                      title="Devolve os itens selecionados ao feed ativo"
+                    >
+                      <ArchiveRestore className="w-3.5 h-3.5 stroke-[2.5]" />
+                      Desarquivar
+                    </Button>
+                    {onBatchDelete ? (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        className="h-9"
+                        disabled={selectedDeletableCount === 0}
+                        onClick={onBatchDelete}
+                        title={
+                          selectedDeletableCount > 0
+                            ? "Apaga permanentemente os itens de semestres anteriores selecionados"
+                            : "Apenas itens arquivados de semestres anteriores podem ser apagados"
+                        }
+                      >
+                        <Trash2 className="w-3.5 h-3.5 stroke-[2.5]" />
+                        Apagar
+                      </Button>
+                    ) : null}
+                  </>
                 ) : (
                   <Button
                     type="button"
@@ -501,16 +526,30 @@ export const FeedToolbar: React.FC<FeedToolbarProps> = ({
                   </div>
 
                   {showArchived ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-11 w-full text-sm"
-                      disabled={selectedCount === 0}
-                      onClick={onBatchRestore}
-                    >
-                      <ArchiveRestore className="w-4 h-4 stroke-[2.5]" />
-                      Desarquivar
-                    </Button>
+                    <div className={onBatchDelete ? "grid grid-cols-2 gap-2.5" : ""}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 w-full text-sm"
+                        disabled={selectedCount === 0}
+                        onClick={onBatchRestore}
+                      >
+                        <ArchiveRestore className="w-4 h-4 stroke-[2.5]" />
+                        Desarquivar
+                      </Button>
+                      {onBatchDelete ? (
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          className="h-11 w-full text-sm"
+                          disabled={selectedDeletableCount === 0}
+                          onClick={onBatchDelete}
+                        >
+                          <Trash2 className="w-4 h-4 stroke-[2.5]" />
+                          Apagar
+                        </Button>
+                      ) : null}
+                    </div>
                   ) : (
                     <div className="grid grid-cols-2 gap-2.5">
                       <Button

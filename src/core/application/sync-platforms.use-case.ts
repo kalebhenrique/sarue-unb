@@ -11,12 +11,27 @@ export class SyncPlatformsUseCase {
   async execute(platforms?: PlatformType[]): Promise<SyncResult> {
     const result = await this.syncRepo.syncAll(platforms);
 
+    const semesterByKey = new Map<string, string>();
+    for (const c of result.courses) {
+      if (!c.semester) continue;
+      if (c.name) semesterByKey.set(c.name, c.semester);
+      if (c.code) semesterByKey.set(c.code, c.semester);
+    }
+
     // Ordenação estrita por data (itens mais recentes primeiro)
-    const sortedItems = [...result.items].sort((a, b) => {
-      const dateA = new Date(a.createdAt).getTime();
-      const dateB = new Date(b.createdAt).getTime();
-      return dateB - dateA;
-    });
+    const sortedItems = [...result.items]
+      .map((item) => {
+        if (item.semester) return item;
+        const sem =
+          semesterByKey.get(item.courseName) ||
+          (item.courseCode ? semesterByKey.get(item.courseCode) : undefined);
+        return sem ? { ...item, semester: sem } : item;
+      })
+      .sort((a, b) => {
+        const dateA = new Date(a.createdAt).getTime();
+        const dateB = new Date(b.createdAt).getTime();
+        return dateB - dateA;
+      });
 
     await this.feedRepo.saveItems(sortedItems);
 

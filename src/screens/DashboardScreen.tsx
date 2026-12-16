@@ -2,7 +2,13 @@ import React, { useMemo, useState } from "react";
 import { FeedList } from "../components/feed/FeedList";
 import { FeedListSkeleton } from "../components/feed/FeedListSkeleton";
 import { FeedToolbar } from "../components/feed/FeedToolbar";
+import { FeedDeleteDialog } from "../components/feed/FeedDeleteDialog";
 import { SemesterOverviewCard } from "../components/dashboard/SemesterOverviewCard";
+import {
+  getDefaultAcademicSemester,
+  resolveFeedItemSemester,
+  semesterOrdinal,
+} from "@/core";
 import { useFeed } from "../hooks/useFeed";
 import { useFeedSelection } from "../hooks/useFeedSelection";
 import {
@@ -48,7 +54,14 @@ export const DashboardScreen: React.FC = () => {
     archiveFeedItem,
     completeTasksBatch,
     archiveItemsBatch,
+    deleteFeedItem,
+    deleteItemsBatch,
   } = useFeed();
+
+  const currentSemester = useMemo(
+    () => disciplines[0]?.semester || getDefaultAcademicSemester().semester,
+    [disciplines],
+  );
 
   const PAGE_SIZE = 25;
   const { hasUpdateAvailable, updateInfo } = useAppUpdater();
@@ -81,6 +94,21 @@ export const DashboardScreen: React.FC = () => {
   const selectedTaskCount = selectedItems.filter(
     (i) => i.itemType === "assignment",
   ).length;
+  const selectedDeletableIds = useMemo(() => {
+    const currentOrd = semesterOrdinal(currentSemester) ?? 0;
+    return selectedItems
+      .filter((i) => {
+        if (!i.isArchived) return false;
+        const sem = resolveFeedItemSemester(i, disciplines);
+        return Boolean(sem && (semesterOrdinal(sem) ?? 0) < currentOrd);
+      })
+      .map((i) => i.id);
+  }, [selectedItems, disciplines, currentSemester]);
+
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([]);
+  const [pendingDeleteTitle, setPendingDeleteTitle] = useState<string | undefined>();
+  const [isDeletingItems, setIsDeletingItems] = useState(false);
+
   const allSelected =
     pageItems.length > 0 && pageItems.every((i) => selectedIds.has(i.id));
 
@@ -134,6 +162,49 @@ export const DashboardScreen: React.FC = () => {
       timeout: 4000,
     });
     selection.clear();
+  };
+
+  const handleRequestDelete = (id: string) => {
+    const target = items.find((i) => i.id === id);
+    setPendingDeleteIds([id]);
+    setPendingDeleteTitle(target?.title);
+  };
+
+  const handleRequestBatchDelete = () => {
+    if (selectedDeletableIds.length === 0) return;
+    setPendingDeleteIds(selectedDeletableIds);
+    setPendingDeleteTitle(
+      selectedDeletableIds.length === 1
+        ? items.find((i) => i.id === selectedDeletableIds[0])?.title
+        : undefined,
+    );
+  };
+
+  const handleConfirmDelete = async () => {
+    if (pendingDeleteIds.length === 0 || isDeletingItems) return;
+    setIsDeletingItems(true);
+    try {
+      if (pendingDeleteIds.length === 1) {
+        await deleteFeedItem(pendingDeleteIds[0]);
+      } else {
+        await deleteItemsBatch(pendingDeleteIds);
+      }
+      const n = pendingDeleteIds.length;
+      toast.add({
+        title: n === 1 ? "Item apagado" : `${n} itens apagados`,
+        description:
+          n === 1
+            ? "O item foi apagado permanentemente."
+            : "Os itens selecionados foram apagados permanentemente.",
+        type: "info",
+        timeout: 4000,
+      });
+      setPendingDeleteIds([]);
+      setPendingDeleteTitle(undefined);
+      selection.clear();
+    } finally {
+      setIsDeletingItems(false);
+    }
   };
 
   const handleArchive = async (id: string) => {
@@ -274,6 +345,22 @@ export const DashboardScreen: React.FC = () => {
         onBatchComplete={handleBatchComplete}
         onBatchArchive={handleBatchArchive}
         onBatchRestore={handleBatchRestore}
+        onBatchDelete={handleRequestBatchDelete}
+        selectedDeletableCount={selectedDeletableIds.length}
+      />
+
+      <FeedDeleteDialog
+        open={pendingDeleteIds.length > 0}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingItems) {
+            setPendingDeleteIds([]);
+            setPendingDeleteTitle(undefined);
+          }
+        }}
+        count={pendingDeleteIds.length}
+        itemTitle={pendingDeleteTitle}
+        onConfirm={handleConfirmDelete}
+        isDeleting={isDeletingItems}
       />
 
       <AppUpdateDialog
@@ -318,9 +405,11 @@ export const DashboardScreen: React.FC = () => {
             <FeedList
               items={pageItems}
               disciplines={disciplines}
+              currentSemester={currentSemester}
               onToggleComplete={toggleTaskCompleted}
               onArchive={handleArchive}
               onRestore={handleRestore}
+              onDelete={handleRequestDelete}
               selectionMode={isSelecting}
               selectedIds={selectedIds}
               onToggleSelect={selection.handleToggleSelect}

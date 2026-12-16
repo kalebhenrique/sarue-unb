@@ -8,6 +8,7 @@ import type { IFeedRepository, FeedFilterOptions } from '../domain/interfaces/fe
 
 export class InMemoryFeedRepository implements IFeedRepository {
   private items: Map<string, FeedItem> = new Map();
+  private manuallyUnarchivedIds: Set<string> = new Set();
   private courses: Map<string, Course> = new Map();
   private associations: Map<string, CourseAssociation> = new Map();
   private documentNotifications: Map<string, CourseDocumentNotification> = new Map();
@@ -83,6 +84,7 @@ export class InMemoryFeedRepository implements IFeedRepository {
       const existing = this.items.get(item.id);
       this.items.set(item.id, {
         ...item,
+        semester: item.semester ?? existing?.semester,
         isCompleted: Boolean(existing?.isCompleted || item.isCompleted),
         isArchived: Boolean(existing?.isArchived || item.isArchived),
       });
@@ -101,6 +103,26 @@ export class InMemoryFeedRepository implements IFeedRepository {
     if (existing) {
       this.items.set(id, { ...existing, isArchived });
     }
+    if (isArchived) {
+      this.manuallyUnarchivedIds.delete(id);
+    } else {
+      this.manuallyUnarchivedIds.add(id);
+    }
+  }
+
+  async autoArchiveItems(ids: string[]): Promise<void> {
+    for (const id of ids) {
+      if (this.manuallyUnarchivedIds.has(id)) continue;
+      const existing = this.items.get(id);
+      if (existing && !existing.isArchived) {
+        this.items.set(id, { ...existing, isArchived: true });
+      }
+    }
+  }
+
+  async deleteItem(id: string): Promise<void> {
+    this.items.delete(id);
+    this.manuallyUnarchivedIds.delete(id);
   }
 
   async getCourses(): Promise<Course[]> {

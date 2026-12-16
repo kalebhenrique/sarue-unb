@@ -284,6 +284,20 @@ export function useFeed() {
     }
   };
 
+  const deleteFeedItem = async (id: string) => {
+    await useCases.getFeed.deleteItem(id);
+    setItems((prev) => prev.filter((item) => item.id !== id));
+    notifyFeedListeners();
+  };
+
+  const deleteItemsBatch = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    await Promise.all(ids.map((id) => useCases.getFeed.deleteItem(id)));
+    const deletedSet = new Set(ids);
+    setItems((prev) => prev.filter((item) => !deletedSet.has(item.id)));
+    notifyFeedListeners();
+  };
+
   const associateCourse = async (
     aprenderCourseId: string,
     sigaaCourseId: string | null,
@@ -328,6 +342,8 @@ export function useFeed() {
     archiveFeedItem,
     completeTasksBatch,
     archiveItemsBatch,
+    deleteFeedItem,
+    deleteItemsBatch,
     associateCourse,
   };
 }

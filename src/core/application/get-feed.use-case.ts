@@ -30,6 +30,19 @@ export class GetFeedUseCase {
     await this.feedRepo.archiveItem(id, isArchived);
   }
 
+  async autoArchiveItems(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    if (this.feedRepo.autoArchiveItems) {
+      await this.feedRepo.autoArchiveItems(ids);
+      return;
+    }
+    await Promise.all(ids.map((id) => this.feedRepo.archiveItem(id, true)));
+  }
+
+  async deleteItem(id: string): Promise<void> {
+    await this.feedRepo.deleteItem(id);
+  }
+
   async clear(): Promise<void> {
     await this.feedRepo.clear();
     // Itens sumiram do feed: a memória de marcos notificados zera junto.

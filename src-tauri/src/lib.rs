@@ -52,7 +52,7 @@ pub fn can_run_auto_sync(app: &tauri::AppHandle) -> bool {
 }
 
 /// Fonte única da superfície IPC: os commands registrados aqui geram os
-/// bindings TypeScript em `src/lib/bindings.ts` (via `cargo test export_bindings`).
+/// bindings TypeScript em `src/core/infrastructure/bindings.ts` (via `cargo test export_bindings`).
 pub fn builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new().commands(collect_commands![
         commands::sync_platforms,
@@ -96,6 +96,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::fetch_student_wallet,
         commands::fetch_sigaa_document_pdf,
         commands::download_sigaa_course_document,
+        commands::download_sigaa_feed_attachment,
         commands::save_course_document_file,
         commands::fetch_sigaa_institutional_evaluations,
         commands::fetch_sigaa_institutional_questionnaire,
@@ -174,6 +175,12 @@ pub fn run() {
                 version: 6,
                 description: "create_google_calendar_sync",
                 sql: include_str!("../migrations/06_google_calendar_sync.sql"),
+                kind: tauri_plugin_sql::MigrationKind::Up,
+            },
+            tauri_plugin_sql::Migration {
+                version: 7,
+                description: "documents_and_feed_semester",
+                sql: include_str!("../migrations/07_documents_and_feed_semester.sql"),
                 kind: tauri_plugin_sql::MigrationKind::Up,
             },
         ]
