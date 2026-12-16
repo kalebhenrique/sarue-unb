@@ -69,18 +69,35 @@ export function estimateCompletionSemester(
 ): CompletionEstimate | undefined {
   if (!(remainingHours > 0)) return undefined;
 
+  const enrolledPeriods = new Set<string>();
+  for (const d of disciplines) {
+    const sit = (d.situation || '').trim().toUpperCase();
+    const period = d.period && SEMESTER_RE.test(d.period) ? d.period : undefined;
+    if (period && (sit === 'MATR' || sit === 'MATRICULADO')) {
+      enrolledPeriods.add(period);
+    }
+  }
+
   const pastPeriods = new Set<string>();
   let completedHours = 0;
   let enrolledHours = 0;
   let enrolledPeriod: string | undefined;
 
   for (const d of disciplines) {
+    const sit = (d.situation || '').trim().toUpperCase();
     const period = d.period && SEMESTER_RE.test(d.period) ? d.period : undefined;
     if (!period) continue;
-    if (d.situation === 'MATR') {
+    if (sit === 'MATR' || sit === 'MATRICULADO') {
       enrolledHours += d.workloadHours ?? 0;
       if (!enrolledPeriod || semesterOrdinal(period)! > semesterOrdinal(enrolledPeriod)!) {
         enrolledPeriod = period;
+      }
+      continue;
+    }
+    // Semestres com notas parciais (ainda com MATR) não entram como período concluído
+    if (enrolledPeriods.has(period)) {
+      if (d.isCompleted) {
+        enrolledHours += d.workloadHours ?? 0;
       }
       continue;
     }

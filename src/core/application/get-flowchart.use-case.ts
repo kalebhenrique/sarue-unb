@@ -24,10 +24,15 @@ export class GetFlowchartUseCase {
     const inProgressCodes = new Set<string>();
     const disciplineDetailsMap = new Map<string, { grade?: string; situation?: string }>();
 
+    const isMatrSituation = (sit?: string) => {
+      const normalized = (sit || '').trim().toUpperCase();
+      return normalized === 'MATR' || normalized === 'MATRICULADO';
+    };
+
     for (const d of profile.completedDisciplines || []) {
       disciplineDetailsMap.set(d.code, { grade: d.grade, situation: d.situation });
 
-      if (d.situation === 'MATR') {
+      if (isMatrSituation(d.situation)) {
         inProgressCodes.add(d.code);
       }
 
@@ -289,7 +294,7 @@ export class GetFlowchartUseCase {
     }
 
     for (const d of profile.completedDisciplines || []) {
-      if (d.situation === 'MATR' && !inProgressCodeSet.has(d.code)) {
+      if (isMatrSituation(d.situation) && !inProgressCodeSet.has(d.code)) {
         const fromMandatory = (curriculum.mandatoryDisciplines || []).find((m) => m.code === d.code);
         const fromElective = (curriculum.electiveDisciplines || []).find((e) => e.code === d.code);
         const fromComplementary = (curriculum.complementaryDisciplines || []).find((c) => c.code === d.code);
@@ -530,23 +535,74 @@ export class GetFlowchartUseCase {
       effectiveProgressPercentage = profile.percentualIntegralizado;
     }
 
+    // Enquanto houver semestre em andamento (MATR/MATRICULADO) e estivermos usando o
+    // percentual oficial do SIGAA, aprovações desse semestre ainda não foram somadas ao
+    // percentual oficial — mantemos suas horas na estimativa (+X%) e só reduzimos em caso
+    // de reprovação/trancamento, até o SIGAA finalizar o semestre.
+    const incompletePeriods = new Set<string>();
+    for (const entry of [
+      ...(profile.transcriptEntries || []),
+      ...(profile.completedDisciplines || []),
+    ]) {
+      const period = (entry.period || '').trim();
+      if (period && isMatrSituation(entry.situation)) {
+        incompletePeriods.add(period);
+      }
+    }
+
+    const pendingOfficialApprovedCodes = new Set<string>();
+    const pendingOfficialApprovedDisciplines: { code: string; workloadHours?: number }[] = [];
+    if (
+      isNativeCurriculum &&
+      !hasManualOverrides &&
+      profile.percentualIntegralizado != null &&
+      incompletePeriods.size > 0
+    ) {
+      const seenCodes = new Set(allInProgressDisciplines.map((d) => d.code));
+      for (const entry of [
+        ...(profile.transcriptEntries || []),
+        ...(profile.completedDisciplines || []),
+      ]) {
+        const period = (entry.period || '').trim();
+        if (!period || !incompletePeriods.has(period)) continue;
+        if (!entry.isCompleted || manualUncompleted.has(entry.code)) continue;
+        if (seenCodes.has(entry.code)) continue;
+        seenCodes.add(entry.code);
+        pendingOfficialApprovedCodes.add(entry.code);
+        pendingOfficialApprovedDisciplines.push({
+          code: entry.code,
+          workloadHours: entry.workloadHours ?? resolveDiscInfo(entry.code).hours,
+        });
+      }
+    }
+
     const completedForProjection = [
       ...(profile.completedDisciplines || [])
-        .filter((d) => d.isCompleted && !manualUncompleted.has(d.code))
+        .filter(
+          (d) =>
+            d.isCompleted &&
+            !manualUncompleted.has(d.code) &&
+            !pendingOfficialApprovedCodes.has(d.code),
+        )
         .map((d) => ({ code: d.code, workloadHours: d.workloadHours })),
-      ...(profile.manualCompletedCodes || []).map((code) => ({
-        code,
-        workloadHours: resolveDiscInfo(code).hours,
-      })),
+      ...(profile.manualCompletedCodes || [])
+        .filter((code) => !pendingOfficialApprovedCodes.has(code))
+        .map((code) => ({
+          code,
+          workloadHours: resolveDiscInfo(code).hours,
+        })),
     ];
 
     const projection = computeWorkloadProjection({
       curriculum,
       completedDisciplines: completedForProjection,
-      inProgressDisciplines: allInProgressDisciplines.map((d) => ({
-        code: d.code,
-        workloadHours: d.workloadHours,
-      })),
+      inProgressDisciplines: [
+        ...allInProgressDisciplines.map((d) => ({
+          code: d.code,
+          workloadHours: d.workloadHours,
+        })),
+        ...pendingOfficialApprovedDisciplines,
+      ],
       pendingMandatory: effectiveChObrigatoriaPendente,
       pendingOptional: effectiveChOptativaPendente ?? 0,
       pendingComplementary: chComplementarPendenteValue ?? 0,

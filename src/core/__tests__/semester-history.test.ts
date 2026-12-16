@@ -209,4 +209,28 @@ describe('ParseHistoricoUseCase + buildAcademicHistoryReport (reprovações ante
     expect(passedAttempt?.situationCategory).toBe('approved');
     expect(passedAttempt?.mention).toBe('MM');
   });
+
+  it('não contabiliza semestre enquanto ainda houver disciplina MATR/MATRICULADO nele', () => {
+    const profile = makeProfile({
+      completedDisciplines: [
+        ...makeProfile().completedDisciplines,
+        {
+          code: 'CIC0205',
+          name: 'IA',
+          workloadHours: 60,
+          period: '2026.2',
+          grade: 'II',
+          situation: 'REP',
+          isCompleted: false,
+        },
+      ],
+    });
+
+    const report = buildAcademicHistoryReport(profile);
+    expect(report.semesters.map((s) => s.period)).toEqual(['2022.2', '2022.1']);
+    expect(report.chronologicalSemesters.map((s) => s.period)).toEqual([
+      '2022.1',
+      '2022.2',
+    ]);
+  });
 });

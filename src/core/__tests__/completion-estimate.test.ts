@@ -50,6 +50,19 @@ describe('estimateCompletionSemester', () => {
     });
   });
 
+  it('não reduz a média histórica quando semestre atual tem reprovação parcial junto com MATR', () => {
+    const disciplines = [
+      ...history,
+      { period: '2025.1', workloadHours: 240, isCompleted: false, situation: 'MATR' },
+      { period: '2025.1', workloadHours: 60, isCompleted: false, situation: 'REP' },
+    ];
+    // 2025.1 ainda tem MATR: média continua 300h; restante após 2025.1 = 900 - 240 = 660 → 3 semestres
+    expect(estimateCompletionSemester(disciplines, 900)).toEqual({
+      semester: '2026.2',
+      averageHours: 300,
+    });
+  });
+
   it('retorna undefined sem CH restante ou sem histórico', () => {
     expect(estimateCompletionSemester(history, 0)).toBeUndefined();
     expect(estimateCompletionSemester([], 900)).toBeUndefined();
