@@ -1,26 +1,34 @@
-/**
- * Patch notes do Saruê UnB.
- *
- * Como publicar uma nova versão:
- *  1. Atualize `version` em `src-tauri/tauri.conf.json` e `package.json`.
- *  2. Adicione um objeto NO TOPO do array `PATCH_NOTES` com a mesma versão.
- *
- * A entrada cuja `version` for igual à versão instalada do app recebe o selo
- * "Atual" automaticamente — nada mais precisa ser alterado.
- */
-
 export interface PatchNotesEntry {
-  /** Versão no formato semver, ex.: "0.1.0" — igual à versão do release. */
   version: string;
-  /** Data de publicação, exibida como texto livre. */
   date: string;
-  /** Título curto da versão. */
   title: string;
-  /** Lista de novidades, melhorias e correções. */
   items: string[];
 }
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
+  {
+    version: "0.7.3",
+    date: "16/12/2026",
+    title:
+      "Documentos da Turma Virtual, Notificações de Faltas e App Mais Rápido",
+    items: [
+      "Documentos: nova aba na disciplina com os arquivos da turma virtual do SIGAA e download direto pelo app.",
+      "Documentos: download de atestado de matrícula e notas em PDF.",
+      "Notificações: aviso de novos arquivos publicados nas disciplinas e de faltas registradas.",
+      "Notificações: aviso de nova versão disponível dentro do app.",
+      "Meu Curso: estimativa de integralização com projeção das horas em curso e carga horária máxima de eletivas.",
+      "Fluxograma em tela cheia com navegação entre semestres no mobile.",
+      "Calendário: exclusão de eventos direto na janela do evento.",
+      "Android: botão Voltar funciona em toda a navegação e dialogs em tela cheia com header de voltar.",
+      "Desempenho: telas carregam sob demanda com pré-carregamento e sincronização mais rápida.",
+      "Catálogo de Docentes: avaliações carregam mais rápido via CDN.",
+      "Calculadora de IRA: botão de voltar ao topo.",
+      "Dialogs de criação/edição agora ocupam a tela inteira no mobile.",
+      "Equivalências de disciplinas específicas por currículo.",
+      "Exportação da grade horária oculta horários sem aula e sai com imagens mais leves.",
+      "Correções de diversos bugs e melhorias visuais.",
+    ],
+  },
   {
     version: "0.7.2",
     date: "11/12/2026",
@@ -85,7 +93,7 @@ export const PATCH_NOTES: PatchNotesEntry[] = [
     items: [
       "Importação do histórico acadêmico em PDF, sem precisar de login no SIGAA.",
       "Novo onboarding em 2 passos: conecte suas contas ou envie o PDF do histórico.",
-      "Exportar e importar dados do app, funciona entre platformas.",
+      "Exportar e importar dados do app, funciona entre plataformas.",
       "Mensagens de erro muito mais claras e amigáveis em toda a interface, com distinção entre falha de conexão e de autenticação.",
       "Android: correção da sincronização desnecessária ao reabrir o app pelo multitarefas.",
       "Android: tapbar corrigida em dispositivos com navegação por botões.",

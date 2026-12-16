@@ -1,7 +1,8 @@
 use crate::models::{
     AcademicHistoryPayload, Course, CourseDocument, CourseDocumentDownloadDto, FeedAttachment,
-    FeedItem, FeedItemType, PlatformType, RuStatementEntry, StudentProfile, StudentWalletSyncPayload,
-    TeachingPlan, TeachingPlanAssessment, TeachingPlanReference, TeachingPlanScheduleEntry,
+    FeedItem, FeedItemType, PlatformType, RuStatementEntry, StudentProfile,
+    StudentWalletSyncPayload, TeachingPlan, TeachingPlanAssessment, TeachingPlanReference,
+    TeachingPlanScheduleEntry,
 };
 use chrono::Datelike;
 use regex::Regex;
@@ -30,6 +31,17 @@ static SIGAA_SESSION_CACHE: std::sync::OnceLock<tokio::sync::Mutex<Option<Cached
 
 fn sigaa_session_cache() -> &'static tokio::sync::Mutex<Option<CachedSigaaPortal>> {
     SIGAA_SESSION_CACHE.get_or_init(|| tokio::sync::Mutex::new(None))
+}
+
+#[derive(Debug, Clone)]
+pub struct FeedAttachmentDownloadRequest<'a> {
+    pub matricula: &'a str,
+    pub senha: &'a str,
+    pub turma_id: &'a str,
+    pub course_name: &'a str,
+    pub post_title: &'a str,
+    pub attachment_name: &'a str,
+    pub url: Option<&'a str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2408,15 +2420,16 @@ impl SigaaClient {
 
     pub async fn download_feed_attachment<F: Fn(&str, u8)>(
         &self,
-        matricula: &str,
-        senha: &str,
-        turma_id: &str,
-        course_name: &str,
-        post_title: &str,
-        attachment_name: &str,
-        url: Option<&str>,
+        req: FeedAttachmentDownloadRequest<'_>,
         on_progress: F,
     ) -> Result<CourseDocumentDownloadDto, String> {
+        let matricula = req.matricula;
+        let senha = req.senha;
+        let turma_id = req.turma_id;
+        let course_name = req.course_name;
+        let post_title = req.post_title;
+        let attachment_name = req.attachment_name;
+        let url = req.url;
         use base64::Engine as _;
 
         on_progress("Conectando ao SIGAA...", 20);
@@ -2536,7 +2549,8 @@ impl SigaaClient {
                         .await
                     {
                         if let Ok(detail_html) = res.text().await {
-                            if let Some(detail) = Self::extract_news_detail_from_html(&detail_html) {
+                            if let Some(detail) = Self::extract_news_detail_from_html(&detail_html)
+                            {
                                 if let Some(att) = detail.attachments.iter().find(|a| {
                                     let norm_a = Self::normalize_discipline_name(&a.name);
                                     a.url.is_some()
@@ -6335,12 +6349,11 @@ mod tests {
             .content
             .contains("Caros alunos,\nA entrega da lista foi adiada para sexta-feira."));
         assert!(feed_items[0].content.contains("Anexos: roteiro.pdf"));
+        assert_eq!(feed_items[0].attachments.as_ref().map(|v| v.len()), Some(1));
         assert_eq!(
-            feed_items[0].attachments.as_ref().map(|v| v.len()),
-            Some(1)
-        );
-        assert_eq!(
-            feed_items[0].attachments.as_ref().unwrap()[0].url.as_deref(),
+            feed_items[0].attachments.as_ref().unwrap()[0]
+                .url
+                .as_deref(),
             Some("https://sigaa.unb.br/sigaa/verArquivo?id=1")
         );
     }

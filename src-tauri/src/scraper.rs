@@ -2416,7 +2416,9 @@ pub async fn enrich_teams_via_reqwest(
                                         }
 
                                         // Extrai anexos de properties.files
-                                        let mut item_attachments: Vec<crate::models::FeedAttachment> = Vec::new();
+                                        let mut item_attachments: Vec<
+                                            crate::models::FeedAttachment,
+                                        > = Vec::new();
                                         if let Some(files_val) =
                                             props_val.and_then(|p| p.get("files"))
                                         {
@@ -2443,10 +2445,12 @@ pub async fn enrich_teams_via_reqwest(
                                                                 .and_then(|v| v.as_str())
                                                                 .map(|s| s.trim().to_string())
                                                                 .filter(|s| s.starts_with("http"));
-                                                            item_attachments.push(crate::models::FeedAttachment {
-                                                                name: fn_str.trim().to_string(),
-                                                                url: file_url,
-                                                            });
+                                                            item_attachments.push(
+                                                                crate::models::FeedAttachment {
+                                                                    name: fn_str.trim().to_string(),
+                                                                    url: file_url,
+                                                                },
+                                                            );
                                                             att_names
                                                                 .push(fn_str.trim().to_string());
                                                         }

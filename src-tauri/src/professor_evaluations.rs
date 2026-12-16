@@ -83,7 +83,7 @@ pub async fn fetch_pre_enriched_bundle(
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
-        .user_agent("Sarue-UnB/0.7.2 (App; Tauri)")
+        .user_agent("Sarue-UnB/0.7.3 (App; Tauri)")
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
 

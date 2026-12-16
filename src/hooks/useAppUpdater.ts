@@ -54,7 +54,7 @@ let store: UpdaterStore = {
   updateInfo: null,
   progress: null,
   errorMessage: null,
-  currentVersion: "0.7.2",
+  currentVersion: "0.7.3",
   whatsNewVersion: null,
   isPlayStoreBuild: IS_PLAY_STORE_TARGET,
 };

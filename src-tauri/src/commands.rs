@@ -592,6 +592,7 @@ pub async fn fetch_sigaa_document_pdf(
 
 #[command]
 #[specta::specta]
+#[allow(clippy::too_many_arguments)]
 pub async fn download_sigaa_feed_attachment(
     app: tauri::AppHandle,
     turma_id: String,
@@ -610,13 +611,15 @@ pub async fn download_sigaa_feed_attachment(
 
     client
         .download_feed_attachment(
-            matricula.trim(),
-            &senha,
-            turma_id.trim(),
-            course_name.trim(),
-            &trimmed_post,
-            &trimmed_name,
-            url.as_deref(),
+            crate::sigaa::FeedAttachmentDownloadRequest {
+                matricula: matricula.trim(),
+                senha: &senha,
+                turma_id: turma_id.trim(),
+                course_name: course_name.trim(),
+                post_title: &trimmed_post,
+                attachment_name: &trimmed_name,
+                url: url.as_deref(),
+            },
             |step, percent| {
                 let _ = app.emit(
                     "feed-attachment-progress",

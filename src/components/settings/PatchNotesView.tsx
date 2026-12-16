@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { ArrowLeft, RotateCwClock } from "lucide-react";
-import { Badge, Button, PageContainer, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, PageContainer, PageHeader } from "@/components/ui";
 import { PATCH_NOTES, type PatchNotesEntry } from "@/content/patchNotes";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +16,7 @@ const PatchNotesEntryItem: React.FC<{
   entry: PatchNotesEntry;
   isCurrent: boolean;
 }> = ({ entry, isCurrent }) => (
-  <section className="border-b-2 border-ink/15 pb-6 last:border-b-0 space-y-2.5">
+  <section className="border-b-2 border-ink/15 pb-6 last:border-b-0 last:pb-0 space-y-2.5">
     <div className="flex flex-wrap items-center gap-2">
       <span
         className={cn(versionPillClass, isCurrent && "bg-neo-yellow text-ink")}
@@ -80,15 +80,17 @@ export const PatchNotesView: React.FC<PatchNotesViewProps> = ({
         }
       />
 
-      <div className={cn("w-full max-w-3xl space-y-6")}>
-        {PATCH_NOTES.map((entry) => (
-          <PatchNotesEntryItem
-            key={entry.version}
-            entry={entry}
-            isCurrent={entry.version === currentVersion}
-          />
-        ))}
-      </div>
+      <Card className="w-full p-4 sm:p-6">
+        <div className="space-y-6">
+          {PATCH_NOTES.map((entry) => (
+            <PatchNotesEntryItem
+              key={entry.version}
+              entry={entry}
+              isCurrent={entry.version === currentVersion}
+            />
+          ))}
+        </div>
+      </Card>
     </PageContainer>
   );
 };
