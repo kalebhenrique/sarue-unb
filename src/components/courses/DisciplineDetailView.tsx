@@ -726,7 +726,9 @@ export const DisciplineDetailView: React.FC<DisciplineDetailViewProps> = ({
       ) : effectiveDetailTab === "documents" ? (
         <CourseDocumentsSection
           courseName={discipline.name}
+          turmaId={discipline.sigaaCourse?.id}
           documents={courseDocuments}
+          feedItems={disciplineAllItems}
           unreadDocumentIds={unreadDocumentIds}
           onDocumentOpened={onDocumentOpened}
         />

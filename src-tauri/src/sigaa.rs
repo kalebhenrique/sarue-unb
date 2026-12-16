@@ -1,6 +1,6 @@
 use crate::models::{
-    AcademicHistoryPayload, Course, CourseDocument, CourseDocumentDownloadDto, FeedItem,
-    FeedItemType, PlatformType, RuStatementEntry, StudentProfile, StudentWalletSyncPayload,
+    AcademicHistoryPayload, Course, CourseDocument, CourseDocumentDownloadDto, FeedAttachment,
+    FeedItem, FeedItemType, PlatformType, RuStatementEntry, StudentProfile, StudentWalletSyncPayload,
     TeachingPlan, TeachingPlanAssessment, TeachingPlanReference, TeachingPlanScheduleEntry,
 };
 use chrono::Datelike;
@@ -37,6 +37,7 @@ pub struct AvaNewsItem {
     pub title: String,
     pub body: String,
     pub date_iso: Option<String>,
+    pub attachments: Vec<FeedAttachment>,
 }
 
 #[derive(Debug, Clone)]
@@ -2405,6 +2406,211 @@ impl SigaaClient {
         })
     }
 
+    pub async fn download_feed_attachment<F: Fn(&str, u8)>(
+        &self,
+        matricula: &str,
+        senha: &str,
+        turma_id: &str,
+        course_name: &str,
+        post_title: &str,
+        attachment_name: &str,
+        url: Option<&str>,
+        on_progress: F,
+    ) -> Result<CourseDocumentDownloadDto, String> {
+        use base64::Engine as _;
+
+        on_progress("Conectando ao SIGAA...", 20);
+        let (client, portal_html, _) = self.get_authenticated_portal(matricula, senha).await?;
+
+        let mut ava_html = String::new();
+        let mut ava_url = AVA_INDEX_URL.to_string();
+        if !course_name.trim().is_empty() || !turma_id.trim().is_empty() {
+            on_progress("Acessando turma virtual...", 40);
+            let (_form_id, target_url, form_data) =
+                Self::extract_course_access_form_params_full(&portal_html, turma_id, course_name);
+            if let Ok(ava_res) = client
+                .post(&target_url)
+                .header(REFERER, DISCENTE_URL)
+                .form(&form_data)
+                .send()
+                .await
+            {
+                ava_url = ava_res.url().to_string();
+                ava_html = ava_res.text().await.unwrap_or_default();
+            }
+        }
+
+        let try_fetch_url = |target: &str| {
+            let full = if target.starts_with('/') {
+                format!("https://sigaa.unb.br{}", target)
+            } else {
+                target.to_string()
+            };
+            full
+        };
+
+        let mut candidate_url = url
+            .map(str::trim)
+            .filter(|u| !u.is_empty())
+            .map(try_fetch_url)
+            .filter(|u| u.starts_with("https://sigaa.unb.br/"));
+
+        if let Some(ref direct_url) = candidate_url {
+            on_progress("Baixando arquivo...", 70);
+            if let Ok(file_res) = client
+                .get(direct_url)
+                .header(REFERER, &ava_url)
+                .send()
+                .await
+            {
+                if file_res.status().is_success() {
+                    let headers = file_res.headers().clone();
+                    let (filename, mime_type) =
+                        Self::infer_filename_from_response(&headers, attachment_name);
+                    if let Ok(bytes) = file_res.bytes().await {
+                        if !bytes.is_empty()
+                            && !(mime_type.starts_with("text/html")
+                                && !filename.to_lowercase().ends_with(".html"))
+                        {
+                            let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
+                            return Ok(CourseDocumentDownloadDto {
+                                base64: encoded,
+                                filename,
+                                mime_type,
+                            });
+                        }
+                    }
+                }
+            }
+            // Se o link direto falhou/expirou, tenta resolver novamente pela Turma Virtual
+            candidate_url = None;
+        }
+
+        if candidate_url.is_none() && !ava_html.is_empty() {
+            on_progress("Localizando anexo na notícia...", 55);
+            if let Some(mut noticias_html) =
+                Self::navigate_to_noticias_from_ava(&client, &ava_html, &ava_url).await
+            {
+                let listed = Self::extract_news_list_from_listar_html(&noticias_html);
+                let norm_post = Self::normalize_discipline_name(
+                    post_title
+                        .trim()
+                        .strip_prefix("Nova Notícia:")
+                        .or_else(|| post_title.trim().strip_prefix("Nova Noticia:"))
+                        .unwrap_or(post_title),
+                );
+                let norm_att = Self::normalize_discipline_name(attachment_name);
+
+                // Prioriza a notícia cujo título bate com o post; senão verifica as recentes
+                let mut ordered_ids: Vec<String> = Vec::new();
+                for n in &listed {
+                    let norm_n = Self::normalize_discipline_name(&n.title);
+                    if !norm_post.is_empty()
+                        && (norm_n.contains(&norm_post) || norm_post.contains(&norm_n))
+                    {
+                        ordered_ids.push(n.news_id.clone());
+                    }
+                }
+                for n in listed.iter().take(6) {
+                    if !ordered_ids.contains(&n.news_id) {
+                        ordered_ids.push(n.news_id.clone());
+                    }
+                }
+
+                for (idx, news_id) in ordered_ids.iter().enumerate() {
+                    let current_listed = if idx == 0 {
+                        listed.clone()
+                    } else {
+                        Self::extract_news_list_from_listar_html(&noticias_html)
+                    };
+                    let Some(entry) = current_listed.into_iter().find(|n| &n.news_id == news_id)
+                    else {
+                        continue;
+                    };
+
+                    if let Ok(res) = client
+                        .post(&entry.action_url)
+                        .header(REFERER, NOTICIAS_TURMA_URL)
+                        .form(&entry.form_data)
+                        .send()
+                        .await
+                    {
+                        if let Ok(detail_html) = res.text().await {
+                            if let Some(detail) = Self::extract_news_detail_from_html(&detail_html) {
+                                if let Some(att) = detail.attachments.iter().find(|a| {
+                                    let norm_a = Self::normalize_discipline_name(&a.name);
+                                    a.url.is_some()
+                                        && (norm_a == norm_att
+                                            || norm_a.contains(&norm_att)
+                                            || norm_att.contains(&norm_a))
+                                }) {
+                                    candidate_url = att.url.clone();
+                                    break;
+                                }
+                            }
+                            if idx + 1 < ordered_ids.len() {
+                                if let Some(refreshed) = Self::navigate_to_noticias_from_ava(
+                                    &client,
+                                    &detail_html,
+                                    NOTICIAS_TURMA_URL,
+                                )
+                                .await
+                                {
+                                    noticias_html = refreshed;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let final_url = candidate_url.ok_or_else(|| {
+            "Anexo não encontrado na Turma Virtual. Tente sincronizar a disciplina novamente."
+                .to_string()
+        })?;
+
+        on_progress("Baixando arquivo...", 75);
+        let file_res = client
+            .get(&final_url)
+            .header(REFERER, &ava_url)
+            .send()
+            .await
+            .map_err(|e| format!("Falha ao baixar o anexo do SIGAA: {e}"))?;
+
+        if !file_res.status().is_success() {
+            return Err(format!(
+                "O SIGAA retornou status {} ao baixar o anexo.",
+                file_res.status()
+            ));
+        }
+
+        let headers = file_res.headers().clone();
+        let (filename, mime_type) = Self::infer_filename_from_response(&headers, attachment_name);
+        let bytes = file_res
+            .bytes()
+            .await
+            .map_err(|e| format!("Falha ao ler conteúdo do anexo: {e}"))?;
+
+        if bytes.is_empty() {
+            return Err("O anexo retornado pelo SIGAA está vazio.".to_string());
+        }
+
+        if mime_type.starts_with("text/html") && !filename.to_lowercase().ends_with(".html") {
+            return Err(
+                "O SIGAA retornou uma página HTML em vez do anexo. Tente sincronizar novamente."
+                    .to_string(),
+            );
+        }
+
+        let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        Ok(CourseDocumentDownloadDto {
+            base64: encoded,
+            filename,
+            mime_type,
+        })
+    }
+
     /// Extrai os dados estruturados do "Plano de Ensino" do SIGAA.
     /// Retorna `None` quando a turma não possui plano cadastrado ou não há conteúdo útil.
     pub fn parse_teaching_plan_html(html: &str) -> Option<TeachingPlan> {
@@ -2738,7 +2944,7 @@ impl SigaaClient {
 
             let mut title = String::new();
             let mut date_iso: Option<String> = None;
-            let mut attachments: Vec<String> = Vec::new();
+            let mut attachments: Vec<FeedAttachment> = Vec::new();
 
             for li in fieldset.select(&li_sel) {
                 let label_text = li
@@ -2763,7 +2969,23 @@ impl SigaaClient {
                     for a in val_el.select(&a_sel) {
                         let name = clean_sigaa_html_to_text(&a.inner_html());
                         if !name.is_empty() {
-                            attachments.push(name);
+                            let href = a.value().attr("href").map(str::trim).unwrap_or("");
+                            let resolved_url = if href.is_empty()
+                                || href == "#"
+                                || href.to_lowercase().starts_with("javascript:")
+                            {
+                                None
+                            } else if href.starts_with('/') {
+                                Some(format!("https://sigaa.unb.br{}", href))
+                            } else if href.starts_with("http://") || href.starts_with("https://") {
+                                Some(href.to_string())
+                            } else {
+                                None
+                            };
+                            attachments.push(FeedAttachment {
+                                name,
+                                url: resolved_url,
+                            });
                         }
                     }
                 }
@@ -2779,7 +3001,8 @@ impl SigaaClient {
                 if !body.is_empty() {
                     body.push_str("\n\n");
                 }
-                body.push_str(&format!("📎 Anexos: {}", attachments.join(", ")));
+                let names: Vec<&str> = attachments.iter().map(|a| a.name.as_str()).collect();
+                body.push_str(&format!("Anexos: {}", names.join(", ")));
             }
 
             if !title.is_empty() && !body.is_empty() {
@@ -2787,6 +3010,7 @@ impl SigaaClient {
                     title,
                     body,
                     date_iso,
+                    attachments,
                 });
             }
         }
@@ -2834,6 +3058,9 @@ impl SigaaClient {
                         || norm_news_title.contains(&norm_item_title))
                 {
                     item.content = news.body.clone();
+                    if !news.attachments.is_empty() {
+                        item.attachments = Some(news.attachments.clone());
+                    }
                     matched = true;
                 }
             }
@@ -2863,6 +3090,11 @@ impl SigaaClient {
                         due_date: None,
                         is_completed: Some(false),
                         external_url: Some(DISCENTE_URL.into()),
+                        attachments: if news.attachments.is_empty() {
+                            None
+                        } else {
+                            Some(news.attachments)
+                        },
                     });
                 }
             }
@@ -4381,6 +4613,7 @@ impl SigaaClient {
             due_date: None,
             is_completed: Some(false),
             external_url: Some(DISCENTE_URL.into()),
+            attachments: None,
         })
     }
 
@@ -4604,6 +4837,7 @@ impl SigaaClient {
                 due_date: Some(due_date_iso),
                 is_completed: Some(false),
                 external_url: Some(DISCENTE_URL.into()),
+                attachments: None,
             });
         }
 
@@ -4657,6 +4891,7 @@ impl SigaaClient {
                 due_date: None,
                 is_completed: Some(false),
                 external_url: Some(DISCENTE_URL.into()),
+                attachments: None,
             });
         }
 
@@ -6071,7 +6306,7 @@ mod tests {
         );
         assert!(!detail.body.contains("SimpleTogglePanelManager"));
         assert!(detail.body.contains("Caros alunos,"));
-        assert!(detail.body.contains("📎 Anexos: roteiro.pdf"));
+        assert!(detail.body.contains("Anexos: roteiro.pdf"));
 
         let mut feed_items = vec![FeedItem {
             id: "sigaa-update-123".into(),
@@ -6086,6 +6321,7 @@ mod tests {
             due_date: None,
             is_completed: Some(false),
             external_url: Some(DISCENTE_URL.into()),
+            attachments: None,
         }];
 
         SigaaClient::enrich_sigaa_feed_with_ava_news(
@@ -6098,7 +6334,15 @@ mod tests {
         assert!(feed_items[0]
             .content
             .contains("Caros alunos,\nA entrega da lista foi adiada para sexta-feira."));
-        assert!(feed_items[0].content.contains("📎 Anexos: roteiro.pdf"));
+        assert!(feed_items[0].content.contains("Anexos: roteiro.pdf"));
+        assert_eq!(
+            feed_items[0].attachments.as_ref().map(|v| v.len()),
+            Some(1)
+        );
+        assert_eq!(
+            feed_items[0].attachments.as_ref().unwrap()[0].url.as_deref(),
+            Some("https://sigaa.unb.br/sigaa/verArquivo?id=1")
+        );
     }
 
     #[test]

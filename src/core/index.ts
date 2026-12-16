@@ -25,6 +25,7 @@ export * from './domain/utils/ru-menu-formatter';
 export * from './domain/utils/ru-menu-notification';
 export * from './domain/utils/ru-statement';
 export * from './domain/utils/semester-history';
+export * from './domain/utils/discipline-mention';
 export * from './domain/utils/icalendar';
 export * from './domain/utils/institutional-evaluation';
 

@@ -9,7 +9,19 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui";
-import type { Discipline, FeedItem } from "@/core";
+import {
+  downloadAndSaveFeedAttachment,
+  getFeedItemAttachments,
+  resolveFeedItemSemester,
+  semesterOrdinal,
+  stripFeedAttachmentsLine,
+  type Discipline,
+  type FeedAttachment,
+  type FeedItem,
+} from "@/core";
+import { useCredentials } from "@/hooks/useCredentials";
+import { toast } from "@/components/ui/toast";
+import { humanizeError } from "@/lib/error-messages";
 import {
   Archive,
   ArchiveRestore,
@@ -18,9 +30,13 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  Download,
   ExternalLink,
   FileText,
+  Loader2,
   MoreHorizontal,
+  Paperclip,
+  Trash2,
 } from "lucide-react";
 import { openExternalUrl } from "../../lib/utils";
 
@@ -31,6 +47,8 @@ export interface FeedListProps {
   onToggleComplete?: (id: string, currentStatus?: boolean) => void;
   onArchive?: (id: string) => void;
   onRestore?: (id: string) => void;
+  onDelete?: (id: string) => void;
+  currentSemester?: string;
   /** Modo Selecionar: checkbox azul por linha; a linha inteira alterna a seleção. */
   selectionMode?: boolean;
   selectedIds?: ReadonlySet<string>;
@@ -66,7 +84,7 @@ const GENERIC_CONTENT_PATTERN =
 export function getDisplayBody(
   item: Pick<FeedItem, "title" | "content">,
 ): string | null {
-  const raw = (item.content ?? "").trim();
+  const raw = stripFeedAttachmentsLine((item.content ?? "").trim());
   if (!raw) return null;
 
   const titleNorm = (item.title ?? "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -114,11 +132,94 @@ export const FeedList: React.FC<FeedListProps> = ({
   onToggleComplete,
   onArchive,
   onRestore,
+  onDelete,
+  currentSemester,
   selectionMode = false,
   selectedIds,
   onToggleSelect,
 }) => {
+  const { allCredentials } = useCredentials();
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const [downloadingAttachmentKey, setDownloadingAttachmentKey] = useState<string | null>(null);
+  const [downloadingAttachmentStep, setDownloadingAttachmentStep] = useState<string | null>(null);
+  const [downloadingAttachmentPercent, setDownloadingAttachmentPercent] = useState<number>(0);
+
+  const turmaIdByCourse = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const d of disciplines) {
+      if (!d.sigaaCourse?.id) continue;
+      map.set(d.name, d.sigaaCourse.id);
+      map.set(d.sigaaCourse.name, d.sigaaCourse.id);
+      if (d.code) map.set(d.code, d.sigaaCourse.id);
+    }
+    return map;
+  }, [disciplines]);
+
+  const handleOpenAttachment = async (
+    key: string,
+    item: FeedItem,
+    att: FeedAttachment,
+  ) => {
+    if (item.platform === "sigaa") {
+      if (downloadingAttachmentKey !== null) return;
+      const sigaa = allCredentials.sigaa;
+      if (!sigaa?.matricula?.trim() || !sigaa?.senha) {
+        toast.add({
+          title: "Conta do SIGAA necessária",
+          description: "Conecte sua conta do SIGAA para baixar anexos.",
+          type: "error",
+        });
+        return;
+      }
+      setDownloadingAttachmentKey(key);
+      setDownloadingAttachmentStep("Conectando ao SIGAA...");
+      setDownloadingAttachmentPercent(15);
+      try {
+        const turmaId =
+          turmaIdByCourse.get(item.courseName) ||
+          (item.courseCode ? turmaIdByCourse.get(item.courseCode) : undefined) ||
+          "";
+        const { exportResult, filename } = await downloadAndSaveFeedAttachment({
+          turmaId,
+          courseName: disciplineNames.get(item.courseName) || item.courseName,
+          postTitle: item.title,
+          attachmentName: att.name,
+          url: att.url,
+          matricula: sigaa.matricula.trim(),
+          senha: sigaa.senha,
+          onProgress: (step, percent) => {
+            setDownloadingAttachmentStep(step);
+            setDownloadingAttachmentPercent(percent);
+          },
+        });
+        if (exportResult.outcome === "saved") {
+          toast.add({
+            title: "Arquivo salvo",
+            description: filename,
+            type: "success",
+          });
+        }
+      } catch (err) {
+        toast.add({
+          title: "Erro ao baixar arquivo",
+          description: humanizeError(
+            err,
+            "Não foi possível baixar o arquivo do SIGAA.",
+          ),
+          type: "error",
+        });
+      } finally {
+        setDownloadingAttachmentKey(null);
+        setDownloadingAttachmentStep(null);
+        setDownloadingAttachmentPercent(0);
+      }
+      return;
+    }
+
+    if (att.url) {
+      await openExternalUrl(att.url);
+    }
+  };
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => {
@@ -164,8 +265,20 @@ export const FeedList: React.FC<FeedListProps> = ({
           item.courseCode;
         const isSelected = Boolean(selectedIds?.has(item.id));
         const displayBody = getDisplayBody(item);
+        const attachments = getFeedItemAttachments(item);
         const isExpanded = expandedIds.has(item.id);
         const canExpand = !selectionMode && Boolean(displayBody);
+        const archivedSemester = item.isArchived
+          ? resolveFeedItemSemester(item, disciplines)
+          : undefined;
+        const canDeletePermanently = Boolean(
+          item.isArchived &&
+            onDelete &&
+            archivedSemester &&
+            currentSemester &&
+            (semesterOrdinal(archivedSemester) ?? 0) <
+              (semesterOrdinal(currentSemester) ?? 0),
+        );
 
         return (
           <li
@@ -257,6 +370,91 @@ export const FeedList: React.FC<FeedListProps> = ({
                 </p>
               ) : null}
 
+              {attachments.length > 0 ? (
+                <div className="mt-2.5 mb-3 flex flex-wrap gap-2">
+                  {attachments.map((att, idx) => {
+                    const attKey = `${item.id}:att:${idx}`;
+                    const isDownloading = downloadingAttachmentKey === attKey;
+                    const isSigaa = item.platform === "sigaa";
+                    const canAction = isSigaa || Boolean(att.url);
+                    const chipClass =
+                      "relative inline-flex items-center gap-2 max-w-full sm:max-w-[360px] rounded-xl border-2 border-ink bg-paper px-3.5 py-1.5 shadow-neo-sm overflow-hidden transition-all";
+
+                    if (!canAction) {
+                      return (
+                        <span
+                          key={attKey}
+                          onClick={(e) => e.stopPropagation()}
+                          className={chipClass}
+                        >
+                          <Paperclip className="w-3.5 h-3.5 shrink-0 stroke-[2.5] text-neutral-600" />
+                          <span
+                            title={att.name}
+                            className="text-xs font-medium text-black truncate"
+                          >
+                            {att.name}
+                          </span>
+                        </span>
+                      );
+                    }
+
+                    return (
+                      <Button
+                        key={attKey}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={downloadingAttachmentKey !== null}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleOpenAttachment(attKey, item, att);
+                        }}
+                        aria-label={
+                          isSigaa
+                            ? `Baixar ${att.name}`
+                            : `Abrir ${att.name}`
+                        }
+                        className="relative max-w-full sm:max-w-[360px] overflow-hidden"
+                      >
+                        <Paperclip className="w-3.5 h-3.5 shrink-0 stroke-[2.5] text-neutral-600" />
+                        <span
+                          title={att.name}
+                          className="text-xs font-medium text-black truncate"
+                        >
+                          {isDownloading && downloadingAttachmentStep
+                            ? downloadingAttachmentStep
+                            : att.name}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="h-3.5 w-px bg-ink/20 ml-0.5 shrink-0"
+                        />
+                        {isDownloading ? (
+                          <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin stroke-[2.5] text-blue-ink" />
+                        ) : isSigaa ? (
+                          <Download className="w-3.5 h-3.5 shrink-0 stroke-[2.5] text-blue-ink" />
+                        ) : (
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0 stroke-[2.5] text-blue-ink" />
+                        )}
+                        {isDownloading ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-x-0 bottom-0 h-0.5 bg-black/10 dark:bg-white/10"
+                          >
+                            <span
+                              className="block h-full bg-neo-blue transition-[width] duration-300 ease-out"
+                              style={{
+                                width: `${Math.max(10, downloadingAttachmentPercent)}%`,
+                              }}
+                            />
+                          </span>
+                        ) : null}
+                      </Button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
               <div className="mt-1.5 flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 min-w-0 text-[11px] font-semibold text-neutral-500">
                 <Badge variant={item.platform} size="sm" className={`shrink-0${completedFade}`}>
                   {platformLabel}
@@ -269,6 +467,16 @@ export const FeedList: React.FC<FeedListProps> = ({
                     className={`min-w-0 max-w-[180px] bg-neutral-200 dark:bg-neutral-300${completedFade}`}
                   >
                     <span className="truncate">{disciplineLabel}</span>
+                  </Badge>
+                ) : null}
+                {item.isArchived && archivedSemester ? (
+                  <Badge
+                    variant="neutral"
+                    size="sm"
+                    title={`Item arquivado do feed de ${archivedSemester}`}
+                    className={`shrink-0 bg-neutral-200 dark:bg-neutral-300${completedFade}`}
+                  >
+                    Feed {archivedSemester}
                   </Badge>
                 ) : null}
                 {isExpanded && item.author ? (
@@ -367,12 +575,23 @@ export const FeedList: React.FC<FeedListProps> = ({
                   <DropdownMenuSeparator />
                 ) : null}
                 {item.isArchived ? (
-                  onRestore ? (
-                    <DropdownMenuItem onClick={() => onRestore(item.id)}>
-                      <ArchiveRestore className="w-3.5 h-3.5" />
-                      <span>Desarquivar</span>
-                    </DropdownMenuItem>
-                  ) : null
+                  <>
+                    {onRestore ? (
+                      <DropdownMenuItem onClick={() => onRestore(item.id)}>
+                        <ArchiveRestore className="w-3.5 h-3.5" />
+                        <span>Desarquivar</span>
+                      </DropdownMenuItem>
+                    ) : null}
+                    {canDeletePermanently ? (
+                      <DropdownMenuItem
+                        onClick={() => onDelete!(item.id)}
+                        className="text-red-600 focus:text-red-600"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Apagar permanentemente</span>
+                      </DropdownMenuItem>
+                    ) : null}
+                  </>
                 ) : onArchive ? (
                   <DropdownMenuItem onClick={() => onArchive(item.id)}>
                     <Archive className="w-3.5 h-3.5" />

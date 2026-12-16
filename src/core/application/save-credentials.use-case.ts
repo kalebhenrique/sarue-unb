@@ -177,6 +177,10 @@ export class SaveCredentialsUseCase {
               dueDate: item.dueDate ?? undefined,
               isCompleted: item.isCompleted ?? undefined,
               externalUrl: item.externalUrl ?? undefined,
+              attachments: item.attachments?.map((a) => ({
+                name: a.name,
+                url: a.url ?? undefined,
+              })),
             }));
             await this.feedRepo.saveItems(domainItems);
           }

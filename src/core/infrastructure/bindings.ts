@@ -66,6 +66,7 @@ export const commands = {
 	fetchStudentWallet: (matricula: string, senha: string) => typedError<StudentWalletSyncPayload, string>(__TAURI_INVOKE("fetch_student_wallet", { matricula, senha })),
 	fetchSigaaDocumentPdf: (documentKind: string, matricula: string, senha: string) => typedError<string, string>(__TAURI_INVOKE("fetch_sigaa_document_pdf", { documentKind, matricula, senha })),
 	downloadSigaaCourseDocument: (turmaId: string, courseName: string, sigaaId: string | null, title: string, matricula: string, senha: string) => typedError<CourseDocumentDownloadDto, string>(__TAURI_INVOKE("download_sigaa_course_document", { turmaId, courseName, sigaaId, title, matricula, senha })),
+	downloadSigaaFeedAttachment: (turmaId: string, courseName: string, postTitle: string, attachmentName: string, url: string | null, matricula: string, senha: string) => typedError<CourseDocumentDownloadDto, string>(__TAURI_INVOKE("download_sigaa_feed_attachment", { turmaId, courseName, postTitle, attachmentName, url, matricula, senha })),
 	saveCourseDocumentFile: (base64Data: string, filename: string, mimeType: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("save_course_document_file", { base64Data, filename, mimeType, title })),
 	fetchSigaaInstitutionalEvaluations: (matricula: string, senha: string) => typedError<InstitutionalEvaluation[], string>(__TAURI_INVOKE("fetch_sigaa_institutional_evaluations", { matricula, senha })),
 	fetchSigaaInstitutionalQuestionnaire: (matricula: string, senha: string, evaluationId: number) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("fetch_sigaa_institutional_questionnaire", { matricula, senha, evaluationId })),
@@ -210,6 +211,11 @@ export type Department = {
 	name: string,
 };
 
+export type FeedAttachment = {
+	name: string,
+	url: string | null,
+};
+
 export type FeedItem = {
 	id: string,
 	platform: PlatformType,
@@ -223,6 +229,7 @@ export type FeedItem = {
 	dueDate: string | null,
 	isCompleted: boolean | null,
 	externalUrl: string | null,
+	attachments: FeedAttachment[] | null,
 };
 
 export type FeedItemType = "post" | "assignment";

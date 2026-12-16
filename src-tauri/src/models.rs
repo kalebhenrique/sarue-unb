@@ -16,6 +16,13 @@ pub enum FeedItemType {
     Assignment,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FeedAttachment {
+    pub name: String,
+    pub url: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FeedItem {
@@ -31,6 +38,7 @@ pub struct FeedItem {
     pub due_date: Option<String>,
     pub is_completed: Option<bool>,
     pub external_url: Option<String>,
+    pub attachments: Option<Vec<FeedAttachment>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Default, PartialEq, Eq)]

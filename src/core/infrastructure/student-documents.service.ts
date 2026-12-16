@@ -102,3 +102,74 @@ export async function downloadAndSaveCourseDocument(params: {
     }
   }
 }
+
+export async function downloadAndSaveFeedAttachment(params: {
+  turmaId?: string;
+  courseName: string;
+  postTitle: string;
+  attachmentName: string;
+  url?: string | null;
+  matricula: string;
+  senha: string;
+  onProgress?: (step: string, percent: number) => void;
+}): Promise<{ exportResult: FileExportResult; filename: string }> {
+  const { commands } = await import('./bindings');
+
+  params.onProgress?.('Conectando ao SIGAA...', 15);
+  let unlisten: (() => void) | null = null;
+  if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+    try {
+      const { listen } = await import('@tauri-apps/api/event');
+      unlisten = await listen<{
+        attachmentName?: string;
+        postTitle?: string;
+        step?: string;
+        percent?: number;
+      }>('feed-attachment-progress', (event) => {
+        const p = event.payload;
+        if (!p) return;
+        if (p.attachmentName && p.attachmentName !== params.attachmentName) return;
+        if (p.step && typeof p.percent === 'number') {
+          params.onProgress?.(p.step, p.percent);
+        }
+      });
+    } catch {
+      unlisten = null;
+    }
+  }
+
+  try {
+    const downloadResult = await commands.downloadSigaaFeedAttachment(
+      params.turmaId ?? '',
+      params.courseName,
+      params.postTitle,
+      params.attachmentName,
+      params.url ?? null,
+      params.matricula,
+      params.senha,
+    );
+    if (downloadResult.status === 'error') {
+      throw new Error(downloadResult.error);
+    }
+    const file: CourseDocumentDownloadDto = downloadResult.data;
+    params.onProgress?.('Salvando arquivo...', 90);
+    const saveResult = await commands.saveCourseDocumentFile(
+      file.base64,
+      file.filename,
+      file.mimeType,
+      `Salvar ${file.filename}`,
+    );
+    if (saveResult.status === 'error') {
+      throw new Error(saveResult.error);
+    }
+    params.onProgress?.('Concluído', 100);
+    return {
+      exportResult: saveResult.data,
+      filename: file.filename,
+    };
+  } finally {
+    if (unlisten) {
+      unlisten();
+    }
+  }
+}

@@ -1078,7 +1078,7 @@ pub const TEAMS_CRAWLER_SCRIPT: &str = r##"
         });
         if (attachmentNames.length > 0) {
             const uniqueAtts = Array.from(new Set(attachmentNames));
-            bodyText += '\n\n📎 Anexos: ' + uniqueAtts.join(', ');
+            bodyText += '\n\nAnexos: ' + uniqueAtts.join(', ');
         }
 
         let isoDate = new Date().toISOString();
@@ -1531,6 +1531,7 @@ pub fn parse_teams_bridge_payload(payload_str: &str) -> (Vec<FeedItem>, Vec<Cour
                 external_url: it
                     .external_url
                     .or_else(|| Some("https://teams.microsoft.com".into())),
+                attachments: None,
             });
         }
     }
@@ -2415,6 +2416,7 @@ pub async fn enrich_teams_via_reqwest(
                                         }
 
                                         // Extrai anexos de properties.files
+                                        let mut item_attachments: Vec<crate::models::FeedAttachment> = Vec::new();
                                         if let Some(files_val) =
                                             props_val.and_then(|p| p.get("files"))
                                         {
@@ -2433,6 +2435,18 @@ pub async fn enrich_teams_via_reqwest(
                                                         .and_then(|v| v.as_str())
                                                     {
                                                         if !fn_str.trim().is_empty() {
+                                                            let file_url = f
+                                                                .get("fileUrl")
+                                                                .or_else(|| f.get("shareUrl"))
+                                                                .or_else(|| f.get("objectUrl"))
+                                                                .or_else(|| f.get("url"))
+                                                                .and_then(|v| v.as_str())
+                                                                .map(|s| s.trim().to_string())
+                                                                .filter(|s| s.starts_with("http"));
+                                                            item_attachments.push(crate::models::FeedAttachment {
+                                                                name: fn_str.trim().to_string(),
+                                                                url: file_url,
+                                                            });
                                                             att_names
                                                                 .push(fn_str.trim().to_string());
                                                         }
@@ -2443,7 +2457,7 @@ pub async fn enrich_teams_via_reqwest(
                                                         body_text.push_str("\n\n");
                                                     }
                                                     body_text.push_str(&format!(
-                                                        "📎 Anexos: {}",
+                                                        "Anexos: {}",
                                                         att_names.join(", ")
                                                     ));
                                                 }
@@ -2530,6 +2544,11 @@ pub async fn enrich_teams_via_reqwest(
                                             external_url: Some(
                                                 "https://teams.microsoft.com".into(),
                                             ),
+                                            attachments: if item_attachments.is_empty() {
+                                                None
+                                            } else {
+                                                Some(item_attachments)
+                                            },
                                         });
                                     }
                                     if count_for_course > 0 {
@@ -2717,6 +2736,7 @@ pub async fn enrich_teams_via_reqwest(
                                             .and_then(|v| v.as_str())
                                             .map(|s| s.to_string())
                                             .or_else(|| Some("https://teams.microsoft.com".into())),
+                                        attachments: None,
                                     });
                                 }
                                 trace.push(format!(

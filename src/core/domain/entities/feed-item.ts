@@ -2,6 +2,11 @@ export type PlatformType = 'sigaa' | 'aprender3' | 'teams';
 
 export type FeedItemType = 'post' | 'assignment';
 
+export interface FeedAttachment {
+  name: string;
+  url?: string;
+}
+
 export interface FeedItem {
   id: string;
   platform: PlatformType;
@@ -16,4 +21,6 @@ export interface FeedItem {
   isCompleted?: boolean;
   isArchived?: boolean;
   externalUrl?: string;
+  semester?: string;
+  attachments?: FeedAttachment[];
 }

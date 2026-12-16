@@ -782,6 +782,7 @@ pub fn parse_moodle_calendar_events_with_now(json_val: &Value, now_epoch: i64) -
                     due_date: due_date_iso,
                     is_completed: Some(is_completed),
                     external_url: url,
+                    attachments: None,
                 });
             }
         }
@@ -899,6 +900,7 @@ pub fn parse_moodle_calendar_events_with_now(json_val: &Value, now_epoch: i64) -
                             due_date: due_date_iso,
                             is_completed: Some(is_past_due),
                             external_url: Some(assign_url),
+                            attachments: None,
                         });
                     }
                 }
@@ -1027,6 +1029,7 @@ pub fn scrape_calendar_html(html: &str, now_epoch: i64) -> Vec<FeedItem> {
             due_date: due_date_iso,
             is_completed: Some(is_completed),
             external_url: url,
+            attachments: None,
         });
     }
 
@@ -1333,6 +1336,7 @@ pub fn scrape_course_modules_html(html: &str, course: &Course, now_epoch: i64) -
             due_date: due_date_iso,
             is_completed: Some(is_completed),
             external_url: Some(url),
+            attachments: None,
         });
     }
 

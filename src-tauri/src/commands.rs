@@ -592,6 +592,48 @@ pub async fn fetch_sigaa_document_pdf(
 
 #[command]
 #[specta::specta]
+pub async fn download_sigaa_feed_attachment(
+    app: tauri::AppHandle,
+    turma_id: String,
+    course_name: String,
+    post_title: String,
+    attachment_name: String,
+    url: Option<String>,
+    matricula: String,
+    senha: String,
+) -> Result<crate::models::CourseDocumentDownloadDto, String> {
+    use tauri::Emitter;
+
+    let client = crate::sigaa::SigaaClient::new();
+    let trimmed_name = attachment_name.trim().to_string();
+    let trimmed_post = post_title.trim().to_string();
+
+    client
+        .download_feed_attachment(
+            matricula.trim(),
+            &senha,
+            turma_id.trim(),
+            course_name.trim(),
+            &trimmed_post,
+            &trimmed_name,
+            url.as_deref(),
+            |step, percent| {
+                let _ = app.emit(
+                    "feed-attachment-progress",
+                    serde_json::json!({
+                        "attachmentName": trimmed_name,
+                        "postTitle": trimmed_post,
+                        "step": step,
+                        "percent": percent,
+                    }),
+                );
+            },
+        )
+        .await
+}
+
+#[command]
+#[specta::specta]
 pub async fn download_sigaa_course_document(
     app: tauri::AppHandle,
     turma_id: String,
@@ -870,7 +912,7 @@ async fn fetch_cdn_json(
 ) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
-        .user_agent("Sarue-UnB/0.7.2 (Tauri)")
+        .user_agent("Sarue-UnB/0.7.3 (Tauri)")
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
 
@@ -1431,7 +1473,7 @@ pub async fn fetch_professor_evaluations_csv(force_refresh: bool) -> Result<Stri
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("Sarue-UnB/0.7.2 (Desktop App; Tauri)")
+        .user_agent("Sarue-UnB/0.7.3 (Desktop App; Tauri)")
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
 
