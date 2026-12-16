@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T21:36:12-03:00",
+  "generatedAt": "2026-12-16T13:47:55Z",
   "title": "Design System: Saruê UnB",
   "extensions": {
     "colorMeta": {
@@ -866,6 +866,11 @@
         "name": "A Regra do Resultado que Não Desmonta",
         "body": "Fórmula temporariamente inválida durante a digitação nunca desmonta as seções de Notas Obtidas e Resultados/Metas: um ref guarda o último estado válido e o render continua com ele, esmaecido e inerte (opacity-45 pointer-events-none transition-opacity). Layout shift durante edição é bug, não estado.",
         "section": "components"
+      },
+      {
+        "name": "A Regra da Pilha de Voltar",
+        "body": "O botão Voltar do Android consome a pilha interna antes de fechar o app: overlays registram na camada overlay, drill-downs na camada page; overlay vence page e, dentro da mesma camada, vale LIFO. O voltar fecha o que está no topo — nunca sai do app por cima de um modal aberto.",
+        "section": "elevation"
       }
     ],
     "dos": [
@@ -891,7 +896,7 @@
     ],
     "donts": [
       "Don't usar sombra com blur, box-shadow difusa, rgba ambiente ou elevação estilo Material em cards, botões comuns ou painéis — sombra dura ou nenhuma, com exceção exclusiva da elevação sutil de FloatingActionButton fixo sobre o conteúdo.",
-      "Don't usar glassmorphism, gradientes ou superfícies translúcidas — o mundo é opaco; a única translucidez permitida é o véu do backdrop do Dialog (bg-ink/10 + blur de 2px), que escurece o fundo sem criar vidro.",
+      "Don't usar glassmorphism, gradientes ou superfícies translúcidas — o mundo é opaco; a única translucidez permitida é o véu do backdrop (desktop bg-ink/10 + blur de 2px; mobile bg-ink/70 sem blur), que escurece o fundo sem criar vidro.",
       "Don't usar verde para seleção ou azul para conclusão — as tintas não trocam de significado (A Regra da Cor por Significado).",
       "Don't inventar status ou cor nova para disciplina no Fluxograma — o vocabulário de 5 estados é fechado e compartilhado por mapa, lista e minimapa.",
       "Don't criar quarta família de evento no Calendário ou trocar a tinta de uma existente — bloco, filtro e badge compartilham a mesma família (A Regra da Etiqueta da Família).",

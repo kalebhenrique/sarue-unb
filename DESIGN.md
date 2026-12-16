@@ -317,7 +317,8 @@ Elevation:
 - (+7 more)
 Don't:
 - Don't usar sombra com blur, box-shadow difusa, rgba ambiente ou elevação estilo Material em cards, botões comuns ou painéis — sombra dura ou nenhuma, com exceção exclusiva da elevação sutil de `FloatingActionButton` fixo sobre o conteúdo.
-- Don't usar glassmorphism, gradientes ou superfícies translúcidas — o mundo é opaco; a única translucidez permitida é o véu do backdrop do Dialog (`bg-ink/10` + blur de 2px), que escurece o fundo sem criar vidro.
+- Don't usar glassmorphism, gradientes ou superfícies translúcidas — o mundo é opaco; a única translucidez permitida é o véu do backdrop (desktop `bg-ink/10` + blur de 2px; mobile `bg-ink/70` sem blur), que escurece o fundo sem criar vidro.
+- Don't deixar o botão Voltar do Android fechar o app com overlay ou drill-down aberto — overlay vence page na pilha de handlers, LIFO dentro da camada (A Regra da Pilha de Voltar).
 - Don't usar verde para seleção ou azul para conclusão — as tintas não trocam de significado (A Regra da Cor por Significado).
 - Don't inventar status ou cor nova para disciplina no Fluxograma — o vocabulário de 5 estados é fechado e compartilhado por mapa, lista e minimapa.
 - Don't criar quarta família de evento no Calendário ou trocar a tinta de uma existente — bloco, filtro e badge compartilham a mesma família (A Regra da Etiqueta da Família).
@@ -326,5 +327,5 @@ Don't:
 - Don't dar adesivo (borda + sombra) a ação terciária de barra — é link de serviço.
 - Don't criar elemento interativo com sombra que não afunde no active (A Regra do Afundar).
 - Don't fazer hover levantar o adesivo (translate negativo ou sombra crescendo) — o adesivo só afunda, com snap inteiro, e fica a 1px do papel em sombra de 3px (A Regra do Afundar).
-- (+11 more)
+- (+12 more)
 Full: .impeccable/design-full.md (read a section when you need its detail)

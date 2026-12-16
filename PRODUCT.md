@@ -14,7 +14,7 @@ Meta confirmada: distribuir o app para outros alunos da UnB — não é ferramen
 
 ## Product Purpose
 
-Desktop app que reúne as plataformas acadêmicas da UnB em um único feed integrado, seguro e rápido: posts e tarefas com prazo de SIGAA e Aprender 3, agregados e sincronizados, mais o "Monte sua Grade" — busca de turmas por departamento, geração de opções de horário sem conflito e grades salvas por semestre.
+App nativo (desktop e Android) que reúne as plataformas acadêmicas da UnB — SIGAA, Aprender 3 e Microsoft Teams — em um único feed integrado, seguro e rápido: posts e tarefas com prazo, agregados e sincronizados. Em volta do feed, os módulos de apoio do dia a dia acadêmico: Monte sua Grade (busca de turmas, solver sem conflito e grades salvas por semestre), Meu Curso com fluxograma e integralização, Calendário, RU, Calculadora de IRA, Catálogo de Docentes e Avaliação Institucional.
 
 Sucesso: o aluno abre um app e sabe o que há de novo e o que vence, sem visitar cada plataforma; na matrícula, monta uma grade viável em minutos.
 
@@ -24,19 +24,28 @@ Agregação local-first com credenciais em cofre criptografado no próprio dispo
 
 ## Operating Context
 
-- Empacotado como app desktop via Tauri (UI web: React 19, Tailwind, Base UI); roda em desktop, não é site.
-- Scrape/sync das plataformas com credenciais do próprio aluno; sincronização manual disparada pelo usuário.
+- Empacotado como app nativo via Tauri para **desktop (Windows, macOS, Linux) e Android** (UI web: React 19, Tailwind, Base UI); não é site.
+- Distribuição: instaladores desktop, Microsoft Store e APK oficial no GitHub (o Android se atualiza direto pelo APK); build de Play Store sinalizado por flag própria.
+- Scrape/sync das plataformas com credenciais do próprio aluno; sincronização manual disparada pelo usuário (com opção de automação em segundo plano e, no Android, trava de Wi-Fi).
 - Calendário e vocabulário da UnB: departamentos, códigos de disciplina, turnos Matutino/Turno/Noturno, período letivo/semestre.
-- Projeto único (sem monorepo): `src/core` (domínio/casos de uso/adapters), `src/components` (UI), `src-tauri` (Rust: scraping e commands).
+- Projeto único (sem monorepo): `src/core` (domínio/casos de uso/adapters), `src/components` (UI), `src-tauri` (Rust: I/O, scraping e commands).
 
 ## Capabilities and Constraints
 
 Confirmado e funcional hoje:
 
-- Onboarding de boas-vindas e fluxo de configuração de credenciais no Stronghold, com opção "explorar sem conectar".
-- Feed unificado (posts e tarefas com `dueDate`, marcação de concluído), Dashboard, lista de Cursos, sincronização manual com registro de última sync.
-- Monte sua Grade: departamentos, turmas raspadas (horário, professor, sala, vagas), solver de horários com detecção de conflito e preferência de turno, grades salvas por semestre.
-- Tela de Settings.
+- Onboarding em 2 passos (conectar contas ou importar histórico em PDF) e configuração de credenciais no Stronghold, com opção "explorar sem conectar".
+- Feed unificado (posts e tarefas com `dueDate` de SIGAA, Aprender 3 e Teams, marcação de concluído, seleção múltipla), Dashboard com resumo do semestre.
+- Disciplinas: notas e faltas gerenciáveis, desempenho geral e por semestre, plano de ensino e documentos da turma virtual (com notificação de novos arquivos).
+- Monte sua Grade: departamentos, turmas com busca textual, solver de horários com turmas fixas e bloqueios, grades salvas por semestre.
+- Meu Curso: fluxograma interativo (pré-requisitos, equivalências, tela cheia), integralização com projeção de horas em curso, editor de currículo e downloads (histórico, carteirinha, diploma, atestado).
+- Calendário acadêmico com eventos próprios e sincronização com Google Agenda.
+- RU: cardápio diário com saldo e extrato.
+- Catálogo de Docentes com avaliações da comunidade (perfis SIGAA e Lattes).
+- Avaliação Institucional do SIGAA respondida dentro do app.
+- Calculadora de IRA com simulação de cenários futuros.
+- Notificações do sistema: prazos, faltas, novos arquivos, cardápio do RU e nova versão do app.
+- Sincronização com vault local, exportar/importar dados entre plataformas e tela de Settings completa.
 
 Restrições e undecided (trabalho futuro não deve tratá-los como promessa):
 
@@ -62,4 +71,4 @@ Restrições e undecided (trabalho futuro não deve tratá-los como promessa):
 2. **Uma fonte só.** O valor é o aluno não precisar caçar informação em várias plataformas; tudo chega agregado, com prazo visível.
 3. **Confiança antes de escala.** Pedir credenciais institucionais exige transparência e cuidado em cada tela que as menciona.
 4. **Falar a língua do aluno.** pt-BR, vocabulário da UnB (departamento, turno, grade), sem jargão importado.
-5. **Desktop de verdade.** App nativo, rápido, com atalhos e densidade de tela cheia — não um site encaixado numa janela.
+5. **App nativo de verdade.** Rápido e denso no desktop (atalhos, tela cheia, bandeja) e pensado para o polegar no Android (botão Voltar, bottom sheets, tapbar) — não um site encaixado numa janela.
