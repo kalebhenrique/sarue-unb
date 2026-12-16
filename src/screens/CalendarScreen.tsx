@@ -119,7 +119,7 @@ export const CalendarScreen: React.FC = () => {
         actions={
           <Button
             type="button"
-            variant="default"
+            variant="outline"
             size="sm"
             onClick={() => setSyncDialogOpen(true)}
             className="gap-2"
