@@ -106,6 +106,7 @@ export class TauriSyncRepository implements ISyncRepository {
           absences: c.absences !== null && c.absences !== undefined ? c.absences : undefined,
           maxAbsences: c.maxAbsences !== null && c.maxAbsences !== undefined ? c.maxAbsences : undefined,
           teachingPlan: c.teachingPlan ?? undefined,
+          documents: c.documents ?? [],
         }));
 
       const sanitizedErrors = response.data.errors

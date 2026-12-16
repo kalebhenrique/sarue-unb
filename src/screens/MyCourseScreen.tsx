@@ -6,20 +6,20 @@ import {
   CurrentlyEnrolledPanel,
   CurriculumSelectorDialog,
   MyCourseSkeleton,
-} from "../components/course";
+  OutOfGradeCard,
+} from "../components/my-course";
 import { IraCalculatorScreen } from "./IraCalculatorScreen";
 import { CurriculumEditorScreen } from "./CurriculumEditorScreen";
 import { useContainer } from "../context/ContainerContext";
-import type { ElectiveCategory, ElectiveCompletedDiscipline } from "@/core";
 import { estimateCompletionSemester } from "@/core";
 
 import type {
   FlowchartColorMode,
   FlowchartDiagramHandle,
-} from "../components/course/FlowchartDiagram";
+} from "../components/my-course/FlowchartDiagram";
 
 const FlowchartDiagramLazy = React.lazy(() =>
-  import("../components/course/FlowchartDiagram").then((m) => ({
+  import("../components/my-course/FlowchartDiagram").then((m) => ({
     default: m.FlowchartDiagram,
   })),
 );
@@ -61,10 +61,14 @@ import {
   X,
   Calculator,
   FileText,
+  FileCheck2,
+  ClipboardList,
   IdCard,
   Loader2,
   Download,
   Share2,
+  Maximize2,
+  Palette,
 } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 
@@ -126,8 +130,49 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
   onOpenSettings,
 }) => {
   const container = useContainer();
-  const { hasSigaaCredentials, downloadingKind, downloadDocument } =
-    useStudentDocuments();
+  const {
+    hasSigaaCredentials,
+    downloadingKind,
+    downloadingStep,
+    downloadingPercent,
+    downloadDocument,
+  } = useStudentDocuments();
+
+  const renderCircularProgress = (percent: number) => {
+    const r = 7;
+    const circumference = 2 * Math.PI * r;
+    const clamped = Math.max(12, Math.min(100, percent));
+    const offset = circumference * (1 - clamped / 100);
+    return (
+      <svg
+        viewBox="0 0 20 20"
+        className="w-4 h-4 shrink-0 -rotate-90"
+        aria-hidden="true"
+      >
+        <circle
+          cx="10"
+          cy="10"
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          className="text-black/10 dark:text-white/10"
+        />
+        <circle
+          cx="10"
+          cy="10"
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className="text-neo-blue transition-[stroke-dashoffset] duration-300 ease-out"
+        />
+      </svg>
+    );
+  };
   const {
     profile,
     curriculum,
@@ -293,6 +338,8 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
       const IconMap: Record<StudentDocumentKind, typeof FileText> = {
         transcript: FileText,
         "student-card": IdCard,
+        "enrollment-certificate": FileCheck2,
+        "grades-report": ClipboardList,
         diploma: GraduationCap,
       };
       const DocIcon = IconMap[option.kind];
@@ -311,12 +358,16 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
           }}
         >
           {isPending ? (
-            <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+            renderCircularProgress(downloadingPercent)
           ) : (
             <DocIcon className="w-4 h-4 stroke-[2.5]" />
           )}
           <span className="flex-1">{option.label}</span>
-          {!option.available ? (
+          {isPending && downloadingStep ? (
+            <span className="text-xs font-bold text-blue-ink">
+              {downloadingStep}
+            </span>
+          ) : !option.available ? (
             <span className="text-xs font-bold text-neutral-500">
               Indisponível
             </span>
@@ -355,11 +406,14 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
             <DropdownMenuTrigger
               render={
                 <HeaderIconButton
-                  aria-label="Mais ações do curso e documentos"
+                  aria-label={
+                    downloadingStep || "Mais ações do curso e documentos"
+                  }
+                  title={downloadingStep || "Mais ações do curso e documentos"}
                   hasActiveIndicator={overrideCount > 0}
                 >
                   {downloadingKind ? (
-                    <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                    renderCircularProgress(downloadingPercent)
                   ) : (
                     <MoreVertical className="w-4 h-4 stroke-[2.5]" />
                   )}
@@ -413,21 +467,36 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               </Button>
             )}
 
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setView("curriculum-editor")}
+            >
+              <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" />
+              Gerenciar Currículo
+            </Button>
+
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label="Menu de ações do curso e documentos"
+                    aria-label={
+                      downloadingStep || "Menu de ações do curso e documentos"
+                    }
                     className="aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
                   >
                     {downloadingKind ? (
-                      <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                      renderCircularProgress(downloadingPercent)
                     ) : (
                       <MoreVertical className="w-4 h-4 stroke-[2.5]" />
                     )}
-                    Menu
+                    {downloadingKind && downloadingStep ? (
+                      <span className="text-blue-ink">{downloadingStep}</span>
+                    ) : (
+                      "Menu"
+                    )}
                   </Button>
                 }
               />
@@ -437,12 +506,6 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                     <DropdownMenuItem onClick={() => setView("ira-calculator")}>
                       <Calculator className="w-4 h-4 stroke-[2.5]" />
                       Calculadora de IRA
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => setView("curriculum-editor")}
-                    >
-                      <BookOpen className="w-4 h-4 stroke-[2.5]" />
-                      Gerenciar Currículo
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => setIsCurriculumDialogOpen(true)}
@@ -648,16 +711,10 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                     <BottomSheet
                       open={filterSheetOpen}
                       onClose={() => setFilterSheetOpen(false)}
-                      role="dialog"
                       aria-label="Filtros das disciplinas"
-                      backdrop
-                      backdropClassName="z-40 md:hidden"
-                      className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-                      portal
-                      dragOnlyOnHandle
                     >
                       <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-                        <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-ink/10">
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-black/10">
                           <h2 className="text-base font-extrabold tracking-tight text-black">
                             Filtros
                           </h2>
@@ -773,16 +830,47 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
 
                         {viewMode === "map" && (
                           <div className="mt-3 md:hidden flex items-center gap-2">
-                            <SegmentedControl<FlowchartColorMode>
-                              className="flex-1"
-                              ariaLabel="Cores do mapa"
-                              options={[
-                                { value: "status", label: "Status" },
-                                { value: "department", label: "Departamento" },
-                              ]}
-                              value={mapColorMode}
-                              onValueChange={switchMapColorMode}
-                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              aria-pressed={mapColorMode === "department"}
+                              onClick={() =>
+                                switchMapColorMode(
+                                  mapColorMode === "status"
+                                    ? "department"
+                                    : "status",
+                                )
+                              }
+                              aria-label="Alternar cores do mapa entre Status e Departamento"
+                              title="Alternar cores do mapa"
+                              className={`flex-1 min-w-0 justify-center ${
+                                mapColorMode === "department"
+                                  ? "bg-neo-blue text-white hover:bg-neo-blueHover"
+                                  : ""
+                              }`}
+                            >
+                              <Palette className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                              <span className="truncate">
+                                {mapColorMode === "status"
+                                  ? "Por status"
+                                  : "Por depto"}
+                              </span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                flowchartRef.current?.openFullscreen()
+                              }
+                              aria-label="Ampliar fluxograma em tela cheia"
+                              title="Ampliar fluxograma"
+                              className="shrink-0"
+                            >
+                              <Maximize2 className="w-3.5 h-3.5 stroke-[2.5]" />
+                              Ampliar
+                            </Button>
                             <Button
                               type="button"
                               variant="outline"
@@ -823,7 +911,10 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                                 ariaLabel="Cores do mapa"
                                 options={[
                                   { value: "status", label: "Status" },
-                                  { value: "department", label: "Departamento" },
+                                  {
+                                    value: "department",
+                                    label: "Departamento",
+                                  },
                                 ]}
                                 value={mapColorMode}
                                 onValueChange={switchMapColorMode}
@@ -907,85 +998,5 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
 
       <ScrollToTopFab />
     </PageContainer>
-  );
-};
-
-const OUT_OF_GRADE_GROUPS: {
-  category: ElectiveCategory;
-  label: string;
-}[] = [
-  {
-    category: "optativa",
-    label: "Optativas",
-  },
-  {
-    category: "modulo_livre",
-    label: "Módulo Livre",
-  },
-];
-
-/** Componentes cursados fora da grade obrigatória, separados em optativas e módulo livre. */
-const OutOfGradeCard: React.FC<{
-  disciplines: ElectiveCompletedDiscipline[];
-}> = ({ disciplines }) => {
-  const groups = OUT_OF_GRADE_GROUPS.map((g) => ({
-    ...g,
-    items: disciplines
-      .filter((d) => d.category === g.category)
-      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
-  })).filter((g) => g.items.length > 0);
-
-  return (
-    <div className="mt-8 bg-paper border-2 border-ink rounded-xl p-5 shadow-neo-sm md:shadow-neo">
-      <div className="flex items-center gap-2 mb-4">
-        <BookOpen className="w-4 h-4 text-black stroke-[2.5]" />
-        <h3 className="font-black text-sm text-black">
-          Fora da Grade Obrigatória ({disciplines.length})
-        </h3>
-      </div>
-
-      {groups.map((g, i) => (
-        <section
-          key={g.category}
-          aria-labelledby={`out-of-grade-${g.category}`}
-          className={i > 0 ? "mt-5 pt-5 border-t-2 border-black/10" : ""}
-        >
-          <div className="mb-3">
-            <h4
-              id={`out-of-grade-${g.category}`}
-              className="text-[11px] font-black uppercase tracking-wider text-black"
-            >
-              {g.label} ({g.items.length})
-            </h4>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {g.items.map((d) => (
-              <div
-                key={d.code}
-                className="bg-neutral-50 border-2 border-ink rounded-lg p-2.5 shadow-neo-sm flex items-center justify-between"
-              >
-                <div className="min-w-0 pr-2 space-y-0.5">
-                  <p
-                    className="text-sm font-medium leading-snug line-clamp-2 text-black"
-                    title={d.name}
-                  >
-                    {d.name}
-                  </p>
-                  <span className="text-xs font-medium text-neutral-600 block truncate">
-                    {d.code}
-                    {d.workloadHours ? ` • ${d.workloadHours}h` : ""}
-                  </span>
-                </div>
-
-                <span className="text-[11px] font-black px-1.5 py-0.5 bg-neo-green text-ink border border-ink rounded-md shrink-0">
-                  {d.grade || "AP"}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
-    </div>
   );
 };

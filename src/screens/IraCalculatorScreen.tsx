@@ -1,28 +1,18 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Calculator, Plus, RotateCcw, Settings } from 'lucide-react';
-import { useMyCourse } from '@/hooks/useMyCourse';
-import { useContainer } from '@/context/ContainerContext';
-import {
-  PageContainer,
-  PageHeader,
-  Button,
-  EmptyState,
-} from '@/components/ui';
-import { MyCourseSkeleton } from '@/components/course';
-import {
-  IraResultPanel,
-  IraSemesterCard,
-} from '@/components/ira';
-import type {
-  IraMention,
-  IraScenario,
-} from '@/core';
+import React, { useState } from "react";
+import { ArrowLeft, Calculator, Plus, RotateCcw, Settings } from "lucide-react";
+import { useMyCourse } from "@/hooks/useMyCourse";
+import { useContainer } from "@/context/ContainerContext";
+import { PageContainer, PageHeader, Button, EmptyState } from "@/components/ui";
+import { ScrollToTopFab } from "@/components/evaluations";
+import { MyCourseSkeleton } from "@/components/my-course";
+import { IraResultPanel, IraSemesterCard } from "@/components/ira";
+import type { IraMention, IraScenario } from "@/core";
 import {
   CalculateIraUseCase,
   MAX_DISCIPLINES_PER_SEMESTER,
   MAX_FUTURE_SEMESTERS,
   scenarioProfileSignature,
-} from '@/core';
+} from "@/core";
 
 const IRA_CALCULATOR_INSTANCE = new CalculateIraUseCase();
 
@@ -37,28 +27,27 @@ function stripScenario(s: IraScenario | null | undefined): string {
   });
 }
 
-/**
- * Cache de sessão do cenário: reabrir a calculadora na mesma sessão renderiza
- * na hora (mesma receita do cachedViewMode do Meu Curso); o bootstrap segue
- * validando contra o storage e troca o conteúdo no lugar, sem flash.
- */
 let cachedIraScenario: IraScenario | null = null;
 
 export interface IraCalculatorScreenProps {
   onBack: () => void;
-  /** Abre a aba de Configurações (o estado vazio sem histórico ganha porta de saída). */
   onOpenSettings?: () => void;
 }
 
-export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack, onOpenSettings }) => {
+export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({
+  onBack,
+  onOpenSettings,
+}) => {
   const { profile, curriculum, isLoading } = useMyCourse();
   const { useCases } = useContainer();
 
-  const [scenario, setScenarioState] = useState<IraScenario | null>(cachedIraScenario);
+  const [scenario, setScenarioState] = useState<IraScenario | null>(
+    cachedIraScenario,
+  );
   const setScenario = React.useCallback(
     (next: React.SetStateAction<IraScenario | null>) => {
       setScenarioState((prev) => {
-        const resolved = typeof next === 'function' ? next(prev) : next;
+        const resolved = typeof next === "function" ? next(prev) : next;
         cachedIraScenario = resolved;
         return resolved;
       });
@@ -70,9 +59,6 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
   const hasSavedScenarioRef = React.useRef(false);
   const [bootstrapped, setBootstrapped] = useState(false);
 
-  // Carrega o cenário salvo uma única vez; sem cenário salvo, monta o cenário
-  // real do histórico. Espera o perfil carregar (useMyCourse com cache quente
-  // resolve na hora, sem skeleton).
   React.useEffect(() => {
     if (bootstrapped || isLoading) return;
     let cancelled = false;
@@ -80,8 +66,6 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
       try {
         const saved = await useCases.manageIraScenario.get();
         if (cancelled) return;
-        // Cenário salvo só vale se veio do mesmo conteúdo de histórico; perfil
-        // novo (menções, trancadas, períodos) reconstrói o cenário real.
         if (
           saved &&
           Array.isArray(saved.semesters) &&
@@ -95,12 +79,15 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
           setScenario(useCases.buildIraScenario.execute(profile, curriculum));
         }
       } catch (err) {
-        console.warn('[IraCalculatorScreen] Erro ao carregar cenário:', err);
+        console.warn("[IraCalculatorScreen] Erro ao carregar cenário:", err);
         if (profile) {
           try {
             setScenario(useCases.buildIraScenario.execute(profile, curriculum));
           } catch (buildErr) {
-            console.warn('[IraCalculatorScreen] Erro ao reconstruir cenário real:', buildErr);
+            console.warn(
+              "[IraCalculatorScreen] Erro ao reconstruir cenário real:",
+              buildErr,
+            );
           }
         }
       } finally {
@@ -123,7 +110,11 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
 
   const isSimulation = React.useMemo(
     () =>
-      Boolean(scenario && realScenario && stripScenario(scenario) !== stripScenario(realScenario)),
+      Boolean(
+        scenario &&
+        realScenario &&
+        stripScenario(scenario) !== stripScenario(realScenario),
+      ),
     [scenario, realScenario],
   );
 
@@ -150,24 +141,32 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
 
   // Fator de correção baseado no IRA oficial do discente que veio do histórico do SIGAA
   const correctionOffset = React.useMemo(() => {
-    if (profile?.ira == null || !Number.isFinite(profile.ira) || !realScenario) return 0;
+    if (profile?.ira == null || !Number.isFinite(profile.ira) || !realScenario)
+      return 0;
     const baseCalc = IRA_CALCULATOR_INSTANCE.execute(realScenario, 0);
     if (baseCalc.rawIra == null || !Number.isFinite(baseCalc.rawIra)) return 0;
     return profile.ira - baseCalc.rawIra;
   }, [profile?.ira, realScenario]);
 
   const baseCalculation = React.useMemo(
-    () => (realScenario ? IRA_CALCULATOR_INSTANCE.execute(realScenario, correctionOffset) : null),
+    () =>
+      realScenario
+        ? IRA_CALCULATOR_INSTANCE.execute(realScenario, correctionOffset)
+        : null,
     [realScenario, correctionOffset],
   );
 
   const calculation = React.useMemo(
-    () => (scenario ? IRA_CALCULATOR_INSTANCE.execute(scenario, correctionOffset) : null),
+    () =>
+      scenario
+        ? IRA_CALCULATOR_INSTANCE.execute(scenario, correctionOffset)
+        : null,
     [scenario, correctionOffset],
   );
 
   // Contagem de semestres futuros já planejados (limita o tile de adicionar).
-  const futureCount = scenario?.semesters.filter((s) => s.kind === 'future').length ?? 0;
+  const futureCount =
+    scenario?.semesters.filter((s) => s.kind === "future").length ?? 0;
   const canAddFutureSemester = futureCount < MAX_FUTURE_SEMESTERS;
 
   // --- Handlers do cenário (atualizações imutáveis) ---
@@ -226,7 +225,11 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
     (semesterId: string) => {
       updateScenario((prev) => {
         const target = prev.semesters.find((sem) => sem.id === semesterId);
-        if (!target || target.disciplines.length >= MAX_DISCIPLINES_PER_SEMESTER) return prev;
+        if (
+          !target ||
+          target.disciplines.length >= MAX_DISCIPLINES_PER_SEMESTER
+        )
+          return prev;
         return {
           ...prev,
           semesters: prev.semesters.map((sem) =>
@@ -237,10 +240,10 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
                     ...sem.disciplines,
                     {
                       id: `added:${Date.now()}`,
-                      name: 'Disciplina',
+                      name: "Disciplina",
                       credits: 4,
                       mention: null,
-                      origin: 'added' as const,
+                      origin: "added" as const,
                     },
                   ],
                 }
@@ -254,15 +257,20 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
 
   const handleAddFutureSemester = React.useCallback(() => {
     updateScenario((prev) => {
-      const futureCount = prev.semesters.filter((s) => s.kind === 'future').length;
+      const futureCount = prev.semesters.filter(
+        (s) => s.kind === "future",
+      ).length;
       return {
         ...prev,
         semesters: [
           ...prev.semesters,
           {
             id: `future:${Date.now()}`,
-            label: futureCount === 0 ? 'Próximo semestre' : `Semestre futuro ${futureCount + 1}`,
-            kind: 'future' as const,
+            label:
+              futureCount === 0
+                ? "Próximo semestre"
+                : `Semestre futuro ${futureCount + 1}`,
+            kind: "future" as const,
             disciplines: [],
           },
         ],
@@ -275,7 +283,7 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
       updateScenario((prev) => ({
         ...prev,
         semesters: prev.semesters.filter(
-          (s) => !(s.id === semesterId && s.kind === 'future'),
+          (s) => !(s.id === semesterId && s.kind === "future"),
         ),
       }));
     },
@@ -411,7 +419,11 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
             onRemoveDiscipline={handleRemoveDiscipline}
             onUpdateCredits={handleUpdateCredits}
             onAddDiscipline={() => handleAddDiscipline(sem.id)}
-            onRemoveSemester={sem.kind === 'future' ? () => handleRemoveFutureSemester(sem.id) : undefined}
+            onRemoveSemester={
+              sem.kind === "future"
+                ? () => handleRemoveFutureSemester(sem.id)
+                : undefined
+            }
           />
         ))}
 
@@ -419,13 +431,19 @@ export const IraCalculatorScreen: React.FC<IraCalculatorScreenProps> = ({ onBack
           type="button"
           onClick={handleAddFutureSemester}
           disabled={!canAddFutureSemester}
-          title={canAddFutureSemester ? undefined : `Limite de ${MAX_FUTURE_SEMESTERS} semestres futuros`}
+          title={
+            canAddFutureSemester
+              ? undefined
+              : `Limite de ${MAX_FUTURE_SEMESTERS} semestres futuros`
+          }
           className="min-h-[8rem] rounded-lg border-2 border-dashed border-black/15 bg-neutral-50 hover:bg-neutral-100 cursor-pointer text-[11px] font-black text-neutral-600 hover:text-black transition-[background-color,transform] inline-flex flex-col items-center justify-center gap-1.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-neutral-50 disabled:hover:text-neutral-600 disabled:active:translate-y-0"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
           Adicionar semestre futuro
         </button>
       </div>
+
+      <ScrollToTopFab />
     </PageContainer>
   );
 };

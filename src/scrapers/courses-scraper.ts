@@ -43,6 +43,7 @@ export interface CurriculumStructure {
   shift?: string;
   total_hours?: number;
   min_elective_hours?: number;
+  max_elective_hours?: number;
   min_complementary_hours?: number;
   mandatory_disciplines: CurriculumDiscipline[];
   elective_disciplines: CurriculumDiscipline[];
@@ -320,16 +321,42 @@ export class CoursesScraper {
       }
     }
 
-    // Extrai prazos e cargas horárias oficiais da Tabela 0 do SIGAA
-    const totalMinMatch = html.match(/Total\s*M[ií]nima:\s*<\/th>\s*<td[^>]*>\s*(\d+)\s*h/i);
-    const optativaMinMatch = html.match(/Carga\s*Hor[aá]ria\s*Optativa\s*M[ií]nima:\s*<\/th>\s*<td[^>]*>\s*(\d+)\s*h/i);
-    const complementarMinMatch = html.match(/Carga\s*Hor[aá]ria\s*Complementar\s*M[ií]nima:\s*<\/th>\s*<td[^>]*>\s*(\d+)\s*h/i);
+    // Extrai cargas horárias oficiais da Tabela 0 do SIGAA decodificando entidades HTML e acentos
+    const metadata = new Map<string, string>();
+    const stripMeta = (raw: string) =>
+      decodeHtmlEntities(raw.replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim();
+    const normKey = (raw: string) =>
+      stripMeta(raw)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/:+$/, '')
+        .trim();
+    const metaRowRe = /<tr\b[^>]*>\s*<th\b[^>]*>([\s\S]*?)<\/th>\s*<td\b[^>]*>([\s\S]*?)<\/td>\s*<\/tr>/gi;
+    let metaMatch: RegExpExecArray | null;
+    while ((metaMatch = metaRowRe.exec(html)) !== null) {
+      const key = normKey(metaMatch[1]);
+      const val = stripMeta(metaMatch[2]);
+      if (key && val && !metadata.has(key)) {
+        metadata.set(key, val);
+      }
+    }
+    const parseMetaHours = (key: string): number | undefined => {
+      const val = metadata.get(key);
+      if (!val) return undefined;
+      const m = val.match(/(\d+)\s*h/i) || val.match(/^(\d+)$/);
+      return m ? parseInt(m[1], 10) : undefined;
+    };
 
     const mandatoryHours = mandatory.reduce((acc, d) => acc + d.workload_hours, 0);
-    const minElective = optativaMinMatch ? parseInt(optativaMinMatch[1], 10) : undefined;
-    const minComplementary = complementarMinMatch ? parseInt(complementarMinMatch[1], 10) : undefined;
-    const totalHours = totalMinMatch
-      ? parseInt(totalMinMatch[1], 10)
+    const minElective = parseMetaHours('carga horaria optativa minima');
+    const maxElective = parseMetaHours('carga horaria maxima de componentes eletivos');
+    const minComplementary = parseMetaHours('carga horaria complementar minima');
+    const totalMin = parseMetaHours('total minima');
+    const totalHours = totalMin
+      ? totalMin
       : mandatoryHours + (minElective || 0) + (minComplementary || 0);
 
     return {
@@ -342,6 +369,7 @@ export class CoursesScraper {
       shift,
       total_hours: totalHours > 0 ? totalHours : mandatoryHours,
       min_elective_hours: minElective,
+      max_elective_hours: maxElective,
       min_complementary_hours: minComplementary,
       mandatory_disciplines: mandatory,
       elective_disciplines: elective,
@@ -381,40 +409,19 @@ export class CoursesScraper {
         });
         this.jar.update(detailRes.headers);
         const detailHtmlRaw = await detailRes.text();
-        const detailHtml = decodeHtmlEntities(detailHtmlRaw);
+        const parsed = parseComponentDetailsHtml(detailHtmlRaw, structure.code);
 
-        // Extrai pré-requisitos: busca "Histórico de Pré-Requisitos"
-        const prereqMatch = detailHtml.match(/Histórico de Pré-Requisitos[\s\S]*?Expressão de Pré-Requisito[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/i);
-        if (prereqMatch) {
-          const rawPrereq = prereqMatch[1].replace(/<[^>]+>/g, '').trim();
-          if (rawPrereq && rawPrereq !== '-') {
-            disc.prerequisites_raw = rawPrereq;
-            const codes = [...rawPrereq.matchAll(/\b([A-Z]{3}\d{4})\b/g)].map((m) => m[1]);
-            disc.prerequisites = Array.from(new Set(codes));
-          }
+        if (parsed.prerequisites_raw) {
+          disc.prerequisites_raw = parsed.prerequisites_raw;
+          disc.prerequisites = parsed.prerequisites;
         }
-
-        // Extrai co-requisitos ativos: busca a célula "Co-Requisitos:" nos Dados Gerais
-        // (evita pegar co-requisitos INATIVOS da tabela "Histórico de Co-Requisitos")
-        const coreqMatch = detailHtml.match(/<th[^>]*>\s*Co-?Requisitos:\s*<\/th>\s*<td[^>]*>([\s\S]*?)<\/td>/i);
-        if (coreqMatch) {
-          const rawCoreq = coreqMatch[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-          if (rawCoreq && rawCoreq !== '-') {
-            disc.corequisites_raw = rawCoreq;
-            const codes = [...rawCoreq.matchAll(/\b([A-Z]{3}\d{4})\b/g)].map((m) => m[1]);
-            disc.corequisites = Array.from(new Set(codes));
-          }
+        if (parsed.corequisites_raw) {
+          disc.corequisites_raw = parsed.corequisites_raw;
+          disc.corequisites = parsed.corequisites;
         }
-
-        // Extrai equivalências: busca "Histórico de Equivalências"
-        const equivMatch = detailHtml.match(/Histórico de Equivalências[\s\S]*?Expressão de Equivalência[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/i);
-        if (equivMatch) {
-          const rawEquiv = equivMatch[1].replace(/<[^>]+>/g, '').trim();
-          if (rawEquiv && rawEquiv !== '-') {
-            disc.equivalences_raw = rawEquiv;
-            const codes = [...rawEquiv.matchAll(/\b([A-Z]{3}\d{4})\b/g)].map((m) => m[1]);
-            disc.equivalences = Array.from(new Set(codes));
-          }
+        if (parsed.equivalences_raw) {
+          disc.equivalences_raw = parsed.equivalences_raw;
+          disc.equivalences = parsed.equivalences;
         }
         count++;
         // Pausa breve
@@ -424,6 +431,148 @@ export class CoursesScraper {
       }
     }
   }
+}
+
+export interface ParsedComponentDetails {
+  prerequisites_raw?: string;
+  prerequisites: string[];
+  corequisites_raw?: string;
+  corequisites: string[];
+  equivalences_raw?: string;
+  equivalences: string[];
+}
+
+function stripHtmlTags(html: string): string {
+  return html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function extractCodes(expr: string): string[] {
+  return Array.from(new Set([...expr.matchAll(/\b([A-Z]{3}\d{4})\b/g)].map((m) => m[1])));
+}
+
+/**
+ * Verifica se a coluna "Fim da Vigência" indica uma regra expirada.
+ * Célula vazia significa vigência ativa.
+ */
+function isEndTermExpired(endText: string, now: Date = new Date()): boolean {
+  const clean = endText.trim();
+  if (!clean) return false;
+
+  const brDate = clean.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (brDate) {
+    const end = new Date(Number(brDate[3]), Number(brDate[2]) - 1, Number(brDate[1]), 23, 59, 59);
+    return end.getTime() < now.getTime();
+  }
+
+  const termMatch = clean.match(/^(\d{4})\.(\d)$/);
+  if (termMatch) {
+    const endVal = Number(termMatch[1]) * 10 + Number(termMatch[2]);
+    const currentPeriod = now.getMonth() < 6 ? 1 : 2;
+    const currentVal = now.getFullYear() * 10 + currentPeriod;
+    return endVal < currentVal;
+  }
+
+  return true;
+}
+
+/**
+ * Extrai pré-requisitos, co-requisitos e equivalências (gerais + específicas do currículo)
+ * do HTML da página de detalhes de um componente curricular do SIGAA.
+ */
+export function parseComponentDetailsHtml(
+  detailHtmlRaw: string,
+  curriculumCode?: string,
+  now: Date = new Date()
+): ParsedComponentDetails {
+  const detailHtml = decodeHtmlEntities(detailHtmlRaw);
+  const result: ParsedComponentDetails = {
+    prerequisites: [],
+    corequisites: [],
+    equivalences: [],
+  };
+
+  // Pré-requisitos: busca "Histórico de Pré-Requisitos"
+  const prereqMatch = detailHtml.match(
+    /Histórico de Pré-Requisitos[\s\S]*?Expressão de Pré-Requisito[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/i
+  );
+  if (prereqMatch) {
+    const rawPrereq = stripHtmlTags(prereqMatch[1]);
+    if (rawPrereq && rawPrereq !== '-') {
+      result.prerequisites_raw = rawPrereq;
+      result.prerequisites = extractCodes(rawPrereq);
+    }
+  }
+
+  // Co-requisitos ativos: busca a célula "Co-Requisitos:" nos Dados Gerais
+  // (evita pegar co-requisitos INATIVOS da tabela "Histórico de Co-Requisitos")
+  const coreqMatch = detailHtml.match(
+    /<th[^>]*>\s*Co-?Requisitos:\s*<\/th>\s*<td[^>]*>([\s\S]*?)<\/td>/i
+  );
+  if (coreqMatch) {
+    const rawCoreq = stripHtmlTags(coreqMatch[1]);
+    if (rawCoreq && rawCoreq !== '-') {
+      result.corequisites_raw = rawCoreq;
+      result.corequisites = extractCodes(rawCoreq);
+    }
+  }
+
+  // Equivalências gerais: busca "Histórico de Equivalências" ou célula "Equivalências:"
+  const equivExprs: string[] = [];
+  const generalEquivMatch =
+    detailHtml.match(
+      /Histórico de Equivalências[\s\S]*?Expressão de Equivalência[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/i
+    ) ||
+    detailHtml.match(/<th[^>]*>\s*Equivalências:\s*<\/th>\s*<td[^>]*>([\s\S]*?)<\/td>/i);
+
+  if (generalEquivMatch) {
+    const rawGeneral = stripHtmlTags(generalEquivMatch[1]);
+    if (rawGeneral && rawGeneral !== '-') {
+      equivExprs.push(rawGeneral);
+    }
+  }
+
+  // Equivalências específicas por currículo: tabela "Equivalência(s) Específica(s)"
+  const targetCurriculum = curriculumCode?.trim();
+  if (targetCurriculum) {
+    const specificTableMatch = detailHtml.match(
+      /<table[^>]*>[\s\S]*?<caption>\s*Equivalência\(s\)\s*Específica\(s\)\s*<\/caption>([\s\S]*?)<\/table>/i
+    );
+    if (specificTableMatch) {
+      const tbodyMatch = specificTableMatch[1].match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i);
+      const rowsHtml = tbodyMatch ? tbodyMatch[1] : specificTableMatch[1];
+      const rowMatches = [...rowsHtml.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+
+      for (const row of rowMatches) {
+        const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((c) =>
+          stripHtmlTags(c[1])
+        );
+        if (cells.length < 3) continue;
+
+        const [rawSpecExpr, , currCell, , endTerm = ''] = cells;
+        if (!rawSpecExpr || rawSpecExpr === '-') continue;
+        if (isEndTermExpired(endTerm, now)) continue;
+
+        const rowCurrCode = currCell.split(/\s+-\s+/)[0]?.trim();
+        if (rowCurrCode === targetCurriculum && !equivExprs.includes(rawSpecExpr)) {
+          equivExprs.push(rawSpecExpr);
+        }
+      }
+    }
+  }
+
+  if (equivExprs.length === 1) {
+    result.equivalences_raw = equivExprs[0];
+  } else if (equivExprs.length > 1) {
+    result.equivalences_raw = equivExprs
+      .map((expr) => (expr.startsWith('(') && expr.endsWith(')') ? expr : `( ${expr} )`))
+      .join(' OU ');
+  }
+
+  if (equivExprs.length > 0) {
+    result.equivalences = extractCodes(equivExprs.join(' '));
+  }
+
+  return result;
 }
 
 export const FALLBACK_COURSES: CourseCatalogItem[] = [

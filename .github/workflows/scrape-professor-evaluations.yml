@@ -1,0 +1,59 @@
+name: Scrape Professor Evaluations (Avaliações Pré-Enriquecidas)
+
+on:
+  schedule:
+    # Semanalmente aos domingos às 06:00 UTC (03:00 BRT)
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: scrape-sigaa-data
+  cancel-in-progress: false
+
+jobs:
+  scrape-and-publish:
+    name: Gerar Avaliações Pré-Enriquecidas e Publicar em gh-pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.14.0
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Baixar catálogos SIGAA já publicados no gh-pages
+        run: |
+          mkdir -p ./tmp-sigaa-data
+          for f in professors.json classes.json departments.json; do
+            curl -fsSL "https://kalebhenrique.github.io/sarue-unb/data/$f" -o "./tmp-sigaa-data/$f" \
+              || echo "Aviso: $f indisponível no gh-pages."
+          done
+
+      - name: Gerar bundle pré-enriquecido de avaliações de docentes
+        run: pnpm run scrape:evaluations -- --data-dir ./tmp-sigaa-data --out ./dist-data/professor-evaluations.json
+
+      - name: Publicar dados estáticos na branch órfã gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./dist-data
+          destination_dir: data
+          keep_files: true
+          user_name: 'github-actions[bot]'
+          user_email: 'github-actions[bot]@users.noreply.github.com'
+          commit_message: 'chore(data): atualizar avaliações pré-enriquecidas de docentes [skip ci]'

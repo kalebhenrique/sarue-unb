@@ -12,7 +12,7 @@ import {
   computeFlowchartLayout,
   roundedOrthoPath,
   stickerColor,
-} from "../course/flowchart-layout";
+} from "../my-course/flowchart-layout";
 
 function makeDisc(overrides: Partial<FlowchartDiscipline> = {}): FlowchartDiscipline {
   return {

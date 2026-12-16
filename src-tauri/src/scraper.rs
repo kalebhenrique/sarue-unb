@@ -16,7 +16,7 @@ pub fn apply_teams_webview_storage<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
     #[cfg(target_os = "macos")]
     {
         let _ = app;
-        builder.data_store_identifier(TEAMS_WEBVIEW_DATA_STORE_ID)
+        builder.profile_identifier(TEAMS_WEBVIEW_DATA_STORE_ID)
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -1576,6 +1576,7 @@ pub fn parse_teams_bridge_payload(payload_str: &str) -> (Vec<FeedItem>, Vec<Cour
                 absences: None,
                 max_absences: None,
                 teaching_plan: None,
+                documents: Vec::new(),
             });
         }
     }
@@ -2178,6 +2179,7 @@ pub async fn enrich_teams_via_reqwest(
                 absences: None,
                 max_absences: None,
                 teaching_plan: None,
+                documents: Vec::new(),
             });
         }
     }

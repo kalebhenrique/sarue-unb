@@ -4,7 +4,7 @@
   "version": "0.7.2",
   "identifier": "br.unb.sarue",
   "build": {
-    "beforeDevCommand": "pnpm web dev",
+    "beforeDevCommand": "pnpm exec vite",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "pnpm build",
     "frontendDist": "../dist"

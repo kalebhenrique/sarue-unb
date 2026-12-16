@@ -20,7 +20,8 @@ import { SIGAA_CURRENT_SEMESTER } from "../domain/entities/grade";
 
 export class GetProfessorEvaluationsUseCase {
   private enrichedCache: ProfessorEvaluation[] | null = null;
-  /** Carga/raspagem em andamento: chamadas concorrentes esperam a mesma promise. */
+  private profilesBySiapeCache: Record<string, ProfessorSigaaProfile> | null =
+    null;
   private inflightEnriched: Promise<ProfessorEvaluation[]> | null = null;
 
   constructor(
@@ -47,6 +48,20 @@ export class GetProfessorEvaluationsUseCase {
     }
 
     const work = (async () => {
+      if (this.evaluationRepo.getPreEnrichedBundle) {
+        try {
+          const bundle =
+            await this.evaluationRepo.getPreEnrichedBundle(forceRefresh);
+          if (bundle && bundle.evaluations.length > 0) {
+            this.enrichedCache = bundle.evaluations;
+            this.profilesBySiapeCache = bundle.profilesBySiape;
+            return bundle.evaluations;
+          }
+        } catch {
+          // Segue para cache SQLite ou enriquecimento legado
+        }
+      }
+
       // Se não for forceRefresh, tenta carregar do armazenamento persistente (SQLite)
       // para exibir as avaliações instantaneamente sem latência de rede.
       if (
@@ -143,11 +158,7 @@ export class GetProfessorEvaluationsUseCase {
     const [disciplines, professors, departments] = await Promise.all([
       withDeadline(
         this.gradeRepo
-          .scrapeDepartmentClasses(
-            "ALL",
-            currentSem.year,
-            currentSem.period,
-          )
+          .scrapeDepartmentClasses("ALL", currentSem.year, currentSem.period)
           .catch(() => []),
         [],
       ),
@@ -203,6 +214,7 @@ export class GetProfessorEvaluationsUseCase {
 
   async clearCache(): Promise<void> {
     this.enrichedCache = null;
+    this.profilesBySiapeCache = null;
     this.inflightEnriched = null;
     if (this.evaluationRepo.clearPersistedEvaluations) {
       await this.evaluationRepo.clearPersistedEvaluations();
@@ -258,29 +270,37 @@ export class GetProfessorEvaluationsUseCase {
     );
 
     const summaries: ProfessorSummary[] = [];
-    const sigaaCatalog =
-      (await this.gradeRepo?.getProfessors?.().catch(() => [])) ?? [];
     const sigaaBySiape = new Map<string, ProfessorSigaaProfile>();
-    for (const p of sigaaCatalog) {
-      if (!p.siape) continue;
-      if (
-        p.sigaaUrl ||
-        p.lattesUrl ||
-        p.email ||
-        p.description ||
-        p.interests ||
-        (p.education && p.education.length > 0) ||
-        (p.taughtDisciplines && p.taughtDisciplines.length > 0)
-      ) {
-        sigaaBySiape.set(p.siape, {
-          sigaaUrl: p.sigaaUrl,
-          lattesUrl: p.lattesUrl,
-          email: p.email,
-          description: p.description,
-          interests: p.interests,
-          education: p.education,
-          taughtDisciplines: p.taughtDisciplines,
-        });
+    if (this.profilesBySiapeCache) {
+      for (const [siape, profile] of Object.entries(
+        this.profilesBySiapeCache,
+      )) {
+        sigaaBySiape.set(siape, profile);
+      }
+    } else {
+      const sigaaCatalog =
+        (await this.gradeRepo?.getProfessors?.().catch(() => [])) ?? [];
+      for (const p of sigaaCatalog) {
+        if (!p.siape) continue;
+        if (
+          p.sigaaUrl ||
+          p.lattesUrl ||
+          p.email ||
+          p.description ||
+          p.interests ||
+          (p.education && p.education.length > 0) ||
+          (p.taughtDisciplines && p.taughtDisciplines.length > 0)
+        ) {
+          sigaaBySiape.set(p.siape, {
+            sigaaUrl: p.sigaaUrl,
+            lattesUrl: p.lattesUrl,
+            email: p.email,
+            description: p.description,
+            interests: p.interests,
+            education: p.education,
+            taughtDisciplines: p.taughtDisciplines,
+          });
+        }
       }
     }
 

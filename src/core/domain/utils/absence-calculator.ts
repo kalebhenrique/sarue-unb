@@ -3,6 +3,8 @@
  * e cálculo de risco de reprovação por faltas com base na regra de 25% da UnB.
  */
 
+import type { Discipline } from '../entities/course';
+
 export interface AbsenceStatus {
   /** Quantidade de faltas registradas no SIGAA (horas-falta) */
   absences: number;
@@ -194,7 +196,7 @@ export function calculateAbsenceRisk(params: CalculateAbsenceRiskParams): Absenc
       isAtRisk: true,
       isCritical: true,
       isExceeded: true,
-      warningMessage: `Limite de 25% excedido (${absences}/${maxAbsences} faltas). Reprovado por faltas na UnB.`,
+      warningMessage: `Limite de 25% excedido (${absences}/${maxAbsences} faltas). Confira o lançamento no SIGAA e converse com o professor.`,
     };
   }
 
@@ -210,7 +212,7 @@ export function calculateAbsenceRisk(params: CalculateAbsenceRiskParams): Absenc
 
   let warningMessage: string | undefined;
   if (isCritical) {
-    warningMessage = `Alerta Crítico: Resta apenas 1 aula (${hoursPerClass}h) para a reprovação por faltas!`;
+    warningMessage = `Atenção: Resta apenas 1 aula (${hoursPerClass}h) antes do limite de faltas.`;
   } else if (isAtRisk) {
     warningMessage = `Atenção: Restam apenas 2 aulas (${hoursPerClass}h cada) para atingir o limite de reprovação.`;
   }
@@ -228,4 +230,79 @@ export function calculateAbsenceRisk(params: CalculateAbsenceRiskParams): Absenc
     isExceeded: false,
     warningMessage,
   };
+}
+
+export type AbsenceNotificationStage = 'critical' | 'exceeded';
+
+export interface AbsenceNotification {
+  id: string;
+  disciplineId: string;
+  courseCode?: string;
+  disciplineName: string;
+  stage: AbsenceNotificationStage;
+  absences: number;
+  maxAbsences: number;
+  hoursPerClass: 1 | 2 | 4;
+}
+
+/**
+ * Avalia quais disciplinas devem gerar notificação de faltas (1 aula restante para
+ * atingir/ultrapassar o limite ou limite de 25% já excedido), respeitando os avisos
+ * já dispensados pelo usuário.
+ */
+export function evaluateAbsenceNotifications(
+  disciplines: Discipline[],
+  getOverride?: (discipline: Discipline) => number | null,
+  dismissedIds?: ReadonlySet<string>,
+): AbsenceNotification[] {
+  const notifications: AbsenceNotification[] = [];
+
+  for (const d of disciplines) {
+    const override = getOverride ? getOverride(d) : null;
+    let effectiveAbsences: number | undefined;
+    if (override !== null && override !== undefined) {
+      effectiveAbsences = override;
+    } else {
+      const rawSigaa = d.absences ?? d.sigaaCourse?.absences;
+      if (rawSigaa !== undefined) {
+        effectiveAbsences = convertSigaaHoursToClassAbsences(
+          rawSigaa,
+          d.schedule || d.sigaaCourse?.schedule,
+        );
+      }
+    }
+
+    if (effectiveAbsences === undefined) continue;
+
+    const status = calculateAbsenceRisk({
+      absences: effectiveAbsences,
+      maxAbsences: d.maxAbsences ?? d.sigaaCourse?.maxAbsences,
+      schedule: d.schedule || d.sigaaCourse?.schedule,
+    });
+
+    const stage: AbsenceNotificationStage | null = status.isExceeded
+      ? 'exceeded'
+      : status.isCritical
+        ? 'critical'
+        : null;
+
+    if (!stage) continue;
+
+    const courseKey = d.sigaaCourse?.id || d.id;
+    const id = `absence:${courseKey}:${stage}`;
+    if (dismissedIds?.has(id)) continue;
+
+    notifications.push({
+      id,
+      disciplineId: d.id,
+      courseCode: d.code || undefined,
+      disciplineName: d.name,
+      stage,
+      absences: status.absences,
+      maxAbsences: status.maxAbsences,
+      hoursPerClass: status.hoursPerClass,
+    });
+  }
+
+  return notifications;
 }

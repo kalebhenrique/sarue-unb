@@ -50,9 +50,7 @@ import type { CurriculumDiscipline, CurriculumStructure } from "@/core";
 
 type Nature = CurriculumDiscipline["nature"];
 type ListKey =
-  | "mandatoryDisciplines"
-  | "electiveDisciplines"
-  | "complementaryDisciplines";
+  "mandatoryDisciplines" | "electiveDisciplines" | "complementaryDisciplines";
 type CatalogItem = {
   code: string;
   name: string;
@@ -327,22 +325,20 @@ const CatalogDisciplineSelect: React.FC<{
                     setPortalOpen(false);
                   }
                 }}
-                role="dialog"
                 aria-modal="true"
                 aria-label="Catálogo da UnB"
-                backdrop
-                backdropClassName="z-[60] md:hidden"
-                className="fixed inset-x-0 bottom-0 w-full z-[70] md:hidden"
-                dragOnlyOnHandle
+                elevated
+                portal={false}
+                className="px-4"
               >
                 <div className="flex flex-col max-h-[80dvh] pb-[env(safe-area-inset-bottom)]">
-                  <div className="px-4 pb-3 border-b-2 border-ink/10 shrink-0">
+                  <div className="pb-3 border-b-2 border-black/10 shrink-0">
                     <h2 className="text-base font-extrabold tracking-tight text-black">
                       Catálogo da UnB
                     </h2>
                   </div>
 
-                  <div className="px-4 pt-3 pb-2 shrink-0">
+                  <div className="pt-3 pb-2 shrink-0">
                     <div className="relative">
                       <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 stroke-[2.5] pointer-events-none" />
                       <input
@@ -373,7 +369,7 @@ const CatalogDisciplineSelect: React.FC<{
                   <div
                     role="listbox"
                     aria-label="Lista de disciplinas do catálogo"
-                    className="px-2 pb-4 overflow-y-auto space-y-0.5 flex-1 min-h-0"
+                    className="pb-4 overflow-y-auto space-y-0.5 flex-1 min-h-0"
                   >
                     {filtered.length === 0 ? (
                       <p className="p-6 text-center text-sm font-semibold text-neutral-600">
@@ -440,10 +436,7 @@ const CatalogDisciplineSelect: React.FC<{
         if (!next) updateQuery("");
       }}
     >
-      <Popover.Trigger
-        disabled={status !== "ready"}
-        className={triggerClasses}
-      >
+      <Popover.Trigger disabled={status !== "ready"} className={triggerClasses}>
         <span className="truncate text-left">{triggerLabel}</span>
         <ChevronDown
           className={`w-4 h-4 stroke-[2.5] shrink-0 transition-transform ${
@@ -470,7 +463,9 @@ const CatalogDisciplineSelect: React.FC<{
                   onKeyDown={(e) => {
                     if (e.key === "ArrowDown") {
                       e.preventDefault();
-                      setActiveIndex((i) => Math.min(i + 1, filtered.length - 1));
+                      setActiveIndex((i) =>
+                        Math.min(i + 1, filtered.length - 1),
+                      );
                     } else if (e.key === "ArrowUp") {
                       e.preventDefault();
                       setActiveIndex((i) => Math.max(i - 1, 0));
@@ -531,7 +526,9 @@ const CatalogDisciplineSelect: React.FC<{
                       className="relative flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-lg py-1.5 pr-2.5 pl-2.5 text-xs font-bold focus:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-inset hover:bg-neo-blue hover:text-white data-[active=true]:bg-neo-blue data-[active=true]:text-white transition-colors"
                     >
                       <span className="truncate text-left">
-                        <span className="font-mono font-black">{item.code}</span>{" "}
+                        <span className="font-mono font-black">
+                          {item.code}
+                        </span>{" "}
                         — {item.name}
                       </span>
                       {item.hours ? (
@@ -709,9 +706,8 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
   // Formulário único: adicionar e editar compartilham o mesmo estado
   const [form, setForm] = useState<DisciplineFormState>(EMPTY_FORM);
   // Ao editar, guarda a disciplina original
-  const [editingSource, setEditingSource] = useState<CurriculumDiscipline | null>(
-    null,
-  );
+  const [editingSource, setEditingSource] =
+    useState<CurriculumDiscipline | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [pickedLabel, setPickedLabel] = useState<string | null>(null);
 
@@ -919,8 +915,8 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
           disc.level && disc.level > 0
             ? disc.level
             : nature === "Obrigatória"
-            ? 1
-            : 0;
+              ? 1
+              : 0;
         if (level === 0) continue;
         if (!map.has(level)) map.set(level, []);
         map.get(level)!.push({ disc, nature });
@@ -1062,10 +1058,7 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
       {/* Grade por semestre */}
       {totalCount > 0 &&
         groups.map(({ level, rows, totalHours }) => (
-          <Card
-            key={`semester-${level}`}
-            className="p-0 overflow-hidden"
-          >
+          <Card key={`semester-${level}`} className="p-0 overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2.5 bg-neutral-100 border-b-2 border-ink">
               <div className="flex items-center gap-2">
                 <span className="font-black text-xs uppercase tracking-wider text-black">
@@ -1167,8 +1160,9 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
       {isFormOpen && (
         <Dialog open={isFormOpen} onOpenChange={(open) => !open && closeForm()}>
           <DialogContent
+            mobileFullscreen
             showCloseButton={true}
-            className="sm:max-w-lg min-w-0 box-border overflow-x-hidden"
+            className="md:max-w-lg min-w-0 box-border"
           >
             <DialogHeader className="w-full min-w-0 box-border">
               <DialogTitle>
@@ -1281,17 +1275,18 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
                   className="w-full min-w-0 box-border font-mono font-bold uppercase"
                 />
                 <p className="mt-1 text-[11px] font-semibold text-neutral-500">
-                  Ao escolher do catálogo, os pré-requisitos oficiais são preenchidos automaticamente.
+                  Ao escolher do catálogo, os pré-requisitos oficiais são
+                  preenchidos automaticamente.
                 </p>
               </div>
 
-              <DialogFooter className="grid grid-cols-2 gap-2 pt-1 w-full min-w-0 box-border sm:flex sm:flex-row sm:justify-end">
+              <DialogFooter>
                 <Button
                   variant="outline"
                   size="md"
                   type="button"
                   onClick={closeForm}
-                  className="w-full sm:w-auto"
+                  className="w-full md:w-auto"
                 >
                   Cancelar
                 </Button>
@@ -1299,7 +1294,7 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
                   variant="primary"
                   size="md"
                   type="submit"
-                  className="w-full sm:w-auto"
+                  className="w-full md:w-auto"
                 >
                   {editingSource ? "Confirmar" : "Adicionar"}
                 </Button>

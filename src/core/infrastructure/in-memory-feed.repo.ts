@@ -1,11 +1,16 @@
 import type { FeedItem } from '../domain/entities/feed-item';
-import type { Course, CourseAssociation } from '../domain/entities/course';
+import type {
+  Course,
+  CourseAssociation,
+  CourseDocumentNotification,
+} from '../domain/entities/course';
 import type { IFeedRepository, FeedFilterOptions } from '../domain/interfaces/feed-repo.interface';
 
 export class InMemoryFeedRepository implements IFeedRepository {
   private items: Map<string, FeedItem> = new Map();
   private courses: Map<string, Course> = new Map();
   private associations: Map<string, CourseAssociation> = new Map();
+  private documentNotifications: Map<string, CourseDocumentNotification> = new Map();
 
   async getItems(filters?: FeedFilterOptions): Promise<FeedItem[]> {
     let result = Array.from(this.items.values());
@@ -103,8 +108,49 @@ export class InMemoryFeedRepository implements IFeedRepository {
   }
 
   async saveCourses(newCourses: Course[]): Promise<void> {
+    const detectedAt = new Date().toISOString();
     for (const course of newCourses) {
+      const existing = this.courses.get(course.id);
+      if (
+        course.platform === 'sigaa' &&
+        Array.isArray(course.documents) &&
+        existing?.documents !== undefined
+      ) {
+        const prevIds = new Set(existing.documents.map((d) => d.id));
+        for (const doc of course.documents) {
+          if (!prevIds.has(doc.id) && !this.documentNotifications.has(doc.id)) {
+            this.documentNotifications.set(doc.id, {
+              id: doc.id,
+              courseId: course.id,
+              courseCode: course.code,
+              courseName: course.name,
+              turmaId: doc.turmaId,
+              sigaaId: doc.sigaaId ?? null,
+              documentId: doc.id,
+              documentTitle: doc.title,
+              topicTitle: doc.topicTitle ?? null,
+              detectedAt,
+            });
+          }
+        }
+      }
       this.courses.set(course.id, { ...course });
+    }
+  }
+
+  async getUnreadDocumentNotifications(): Promise<CourseDocumentNotification[]> {
+    return Array.from(this.documentNotifications.values());
+  }
+
+  async dismissDocumentNotification(id: string): Promise<void> {
+    this.documentNotifications.delete(id);
+  }
+
+  async dismissDocumentNotificationsByCourse(courseId: string): Promise<void> {
+    for (const [id, item] of this.documentNotifications.entries()) {
+      if (item.courseId === courseId) {
+        this.documentNotifications.delete(id);
+      }
     }
   }
 
@@ -123,6 +169,7 @@ export class InMemoryFeedRepository implements IFeedRepository {
     this.items.clear();
     this.courses.clear();
     this.associations.clear();
+    this.documentNotifications.clear();
   }
 }
 

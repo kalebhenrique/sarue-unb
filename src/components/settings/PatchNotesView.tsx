@@ -1,23 +1,16 @@
 import React, { useEffect } from "react";
 import { ArrowLeft, RotateCwClock } from "lucide-react";
-import {
-  Badge,
-  Button,
-  PageContainer,
-  PageHeader,
-} from "@/components/ui";
+import { Badge, Button, PageContainer, PageHeader } from "@/components/ui";
 import { PATCH_NOTES, type PatchNotesEntry } from "@/content/patchNotes";
 import { cn } from "@/lib/utils";
 
 export interface PatchNotesViewProps {
   onBack: () => void;
-  /** Versão atualmente instalada, sem o prefixo "v" (ex.: "0.1.0"). */
   currentVersion: string;
 }
 
-/** Selo de versão: adesivo pill com borda preta e sombra dura de ação. */
 const versionPillClass =
-  "inline-flex items-center rounded-full border-2 border-ink bg-paper px-3.5 py-1 text-sm font-extrabold text-black shadow-[2px_2px_0px_0px_var(--neo-shadow)]";
+  "inline-flex items-center rounded-full border-2 border-ink bg-paper px-3.5 py-1 text-sm font-extrabold text-black";
 
 const PatchNotesEntryItem: React.FC<{
   entry: PatchNotesEntry;
@@ -26,12 +19,7 @@ const PatchNotesEntryItem: React.FC<{
   <section className="border-b-2 border-ink/15 pb-6 last:border-b-0 space-y-2.5">
     <div className="flex flex-wrap items-center gap-2">
       <span
-        className={cn(
-          versionPillClass,
-          // Adesivo de destaque nos dois temas: cheio com tinta fixa de texto
-          // (no escuro, o ouro vivo remapado no .dark).
-          isCurrent && "bg-neo-yellow text-ink",
-        )}
+        className={cn(versionPillClass, isCurrent && "bg-neo-yellow text-ink")}
       >
         v{entry.version}
       </span>
@@ -70,7 +58,6 @@ export const PatchNotesView: React.FC<PatchNotesViewProps> = ({
   currentVersion,
 }) => {
   useEffect(() => {
-    // Rola o container scrollável da aplicação (<main>) para o topo
     const mainEl = document.querySelector("main");
     if (mainEl) {
       mainEl.scrollTo({ top: 0, behavior: "instant" });

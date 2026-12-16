@@ -365,15 +365,42 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       if (cloneGrid) {
         cloneGrid.style.width = "100%";
         const dayCount = Number(cloneGrid.dataset.days || "5");
+        const gridTemplate = `92px repeat(${dayCount}, minmax(0, 1fr))`;
         const headerRow = cloneGrid.firstElementChild as HTMLElement | null;
         if (headerRow) {
-          headerRow.style.gridTemplateColumns = `66px repeat(${dayCount}, minmax(0, 1fr))`;
+          headerRow.style.gridTemplateColumns = gridTemplate;
         }
         const rowsContainer = headerRow?.nextElementSibling as HTMLElement | null;
         if (rowsContainer) {
+          const allRows = Array.from(
+            rowsContainer.querySelectorAll<HTMLElement>("[data-timetable-row]"),
+          );
+          const hasAnyClassRow = allRows.some(
+            (row) => row.dataset.hasClass === "true",
+          );
+
+          // Oculta automaticamente horários/turnos sem aula na imagem exportada
+          // e recalcula os separadores visuais entre os turnos que permanecerem.
+          if (hasAnyClassRow) {
+            let prevShift: string | undefined;
+            allRows.forEach((row) => {
+              if (row.dataset.hasClass !== "true") {
+                row.remove();
+                return;
+              }
+              const shift = row.dataset.shift;
+              const isShiftStart =
+                prevShift !== undefined && prevShift !== shift;
+              row.classList.toggle("mt-1.5", isShiftStart);
+              row.classList.toggle("pt-1.5", isShiftStart);
+              row.classList.toggle("border-t-2", isShiftStart);
+              row.classList.toggle("border-black/20", isShiftStart);
+              prevShift = shift;
+            });
+          }
+
           Array.from(rowsContainer.children).forEach((row) => {
-            (row as HTMLElement).style.gridTemplateColumns =
-              `66px repeat(${dayCount}, minmax(0, 1fr))`;
+            (row as HTMLElement).style.gridTemplateColumns = gridTemplate;
           });
         }
         const scrollWrap = cloneGrid.parentElement;
@@ -398,6 +425,28 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       exportHost.appendChild(exportInner);
       document.body.appendChild(exportHost);
 
+      const drawResizedDataUrl = (
+        img: HTMLImageElement,
+        maxSide: number,
+      ): string | null => {
+        if (!img.naturalWidth || !img.naturalHeight) return null;
+        const scale = Math.min(
+          1,
+          maxSide / Math.max(img.naturalWidth, img.naturalHeight),
+        );
+        const width = Math.max(1, Math.round(img.naturalWidth * scale));
+        const height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return null;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, width, height);
+        return canvas.toDataURL("image/png");
+      };
+
       const origImgs = Array.from(targetNode.querySelectorAll("img"));
       const cloneImgs = Array.from(exportClone.querySelectorAll("img"));
       await Promise.all(
@@ -406,17 +455,17 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
           const src = origImg?.src || cloneImg.getAttribute("src") || "";
           if (!src || src.startsWith("data:")) return;
 
+          const renderedSize = Math.max(
+            cloneImg.clientWidth || 0,
+            cloneImg.clientHeight || 0,
+            36,
+          );
+          const maxSide = Math.max(renderedSize * 3, 128);
+
           let imgDataUrl: string | null = null;
           if (origImg && origImg.complete && origImg.naturalWidth > 0) {
             try {
-              const canvas = document.createElement("canvas");
-              canvas.width = origImg.naturalWidth;
-              canvas.height = origImg.naturalHeight;
-              const ctx = canvas.getContext("2d");
-              if (ctx) {
-                ctx.drawImage(origImg, 0, 0);
-                imgDataUrl = canvas.toDataURL("image/png");
-              }
+              imgDataUrl = drawResizedDataUrl(origImg, maxSide);
             } catch {
               imgDataUrl = null;
             }
@@ -427,12 +476,28 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
               const res = await fetch(src);
               if (res.ok) {
                 const blob = await res.blob();
-                imgDataUrl = await new Promise<string>((resolve, reject) => {
-                  const reader = new FileReader();
-                  reader.onloadend = () => resolve(String(reader.result || ""));
-                  reader.onerror = reject;
-                  reader.readAsDataURL(blob);
-                });
+                const objectUrl = URL.createObjectURL(blob);
+                try {
+                  const loaded = await new Promise<HTMLImageElement>(
+                    (resolve, reject) => {
+                      const img = new Image();
+                      img.onload = () => resolve(img);
+                      img.onerror = reject;
+                      img.src = objectUrl;
+                    },
+                  );
+                  imgDataUrl = drawResizedDataUrl(loaded, maxSide);
+                } catch {
+                  imgDataUrl = await new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () =>
+                      resolve(String(reader.result || ""));
+                    reader.onerror = reject;
+                    reader.readAsDataURL(blob);
+                  });
+                } finally {
+                  URL.revokeObjectURL(objectUrl);
+                }
               }
             } catch {
               imgDataUrl = null;
@@ -441,7 +506,18 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
 
           if (imgDataUrl) {
             cloneImg.removeAttribute("srcset");
+            cloneImg.loading = "eager";
+            cloneImg.decoding = "sync";
             cloneImg.src = imgDataUrl;
+            await new Promise<void>((resolve) => {
+              if (cloneImg.complete && cloneImg.naturalWidth > 0) {
+                resolve();
+                return;
+              }
+              const done = () => resolve();
+              cloneImg.addEventListener("load", done, { once: true });
+              cloneImg.addEventListener("error", done, { once: true });
+            });
             if (typeof cloneImg.decode === "function") {
               await cloneImg.decode().catch(() => {});
             }
@@ -454,10 +530,17 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       });
 
       const { toPng } = await import("html-to-image");
-      const dataUrl = await toPng(exportInner, {
+      const exportOptions = {
         pixelRatio: 2,
         backgroundColor: exportBg,
-      });
+        cacheBust: false,
+      };
+      // Warm-up: em WKWebView/Safari, o primeiro render de SVG <foreignObject> com <img>
+      // pode pintar a imagem em branco antes de decodificá-la em cache.
+      if (cloneImgs.length > 0) {
+        await toPng(exportInner, exportOptions);
+      }
+      const dataUrl = await toPng(exportInner, exportOptions);
 
       exportHost.remove();
       exportHost = null;
@@ -863,13 +946,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
           <BottomSheet
             open={scheduleSheetOpen}
             onClose={() => setScheduleSheetOpen(false)}
-            role="dialog"
             aria-label="Grade horária montada"
-            backdrop
-            backdropClassName="z-40 md:hidden"
-            className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-            portal
-            dragOnlyOnHandle
           >
             <div className="px-3 max-h-[calc(90dvh-2rem)] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable] pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
               {renderPlanScheduleContent(true)}

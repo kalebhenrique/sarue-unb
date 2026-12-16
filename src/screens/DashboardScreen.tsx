@@ -18,7 +18,13 @@ import {
   toast,
   EmptyState,
 } from "@/components/ui";
-import { Archive, CheckSquare, Download, Home, MoreVertical } from "lucide-react";
+import {
+  Archive,
+  CheckSquare,
+  Download,
+  Home,
+  MoreVertical,
+} from "lucide-react";
 import { useAppUpdater } from "../hooks/useAppUpdater";
 import { AppUpdateDialog } from "../components/settings/AppUpdaterCard";
 import { ScrollToTopFab } from "@/components/evaluations";
@@ -219,9 +225,7 @@ export const DashboardScreen: React.FC = () => {
                 </DropdownMenuItem>
                 {items.length > 0 ? (
                   <DropdownMenuItem
-                    onClick={
-                      isSelecting ? selection.exit : selection.enter
-                    }
+                    onClick={isSelecting ? selection.exit : selection.enter}
                   >
                     <CheckSquare className="w-4 h-4 stroke-[2.5]" />
                     {isSelecting ? "Sair da seleção" : "Selecionar itens"}
@@ -306,7 +310,7 @@ export const DashboardScreen: React.FC = () => {
           <Card className="p-0 overflow-hidden">
             {/* Contador do filtro: some quando não há filtro ativo */}
             {hasActiveFilters ? (
-              <div className="border-b-2 border-ink/10 bg-canvas px-4 py-2 text-xs font-bold text-neutral-600 md:px-5">
+              <div className="border-b-2 border-black/10 bg-canvas px-4 py-2 text-xs font-bold text-neutral-600 md:px-5">
                 {items.length} de {totalItems}{" "}
                 {items.length === 1 ? "resultado" : "resultados"}
               </div>

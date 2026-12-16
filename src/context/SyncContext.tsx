@@ -37,7 +37,7 @@ import { humanizeError, isAuthErrorMessage } from "@/lib/error-messages";
 export const SLOW_SCRAPING_THRESHOLD_MS = 25000;
 
 export type SyncStepId =
-  "sigaa" | "aprender3" | "teams" | "myCourse" | "ghPages" | "planilha";
+  "sigaa" | "aprender3" | "teams" | "myCourse" | "ghPages";
 
 export type SyncStepStatus =
   "idle" | "syncing" | "success" | "error" | "skipped";
@@ -268,13 +268,6 @@ const INITIAL_STEPS: Record<SyncStepId, SyncStepInfo> = {
     id: "ghPages",
     label: "Catálogo UnB",
     sublabel: "Matrizes curriculares e turmas ofertadas",
-    status: "idle",
-    message: "Pronto para sincronizar",
-  },
-  planilha: {
-    id: "planilha",
-    label: "Dados de Docentes",
-    sublabel: "Relatos da comunidade",
     status: "idle",
     message: "Pronto para sincronizar",
   },
@@ -662,16 +655,29 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
             isCourseScoped = curricula.length > 0;
           }
         }
-        if (curricula.length === 0) {
-          curricula = await useCases.manageAcademicProfile.getAllCurricula();
+        if (curricula.length === 0 && (profile?.curriculumId || profile?.curriculumCode)) {
+          const direct =
+            await useCases.manageAcademicProfile.findCurriculumByIdOrCode(
+              profile.curriculumId,
+              profile.curriculumCode,
+            );
+          if (direct) {
+            curricula = [direct];
+            isCourseScoped = true;
+          }
         }
+        if (isCancelled()) return;
+        const catalogCount =
+          curricula.length > 0
+            ? curricula.length
+            : (await repos.gradeRepo.getCoursesCatalog?.())?.length ?? 0;
         if (isCancelled()) return;
         updateStep("ghPages", {
           status: "success",
-          count: curricula.length,
+          count: catalogCount,
           message: isCourseScoped
             ? `${curricula.length} matrizes do seu curso disponíveis`
-            : `${curricula.length} matrizes curriculares disponíveis`,
+            : `${catalogCount} cursos disponíveis no catálogo UnB`,
           lastUpdated: new Date().toISOString(),
         });
       } catch (err: unknown) {
@@ -686,37 +692,6 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     },
     [repos.gradeRepo, updateStep, useCases.manageAcademicProfile],
-  );
-
-  const runPlanilhaStep = useCallback(
-    async (isCancelled: () => boolean) => {
-      updateStep("planilha", {
-        status: "syncing",
-        message: "Buscando relatos da comunidade...",
-      });
-      try {
-        const evaluations = await useCases.getProfessorEvaluations.execute(
-          undefined,
-          true,
-        );
-        if (isCancelled()) return;
-        updateStep("planilha", {
-          status: "success",
-          message: `${evaluations.length} relatos de professores disponíveis`,
-          lastUpdated: new Date().toISOString(),
-        });
-      } catch (err) {
-        if (isCancelled()) return;
-        updateStep("planilha", {
-          status: "error",
-          message: humanizeError(
-            err,
-            "Não foi possível atualizar os relatos de docentes.",
-          ),
-        });
-      }
-    },
-    [updateStep, useCases.getProfessorEvaluations],
   );
 
   const cancelSync = useCallback(() => {
@@ -927,11 +902,8 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         if (isCancelled()) return;
 
-        // Catálogo UnB por curso (depois do histórico) + Planilha de avaliações
+        // Catálogo UnB por curso (depois do histórico)
         await runGhPagesStep(isCancelled);
-        if (isCancelled()) return;
-
-        await runPlanilhaStep(isCancelled);
         if (isCancelled()) return;
 
         const now = new Date().toISOString();
@@ -1036,7 +1008,6 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       runAprender3Step,
       runGhPagesStep,
       runMyCourseAndWalletStep,
-      runPlanilhaStep,
       runRuMenuSync,
       runSigaaStep,
       setTraySyncing,
@@ -1152,8 +1123,6 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
               : "Requer conta do SIGAA configurada",
           });
           await runGhPagesStep(isCancelled);
-          if (isCancelled()) return;
-          await runPlanilhaStep(isCancelled);
           return;
         }
 
@@ -1200,9 +1169,6 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         if (isCancelled()) return;
 
         await runGhPagesStep(isCancelled);
-        if (isCancelled()) return;
-
-        await runPlanilhaStep(isCancelled);
       } finally {
         clearSlowTimer();
         if (preSyncMachineRef.current.finishSigaa(mainGen)) {
@@ -1214,7 +1180,6 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
     finalizeOnboardingSync,
     runGhPagesStep,
     runMyCourseAndWalletStep,
-    runPlanilhaStep,
     runRuMenuSync,
     runSigaaStep,
     setTraySyncing,

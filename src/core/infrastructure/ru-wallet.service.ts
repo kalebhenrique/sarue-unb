@@ -89,10 +89,6 @@ function base64ToUint8Array(base64: string): Uint8Array {
   return bytes;
 }
 
-/**
- * Recorta automaticamente as margens brancas excessivas da folha A4 do PDF
- * para destacar o bloco oficial da Carteirinha Estudantil do SIGAA.
- */
 async function cropNonWhiteBoundingBox(dataUrl: string): Promise<string> {
   if (typeof document === 'undefined' || typeof Image === 'undefined') {
     return dataUrl;
@@ -108,7 +104,6 @@ async function cropNonWhiteBoundingBox(dataUrl: string): Promise<string> {
           resolve(dataUrl);
           return;
         }
-
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
@@ -117,26 +112,22 @@ async function cropNonWhiteBoundingBox(dataUrl: string): Promise<string> {
           resolve(dataUrl);
           return;
         }
-
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0);
-
         const { data } = ctx.getImageData(0, 0, w, h);
         let minX = w;
         let minY = h;
         let maxX = 0;
         let maxY = 0;
         let found = false;
-
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
             const idx = (y * w + x) * 4;
-            const r = data[idx];
-            const g = data[idx + 1];
-            const b = data[idx + 2];
-            const a = data[idx + 3];
-            if (a > 16 && (r < 245 || g < 245 || b < 245)) {
+            if (
+              data[idx + 3] > 16 &&
+              (data[idx] < 245 || data[idx + 1] < 245 || data[idx + 2] < 245)
+            ) {
               if (x < minX) minX = x;
               if (y < minY) minY = y;
               if (x > maxX) maxX = x;
@@ -145,23 +136,19 @@ async function cropNonWhiteBoundingBox(dataUrl: string): Promise<string> {
             }
           }
         }
-
         if (!found) {
           resolve(dataUrl);
           return;
         }
-
         const pad = Math.round(Math.min(w, h) * 0.035);
         const cropX = Math.max(0, minX - pad);
         const cropY = Math.max(0, minY - pad);
         const cropW = Math.min(w - cropX, maxX - minX + pad * 2);
         const cropH = Math.min(h - cropY, maxY - minY + pad * 2);
-
         if (cropW < 50 || cropH < 50) {
           resolve(dataUrl);
           return;
         }
-
         const outCanvas = document.createElement('canvas');
         outCanvas.width = cropW;
         outCanvas.height = cropH;
@@ -185,47 +172,50 @@ async function cropNonWhiteBoundingBox(dataUrl: string): Promise<string> {
 
 /**
  * Renderiza a primeira página do PDF oficial da Carteirinha Estudantil do SIGAA
- * em alta definição (DataURL PNG) para exibição offline fiel ao documento oficial.
+ * em alta definição (DataURL PNG) via android.graphics.pdf.PdfRenderer + Bitmap
+ * nativo em Kotlin (thread de background), sem carregar PDF.js na WebView em produção.
  */
 export async function renderOfficialStudentCardPdf(
   pdfBase64: string
 ): Promise<{ croppedDataUrl: string; fullPageDataUrl: string } | null> {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
+  if (typeof window === 'undefined' || !isTauriRuntime()) {
     return null;
-  }
-
-  // Caminho prioritário Android Tauri 2: usa android.graphics.pdf.PdfRenderer + Bitmap
-  // nativo em Kotlin (thread de background), sem carregar 1.67 MB do PDF.js na WebView.
-  if (isTauriRuntime()) {
-    try {
-      const { commands } = await import('./bindings');
-      if (typeof commands.renderStudentCardPdf === 'function') {
-        const res = await commands.renderStudentCardPdf(pdfBase64);
-        if (res.status === 'ok' && res.data) {
-          return {
-            croppedDataUrl: res.data.croppedDataUrl,
-            fullPageDataUrl: res.data.fullPageDataUrl,
-          };
-        }
-      }
-    } catch {
-      // Cai de forma transparente para o fallback JS abaixo
-    }
   }
 
   try {
-    const { renderPageAsImage } = await import('unpdf');
-    const bytes = base64ToUint8Array(pdfBase64);
-    const fullPageDataUrl = await renderPageAsImage(bytes, 1, {
-      scale: 2.5,
-      toDataURL: true,
-    });
-    const croppedDataUrl = await cropNonWhiteBoundingBox(fullPageDataUrl);
-    return { croppedDataUrl, fullPageDataUrl };
+    const { commands } = await import('./bindings');
+    if (typeof commands.renderStudentCardPdf === 'function') {
+      const res = await commands.renderStudentCardPdf(pdfBase64);
+      if (res.status === 'ok' && res.data) {
+        return {
+          croppedDataUrl: res.data.croppedDataUrl,
+          fullPageDataUrl: res.data.fullPageDataUrl,
+        };
+      }
+    }
   } catch (e) {
     console.warn('[ru-wallet.service] Falha ao renderizar PDF da carteirinha:', e);
-    return null;
   }
+
+  // Fallback exclusivo de desenvolvimento (ex.: testando viewport mobile no tauri dev desktop,
+  // onde o PdfRenderer Kotlin do Android não existe). Em produção (import.meta.env.DEV === false),
+  // o Vite faz dead-code elimination e não empacota nenhum chunk do pdfjs/unpdf no APK.
+  if (import.meta.env.DEV) {
+    try {
+      const { renderPageAsImage } = await import('unpdf');
+      const bytes = base64ToUint8Array(pdfBase64);
+      const fullPageDataUrl = await renderPageAsImage(bytes, 1, {
+        scale: 2.5,
+        toDataURL: true,
+      });
+      const croppedDataUrl = await cropNonWhiteBoundingBox(fullPageDataUrl);
+      return { croppedDataUrl, fullPageDataUrl };
+    } catch (e) {
+      console.warn('[ru-wallet.service] Falha no fallback dev unpdf:', e);
+    }
+  }
+
+  return null;
 }
 
 function buildFallbackWeekMenus(): RawRuDailyMenu[] {

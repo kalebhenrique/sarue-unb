@@ -10,7 +10,6 @@ import {
   School,
   Clock,
   MessageSquare,
-  Sheet,
   RefreshCw,
   Wifi,
   LogIn,
@@ -46,7 +45,6 @@ const STEP_ICONS = {
   teams: MessageSquare,
   myCourse: GraduationCap,
   ghPages: Globe,
-  planilha: Sheet,
 };
 
 function StatusIndicator({ status }: { status: SyncStepStatus }) {
@@ -92,7 +90,6 @@ function getOrderedSteps(steps: Record<SyncStepId, SyncStepInfo>): SyncStepInfo[
     steps.teams,
     steps.myCourse,
     steps.ghPages,
-    steps.planilha,
   ];
 }
 

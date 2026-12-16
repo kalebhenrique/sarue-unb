@@ -5,7 +5,9 @@ import {
   parseHoursPerClass,
   calculateAbsenceRisk,
   convertSigaaHoursToClassAbsences,
+  evaluateAbsenceNotifications,
 } from '../domain/utils/absence-calculator';
+import type { Discipline } from '../domain/entities/course';
 
 describe('Absence Calculator - Regras de Faltas UnB (25% em dias/aulas de aula)', () => {
   describe('parseCreditsFromSchedule & calculateMaxAbsences - Cálculo de créditos e limite UnB', () => {
@@ -193,6 +195,72 @@ describe('Absence Calculator - Regras de Faltas UnB (25% em dias/aulas de aula)'
       expect(result.classesUntilReproval).toBe(0);
       expect(result.safeClassesToMiss).toBe(0);
       expect(result.warningMessage).toContain('Limite de 25% excedido (11/7 faltas)');
+    });
+  });
+
+  describe('evaluateAbsenceNotifications - Disparo em 2 etapas e dispensa', () => {
+    const makeDiscipline = (absencesHours: number): Discipline => ({
+      id: 'disc-1',
+      code: 'CIC0099',
+      name: 'Organização de Computadores',
+      semester: '2026.2',
+      schedule: '35T45', // 60h, 2h/aula -> máx 7 faltas (14h)
+      absences: absencesHours,
+      aprenderCourses: [],
+      teamsCourses: [],
+      sigaaCourse: {
+        id: 'sigaa-99',
+        code: 'CIC0099',
+        name: 'Organização de Computadores',
+        semester: '2026.2',
+        platform: 'sigaa',
+        schedule: '35T45',
+        absences: absencesHours,
+      },
+    });
+
+    it('não gera notificação quando restam 2 ou mais aulas', () => {
+      // 12h = 6 aulas de máx 7 (ainda restam 2 aulas para reprovação)
+      const list = evaluateAbsenceNotifications([makeDiscipline(12)]);
+      expect(list).toHaveLength(0);
+    });
+
+    it('gera notificação critical quando falta apenas 1 aula para reprovação', () => {
+      // 14h = 7 aulas de máx 7 (falta apenas 1 aula para ultrapassar)
+      const list = evaluateAbsenceNotifications([makeDiscipline(14)]);
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({
+        id: 'absence:sigaa-99:critical',
+        stage: 'critical',
+        absences: 7,
+        maxAbsences: 7,
+      });
+    });
+
+    it('gera apenas exceeded quando limite foi ultrapassado e respeita dispensa independente', () => {
+      // Usuário dispensou o aviso :critical antes, depois faltou mais uma aula (16h = 8 aulas)
+      const dismissed = new Set(['absence:sigaa-99:critical']);
+      const list = evaluateAbsenceNotifications(
+        [makeDiscipline(16)],
+        undefined,
+        dismissed,
+      );
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({
+        id: 'absence:sigaa-99:exceeded',
+        stage: 'exceeded',
+        absences: 8,
+        maxAbsences: 7,
+      });
+
+      // Após dispensar :exceeded, não retorna mais nada
+      const dismissedBoth = new Set([
+        'absence:sigaa-99:critical',
+        'absence:sigaa-99:exceeded',
+      ]);
+      expect(
+        evaluateAbsenceNotifications([makeDiscipline(16)], undefined, dismissedBoth),
+      ).toHaveLength(0);
     });
   });
 });

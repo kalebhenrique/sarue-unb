@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import {
-  BottomSheet,
   Button,
   Dialog,
   DialogContent,
@@ -24,7 +23,6 @@ import {
   DialogTitle,
   Progress,
 } from "@/components/ui";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 export interface CompletionDeadline {
   /** Semestre em que o aluno está ("Período Letivo Atual" do histórico). */
@@ -63,13 +61,25 @@ interface CategoryBreakdown {
   label: string;
   total?: number;
   pending?: number;
+  inProgress?: number;
 }
 
-const CategoryBar: React.FC<CategoryBreakdown> = ({ label, total, pending }) => {
+const CategoryBar: React.FC<CategoryBreakdown> = ({
+  label,
+  total,
+  pending,
+  inProgress,
+}) => {
   const hasTotal = total != null && total > 0;
   const remaining = Math.max(0, pending ?? 0);
   const done = hasTotal ? Math.max(0, Math.min(total, total - remaining)) : 0;
   const pct = hasTotal ? (done / total) * 100 : 0;
+  const inProgressHours = Math.max(0, inProgress ?? 0);
+  const effectiveInProgress = hasTotal
+    ? Math.min(remaining, inProgressHours)
+    : inProgressHours;
+  const inProgressPct = hasTotal ? (effectiveInProgress / total) * 100 : 0;
+  const projectedPct = hasTotal ? Math.min(100, pct + inProgressPct) : 0;
   const detail = hasTotal
     ? `${formatHours(done)} de ${formatHours(total)}`
     : pending != null
@@ -83,8 +93,16 @@ const CategoryBar: React.FC<CategoryBreakdown> = ({ label, total, pending }) => 
           {label}
         </span>
         {hasTotal && (
-          <span className="text-xs font-black text-black tabular-nums">
-            {formatPercent(pct)}%
+          <span className="flex items-baseline gap-2 text-xs font-black tabular-nums">
+            {inProgressPct > 0 ? (
+              <span
+                className="text-[11px] font-extrabold text-blue-ink"
+                title={`Estimativa ao concluir ${formatHours(inProgressHours)} cursando neste semestre (~${formatPercent(projectedPct)}%)`}
+              >
+                +{formatPercent(inProgressPct)}%
+              </span>
+            ) : null}
+            <span className="text-black">{formatPercent(pct)}%</span>
           </span>
         )}
       </div>
@@ -96,16 +114,32 @@ const CategoryBar: React.FC<CategoryBreakdown> = ({ label, total, pending }) => 
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuetext={detail}
-          className="w-full h-2.5 bg-neutral-100 border-2 border-ink rounded-full overflow-hidden"
+          className="relative w-full h-2.5 bg-neutral-100 border-2 border-ink rounded-full overflow-hidden"
         >
+          {inProgressPct > 0 ? (
+            <div
+              aria-hidden="true"
+              className={`absolute inset-y-0 left-0 h-full bg-neo-blue transition-[width] duration-500 motion-reduce:transition-none ${
+                projectedPct < 100 ? "border-r-2 border-ink" : ""
+              }`}
+              style={{ width: `${projectedPct}%` }}
+            />
+          ) : null}
           <div
-            className="h-full bg-neo-green transition-[width] duration-500 motion-reduce:transition-none"
+            className={`relative z-10 h-full bg-neo-green transition-[width] duration-500 motion-reduce:transition-none ${
+              pct > 0 && pct < 100 ? "border-r-2 border-ink" : ""
+            }`}
             style={{ width: `${pct}%` }}
           />
         </div>
       )}
-      <p className="mt-1 text-[11px] font-bold text-neutral-500 tabular-nums">
-        {detail}
+      <p className="flex mt-1 text-[11px] gap-1.5 font-bold text-neutral-500 tabular-nums">
+        <span>{detail}</span>
+        {inProgressHours > 0 ? (
+          <span className="text-blue-ink font-extrabold">
+            (+{formatHours(inProgressHours)} cursando)
+          </span>
+        ) : null}
       </p>
     </div>
   );
@@ -131,7 +165,6 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
   hasCustomIntegralization = false,
   onSaveIntegralization,
 }) => {
-  const isMobile = useMediaQuery("(max-width: 767px)");
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -173,6 +206,15 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
   const percentual = Number.isFinite(rawPercentual)
     ? Math.max(0, Math.min(100, rawPercentual))
     : 0;
+  const inProgressHours = Math.max(0, metrics.inProgressHours ?? 0);
+  const rawInProgressPercent = metrics.inProgressProgressPercentage ?? 0;
+  const inProgressPercent = Number.isFinite(rawInProgressPercent)
+    ? Math.max(0, Math.min(100 - percentual, rawInProgressPercent))
+    : 0;
+  const projectedSemesterPercent = Math.min(
+    100,
+    Math.round((percentual + inProgressPercent) * 10) / 10,
+  );
   const obrigatoriaTotal = metrics.chObrigatoriaTotal;
   const totalCurriculo = Math.max(
     metrics.chTotalCurriculo ?? metrics.totalHours ?? 0,
@@ -193,12 +235,14 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
       label: "Obrigatória",
       total: obrigatoriaTotal,
       pending: metrics.chObrigatoriaPendente ?? metrics.remainingHours,
+      inProgress: metrics.chObrigatoriaCursando,
     },
     {
       key: "optativa",
       label: "Optativa",
       total: metrics.chOptativaTotal,
       pending: metrics.chOptativaPendente,
+      inProgress: metrics.chOptativaCursando,
     },
   ];
   if ((metrics.chComplementarTotal ?? 0) > 0) {
@@ -207,6 +251,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
       label: "Complementar",
       total: metrics.chComplementarTotal,
       pending: metrics.chComplementarPendente,
+      inProgress: metrics.chComplementarCursando,
     });
   }
 
@@ -402,9 +447,9 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
           </div>
 
           <div className="flex items-center justify-between gap-x-2 gap-y-1 mb-2 flex-wrap">
-            <div className="flex items-baseline gap-1.5 min-w-0">
+            <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
               <span className="text-xl md:text-2xl font-black text-black tabular-nums">
-                {percentual.toFixed(1).replace(".0", "")}%
+                {formatPercent(percentual)}%
               </span>
               <span className="text-xs font-bold text-neutral-600 truncate">
                 {metrics.isAlternativeCurriculum
@@ -413,6 +458,18 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                     ? "projetado"
                     : "integralizado"}
               </span>
+              {inProgressPercent > 0 ? (
+                <span
+                  className="text-xs font-extrabold text-blue-ink tabular-nums"
+                  title={
+                    inProgressHours > 0
+                      ? `Estimativa ao concluir as ${inProgressHours}h cursando neste semestre (~${formatPercent(projectedSemesterPercent)}%)`
+                      : `Estimativa para o semestre atual (~${formatPercent(projectedSemesterPercent)}%)`
+                  }
+                >
+                  +{formatPercent(inProgressPercent)}%
+                </span>
+              ) : null}
             </div>
 
             <div className="ml-auto flex items-center gap-2">
@@ -428,7 +485,10 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                   className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold text-neutral-600 hover:text-black hover:bg-neutral-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue cursor-pointer"
                 >
                   <span>Ver mais</span>
-                  <Info className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                  <Info
+                    className="w-3.5 h-3.5 stroke-[2.5]"
+                    aria-hidden="true"
+                  />
                 </PopoverPrimitive.Trigger>
                 <PopoverPrimitive.Portal>
                   <PopoverPrimitive.Positioner
@@ -459,6 +519,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
 
           <Progress
             value={percentual}
+            secondaryValue={inProgressPercent}
             aria-label="Percentual de integralização do curso"
             className="mt-auto"
           />
@@ -555,7 +616,10 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
               Índices<span className="hidden md:inline"> Acadêmicos</span>
             </span>
             <div className="w-7 h-7 shrink-0 rounded-lg bg-neo-purple border-2 border-ink flex items-center justify-center text-ink">
-              <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <BookOpen
+                className="w-3.5 h-3.5 stroke-[2.5]"
+                aria-hidden="true"
+              />
             </div>
           </div>
 
@@ -600,7 +664,10 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
               Prazo<span className="hidden md:inline"> de Conclusão</span>
             </span>
             <div className="w-7 h-7 shrink-0 rounded-lg bg-sticker-blue border-2 border-ink flex items-center justify-center text-ink">
-              <CalendarClock className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <CalendarClock
+                className="w-3.5 h-3.5 stroke-[2.5]"
+                aria-hidden="true"
+              />
             </div>
           </div>
 
@@ -651,67 +718,18 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
         </div>
       </div>
 
-      {showEditButton && isMobile && (
-        <BottomSheet
-          open={isEditOpen}
-          onClose={handleCloseEdit}
-          role="dialog"
-          aria-label="Editar integralização total"
-          backdrop
-          backdropClassName="z-40 md:hidden"
-          className="fixed inset-x-0 bottom-0 w-full z-50 md:hidden"
-          portal
-          dragOnlyOnHandle
-        >
-          <form
-            onSubmit={handleSubmitEdit}
-            className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4"
-          >
-            <div className="flex items-center gap-2.5 pb-3 border-b-2 border-black/10">
-              <div
-                className="w-8 h-8 rounded-lg bg-neo-green border-2 border-ink flex items-center justify-center text-ink shrink-0"
-                aria-hidden="true"
-              >
-                <Award className="w-4 h-4 stroke-[2.5]" />
-              </div>
-              <h2 className="text-base font-black text-black">
-                Editar integralização total
-              </h2>
-            </div>
-
-            {editFormFields}
-
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                disabled={isSaving}
-                onClick={handleCloseEdit}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                isLoading={isSaving}
-              >
-                Salvar
-              </Button>
-            </div>
-          </form>
-        </BottomSheet>
-      )}
-
-      {showEditButton && !isMobile && (
+      {showEditButton && (
         <Dialog
           open={isEditOpen}
           onOpenChange={(open) => {
             if (!open) handleCloseEdit();
           }}
         >
-          <DialogContent showCloseButton={!isSaving} className="sm:max-w-md">
+          <DialogContent
+            mobileFullscreen
+            showCloseButton={!isSaving}
+            className="md:max-w-md"
+          >
             <DialogHeader>
               <DialogTitle>Editar integralização total</DialogTitle>
               <DialogDescription>

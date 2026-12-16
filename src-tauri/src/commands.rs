@@ -475,6 +475,23 @@ pub async fn scrape_sigaa_classes(
 
 #[command]
 #[specta::specta]
+pub async fn search_sigaa_classes(
+    department_id: String,
+    year: String,
+    period: String,
+    query: String,
+) -> Result<Vec<crate::grade_scraper::ScrapedDiscipline>, String> {
+    crate::grade_scraper::SigaaGradeScraper::search_department_classes(
+        &department_id,
+        &year,
+        &period,
+        &query,
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
 pub async fn get_courses_catalog() -> Result<Vec<crate::grade_scraper::CourseCatalogItem>, String> {
     crate::grade_scraper::SigaaGradeScraper::fetch_courses_catalog().await
 }
@@ -495,6 +512,27 @@ pub async fn get_all_curricula() -> Result<Vec<crate::grade_scraper::CurriculumS
 
 #[command]
 #[specta::specta]
+pub async fn find_curricula_by_prefix(
+    prefix: String,
+) -> Result<Vec<crate::grade_scraper::CurriculumStructure>, String> {
+    crate::grade_scraper::SigaaGradeScraper::find_curricula_by_prefix(&prefix).await
+}
+
+#[command]
+#[specta::specta]
+pub async fn find_curriculum_by_id_or_code(
+    curriculum_id: Option<String>,
+    curriculum_code: Option<String>,
+) -> Result<Option<crate::grade_scraper::CurriculumStructure>, String> {
+    crate::grade_scraper::SigaaGradeScraper::find_curriculum_by_id_or_code(
+        curriculum_id.as_deref(),
+        curriculum_code.as_deref(),
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
 pub async fn fetch_sigaa_academic_history(
     matricula: String,
     senha: String,
@@ -508,14 +546,182 @@ pub async fn fetch_sigaa_academic_history(
 #[command]
 #[specta::specta]
 pub async fn fetch_sigaa_document_pdf(
+    app: tauri::AppHandle,
     document_kind: String,
     matricula: String,
     senha: String,
 ) -> Result<String, String> {
+    use tauri::Emitter;
+
+    let kind = document_kind.trim();
     let client = crate::sigaa::SigaaClient::new();
+    let _ = app.emit(
+        "student-document-progress",
+        serde_json::json!({ "kind": kind, "step": "Consultando SIGAA...", "percent": 30 }),
+    );
+
+    if let Some(html_kind) = crate::sigaa_documents::HtmlDocumentKind::from_kind_str(kind) {
+        let sigaa_started = std::time::Instant::now();
+        let html = client
+            .fetch_document_html(matricula.trim(), &senha, html_kind)
+            .await?;
+        let sigaa_ms = sigaa_started.elapsed().as_millis();
+
+        let _ = app.emit(
+            "student-document-progress",
+            serde_json::json!({ "kind": kind, "step": "Gerando PDF...", "percent": 70 }),
+        );
+
+        let render_started = std::time::Instant::now();
+        let pdf_base64 = crate::html_pdf::render_html_to_pdf(&app, html).await?;
+        let render_ms = render_started.elapsed().as_millis();
+
+        log::info!(
+            "[Documents] Relatório HTML '{}' emitido: sigaa={}ms, pdf={}ms",
+            kind,
+            sigaa_ms,
+            render_ms
+        );
+        return Ok(pdf_base64);
+    }
+
     client
-        .fetch_document_pdf(matricula.trim(), &senha, document_kind.trim())
+        .fetch_document_pdf(matricula.trim(), &senha, kind)
         .await
+}
+
+#[command]
+#[specta::specta]
+pub async fn download_sigaa_course_document(
+    app: tauri::AppHandle,
+    turma_id: String,
+    course_name: String,
+    sigaa_id: Option<String>,
+    title: String,
+    matricula: String,
+    senha: String,
+) -> Result<crate::models::CourseDocumentDownloadDto, String> {
+    use tauri::Emitter;
+
+    let client = crate::sigaa::SigaaClient::new();
+    let trimmed_turma = turma_id.trim().to_string();
+    let trimmed_title = title.trim().to_string();
+    let trimmed_sigaa_id = sigaa_id.clone();
+
+    client
+        .download_course_document(
+            matricula.trim(),
+            &senha,
+            &trimmed_turma,
+            course_name.trim(),
+            sigaa_id.as_deref(),
+            &trimmed_title,
+            |step, percent| {
+                let _ = app.emit(
+                    "course-document-progress",
+                    serde_json::json!({
+                        "turmaId": trimmed_turma,
+                        "sigaaId": trimmed_sigaa_id,
+                        "title": trimmed_title,
+                        "step": step,
+                        "percent": percent,
+                    }),
+                );
+            },
+        )
+        .await
+}
+
+#[command]
+#[specta::specta]
+pub async fn save_course_document_file(
+    app: AppHandle,
+    base64_data: String,
+    filename: String,
+    mime_type: String,
+    title: Option<String>,
+) -> Result<FileExportResult, String> {
+    let _ = &mime_type;
+
+    #[cfg(desktop)]
+    {
+        use base64::Engine as _;
+
+        let ext = std::path::Path::new(&filename)
+            .extension()
+            .and_then(|e| e.to_str())
+            .filter(|e| !e.is_empty())
+            .unwrap_or("pdf");
+
+        let Some(path) = pick_desktop_save_path(
+            &app,
+            &filename,
+            title.as_deref().or(Some("Salvar arquivo da disciplina")),
+            "Documento da disciplina",
+            &[ext],
+        )
+        .await?
+        else {
+            return Ok(FileExportResult {
+                outcome: FileExportOutcome::Cancelled,
+                path: None,
+            });
+        };
+
+        let clean_b64 = base64_data
+            .split_once("base64,")
+            .map(|(_, rest)| rest)
+            .unwrap_or(&base64_data)
+            .trim();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(clean_b64)
+            .map_err(|e| format!("Arquivo inválido: {e}"))?;
+
+        tokio::fs::write(&path, bytes)
+            .await
+            .map_err(|e| format!("Falha ao salvar arquivo: {e}"))?;
+
+        let _ = tauri_plugin_opener::OpenerExt::opener(&app)
+            .open_path(path.to_string_lossy().as_ref(), None::<&str>);
+
+        Ok(FileExportResult {
+            outcome: FileExportOutcome::Saved,
+            path: Some(path.to_string_lossy().into_owned()),
+        })
+    }
+
+    #[cfg(not(desktop))]
+    {
+        #[cfg(target_os = "android")]
+        {
+            let clean_b64 = base64_data
+                .split_once("base64,")
+                .map(|(_, rest)| rest)
+                .unwrap_or(&base64_data)
+                .trim()
+                .to_string();
+            if mime_type == "application/pdf" {
+                if let Ok(path) = app
+                    .share()
+                    .save_pdf_file_to_downloads(clean_b64, filename.clone())
+                {
+                    return Ok(FileExportResult {
+                        outcome: FileExportOutcome::Saved,
+                        path: Some(path),
+                    });
+                }
+            }
+        }
+
+        use tauri_plugin_share::ShareExt;
+        app.share()
+            .share_pdf_file(base64_data, filename, title)
+            .map_err(|e| e.to_string())?;
+        Ok(FileExportResult {
+            outcome: FileExportOutcome::Shared,
+            path: None,
+        })
+    }
 }
 
 #[command]
@@ -1195,12 +1401,22 @@ fn get_evaluations_csv_lock() -> &'static tokio::sync::RwLock<Option<String>> {
     EVALUATIONS_CSV_CACHE.get_or_init(|| tokio::sync::RwLock::new(None))
 }
 
-/// Libera todos os caches estáticos em memória RAM do backend Rust (catálogos SIGAA + CSV de avaliações).
+/// Libera todos os caches estáticos em memória RAM do backend Rust (catálogos SIGAA + avaliações).
 pub fn clear_all_memory_caches() {
     crate::grade_scraper::SigaaGradeScraper::clear_memory_caches();
+    crate::professor_evaluations::clear_memory_cache();
     if let Ok(mut lock) = get_evaluations_csv_lock().try_write() {
         *lock = None;
     }
+}
+
+#[command]
+#[specta::specta]
+pub async fn fetch_professor_evaluations_bundle(
+    app: AppHandle,
+    force_refresh: bool,
+) -> Result<String, String> {
+    crate::professor_evaluations::fetch_pre_enriched_bundle(&app, force_refresh).await
 }
 
 #[command]

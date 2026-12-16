@@ -26,6 +26,29 @@ export interface TeachingPlan {
   complementaryReferences?: TeachingPlanReference[];
 }
 
+export interface CourseDocument {
+  id: string;
+  sigaaId?: string | null;
+  title: string;
+  description?: string | null;
+  topicTitle?: string | null;
+  topicPeriod?: string | null;
+  turmaId: string;
+}
+
+export interface CourseDocumentNotification {
+  id: string;
+  courseId: string;
+  courseCode: string;
+  courseName: string;
+  turmaId: string;
+  sigaaId?: string | null;
+  documentId: string;
+  documentTitle: string;
+  topicTitle?: string | null;
+  detectedAt: string;
+}
+
 export interface Course {
   id: string;
   code: string;
@@ -42,6 +65,7 @@ export interface Course {
   absences?: number;
   maxAbsences?: number;
   teachingPlan?: TeachingPlan;
+  documents?: CourseDocument[];
 }
 
 export interface CourseAssociation {
@@ -69,6 +93,7 @@ export interface Discipline {
   absences?: number;
   maxAbsences?: number;
   teachingPlan?: TeachingPlan;
+  documents?: CourseDocument[];
 }
 
 export interface CourseCatalogItem {
@@ -106,6 +131,7 @@ export interface CurriculumStructure {
   shift?: string;
   totalHours?: number;
   minElectiveHours?: number;
+  maxElectiveHours?: number;
   minComplementaryHours?: number;
   mandatoryDisciplines: CurriculumDiscipline[];
   electiveDisciplines: CurriculumDiscipline[];

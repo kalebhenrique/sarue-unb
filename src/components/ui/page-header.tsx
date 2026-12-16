@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ArrowLeft, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useBackHandler } from "@/lib/android-back";
 
 export interface HeaderIconButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -94,6 +95,8 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   const isLongTitle = isStringTitle && title.trim().length > 25;
   const hasCount = count !== undefined && count !== null && count !== "";
   const hideDesktopActionsOnMobile = Boolean(mobileActions || onBack);
+
+  useBackHandler(onBack, Boolean(onBack), "page");
 
   return (
     <div

@@ -26,7 +26,7 @@ import {
 import { DeadlineBell } from "./notifications/DeadlineBell";
 import { useDeadlines } from "../context/DeadlineContext";
 import { useInstitutionalEvaluation } from "../context/InstitutionalEvaluationContext";
-import { useUpdateAvailable } from "../hooks/useAppUpdater";
+import { useUpdateAvailable, useWhatsNewVersion } from "../hooks/useAppUpdater";
 import { useDesktopRuSidebar } from "../hooks/useDesktopRuSidebar";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useSimulatedSyncProgress } from "../hooks/useSimulatedSyncProgress";
@@ -48,6 +48,7 @@ export type NavTab =
 export interface SidebarProps {
   currentTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  onPreloadTab?: (tab: NavTab) => void;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
   isSyncing?: boolean;
@@ -59,7 +60,7 @@ export interface SidebarProps {
   hasConnectedAccounts?: boolean;
   hasUpdateAvailable?: boolean;
   syncSteps?: Record<
-    "sigaa" | "aprender3" | "teams" | "myCourse" | "ghPages" | "planilha",
+    "sigaa" | "aprender3" | "teams" | "myCourse" | "ghPages",
     SyncStepInfo
   >;
   /** Estado do popover de status (controlado pelo ritual pós-cadastro no AppShell) */
@@ -67,6 +68,7 @@ export interface SidebarProps {
   onSyncPopoverOpenChange?: (open: boolean) => void;
   onReconnectTeams?: () => void;
   isReconnectingTeams?: boolean;
+  onOpenChangelog?: () => void;
 }
 
 export function shouldSpinMoreContinuously(
@@ -80,6 +82,7 @@ export function shouldSpinMoreContinuously(
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
   onSelectTab,
+  onPreloadTab,
   isCollapsed,
   onToggleCollapse,
   isSyncing = false,
@@ -94,12 +97,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSyncPopoverOpenChange,
   onReconnectTeams,
   isReconnectingTeams = false,
+  onOpenChangelog,
 }) => {
   const hookHasUpdateAvailable = useUpdateAvailable();
+  const whatsNewVersion = useWhatsNewVersion();
   const hasUpdate = propHasUpdateAvailable ?? hookHasUpdateAvailable;
   const { badgeCount: deadlineBadgeCount } = useDeadlines();
   const { pendingEvaluations } = useInstitutionalEvaluation();
-  const badgeCount = deadlineBadgeCount + pendingEvaluations.length;
+  const badgeCount =
+    deadlineBadgeCount +
+    pendingEvaluations.length +
+    (hasUpdate ? 1 : 0) +
+    (whatsNewVersion ? 1 : 0);
   const { isHidden: isRuHiddenInDesktop } = useDesktopRuSidebar();
   const isMobile = useMediaQuery("(max-width: 767px)");
   const [mobileSyncDialogOpen, setMobileSyncDialogOpen] = React.useState(false);
@@ -289,27 +298,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const activeSyncStep = syncSteps
-    ? (
-        [
-          "sigaa",
-          "aprender3",
-          "myCourse",
-          "teams",
-          "ghPages",
-          "planilha",
-        ] as const
-      )
+    ? (["sigaa", "aprender3", "myCourse", "teams", "ghPages"] as const)
         .map((id) => syncSteps[id])
         .find((s) => s?.status === "syncing")
     : undefined;
 
-  // Cálculo estritamente sequencial de 4 etapas para a barra verde do mobile:
-  // 1) SIGAA + Aprender 3 (juntos no primeiro check em 25%)
-  // 2) Meu Curso (50%)
-  // 3) Catálogo UnB / ghPages (75%)
-  // 4) Planilha de Avaliações (100%)
+  // Cálculo estritamente sequencial de 3 etapas para a barra verde do mobile:
+  // 1) SIGAA + Aprender 3 (juntos no primeiro check em 33%)
+  // 2) Meu Curso (66%)
+  // 3) Catálogo UnB / ghPages (100%)
   const syncProgressInfo = React.useMemo(() => {
-    const total = 4;
+    const total = 3;
     if (!syncSteps) {
       return {
         total,
@@ -320,9 +319,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       };
     }
 
-    const isDone = (
-      id: "sigaa" | "aprender3" | "myCourse" | "ghPages" | "planilha",
-    ) => {
+    const isDone = (id: "sigaa" | "aprender3" | "myCourse" | "ghPages") => {
       const st = syncSteps[id]?.status;
       return st === "success" || st === "error" || st === "skipped";
     };
@@ -330,7 +327,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const isCurrentlySyncing = isSyncing || Boolean(activeSyncStep);
     if (!isCurrentlySyncing) {
       const anySuccess = (
-        ["sigaa", "aprender3", "myCourse", "ghPages", "planilha"] as const
+        ["sigaa", "aprender3", "myCourse", "ghPages"] as const
       ).some((id) => syncSteps[id]?.status === "success");
       const allDone = anySuccess || Boolean(lastSyncedAt);
       return {
@@ -348,9 +345,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const stage1 = sigaaDone && aprenderDone;
     const stage2 = stage1 && isDone("myCourse");
     const stage3 = stage2 && isDone("ghPages");
-    const stage4 = stage3 && isDone("planilha");
 
-    const completed = [stage1, stage2, stage3, stage4].filter(Boolean).length;
+    const completed = [stage1, stage2, stage3].filter(Boolean).length;
     const subStageProgress =
       completed === 0 && (sigaaDone || aprenderDone) ? 0.5 : 0;
 
@@ -500,6 +496,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <button
                       type="button"
                       data-no-sound={isActive ? "true" : undefined}
+                      onPointerDown={() => onPreloadTab?.(item.id)}
+                      onMouseEnter={() => onPreloadTab?.(item.id)}
                       onClick={() => onSelectTab(item.id)}
                       title={item.label}
                       aria-current={isActive ? "page" : undefined}
@@ -616,7 +614,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : "top-0 left-[calc(100%-40px)] translate-x-0"
               }`}
             >
-              <DeadlineBell />
+              <DeadlineBell onOpenChangelog={onOpenChangelog} />
             </div>
           </div>
 
@@ -640,10 +638,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <BottomSheet
           open={isMoreOpen}
           onClose={() => setIsMoreOpen(false)}
-          backdrop
-          backdropClassName="md:hidden -z-10"
+          portal={false}
+          dragOnlyOnHandle={false}
+          backdropClassName="-z-10"
           handleClassName="bg-neutral-50"
-          className="absolute bottom-full inset-x-0 z-10"
+          className="absolute bottom-full z-10"
           id="mobile-more-menu"
           role="navigation"
           aria-label="Mais opções de navegação"
@@ -710,6 +709,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   data-no-sound={isActive ? "true" : undefined}
                   aria-current={isActive ? "page" : undefined}
+                  onPointerDown={() => onPreloadTab?.(item.id)}
                   onClick={() => {
                     onSelectTab(item.id);
                     setIsMoreOpen(false);
@@ -781,6 +781,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }
               aria-label="Disciplinas"
               aria-current={isCoursesActive ? "page" : undefined}
+              onPointerDown={() => onPreloadTab?.("courses")}
               onClick={() => {
                 setIsMoreOpen(false);
                 onSelectTab("courses");
@@ -800,6 +801,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               data-no-sound={isRuActive && !isMoreOpen ? "true" : undefined}
               aria-label="RU"
               aria-current={isRuActive ? "page" : undefined}
+              onPointerDown={() => onPreloadTab?.("ru")}
               onClick={() => {
                 setIsMoreOpen(false);
                 onSelectTab("ru");
@@ -821,6 +823,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }
               aria-label="Notificações"
               aria-current={isNotificationsActive ? "page" : undefined}
+              onPointerDown={() => onPreloadTab?.("notifications")}
               onClick={() => {
                 setIsMoreOpen(false);
                 onSelectTab("notifications");

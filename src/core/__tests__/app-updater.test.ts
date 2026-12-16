@@ -12,8 +12,11 @@ vi.mock('@tauri-apps/plugin-process', () => ({
 
 import {
   checkForUpdates,
+  dismissWhatsNewNotification,
   downloadUpdate,
   downloadAndInstall,
+  evaluateWhatsNewVersion,
+  isStoreManagedBuild,
   relaunchApp,
   __setUpdaterStoreForTesting,
   __getUpdaterStoreForTesting,
@@ -176,5 +179,58 @@ describe('App Updater & Sidebar Indicator', () => {
     expect(mockInstall).toHaveBeenCalled();
     expect(__getUpdaterStoreForTesting().status).toBe('error');
     expect(__getUpdaterStoreForTesting().errorMessage).toBe('Signature mismatch');
+  });
+
+  it('isStoreManagedBuild oculta notificações de atualização em builds da Play Store', () => {
+    expect(isStoreManagedBuild(true)).toBe(true);
+    expect(isStoreManagedBuild(false)).toBe(false);
+  });
+
+  it('evaluateWhatsNewVersion e dismissWhatsNewNotification detectam nova versão e persistem leitura', () => {
+    const map = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        get length() {
+          return map.size;
+        },
+        getItem: (k: string) => map.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          map.set(k, v);
+        },
+        removeItem: (k: string) => {
+          map.delete(k);
+        },
+        clear: () => {
+          map.clear();
+        },
+      },
+    });
+
+    try {
+      // Instalação limpa não dispara notificação de atualização
+      expect(evaluateWhatsNewVersion('0.7.2')).toBeNull();
+      expect(map.get('sarue:last_seen_app_version')).toBe('0.7.2');
+
+      // Atualização de versão (inclusive em build de loja) dispara notificação
+      expect(evaluateWhatsNewVersion('0.7.3')).toBe('0.7.3');
+
+      __setUpdaterStoreForTesting({
+        currentVersion: '0.7.3',
+        whatsNewVersion: '0.7.3',
+        isPlayStoreBuild: true,
+      });
+      dismissWhatsNewNotification();
+
+      expect(__getUpdaterStoreForTesting().whatsNewVersion).toBeNull();
+      expect(map.get('sarue:last_seen_app_version')).toBe('0.7.3');
+      expect(evaluateWhatsNewVersion('0.7.3')).toBeNull();
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
   });
 });

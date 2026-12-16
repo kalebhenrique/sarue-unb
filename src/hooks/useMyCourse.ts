@@ -96,6 +96,16 @@ export function useMyCourse() {
           }
         }
       }
+      if (curricula.length === 0 && (currentProfile?.curriculumId || currentProfile?.curriculumCode)) {
+        const direct = await useCases.manageAcademicProfile.findCurriculumByIdOrCode(
+          currentProfile.curriculumId,
+          currentProfile.curriculumCode,
+        );
+        if (direct) {
+          curricula = [direct];
+          curriculaScope = `DIRECT:${direct.id}`;
+        }
+      }
       if (curricula.length === 0) {
         curricula =
           cachedCurriculaScope === 'ALL' && cachedCurricula
@@ -104,7 +114,7 @@ export function useMyCourse() {
         curriculaScope = 'ALL';
       }
 
-      // Fallback: recarrega catálogo completo se a matriz não constar no arquivo do curso
+      // Fallback: busca apenas matrizes do prefixo no Rust (~20 KB vs ~26 MB)
       const curriculumPrefix = currentProfile?.curriculumCode?.match(/^(\d{3,5})\//)?.[1];
       if (
         curriculaScope !== 'ALL' &&
@@ -113,10 +123,15 @@ export function useMyCourse() {
         !curricula.some((c) => c.code.startsWith(curriculumPrefix))
       ) {
         try {
-          curricula = await useCases.manageAcademicProfile.getAllCurricula();
-          curriculaScope = 'ALL';
+          const prefixMatches = await useCases.manageAcademicProfile.findCurriculaByPrefix(
+            curriculumPrefix,
+          );
+          if (prefixMatches.length > 0) {
+            curricula = prefixMatches;
+            curriculaScope = `PREFIX:${curriculumPrefix}`;
+          }
         } catch (e) {
-          console.warn('[useMyCourse] Auto-cura com catálogo completo falhou:', e);
+          console.warn('[useMyCourse] Auto-cura por prefixo falhou:', e);
         }
       }
 

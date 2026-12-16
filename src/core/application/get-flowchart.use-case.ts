@@ -8,6 +8,7 @@ import type {
   ElectiveCompletedDiscipline,
 } from '../domain/entities/academic-profile';
 import type { CurriculumStructure, CurriculumDiscipline } from '../domain/entities/course';
+import { computeWorkloadProjection } from '../domain/utils/workload-projection';
 
 export class GetFlowchartUseCase {
   execute(
@@ -71,11 +72,30 @@ export class GetFlowchartUseCase {
       CIC0242: ['ENE0067'],
     };
 
-    const isCompletedOrEquivalent = (targetCode: string, equivalences: string[] = []): boolean => {
+    const isCompletedOrEquivalent = (
+      targetCode: string,
+      equivalences: string[] = [],
+      equivalencesRaw?: string
+    ): boolean => {
       // Marca manual de "não concluída" vence tudo: nem o histórico nem a
       // equivalência concluem a disciplina que o aluno desmarcou explicitamente
       if (manualUncompleted.has(targetCode)) return false;
       if (effectiveCompletedCodes.has(targetCode)) return true;
+
+      const cleanRaw = (equivalencesRaw || '').trim();
+      if (cleanRaw && cleanRaw !== '-' && /\b[A-Z]{3}\d{4}\b/.test(cleanRaw)) {
+        const evalEquiv = evaluatePrerequisiteExpression(
+          cleanRaw,
+          [],
+          (c) => effectiveCompletedCodes.has(c)
+        );
+        if (evalEquiv.isSatisfied) return true;
+        for (const eq of canonicalEquivalences[targetCode] || []) {
+          if (effectiveCompletedCodes.has(eq)) return true;
+        }
+        return false;
+      }
+
       const allEqs = new Set([...equivalences, ...(canonicalEquivalences[targetCode] || [])]);
       for (const eq of allEqs) {
         if (effectiveCompletedCodes.has(eq)) return true;
@@ -83,9 +103,16 @@ export class GetFlowchartUseCase {
       return false;
     };
 
-    const getEffectiveDetails = (targetCode: string, equivalences: string[] = []): { grade?: string; situation?: string } | undefined => {
+    const getEffectiveDetails = (
+      targetCode: string,
+      equivalences: string[] = [],
+      equivalencesRaw?: string
+    ): { grade?: string; situation?: string } | undefined => {
       const direct = disciplineDetailsMap.get(targetCode);
       if (direct && (direct.grade || direct.situation === 'APR' || direct.situation === 'DISP')) {
+        return direct;
+      }
+      if (!isCompletedOrEquivalent(targetCode, equivalences, equivalencesRaw)) {
         return direct;
       }
       const allEqs = new Set([...equivalences, ...(canonicalEquivalences[targetCode] || [])]);
@@ -156,15 +183,18 @@ export class GetFlowchartUseCase {
         chObrigatoriaTotal += hours;
       }
 
-      const isCompleted = isCompletedOrEquivalent(code, disc.equivalences);
+      const isCompleted = isCompletedOrEquivalent(code, disc.equivalences, disc.equivalencesRaw);
       const isEnrolled = inProgressCodes.has(code);
-      const details = getEffectiveDetails(code, disc.equivalences);
+      const details = getEffectiveDetails(code, disc.equivalences, disc.equivalencesRaw);
 
       // Avaliação booleana de pré-requisitos (E / OU / parênteses)
       const isPrereqSatisfied = (prereqCode: string): boolean => {
         const prereqObj = gradeList.find((m) => m.code === prereqCode);
-        const prereqEquivs = prereqObj?.equivalences || [];
-        return isCompletedOrEquivalent(prereqCode, prereqEquivs);
+        return isCompletedOrEquivalent(
+          prereqCode,
+          prereqObj?.equivalences || [],
+          prereqObj?.equivalencesRaw
+        );
       };
 
       const getPrereqLabel = (prereqCode: string): string => {
@@ -500,6 +530,44 @@ export class GetFlowchartUseCase {
       effectiveProgressPercentage = profile.percentualIntegralizado;
     }
 
+    const completedForProjection = [
+      ...(profile.completedDisciplines || [])
+        .filter((d) => d.isCompleted && !manualUncompleted.has(d.code))
+        .map((d) => ({ code: d.code, workloadHours: d.workloadHours })),
+      ...(profile.manualCompletedCodes || []).map((code) => ({
+        code,
+        workloadHours: resolveDiscInfo(code).hours,
+      })),
+    ];
+
+    const projection = computeWorkloadProjection({
+      curriculum,
+      completedDisciplines: completedForProjection,
+      inProgressDisciplines: allInProgressDisciplines.map((d) => ({
+        code: d.code,
+        workloadHours: d.workloadHours,
+      })),
+      pendingMandatory: effectiveChObrigatoriaPendente,
+      pendingOptional: effectiveChOptativaPendente ?? 0,
+      pendingComplementary: chComplementarPendenteValue ?? 0,
+    });
+
+    const chObrigatoriaCursando = projection.mandatory;
+    const chOptativaCursando = projection.optional;
+    const chComplementarCursando = projection.complementary;
+    const inProgressHours = projection.total;
+    const remainingPercentCapacity = Math.max(
+      0,
+      Math.round((100 - effectiveProgressPercentage) * 10) / 10,
+    );
+    const inProgressProgressPercentage =
+      officialTotalHours > 0 && inProgressHours > 0
+        ? Math.min(
+            remainingPercentCapacity,
+            Math.round((inProgressHours / officialTotalHours) * 1000) / 10,
+          )
+        : 0;
+
     const metrics: FlowchartMetrics = {
       totalMandatoryDisciplines: totalMandatory,
       completedMandatoryDisciplines: completedMandatoryCount,
@@ -509,6 +577,8 @@ export class GetFlowchartUseCase {
       remainingHours: effectiveRemainingHours,
       availableCount,
       inProgressCount: allInProgressDisciplines.length,
+      inProgressHours,
+      inProgressProgressPercentage,
       ira: profile.ira,
       mp: profile.mp,
       chObrigatoriaTotal,
@@ -518,6 +588,9 @@ export class GetFlowchartUseCase {
       chTotalCurriculo: officialTotalHours,
       chComplementarPendente: chComplementarPendenteValue,
       chComplementarTotal,
+      chObrigatoriaCursando,
+      chOptativaCursando,
+      chComplementarCursando,
       percentualIntegralizado: effectiveProgressPercentage,
       isSimulated: hasManualOverrides || isAlternativeCurriculum || profile.percentualIntegralizado == null,
       isAlternativeCurriculum,

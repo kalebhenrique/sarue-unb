@@ -7,8 +7,15 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.print.PdfPrint
+import android.print.PrintAttributes
 import android.util.Base64
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -18,6 +25,7 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -54,6 +62,11 @@ class SavePdfFileArgs {
   lateinit var base64Pdf: String
   var filename: String = "documento.pdf"
   var title: String? = null
+}
+
+@InvokeArg
+class RenderHtmlToPdfArgs {
+  lateinit var html: String
 }
 
 @TauriPlugin
@@ -423,6 +436,143 @@ class SharePlugin(private val activity: Activity) : Plugin(activity) {
       }
     } catch (ex: Exception) {
       invoke.reject(ex.message ?: "Falha ao preparar PDF para compartilhamento")
+    }
+  }
+
+  @Command
+  fun renderHtmlToPdf(invoke: Invoke) {
+    val args = try {
+      invoke.parseArgs(RenderHtmlToPdfArgs::class.java)
+    } catch (ex: Exception) {
+      invoke.reject(ex.message ?: "Argumentos inválidos para renderHtmlToPdf")
+      return
+    }
+
+    if (args.html.isBlank()) {
+      invoke.reject("HTML do relatório está vazio")
+      return
+    }
+    if (args.html.length > 8_000_000) {
+      invoke.reject("HTML do relatório excede o limite máximo permitido")
+      return
+    }
+
+    val mainHandler = Handler(Looper.getMainLooper())
+    val finished = AtomicBoolean(false)
+
+    activity.runOnUiThread {
+      var webView: WebView? = null
+      var tempPdf: File? = null
+      var timeoutRunnable: Runnable? = null
+
+      fun cleanup() {
+        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        timeoutRunnable = null
+        val wv = webView
+        webView = null
+        if (wv != null) {
+          try {
+            wv.stopLoading()
+            wv.webViewClient = WebViewClient()
+            wv.destroy()
+          } catch (_: Exception) {
+          }
+        }
+        val file = tempPdf
+        tempPdf = null
+        if (file != null) {
+          try {
+            file.delete()
+          } catch (_: Exception) {
+          }
+        }
+      }
+
+      fun finishError(message: String) {
+        if (!finished.compareAndSet(false, true)) return
+        cleanup()
+        invoke.reject(message)
+      }
+
+      val timer = Runnable {
+        finishError("Tempo limite excedido ao converter o relatório em PDF.")
+      }
+      timeoutRunnable = timer
+      mainHandler.postDelayed(timer, 15_000L)
+
+      try {
+        val cacheDir = File(activity.cacheDir, "html_pdf").apply { mkdirs() }
+        tempPdf = File.createTempFile("sigaa_report_", ".pdf", cacheDir)
+        val outFile = tempPdf!!
+
+        val wv = WebView(activity).apply {
+          settings.javaScriptEnabled = false
+          settings.blockNetworkLoads = true
+          settings.allowFileAccess = false
+          settings.allowContentAccess = false
+          settings.loadsImagesAutomatically = true
+          settings.useWideViewPort = false
+          settings.loadWithOverviewMode = false
+        }
+        webView = wv
+
+        wv.webViewClient = object : WebViewClient() {
+          override fun shouldOverrideUrlLoading(
+            view: WebView?,
+            request: WebResourceRequest?,
+          ): Boolean = true
+
+          override fun onPageFinished(view: WebView?, url: String?) {
+            if (finished.get() || view == null) return
+            val attrs = PrintAttributes.Builder()
+              .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+              .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+              .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+              .build()
+
+            val adapter = view.createPrintDocumentAdapter("sigaa-report")
+            PdfPrint(attrs).print(
+              adapter,
+              outFile,
+              object : PdfPrint.Callback {
+                override fun onSuccess(file: File) {
+                  if (!finished.compareAndSet(false, true)) return
+                  try {
+                    val bytes = file.readBytes()
+                    val isPdf = bytes.size >= 5 &&
+                      bytes[0] == '%'.code.toByte() &&
+                      bytes[1] == 'P'.code.toByte() &&
+                      bytes[2] == 'D'.code.toByte() &&
+                      bytes[3] == 'F'.code.toByte() &&
+                      bytes[4] == '-'.code.toByte()
+                    if (!isPdf) {
+                      cleanup()
+                      invoke.reject("Arquivo gerado pela WebView não é um PDF válido.")
+                      return
+                    }
+                    val pdfBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    cleanup()
+                    val ret = JSObject()
+                    ret.put("pdfBase64", pdfBase64)
+                    invoke.resolve(ret)
+                  } catch (ex: Exception) {
+                    cleanup()
+                    invoke.reject(ex.message ?: "Falha ao ler PDF gerado")
+                  }
+                }
+
+                override fun onFailure(message: String) {
+                  finishError(message)
+                }
+              },
+            )
+          }
+        }
+
+        wv.loadDataWithBaseURL("about:blank", args.html, "text/html", "UTF-8", null)
+      } catch (ex: Exception) {
+        finishError(ex.message ?: "Falha ao inicializar WebView para geração de PDF")
+      }
     }
   }
 }

@@ -1,14 +1,17 @@
 pub mod commands;
 pub mod google_calendar;
 pub mod grade_scraper;
+pub mod html_pdf;
 pub mod http_error;
 pub mod institutional_evaluation;
 pub mod models;
 pub mod moodle;
+pub mod professor_evaluations;
 pub mod schedule_solver;
 pub mod scraper;
 pub mod settings;
 pub mod sigaa;
+pub mod sigaa_documents;
 #[cfg(desktop)]
 pub mod tray;
 pub mod vault;
@@ -58,9 +61,12 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::get_sigaa_semesters,
         commands::get_sigaa_professors,
         commands::scrape_sigaa_classes,
+        commands::search_sigaa_classes,
         commands::get_courses_catalog,
         commands::get_course_curriculum,
         commands::get_all_curricula,
+        commands::find_curricula_by_prefix,
+        commands::find_curriculum_by_id_or_code,
         commands::fetch_sigaa_academic_history,
         commands::solve_schedules,
         commands::check_schedule_conflicts,
@@ -74,6 +80,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::backup_vault_file,
         commands::restore_vault_file,
         commands::fetch_professor_evaluations_csv,
+        commands::fetch_professor_evaluations_bundle,
         commands::set_background_run,
         commands::is_background_run_enabled,
         commands::get_sync_only_on_wifi,
@@ -88,6 +95,8 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::fetch_academic_calendars_cdn,
         commands::fetch_student_wallet,
         commands::fetch_sigaa_document_pdf,
+        commands::download_sigaa_course_document,
+        commands::save_course_document_file,
         commands::fetch_sigaa_institutional_evaluations,
         commands::fetch_sigaa_institutional_questionnaire,
         commands::save_sigaa_institutional_evaluation_draft,

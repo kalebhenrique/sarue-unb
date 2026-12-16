@@ -42,7 +42,7 @@ import {
   Utensils,
   Moon,
 } from "lucide-react";
-import { useAppUpdater } from "../hooks/useAppUpdater";
+import { useAppVersion } from "../hooks/useAppUpdater";
 import { useAutostart } from "../hooks/useAutostart";
 import { useBackgroundRun } from "../hooks/useBackgroundRun";
 import { useDesktopRuSidebar } from "../hooks/useDesktopRuSidebar";
@@ -93,9 +93,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const { clearFeedData } = useFeed();
   const { clearAll, allCredentials } = useCredentials();
   const syncContext = useOptionalSync();
-  // Instância "ociosa" do updater: serve só para ler a versão instalada.
-  // O estado quente de download/check vive dentro de AppUpdaterCard.
-  const { currentVersion: appVersion } = useAppUpdater();
+  const appVersion = useAppVersion();
   const {
     isEnabled: isAutostartEnabled,
     toggle: toggleAutostart,
@@ -353,10 +351,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   return (
     <PageContainer>
-      {/* Mesma largura das demais telas: o PageContainer governa */}
-      <div className="space-y-6">
-        <PageHeader icon={Settings} title="Configurações" />
+      <PageHeader icon={Settings} title="Configurações" />
 
+      {/* Mesma largura das demais telas: o PageContainer governa */}
+      <div className="space-y-4 md:space-y-6">
         <ConnectedAccountsCard
           onTranscriptImported={() => setHasImportedTranscript(true)}
         />

@@ -7,72 +7,56 @@ import {
   useReducedMotion,
 } from "motion/react";
 import { cn } from "@/lib/utils";
+import { useBackHandler } from "@/lib/android-back";
 
-export interface BottomSheetProps
-  extends Omit<
-    React.ComponentPropsWithoutRef<"div">,
-    | "onDrag"
-    | "onDragStart"
-    | "onDragEnd"
-    | "onAnimationStart"
-    | "onAnimationComplete"
-    | "onUpdate"
-  > {
-  /** Controla abertura/fechamento (animado via AnimatePresence) */
+export interface BottomSheetProps extends Omit<
+  React.ComponentPropsWithoutRef<"div">,
+  | "onDrag"
+  | "onDragStart"
+  | "onDragEnd"
+  | "onAnimationStart"
+  | "onAnimationComplete"
+  | "onUpdate"
+> {
   open: boolean;
-  /** Chamado ao arrastar para baixo além dos limites ou ao clicar no backdrop */
   onClose: () => void;
-  /** Conteúdo do sheet (sem a alça) */
   children: React.ReactNode;
-  /** Exibe a alça de arrasto no topo. Padrão: true */
   showHandle?: boolean;
-  /**
-   * Restringe o gesto de arrastar à alça. Use quando o conteúdo do sheet é
-   * rolável (ex.: listas), para não sequestrar o scroll vertical.
-   * Padrão: false (o sheet inteiro é arrastável)
-   */
   dragOnlyOnHandle?: boolean;
-  /** Exibe backdrop escurecido atrás do sheet; clique nele chama onClose. Padrão: false */
   backdrop?: boolean;
-  /** Distância (px) arrastada para baixo que fecha o sheet. Padrão: 60 */
+  /** Eleva a camada (backdrop z-[60], sheet z-[70]) para sheets sobre outros modais/sheets. */
+  elevated?: boolean;
   closeDistance?: number;
-  /** Velocidade vertical (px/s) que fecha o sheet. Padrão: 300 */
   closeVelocity?: number;
-  /** Classes extras aplicadas ao container do sheet */
   className?: string;
-  /** Classes extras aplicadas à alça de arrasto */
   handleClassName?: string;
-  /** Classes extras aplicadas ao backdrop (ex.: md:hidden, z-*) */
   backdropClassName?: string;
-  /** Chamado após a conclusão da animação de saída (AnimatePresence onExitComplete) */
   onExitComplete?: () => void;
-  /** Renderiza via Portal em document.body (útil para sheets fixos acima de tapbars). Padrão: false */
   portal?: boolean;
 }
 
-/**
- * Bottom sheet arrastável para baixo (drag-to-dismiss), animado em altura,
- * com backdrop opcional. Responsabilidade do consumidor: posicionamento
- * (ex.: fixed bottom-0) e conteúdo interativo.
- */
 export const BottomSheet: React.FC<BottomSheetProps> = ({
   open,
   onClose,
   children,
   showHandle = true,
-  dragOnlyOnHandle = false,
-  backdrop = false,
+  dragOnlyOnHandle = true,
+  backdrop = true,
+  elevated = false,
   closeDistance = 60,
   closeVelocity = 300,
   className,
   handleClassName,
   backdropClassName,
   onExitComplete,
-  portal = false,
+  portal = true,
+  role = "dialog",
   ...rest
 }) => {
   const shouldReduceMotion = useReducedMotion();
   const dragControls = useDragControls();
+
+  useBackHandler(onClose, open, "overlay");
 
   const content = (
     <AnimatePresence onExitComplete={onExitComplete}>
@@ -86,53 +70,55 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           onClick={onClose}
           aria-hidden="true"
           className={cn(
-            "fixed inset-0 z-30 bg-ink/10 backdrop-blur-xs",
-            backdropClassName
+            "fixed inset-0 bg-ink/70 md:bg-ink/10 md:backdrop-blur-xs md:hidden",
+            elevated ? "z-[60]" : "z-40",
+            backdropClassName,
           )}
         />
       )}
       {open && (
         <motion.div
           key="sheet"
+          role={role}
           drag="y"
           dragListener={!dragOnlyOnHandle}
           dragControls={dragOnlyOnHandle ? dragControls : undefined}
           dragConstraints={{ top: 0, bottom: 0 }}
           dragElastic={{ top: 0, bottom: 0.65 }}
           onDragEnd={(_, info) => {
-            if (info.offset.y > closeDistance || info.velocity.y > closeVelocity) {
+            if (
+              info.offset.y > closeDistance ||
+              info.velocity.y > closeVelocity
+            ) {
               onClose();
             }
           }}
           initial={
-            shouldReduceMotion
-              ? { opacity: 0 }
-              : { y: "100%", opacity: 0 }
+            shouldReduceMotion ? { opacity: 0 } : { y: "100%", opacity: 0 }
           }
           animate={{ y: 0, opacity: 1 }}
-          exit={
-            shouldReduceMotion
-              ? { opacity: 0 }
-              : { y: "100%", opacity: 0 }
-          }
+          exit={shouldReduceMotion ? { opacity: 0 } : { y: "100%", opacity: 0 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           style={{ willChange: "transform" }}
           className={cn(
-            "overflow-hidden bg-paper border-t-2 border-ink rounded-t-2xl select-none",
+            "fixed inset-x-0 bottom-0 w-full md:hidden overflow-hidden bg-paper border-t-2 border-ink rounded-t-2xl select-none",
+            elevated ? "z-[70]" : "z-50",
             dragOnlyOnHandle ? "touch-pan-y" : "touch-pan-x",
-            className
+            className,
           )}
           {...rest}
         >
           {showHandle && (
             <div
               onPointerDown={
-                dragOnlyOnHandle ? (event) => dragControls.start(event) : undefined
+                dragOnlyOnHandle
+                  ? (event) => dragControls.start(event)
+                  : undefined
               }
               className={cn(
                 "w-full pt-2.5 pb-2.5 flex justify-center cursor-grab active:cursor-grabbing",
                 dragOnlyOnHandle && "touch-none",
-                handleClassName
+                handleClassName,
               )}
             >
               <div className="w-10 h-1.5 rounded-full bg-neutral-400" />

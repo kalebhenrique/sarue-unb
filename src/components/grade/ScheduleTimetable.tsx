@@ -416,10 +416,14 @@ export const ScheduleTimetable = memo(
                 {visibleTimeRows.map((timeRow, idx) => {
                   const isShiftStart =
                     idx > 0 && visibleTimeRows[idx - 1].shift !== timeRow.shift;
+                  const hasActiveClass = activeSlots.has(timeRow.globalIndex);
 
                   return (
                     <div
                       key={`${timeRow.shift}-${timeRow.period}`}
+                      data-timetable-row="true"
+                      data-shift={timeRow.shift}
+                      data-has-class={hasActiveClass ? "true" : "false"}
                       className={`grid ${gridColsClass} gap-1 sm:gap-1.5 py-1 items-stretch ${
                         isShiftStart
                           ? "mt-1.5 pt-1.5 border-t-2 border-black/20"

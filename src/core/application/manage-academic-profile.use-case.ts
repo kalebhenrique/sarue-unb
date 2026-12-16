@@ -22,6 +22,24 @@ export class ManageAcademicProfileUseCase {
     return this.repo.getAllCurricula();
   }
 
+  async findCurriculaByPrefix(prefix: string): Promise<CurriculumStructure[]> {
+    if (this.repo.findCurriculaByPrefix) {
+      return this.repo.findCurriculaByPrefix(prefix);
+    }
+    const all = await this.repo.getAllCurricula();
+    return all.filter((c) => c.code.startsWith(prefix));
+  }
+
+  async findCurriculumByIdOrCode(
+    curriculumId?: string,
+    curriculumCode?: string
+  ): Promise<CurriculumStructure | null> {
+    if (this.repo.findCurriculumByIdOrCode) {
+      return this.repo.findCurriculumByIdOrCode(curriculumId, curriculumCode);
+    }
+    return null;
+  }
+
   async getCurriculaForCourse(courseId: string): Promise<CurriculumStructure[]> {
     return this.repo.getCurriculaForCourse(courseId);
   }
@@ -256,7 +274,7 @@ export class ManageAcademicProfileUseCase {
 
     let parseResult = await this.parseHistoricoUseCase.execute(parseInput);
 
-    // Auto-cura: se a matriz não constar no arquivo do curso, tenta o catálogo completo
+    // Auto-cura: se a matriz não constar no arquivo do curso, busca só pelo prefixo em Rust (~20 KB vs ~26 MB)
     const curriculumPrefix = parseResult.profile.curriculumCode?.match(/^(\d{3,5})\//)?.[1];
     if (
       !usedFullCatalog &&
@@ -264,16 +282,16 @@ export class ManageAcademicProfileUseCase {
       !curriculaCatalog.some((c) => c.code.startsWith(curriculumPrefix))
     ) {
       try {
-        const fullCatalog = await this.repo.getAllCurricula();
-        if (fullCatalog.some((c) => c.code.startsWith(curriculumPrefix))) {
+        const prefixMatches = await this.findCurriculaByPrefix(curriculumPrefix);
+        if (prefixMatches.length > 0) {
           parseResult = await this.parseHistoricoUseCase.execute({
             ...parseInput,
-            curriculaCatalog: fullCatalog,
+            curriculaCatalog: prefixMatches,
           });
         }
       } catch (e) {
         console.warn(
-          '[ManageAcademicProfile] Auto-cura com catálogo completo falhou:',
+          '[ManageAcademicProfile] Auto-cura por prefixo falhou:',
           e
         );
       }
@@ -446,16 +464,16 @@ export class ManageAcademicProfileUseCase {
       !curriculaCatalog.some((c) => c.code.startsWith(curriculumPrefix))
     ) {
       try {
-        const fullCatalog = await this.repo.getAllCurricula();
-        if (fullCatalog.some((c) => c.code.startsWith(curriculumPrefix))) {
+        const prefixMatches = await this.findCurriculaByPrefix(curriculumPrefix);
+        if (prefixMatches.length > 0) {
           parseResult = await this.parseHistoricoUseCase.execute({
             rawText: extractedText,
-            curriculaCatalog: fullCatalog,
+            curriculaCatalog: prefixMatches,
           });
         }
       } catch (e) {
         console.warn(
-          '[ManageAcademicProfile] Auto-cura com catálogo completo falhou na importação de PDF:',
+          '[ManageAcademicProfile] Auto-cura por prefixo falhou na importação de PDF:',
           e
         );
       }

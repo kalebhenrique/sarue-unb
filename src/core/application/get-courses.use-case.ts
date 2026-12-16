@@ -265,6 +265,7 @@ export class GetCoursesUseCase {
         absences: sc.absences ?? 0,
         maxAbsences: sc.maxAbsences,
         teachingPlan: sc.teachingPlan,
+        documents: sc.documents,
       };
     });
 

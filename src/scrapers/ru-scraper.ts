@@ -1,29 +1,21 @@
-/**
- * Scraper oficial do Cardápio do Restaurante Universitário (RU) da UnB.
- * Lê https://ru.unb.br/cardapio-refeitorio/, baixa os PDFs semanais de cada campus
- * e gera o JSON estruturado publicado no CDN gh-pages (data/ru-menus.json).
- *
- * Uso:
- *   pnpm run scrape:ru -- --out ./dist-data/ru-menus.json
- */
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
-import { USER_AGENT, decodeHtmlEntities, fetchWithRetry } from './utils.ts';
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
+import { USER_AGENT, decodeHtmlEntities, fetchWithRetry } from "./utils.ts";
 
-export const MENU_INDEX_URL = 'https://ru.unb.br/cardapio-refeitorio/';
-export const BASE_URL = 'https://ru.unb.br';
-const HEADER_LABEL = 'composicao';
+export const MENU_INDEX_URL = "https://ru.unb.br/cardapio-refeitorio/";
+export const BASE_URL = "https://ru.unb.br";
+const HEADER_LABEL = "composicao";
 const TOLERANCE = 2.0;
 const SNAP_TOLERANCE = 3.0;
 
 export const VALID_CAMPUSES = [
-  'Darcy Ribeiro',
-  'Ceilândia',
-  'Gama',
-  'Planaltina',
-  'Fazenda Água Limpa',
+  "Darcy Ribeiro",
+  "Ceilândia",
+  "Gama",
+  "Planaltina",
+  "Fazenda Água Limpa",
 ] as const;
 
 export type RuCampusName = (typeof VALID_CAMPUSES)[number];
@@ -78,58 +70,60 @@ interface Cell {
 }
 
 const SECTION_KEY_MAP: Record<string, string> = {
-  bebidas: 'hot_drink',
-  bebidasquentes: 'hot_drink',
-  panificacao: 'bakery',
-  gordura: 'spread',
-  complementopadrao: 'breakfast_complement',
-  complementoovolactovegetariano: 'ovolacto_complement',
-  complementovegetarianoestrito: 'vegan_complement',
-  fruta: 'fruit',
-  salada1: 'salad_1',
-  salada2: 'salad_2',
-  molho: 'salad_dressing',
-  molhoparasalada: 'salad_dressing',
-  pratoprincipalpadrao: 'main_dish',
-  pratoovolactovegetariano: 'ovolacto_dish',
-  pratoprincipalovolactovegetariano: 'ovolacto_dish',
-  ovolactovegetariano: 'ovolacto_dish',
-  pratovegetarianoestrito: 'vegan_dish',
-  pratoprincipalvegetarianoestrito: 'vegan_dish',
-  vegetarianoestrito: 'vegan_dish',
-  guarnicao: 'side_dish',
-  acompanhamentos: 'accompaniments',
-  sobremesa: 'dessert',
-  refresco: 'drink',
-  'bebida(refrescode)': 'drink',
-  sopa: 'soup',
-  torrada: 'toast',
-  opcaoextra: 'extra',
+  bebidas: "hot_drink",
+  bebidasquentes: "hot_drink",
+  panificacao: "bakery",
+  gordura: "spread",
+  complementopadrao: "breakfast_complement",
+  complementoovolactovegetariano: "ovolacto_complement",
+  complementovegetarianoestrito: "vegan_complement",
+  fruta: "fruit",
+  salada1: "salad_1",
+  salada2: "salad_2",
+  molho: "salad_dressing",
+  molhoparasalada: "salad_dressing",
+  pratoprincipalpadrao: "main_dish",
+  pratoovolactovegetariano: "ovolacto_dish",
+  pratoprincipalovolactovegetariano: "ovolacto_dish",
+  ovolactovegetariano: "ovolacto_dish",
+  pratovegetarianoestrito: "vegan_dish",
+  pratoprincipalvegetarianoestrito: "vegan_dish",
+  vegetarianoestrito: "vegan_dish",
+  guarnicao: "side_dish",
+  acompanhamentos: "accompaniments",
+  sobremesa: "dessert",
+  refresco: "drink",
+  "bebida(refrescode)": "drink",
+  sopa: "soup",
+  torrada: "toast",
+  opcaoextra: "extra",
 };
 
 export function lookupKey(text: string): string {
-  return (text || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  return (text || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim()
     .split(/\s+/)
     .filter(Boolean)
-    .join(' ');
+    .join(" ");
 }
 
 function sectionLookup(label: string): string {
-  return lookupKey(label).replace(/:+$/, '').replace(/[\s-]/g, '');
+  return lookupKey(label).replace(/:+$/, "").replace(/[\s-]/g, "");
 }
 
-export function mapMealType(label: string): 'breakfast' | 'lunch' | 'dinner' | null {
-  const key = lookupKey(label).replace(/\s+/g, '');
-  const rev = Array.from(key).reverse().join('');
-  const candidates: Array<[string, 'breakfast' | 'lunch' | 'dinner']> = [
-    ['cafedamanha', 'breakfast'],
-    ['desjejum', 'breakfast'],
-    ['almoco', 'lunch'],
-    ['jantar', 'dinner'],
+export function mapMealType(
+  label: string,
+): "breakfast" | "lunch" | "dinner" | null {
+  const key = lookupKey(label).replace(/\s+/g, "");
+  const rev = Array.from(key).reverse().join("");
+  const candidates: Array<[string, "breakfast" | "lunch" | "dinner"]> = [
+    ["cafedamanha", "breakfast"],
+    ["desjejum", "breakfast"],
+    ["almoco", "lunch"],
+    ["jantar", "dinner"],
   ];
   for (const [needle, meal] of candidates) {
     if (key.includes(needle) || rev.includes(needle)) {
@@ -144,18 +138,18 @@ export function mapSectionKey(label: string): string | null {
 }
 
 export function cleanCellText(raw: string): string {
-  if (!raw) return '';
-  const withoutContains = raw.replace(/\s*\(\s*cont[eé]m[^)]*\)?/gi, '');
+  if (!raw) return "";
+  const withoutContains = raw.replace(/\s*\(\s*cont[eé]m[^)]*\)?/gi, "");
   return withoutContains
     .split(/\r?\n/)
-    .map((line) => line.trim().split(/\s+/).filter(Boolean).join(' '))
+    .map((line) => line.trim().split(/\s+/).filter(Boolean).join(" "))
     .filter(Boolean)
-    .join(' ')
+    .join(" ")
     .trim();
 }
 
 function parseBrDate(text: string): string | null {
-  const match = (text || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  const match = (text || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (!match) return null;
   const day = Number(match[1]);
   const month = Number(match[2]);
@@ -168,11 +162,11 @@ function parseBrDate(text: string): string | null {
   ) {
     return null;
   }
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 function stripTags(html: string): string {
-  return decodeHtmlEntities(html.replace(/<[^>]+>/g, ' '));
+  return decodeHtmlEntities(html.replace(/<[^>]+>/g, " "));
 }
 
 export interface CampusWeekLink {
@@ -180,9 +174,13 @@ export interface CampusWeekLink {
   dateRange: [string, string] | null; // ISO YYYY-MM-DD
 }
 
-export function parseCampusWeekLinks(html: string, campus: string): CampusWeekLink[] {
+export function parseCampusWeekLinks(
+  html: string,
+  campus: string,
+): CampusWeekLink[] {
   const targetHeading = lookupKey(`Cardápio ${campus}`);
-  const tokenRe = /<h3\b[^>]*>([\s\S]*?)<\/h3>|<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  const tokenRe =
+    /<h3\b[^>]*>([\s\S]*?)<\/h3>|<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   let inCampusSection = false;
   const links: CampusWeekLink[] = [];
 
@@ -198,11 +196,11 @@ export function parseCampusWeekLinks(html: string, campus: string): CampusWeekLi
     }
 
     if (!inCampusSection) continue;
-    const href = (match[2] || '').trim();
-    if (!href.toLowerCase().endsWith('.pdf')) continue;
+    const href = (match[2] || "").trim();
+    if (!href.toLowerCase().endsWith(".pdf")) continue;
 
     const url = new URL(href, `${BASE_URL}/`).toString();
-    const linkText = stripTags(match[3] || '');
+    const linkText = stripTags(match[3] || "");
     const rangeMatch = linkText.match(
       /(\d{1,2}\/\d{1,2}\/\d{4})\s*a\s*(\d{1,2}\/\d{1,2}\/\d{4})/,
     );
@@ -242,9 +240,9 @@ function isWhiteRgb(rgb: unknown): boolean {
     const [r, g, b] = rgb.map(Number);
     return r > 245 && g > 245 && b > 245;
   }
-  if (typeof rgb === 'string') {
+  if (typeof rgb === "string") {
     const hex = rgb.trim().toLowerCase();
-    return hex === '#ffffff' || hex === '#fff' || hex === 'rgb(255,255,255)';
+    return hex === "#ffffff" || hex === "#fff" || hex === "rgb(255,255,255)";
   }
   return false;
 }
@@ -323,7 +321,12 @@ function snapAndMergeV(edges: VEdge[]): VEdge[] {
   return merged;
 }
 
-function hasHSegment(hEdges: HEdge[], y: number, x0: number, x1: number): boolean {
+function hasHSegment(
+  hEdges: HEdge[],
+  y: number,
+  x0: number,
+  x1: number,
+): boolean {
   return hEdges.some(
     (e) =>
       Math.abs(e.y - y) <= SNAP_TOLERANCE &&
@@ -332,7 +335,12 @@ function hasHSegment(hEdges: HEdge[], y: number, x0: number, x1: number): boolea
   );
 }
 
-function hasVSegment(vEdges: VEdge[], x: number, y0: number, y1: number): boolean {
+function hasVSegment(
+  vEdges: VEdge[],
+  x: number,
+  y0: number,
+  y1: number,
+): boolean {
   return vEdges.some(
     (e) =>
       Math.abs(e.x - x) <= SNAP_TOLERANCE &&
@@ -375,7 +383,10 @@ export function edgesToBboxes(rawH: HEdge[], rawV: VEdge[]): BBox[] {
           const y1 = ys[y1Idx];
           if (!hasVSegment(vEdges, x0, y0, y1)) break;
 
-          if (hasHSegment(hEdges, y1, x0, x1) && hasVSegment(vEdges, x1, y0, y1)) {
+          if (
+            hasHSegment(hEdges, y1, x0, x1) &&
+            hasVSegment(vEdges, x1, y0, y1)
+          ) {
             const crossesV = xs
               .slice(i + 1, x1Idx)
               .some((xm) => hasVSegment(vEdges, xm, y0, y1));
@@ -401,10 +412,12 @@ function extractTextInBbox(fragments: TextFragment[], bbox: BBox): string {
   const inside = fragments.filter((f) => {
     const cx = f.vertical ? f.x : f.x + Math.min(f.w * 0.25, 2.0);
     const cy = f.vertical ? f.y : f.y - f.fontSize * 0.35;
-    return cx >= x0 - 0.5 && cx <= x1 - 0.5 && cy >= top - 0.5 && cy <= bottom + 0.5;
+    return (
+      cx >= x0 - 0.5 && cx <= x1 - 0.5 && cy >= top - 0.5 && cy <= bottom + 0.5
+    );
   });
 
-  if (inside.length === 0) return '';
+  if (inside.length === 0) return "";
 
   const verticalCount = inside.filter((f) => f.vertical).length;
   if (verticalCount * 2 > inside.length) {
@@ -412,7 +425,7 @@ function extractTextInBbox(fragments: TextFragment[], bbox: BBox): string {
       if (Math.abs(a.x - b.x) > 3.0) return a.x - b.x;
       return b.y - a.y;
     });
-    return cleanCellText(inside.map((f) => f.str).join(''));
+    return cleanCellText(inside.map((f) => f.str).join(""));
   }
 
   inside.sort((a, b) => a.y - b.y);
@@ -431,13 +444,17 @@ function extractTextInBbox(fragments: TextFragment[], bbox: BBox): string {
 
   const lineStrings = lines.map((line) => {
     line.sort((a, b) => a.x - b.x);
-    let s = '';
+    let s = "";
     let lastEnd: number | null = null;
     for (const frag of line) {
       if (lastEnd !== null) {
         const gap = frag.x - lastEnd;
-        if (gap > frag.fontSize * 0.18 && !s.endsWith(' ') && !frag.str.startsWith(' ')) {
-          s += ' ';
+        if (
+          gap > frag.fontSize * 0.18 &&
+          !s.endsWith(" ") &&
+          !frag.str.startsWith(" ")
+        ) {
+          s += " ";
         }
       }
       s += frag.str;
@@ -446,7 +463,7 @@ function extractTextInBbox(fragments: TextFragment[], bbox: BBox): string {
     return s;
   });
 
-  return cleanCellText(lineStrings.join('\n'));
+  return cleanCellText(lineStrings.join("\n"));
 }
 
 function spansX(cell: Cell, cx: number): boolean {
@@ -466,9 +483,9 @@ function centerY(cell: Cell): number {
 }
 
 type PathSegmentOp =
-  | { type: 'moveTo'; x: number; y: number }
-  | { type: 'lineTo'; x: number; y: number }
-  | { type: 'rect'; x: number; y: number; w: number; h: number };
+  | { type: "moveTo"; x: number; y: number }
+  | { type: "lineTo"; x: number; y: number }
+  | { type: "rect"; x: number; y: number; w: number; h: number };
 
 function decodeConstructPathOps(
   opsArr: ArrayLike<number>,
@@ -480,14 +497,14 @@ function decodeConstructPathOps(
   for (let i = 0; i < opsArr.length; i++) {
     const op = opsArr[i];
     if (op === OPS.moveTo) {
-      out.push({ type: 'moveTo', x: coords[ci], y: coords[ci + 1] });
+      out.push({ type: "moveTo", x: coords[ci], y: coords[ci + 1] });
       ci += 2;
     } else if (op === OPS.lineTo) {
-      out.push({ type: 'lineTo', x: coords[ci], y: coords[ci + 1] });
+      out.push({ type: "lineTo", x: coords[ci], y: coords[ci + 1] });
       ci += 2;
     } else if (op === OPS.rectangle) {
       out.push({
-        type: 'rect',
+        type: "rect",
         x: coords[ci],
         y: coords[ci + 1],
         w: coords[ci + 2],
@@ -513,7 +530,8 @@ async function extractPageGridEdges(
   const hEdges: HEdge[] = [];
   const vEdges: VEdge[] = [];
 
-  const stack: Array<{ ctm: Mat6; strokeWhite: boolean; fillWhite: boolean }> = [];
+  const stack: Array<{ ctm: Mat6; strokeWhite: boolean; fillWhite: boolean }> =
+    [];
   let ctm: Mat6 = [1, 0, 0, 1, 0, 0];
   let strokeWhite = false;
   let fillWhite = false;
@@ -525,20 +543,28 @@ async function extractPageGridEdges(
       const xform = mulMat(viewportTransform, ctm);
       let cur: [number, number] | null = null;
       for (const seg of pendingPath) {
-        if (seg.type === 'moveTo') {
+        if (seg.type === "moveTo") {
           cur = applyMat(xform, seg.x, seg.y);
-        } else if (seg.type === 'lineTo') {
+        } else if (seg.type === "lineTo") {
           const [px, py] = applyMat(xform, seg.x, seg.y);
           if (cur) {
             const [x0, y0] = cur;
             if (Math.abs(y0 - py) < 1.0 && Math.abs(x0 - px) > 1.0) {
-              hEdges.push({ y: (y0 + py) / 2, x0: Math.min(x0, px), x1: Math.max(x0, px) });
+              hEdges.push({
+                y: (y0 + py) / 2,
+                x0: Math.min(x0, px),
+                x1: Math.max(x0, px),
+              });
             } else if (Math.abs(x0 - px) < 1.0 && Math.abs(y0 - py) > 1.0) {
-              vEdges.push({ x: (x0 + px) / 2, y0: Math.min(y0, py), y1: Math.max(y0, py) });
+              vEdges.push({
+                x: (x0 + px) / 2,
+                y0: Math.min(y0, py),
+                y1: Math.max(y0, py),
+              });
             }
           }
           cur = [px, py];
-        } else if (seg.type === 'rect') {
+        } else if (seg.type === "rect") {
           const [p0x, p0y] = applyMat(xform, seg.x, seg.y);
           const [p1x, p1y] = applyMat(xform, seg.x + seg.w, seg.y + seg.h);
           const rx0 = Math.min(p0x, p1x);
@@ -577,7 +603,11 @@ async function extractPageGridEdges(
         fillWhite = prev.fillWhite;
       }
       pendingPath = [];
-    } else if (fn === OPS.transform && Array.isArray(args) && args.length >= 6) {
+    } else if (
+      fn === OPS.transform &&
+      Array.isArray(args) &&
+      args.length >= 6
+    ) {
       ctm = mulMat(ctm, args as Mat6);
     } else if (fn === OPS.setStrokeRGBColor && args) {
       strokeWhite = isWhiteRgb(args);
@@ -589,13 +619,13 @@ async function extractPageGridEdges(
       fillWhite = Number(args[0]) > 0.96;
     } else if (fn === OPS.constructPath && Array.isArray(args)) {
       // No pdfjs-dist v5, constructPath recebe [paintOp, [coords...], minMax] OU [opsArr, coordsArr, minMax]
-      if (typeof args[0] === 'number') {
+      if (typeof args[0] === "number") {
         const paintOp = args[0];
         const data = args[1]?.[0] ?? args[1] ?? [];
         // Fallback: caso pdfjs já envie ops no array interno
         // Formato pdfjs-dist v5: args = [paintOp, [Float32Array], minMax]
         // onde os sub-ops no Float32Array são DrawOPS: 0=moveTo, 1=lineTo, 2=curveTo, 3=quadCurve, 4=closePath
-        if (data && typeof data.length === 'number') {
+        if (data && typeof data.length === "number") {
           const parsed: PathSegmentOp[] = [];
           let idx = 0;
           let subStart: [number, number] | null = null;
@@ -607,12 +637,12 @@ async function extractPageGridEdges(
               const y = data[idx++];
               subStart = [x, y];
               subCur = [x, y];
-              parsed.push({ type: 'moveTo', x, y });
+              parsed.push({ type: "moveTo", x, y });
             } else if (subOp === 1 /* DrawOPS.lineTo */) {
               const x = data[idx++];
               const y = data[idx++];
               subCur = [x, y];
-              parsed.push({ type: 'lineTo', x, y });
+              parsed.push({ type: "lineTo", x, y });
             } else if (subOp === 2 /* DrawOPS.curveTo */) {
               const x = data[idx + 4];
               const y = data[idx + 5];
@@ -625,7 +655,7 @@ async function extractPageGridEdges(
               idx += 4;
             } else if (subOp === 4 /* DrawOPS.closePath */) {
               if (subStart && subCur) {
-                parsed.push({ type: 'lineTo', x: subStart[0], y: subStart[1] });
+                parsed.push({ type: "lineTo", x: subStart[0], y: subStart[1] });
                 subCur = subStart;
               }
             } else {
@@ -664,11 +694,17 @@ async function extractPageGridEdges(
         pendingPath.push(...decodeConstructPathOps(args[0], args[1], OPS));
       }
     } else if (fn === OPS.moveTo && args) {
-      pendingPath.push({ type: 'moveTo', x: args[0], y: args[1] });
+      pendingPath.push({ type: "moveTo", x: args[0], y: args[1] });
     } else if (fn === OPS.lineTo && args) {
-      pendingPath.push({ type: 'lineTo', x: args[0], y: args[1] });
+      pendingPath.push({ type: "lineTo", x: args[0], y: args[1] });
     } else if (fn === OPS.rectangle && args) {
-      pendingPath.push({ type: 'rect', x: args[0], y: args[1], w: args[2], h: args[3] });
+      pendingPath.push({
+        type: "rect",
+        x: args[0],
+        y: args[1],
+        w: args[2],
+        h: args[3],
+      });
     } else if (fn === OPS.stroke || fn === OPS.closeStroke) {
       flushPath(true, false);
     } else if (fn === OPS.fill || fn === OPS.eoFill) {
@@ -688,13 +724,19 @@ async function extractPageGridEdges(
   return { hEdges, vEdges };
 }
 
-export async function parseRuMenuPdf(pdfBytes: Uint8Array): Promise<RuDailyMenu[]> {
+export async function parseRuMenuPdf(
+  pdfBytes: Uint8Array,
+): Promise<RuDailyMenu[]> {
   const { OPS } = await getResolvedPDFJS();
   const pdf = await getDocumentProxy(pdfBytes);
 
   const daysMap = new Map<
     string,
-    { breakfast: RuMenuSection[]; lunch: RuMenuSection[]; dinner: RuMenuSection[] }
+    {
+      breakfast: RuMenuSection[];
+      lunch: RuMenuSection[];
+      dinner: RuMenuSection[];
+    }
   >();
 
   try {
@@ -706,17 +748,23 @@ export async function parseRuMenuPdf(pdfBytes: Uint8Array): Promise<RuDailyMenu[
       const { hEdges, vEdges } = await extractPageGridEdges(page, vt, OPS);
       const bboxes = edgesToBboxes(hEdges, vEdges);
       if (bboxes.length === 0) {
-        throw new Error(`Nenhuma célula de tabela encontrada na página ${pageNum} do PDF.`);
+        throw new Error(
+          `Nenhuma célula de tabela encontrada na página ${pageNum} do PDF.`,
+        );
       }
 
       const textContent = await page.getTextContent();
       const fragments: TextFragment[] = [];
       for (const item of textContent.items) {
-        if (!('str' in item) || !item.str) continue;
+        if (!("str" in item) || !item.str) continue;
         const t = item.transform as number[];
         const tx = mulMat(vt, [t[0], t[1], t[2], t[3], t[4], t[5]]);
         const vertical = Math.abs(t[1]) > Math.abs(t[0]) * 1.5;
-        const fontSize = Math.max(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3]), 1);
+        const fontSize = Math.max(
+          Math.hypot(t[0], t[1]),
+          Math.hypot(t[2], t[3]),
+          1,
+        );
         fragments.push({
           str: item.str,
           x: tx[4],
@@ -743,16 +791,20 @@ export async function parseRuMenuPdf(pdfBytes: Uint8Array): Promise<RuDailyMenu[
 
       const header = cells.find((c) => lookupKey(c.text) === HEADER_LABEL);
       if (!header) {
-        throw new Error('Cabeçalho `COMPOSIÇÃO` não encontrado no PDF do cardápio.');
+        throw new Error(
+          "Cabeçalho `COMPOSIÇÃO` não encontrado no PDF do cardápio.",
+        );
       }
 
       const mealText = cells
         .filter((c) => c.x1 <= header.x0 + TOLERANCE)
         .map((c) => c.text)
-        .join('');
+        .join("");
       const mealType = mapMealType(mealText);
       if (!mealType) {
-        throw new Error(`Refeição \`${mealText}\` desconhecida no PDF do cardápio.`);
+        throw new Error(
+          `Refeição \`${mealText}\` desconhecida no PDF do cardápio.`,
+        );
       }
 
       const dayCols: Array<{ date: string; cell: Cell }> = [];
@@ -765,7 +817,9 @@ export async function parseRuMenuPdf(pdfBytes: Uint8Array): Promise<RuDailyMenu[
       }
       dayCols.sort((a, b) => a.cell.x0 - b.cell.x0);
       if (dayCols.length === 0) {
-        throw new Error('Nenhuma coluna de data encontrada no PDF do cardápio.');
+        throw new Error(
+          "Nenhuma coluna de data encontrada no PDF do cardápio.",
+        );
       }
 
       const bodyTop = dayCols.reduce(
@@ -786,13 +840,17 @@ export async function parseRuMenuPdf(pdfBytes: Uint8Array): Promise<RuDailyMenu[
       for (const val of values) {
         const labelIdx = labels.findIndex((l) => spansY(l, centerY(val)));
         if (labelIdx === -1) {
-          throw new Error(`Item \`${val.text}\` sem seção correspondente no PDF do cardápio.`);
+          throw new Error(
+            `Item \`${val.text}\` sem seção correspondente no PDF do cardápio.`,
+          );
         }
         const matchedDays = dayCols
-          .filter((d) => spansX({ ...val, text: '' }, centerX(d.cell)))
+          .filter((d) => spansX({ ...val, text: "" }, centerX(d.cell)))
           .map((d) => d.date);
         if (matchedDays.length === 0) {
-          throw new Error(`Item \`${val.text}\` sem dia correspondente no PDF do cardápio.`);
+          throw new Error(
+            `Item \`${val.text}\` sem dia correspondente no PDF do cardápio.`,
+          );
         }
         for (const day of matchedDays) {
           const mapKey = `${day}|${labelIdx}`;
@@ -807,9 +865,11 @@ export async function parseRuMenuPdf(pdfBytes: Uint8Array): Promise<RuDailyMenu[
       const sectionsMeta = labels.map((lbl, idx) => {
         const key = mapSectionKey(lbl.text);
         if (!key) {
-          throw new Error(`Seção \`${lbl.text}\` desconhecida no PDF do cardápio.`);
+          throw new Error(
+            `Seção \`${lbl.text}\` desconhecida no PDF do cardápio.`,
+          );
         }
-        const cleanLabel = lbl.text.replace(/:+$/, '').trim();
+        const cleanLabel = lbl.text.replace(/:+$/, "").trim();
         return { idx, key, cleanLabel };
       });
 
@@ -850,14 +910,14 @@ export async function parseRuMenuPdf(pdfBytes: Uint8Array): Promise<RuDailyMenu[
 }
 
 function addDaysIso(isoDate: string, days: number): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
+  const [y, m, d] = isoDate.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + days));
-  return `${String(dt.getUTCFullYear()).padStart(4, '0')}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+  return `${String(dt.getUTCFullYear()).padStart(4, "0")}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
 }
 
 export async function scrapeAllCampuses(): Promise<RuMenusPayload> {
   const indexRes = await fetchWithRetry(MENU_INDEX_URL, {
-    headers: { 'User-Agent': USER_AGENT },
+    headers: { "User-Agent": USER_AGENT },
   });
   const indexHtml = await indexRes.text();
 
@@ -870,7 +930,7 @@ export async function scrapeAllCampuses(): Promise<RuMenusPayload> {
     for (const { url, dateRange } of links.slice(0, 3)) {
       try {
         const pdfRes = await fetchWithRetry(url, {
-          headers: { 'User-Agent': USER_AGENT },
+          headers: { "User-Agent": USER_AGENT },
         });
         const buffer = new Uint8Array(await pdfRes.arrayBuffer());
         const parsed = await parseRuMenuPdf(buffer);
@@ -903,7 +963,9 @@ export async function scrapeAllCampuses(): Promise<RuMenusPayload> {
     campusesData[campus] = Array.from(byDate.values()).sort((a, b) =>
       a.date.localeCompare(b.date),
     );
-    console.log(`[RuScraper] ${campus}: ${campusesData[campus].length} dia(s) coletado(s).`);
+    console.log(
+      `[RuScraper] ${campus}: ${campusesData[campus].length} dia(s) coletado(s).`,
+    );
   }
 
   return {
@@ -914,9 +976,11 @@ export async function scrapeAllCampuses(): Promise<RuMenusPayload> {
 
 async function main() {
   const args = process.argv.slice(2);
-  const outIdx = args.indexOf('--out');
+  const outIdx = args.indexOf("--out");
   const outPath = path.resolve(
-    outIdx >= 0 && args[outIdx + 1] ? args[outIdx + 1] : './dist-data/ru-menus.json',
+    outIdx >= 0 && args[outIdx + 1]
+      ? args[outIdx + 1]
+      : "./dist-data/ru-menus.json",
   );
 
   const payload = await scrapeAllCampuses();
@@ -925,20 +989,23 @@ async function main() {
     0,
   );
   if (totalDays === 0) {
-    throw new Error('Nenhum dia de cardápio coletado.');
+    throw new Error("Nenhum dia de cardápio coletado.");
   }
 
   await fs.mkdir(path.dirname(outPath), { recursive: true });
-  await fs.writeFile(outPath, JSON.stringify(payload, null, 2) + '\n', 'utf-8');
-  console.log(`[RuScraper] Gravado em ${outPath} (${totalDays} dias no total).`);
+  await fs.writeFile(outPath, JSON.stringify(payload, null, 2) + "\n", "utf-8");
+  console.log(
+    `[RuScraper] Gravado em ${outPath} (${totalDays} dias no total).`,
+  );
 }
 
 const isEntrypoint =
-  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isEntrypoint) {
   main().catch((err) => {
-    console.error('[RuScraper] Erro fatal:', err);
+    console.error("[RuScraper] Erro fatal:", err);
     process.exit(1);
   });
 }

@@ -1,7 +1,7 @@
 use crate::models::{
-    AcademicHistoryPayload, Course, FeedItem, FeedItemType, PlatformType, RuStatementEntry,
-    StudentProfile, StudentWalletSyncPayload, TeachingPlan, TeachingPlanAssessment,
-    TeachingPlanReference, TeachingPlanScheduleEntry,
+    AcademicHistoryPayload, Course, CourseDocument, CourseDocumentDownloadDto, FeedItem,
+    FeedItemType, PlatformType, RuStatementEntry, StudentProfile, StudentWalletSyncPayload,
+    TeachingPlan, TeachingPlanAssessment, TeachingPlanReference, TeachingPlanScheduleEntry,
 };
 use chrono::Datelike;
 use regex::Regex;
@@ -1811,7 +1811,7 @@ impl SigaaClient {
         course_name: &str,
         portal_html: &str,
     ) -> Option<u32> {
-        let (abs, _, _) =
+        let (abs, _, _, _) =
             Self::fetch_course_ava_data(client, turma_id, course_name, portal_html).await;
         abs
     }
@@ -1996,6 +1996,413 @@ impl SigaaClient {
         }
 
         None
+    }
+
+    /// Extrai documentos (arquivos anexados nos tópicos de aula) da página principal da Turma Virtual (`#formAva`).
+    pub fn parse_course_documents_html(ava_html: &str, turma_id: &str) -> Vec<CourseDocument> {
+        use scraper::{Html, Selector};
+
+        let doc = Html::parse_document(ava_html);
+        let Ok(form_sel) = Selector::parse("form#formAva") else {
+            return Vec::new();
+        };
+        let Some(form) = doc.select(&form_sel).next() else {
+            return Vec::new();
+        };
+
+        let Ok(topic_sel) = Selector::parse(".topico-aula") else {
+            return Vec::new();
+        };
+        let Ok(title_sel) = Selector::parse(".titulo") else {
+            return Vec::new();
+        };
+        let Ok(item_sel) = Selector::parse(".item") else {
+            return Vec::new();
+        };
+        let Ok(a_sel) = Selector::parse("a") else {
+            return Vec::new();
+        };
+        let Ok(desc_sel) = Selector::parse(".descricao-item") else {
+            return Vec::new();
+        };
+        let topic_dates_re =
+            Regex::new(r"^(.*?)\s*\((\d{2}/\d{2}/\d{4}(?:\s*-\s*\d{2}/\d{2}/\d{4})?)\)\s*$").ok();
+
+        let clean_ws = |raw: String| -> String {
+            decode_html_entities(&raw)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+
+        let mut documents = Vec::new();
+        let mut seen_keys: HashMap<String, usize> = HashMap::new();
+
+        for topic in form.select(&topic_sel) {
+            let raw_heading = topic
+                .select(&title_sel)
+                .next()
+                .map(|el| clean_ws(el.text().collect::<Vec<_>>().join(" ")))
+                .unwrap_or_default();
+
+            let (topic_title, topic_period) = if let Some(cap) = topic_dates_re
+                .as_ref()
+                .and_then(|re| re.captures(&raw_heading))
+            {
+                let t = cap
+                    .get(1)
+                    .map(|m| m.as_str().trim().to_string())
+                    .unwrap_or_default();
+                let p = cap
+                    .get(2)
+                    .map(|m| m.as_str().trim().to_string())
+                    .unwrap_or_default();
+                ((!t.is_empty()).then_some(t), (!p.is_empty()).then_some(p))
+            } else {
+                (
+                    (!raw_heading.is_empty()).then_some(raw_heading.clone()),
+                    None,
+                )
+            };
+
+            for item in topic.select(&item_sel) {
+                let Some(anchor) = item.select(&a_sel).next() else {
+                    continue;
+                };
+
+                // Links externos não são arquivos hospedados no SIGAA
+                if let Some(href) = anchor.value().attr("href") {
+                    let href_trim = href.trim();
+                    if href_trim.starts_with("http://") || href_trim.starts_with("https://") {
+                        continue;
+                    }
+                }
+
+                // Links de ação (ex.: enviar tarefa) trazem `id` próprio no <a>
+                if anchor
+                    .value()
+                    .attr("id")
+                    .is_some_and(|id_attr| !id_attr.trim().is_empty())
+                {
+                    continue;
+                }
+
+                let Some(onclick) = anchor.value().attr("onclick") else {
+                    continue;
+                };
+                if !onclick.contains("jsfcljs") {
+                    continue;
+                }
+                let jsf_params = Self::extract_jsf_params_from_onclick(onclick);
+                if jsf_params.is_empty() {
+                    continue;
+                }
+
+                let title = clean_ws(anchor.text().collect::<Vec<_>>().join(" "));
+                if title.is_empty() {
+                    continue;
+                }
+
+                let sigaa_id = jsf_params
+                    .get("id")
+                    .map(|v| v.trim().to_string())
+                    .filter(|v| !v.is_empty());
+
+                let description = item
+                    .select(&desc_sel)
+                    .next()
+                    .map(|el| clean_ws(el.text().collect::<Vec<_>>().join(" ")))
+                    .filter(|s| !s.is_empty());
+
+                let base_key = format!(
+                    "{}:{}:{}",
+                    turma_id,
+                    topic_title.as_deref().unwrap_or(""),
+                    sigaa_id.as_deref().unwrap_or(&title)
+                );
+                let occ = seen_keys.entry(base_key.clone()).or_insert(0);
+                let suffix = if *occ == 0 {
+                    String::new()
+                } else {
+                    format!("#{}", *occ)
+                };
+                *occ += 1;
+
+                documents.push(CourseDocument {
+                    id: format!("sigaa-doc:{}{}", base_key, suffix),
+                    sigaa_id,
+                    title,
+                    description,
+                    topic_title: topic_title.clone(),
+                    topic_period: topic_period.clone(),
+                    turma_id: turma_id.to_string(),
+                });
+            }
+        }
+
+        documents
+    }
+
+    fn percent_decode_utf8(input: &str) -> String {
+        let mut bytes = Vec::with_capacity(input.len());
+        let raw = input.as_bytes();
+        let mut i = 0;
+        while i < raw.len() {
+            if raw[i] == b'%' && i + 2 < raw.len() {
+                if let (Some(hi), Some(lo)) = (
+                    (raw[i + 1] as char).to_digit(16),
+                    (raw[i + 2] as char).to_digit(16),
+                ) {
+                    bytes.push(((hi << 4) | lo) as u8);
+                    i += 3;
+                    continue;
+                }
+            }
+            bytes.push(raw[i]);
+            i += 1;
+        }
+        String::from_utf8(bytes).unwrap_or_else(|_| input.to_string())
+    }
+
+    fn infer_filename_from_response(headers: &HeaderMap, fallback_title: &str) -> (String, String) {
+        let mime_type = headers
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.split(';').next())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "application/octet-stream".to_string());
+
+        let mut extracted_name: Option<String> = None;
+        if let Some(cd) = headers
+            .get("content-disposition")
+            .and_then(|v| v.to_str().ok())
+        {
+            if let Some(cap) = Regex::new(r#"(?i)filename\*=(?:UTF-8''|utf-8'')?([^;\r\n]+)"#)
+                .ok()
+                .and_then(|re| re.captures(cd))
+            {
+                let raw = cap.get(1).unwrap().as_str().trim().trim_matches('"');
+                if !raw.is_empty() {
+                    extracted_name = Some(Self::percent_decode_utf8(raw));
+                }
+            } else if let Some(cap) = Regex::new(r#"(?i)filename="?([^";\r\n]+)"?"#)
+                .ok()
+                .and_then(|re| re.captures(cd))
+            {
+                let raw = cap.get(1).unwrap().as_str().trim();
+                if !raw.is_empty() {
+                    extracted_name = Some(raw.to_string());
+                }
+            }
+        }
+
+        let mut filename = extracted_name
+            .unwrap_or_else(|| fallback_title.trim().to_string())
+            .replace(['\\', '/'], "_");
+        filename = filename
+            .chars()
+            .filter(|c| !c.is_control() && !matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*'))
+            .collect::<String>()
+            .trim()
+            .to_string();
+
+        if filename.is_empty() {
+            filename = "documento".to_string();
+        }
+
+        // Garante extensão se o título não trouxer uma
+        if !filename.contains('.') {
+            let ext = match mime_type.as_str() {
+                "application/pdf" => Some("pdf"),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => {
+                    Some("docx")
+                }
+                "application/msword" => Some("doc"),
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation" => {
+                    Some("pptx")
+                }
+                "application/vnd.ms-powerpoint" => Some("ppt"),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => Some("xlsx"),
+                "application/vnd.ms-excel" => Some("xls"),
+                "application/zip" => Some("zip"),
+                "text/plain" => Some("txt"),
+                "image/png" => Some("png"),
+                "image/jpeg" => Some("jpg"),
+                _ => None,
+            };
+            if let Some(ext) = ext {
+                filename = format!("{filename}.{ext}");
+            }
+        }
+
+        (filename, mime_type)
+    }
+
+    /// Baixa sob demanda um documento (arquivo de tópico de aula) da Turma Virtual do SIGAA.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn download_course_document<F: Fn(&str, u8)>(
+        &self,
+        matricula: &str,
+        senha: &str,
+        turma_id: &str,
+        course_name: &str,
+        sigaa_id: Option<&str>,
+        title: &str,
+        on_progress: F,
+    ) -> Result<CourseDocumentDownloadDto, String> {
+        use base64::Engine as _;
+        use scraper::{Html, Selector};
+
+        on_progress("Conectando ao SIGAA...", 25);
+        let (client, portal_html, _) = self.get_authenticated_portal(matricula, senha).await?;
+        let (_form_id, target_url, form_data) =
+            Self::extract_course_access_form_params_full(&portal_html, turma_id, course_name);
+
+        on_progress("Acessando turma virtual...", 50);
+        let ava_res = client
+            .post(&target_url)
+            .header(REFERER, DISCENTE_URL)
+            .form(&form_data)
+            .send()
+            .await
+            .map_err(|e| format!("Falha ao acessar a turma no SIGAA: {e}"))?;
+
+        let ava_url = ava_res.url().to_string();
+        let ava_html = ava_res
+            .text()
+            .await
+            .map_err(|e| format!("Falha ao ler página da turma no SIGAA: {e}"))?;
+
+        let (post_action, mut post_params) = {
+            let doc = Html::parse_document(&ava_html);
+            let form_sel = Selector::parse("form#formAva").map_err(|e| e.to_string())?;
+            let form = doc.select(&form_sel).next().ok_or_else(|| {
+                "Página principal da turma (#formAva) não encontrada.".to_string()
+            })?;
+
+            let action_attr = form
+                .value()
+                .attr("action")
+                .unwrap_or("/sigaa/ava/index.jsf");
+            let post_url = if action_attr.starts_with("http") {
+                action_attr.to_string()
+            } else if action_attr.starts_with('/') {
+                format!("https://sigaa.unb.br{}", action_attr)
+            } else {
+                AVA_INDEX_URL.to_string()
+            };
+
+            let mut inputs: HashMap<String, String> = HashMap::new();
+            if let Ok(input_sel) = Selector::parse("input") {
+                for input in form.select(&input_sel) {
+                    if let Some(name) = input.value().attr("name") {
+                        let input_type = input.value().attr("type").unwrap_or("").to_lowercase();
+                        if matches!(input_type.as_str(), "submit" | "button" | "image" | "reset") {
+                            continue;
+                        }
+                        let val = input.value().attr("value").unwrap_or("");
+                        inputs.insert(name.to_string(), val.to_string());
+                    }
+                }
+            }
+
+            let item_sel = Selector::parse(".item a").map_err(|e| e.to_string())?;
+            let clean_target_title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+            let mut matched_jsf: Option<HashMap<String, String>> = None;
+
+            for anchor in form.select(&item_sel) {
+                if anchor
+                    .value()
+                    .attr("id")
+                    .is_some_and(|id_attr| !id_attr.trim().is_empty())
+                {
+                    continue;
+                }
+                let Some(onclick) = anchor.value().attr("onclick") else {
+                    continue;
+                };
+                if !onclick.contains("jsfcljs") {
+                    continue;
+                }
+                let jsf = Self::extract_jsf_params_from_onclick(onclick);
+                if jsf.is_empty() {
+                    continue;
+                }
+                let anchor_title =
+                    decode_html_entities(&anchor.text().collect::<Vec<_>>().join(" "))
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ");
+
+                let id_matches = sigaa_id
+                    .filter(|s| !s.trim().is_empty())
+                    .is_some_and(|wanted| jsf.get("id").map(|v| v.trim()) == Some(wanted.trim()));
+
+                if id_matches
+                    || (!clean_target_title.is_empty() && anchor_title == clean_target_title)
+                {
+                    matched_jsf = Some(jsf);
+                    break;
+                }
+            }
+
+            let jsf = matched_jsf.ok_or_else(|| {
+                "Arquivo não encontrado na Turma Virtual. Sincronize a disciplina novamente."
+                    .to_string()
+            })?;
+
+            for (k, v) in jsf {
+                inputs.insert(k, v);
+            }
+            (post_url, inputs)
+        };
+
+        // Garante que formAva=formAva esteja presente
+        post_params
+            .entry("formAva".to_string())
+            .or_insert_with(|| "formAva".to_string());
+
+        on_progress("Baixando arquivo...", 75);
+        let file_res = client
+            .post(&post_action)
+            .header(REFERER, &ava_url)
+            .form(&post_params)
+            .send()
+            .await
+            .map_err(|e| format!("Falha ao baixar o arquivo do SIGAA: {e}"))?;
+
+        if !file_res.status().is_success() {
+            return Err(format!(
+                "O SIGAA retornou status {} ao baixar o arquivo.",
+                file_res.status()
+            ));
+        }
+
+        let headers = file_res.headers().clone();
+        let (filename, mime_type) = Self::infer_filename_from_response(&headers, title);
+        let bytes = file_res
+            .bytes()
+            .await
+            .map_err(|e| format!("Falha ao ler conteúdo do arquivo: {e}"))?;
+
+        if bytes.is_empty() {
+            return Err("O arquivo retornado pelo SIGAA está vazio.".to_string());
+        }
+
+        if mime_type.starts_with("text/html") && !filename.to_lowercase().ends_with(".html") {
+            return Err(
+                "O SIGAA retornou uma página HTML em vez do arquivo. Tente sincronizar novamente."
+                    .to_string(),
+            );
+        }
+
+        let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        Ok(CourseDocumentDownloadDto {
+            base64: encoded,
+            filename,
+            mime_type,
+        })
     }
 
     /// Extrai os dados estruturados do "Plano de Ensino" do SIGAA.
@@ -2462,13 +2869,18 @@ impl SigaaClient {
         }
     }
 
-    /// Acessa a Turma Virtual e captura faltas, notícias com corpo completo e Plano de Ensino.
+    /// Acessa a Turma Virtual e captura faltas, notícias com corpo completo, Plano de Ensino e documentos.
     pub async fn fetch_course_ava_data(
         client: &reqwest::Client,
         turma_id: &str,
         course_name: &str,
         portal_html: &str,
-    ) -> (Option<u32>, Vec<AvaNewsItem>, Option<TeachingPlan>) {
+    ) -> (
+        Option<u32>,
+        Vec<AvaNewsItem>,
+        Option<TeachingPlan>,
+        Vec<CourseDocument>,
+    ) {
         let (form_id, target_url, form_data) =
             Self::extract_course_access_form_params_full(portal_html, turma_id, course_name);
 
@@ -2496,12 +2908,18 @@ impl SigaaClient {
                     turma_id,
                     e
                 );
-                return (None, Vec::new(), None);
+                return (None, Vec::new(), None, Vec::new());
             }
         };
 
         let current_ava_url = ava_res.url().to_string();
         let ava_html = ava_res.text().await.unwrap_or_default();
+        let ava_documents = Self::parse_course_documents_html(&ava_html, turma_id);
+        log::info!(
+            "[SigaaClient] [AVA] Documentos extraídos para '{}': {}",
+            course_name,
+            ava_documents.len()
+        );
         let mut ava_news: Vec<AvaNewsItem> = Vec::new();
 
         let mut captured_absences: Option<u32> = None;
@@ -2655,7 +3073,7 @@ impl SigaaClient {
             None
         };
 
-        (captured_absences, ava_news, teaching_plan)
+        (captured_absences, ava_news, teaching_plan, ava_documents)
     }
 
     pub async fn sync_sigaa(
@@ -2728,17 +3146,19 @@ impl SigaaClient {
                 continue;
             }
 
-            let (abs_opt, ava_news, teaching_plan_opt) = Self::fetch_course_ava_data(
-                &active_client,
-                turma_id,
-                &course.name,
-                &current_portal_html,
-            )
-            .await;
+            let (abs_opt, ava_news, teaching_plan_opt, ava_documents) =
+                Self::fetch_course_ava_data(
+                    &active_client,
+                    turma_id,
+                    &course.name,
+                    &current_portal_html,
+                )
+                .await;
 
             if teaching_plan_opt.is_some() {
                 course.teaching_plan = teaching_plan_opt;
             }
+            course.documents = ava_documents;
 
             if let Some(abs) = abs_opt {
                 log::info!(
@@ -3756,6 +4176,128 @@ impl SigaaClient {
             .unwrap_or_else(|| format!("Não foi possível emitir o PDF {document_label}.")))
     }
 
+    pub async fn fetch_document_html(
+        &self,
+        matricula: &str,
+        senha: &str,
+        kind: crate::sigaa_documents::HtmlDocumentKind,
+    ) -> Result<String, String> {
+        let (active_client, mut page_html, _) =
+            self.get_authenticated_portal(matricula, senha).await?;
+
+        let resolve_action = |portal: &str| -> String {
+            match kind {
+                crate::sigaa_documents::HtmlDocumentKind::EnrollmentCertificate => {
+                    let re = Regex::new(
+                        r#"(?i)(menu_form_menu_discente_discente_menu:A\]#\{[^}]*atestado[^}]*\})"#,
+                    );
+                    re.ok()
+                        .and_then(|r| r.captures(portal))
+                        .and_then(|c| c.get(1))
+                        .map(|m| m.as_str().to_string())
+                        .unwrap_or_else(|| {
+                            "menu_form_menu_discente_discente_menu:A]#{ portalDiscente.atestadoMatricula }"
+                                .to_string()
+                        })
+                }
+                crate::sigaa_documents::HtmlDocumentKind::GradesReport => {
+                    let re = Regex::new(
+                        r#"(?i)(menu_form_menu_discente_discente_menu:A\]#\{[^}]*(?:consultarNotas|relatorioNotasAluno[^}]*gerarRelatorio|gerarRelatorio)[^}]*\})"#,
+                    );
+                    re.ok()
+                        .and_then(|r| r.captures(portal))
+                        .and_then(|c| c.get(1))
+                        .map(|m| m.as_str().to_string())
+                        .unwrap_or_else(|| {
+                            "menu_form_menu_discente_discente_menu:A]#{ relatorioNotasAluno.gerarRelatorio }"
+                                .to_string()
+                        })
+                }
+            }
+        };
+
+        let mut last_error: Option<String> = None;
+
+        for attempt in 0..2 {
+            if attempt == 1 {
+                if let Ok(reloaded) = Self::reload_portal_discente(&active_client).await {
+                    page_html = reloaded;
+                }
+            }
+
+            let mut action = resolve_action(&page_html);
+            if attempt == 1 && action.contains(' ') {
+                action = action.replace(' ', "");
+            }
+
+            let (vs, id_val) = Self::extract_portal_viewstate_and_id(&page_html);
+            let mut form_data = HashMap::new();
+            form_data.insert("menu:form_menu_discente", "menu:form_menu_discente");
+            if !id_val.is_empty() {
+                form_data.insert("id", &id_val);
+            }
+            form_data.insert("jscook_action", &action);
+            form_data.insert("javax.faces.ViewState", &vs);
+
+            let res = active_client
+                .post(DISCENTE_URL)
+                .header(REFERER, DISCENTE_URL)
+                .form(&form_data)
+                .send()
+                .await
+                .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
+
+            crate::http_error::check_http_status("SIGAA", res.status())?;
+            let final_url = res.url().to_string();
+            let raw_bytes = res
+                .bytes()
+                .await
+                .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
+            let raw_html = crate::sigaa_documents::decode_sigaa_html_bytes(&raw_bytes);
+
+            if let Some(portal_msg) = Self::extract_sigaa_portal_errors(&raw_html) {
+                Self::update_or_clear_session_cache(&active_client, None).await;
+                return Err(portal_msg);
+            }
+
+            match crate::sigaa_documents::validate_report_html(&raw_html, kind) {
+                Ok(()) => {
+                    let prepared = match kind {
+                        crate::sigaa_documents::HtmlDocumentKind::EnrollmentCertificate => {
+                            crate::sigaa_documents::prefill_schedule_grid_from_scripts(&raw_html)
+                        }
+                        crate::sigaa_documents::HtmlDocumentKind::GradesReport => raw_html,
+                    };
+                    let inlined = crate::sigaa_documents::inline_sigaa_resources(
+                        &active_client,
+                        &prepared,
+                        &final_url,
+                    )
+                    .await;
+                    let sanitized =
+                        crate::sigaa_documents::sanitize_and_prepare_print_html(&inlined);
+
+                    Self::update_or_clear_session_cache(&active_client, None).await;
+                    return Ok(sanitized);
+                }
+                Err(err) => {
+                    log::warn!(
+                        "[SigaaClient] Validação HTML falhou (tentativa {}, action='{}', bytes={}, url={})",
+                        attempt + 1,
+                        action,
+                        raw_bytes.len(),
+                        final_url
+                    );
+                    last_error = Some(err);
+                }
+            }
+        }
+
+        Self::update_or_clear_session_cache(&active_client, None).await;
+        Err(last_error
+            .unwrap_or_else(|| format!("Não foi possível emitir o relatório {}.", kind.label())))
+    }
+
     /// Extrai parâmetros do formulário de autenticação CAS SSO
     pub fn extract_cas_form_params(html: &str) -> Result<(String, String, String, String), String> {
         let lt_re = Regex::new(r#"name="lt"\s+value="([^"]+)""#).map_err(|e| e.to_string())?;
@@ -4020,6 +4562,7 @@ impl SigaaClient {
                 absences,
                 max_absences,
                 teaching_plan: None,
+                documents: Vec::new(),
             });
         }
 
@@ -4477,6 +5020,7 @@ mod tests {
             absences: Some(0),
             max_absences: None,
             teaching_plan: None,
+            documents: Vec::new(),
         }];
 
         SigaaClient::apply_offer_link(&mut courses, &offer);
@@ -4505,6 +5049,7 @@ mod tests {
             absences: Some(0),
             max_absences: None,
             teaching_plan: None,
+            documents: Vec::new(),
         }];
         SigaaClient::apply_offer_link(&mut other, &offer);
         assert!(other[0].professor.is_none());
@@ -5334,6 +5879,7 @@ mod tests {
             absences: None,
             max_absences: None,
             teaching_plan: None,
+            documents: Vec::new(),
         }];
 
         SigaaClient::apply_offer_link(&mut courses, &offer);
@@ -5637,5 +6183,48 @@ mod tests {
             plan.complementary_references[0].description.as_deref(),
             Some("Sedgewick & Wayne")
         );
+    }
+
+    #[test]
+    fn test_parse_course_documents_html_extracts_files_and_ignores_links_and_actions() {
+        let html = r##"
+        <form id="formAva" action="/sigaa/ava/index.jsf">
+          <div class="topico-aula">
+            <h3 class="titulo">Gravita&ccedil;&atilde;o e Fluidos (11/08/2026 - 15/08/2026)</h3>
+            <div class="item">
+              <a href="#" onclick="jsfcljs(document.getElementById('formAva'),{'formAva:j_id1':'formAva:j_id1','id':'99881'},'');">
+                Fisica 2 2026.2 - resultados preliminares turma 02.pdf
+              </a>
+              <div class="descricao-item">Resultados preliminares da turma 02</div>
+            </div>
+            <div class="item">
+              <a href="https://phet.colorado.edu/sim" target="_blank">Simulador PhET</a>
+            </div>
+            <div class="item">
+              <a id="formAva:tarefa1" href="#" onclick="jsfcljs(document.getElementById('formAva'),{'id':'555'},'');">
+                Enviar Lista 1
+              </a>
+            </div>
+          </div>
+        </form>
+        "##;
+
+        let docs = SigaaClient::parse_course_documents_html(html, "1614531");
+        assert_eq!(docs.len(), 1);
+        assert_eq!(
+            docs[0].title,
+            "Fisica 2 2026.2 - resultados preliminares turma 02.pdf"
+        );
+        assert_eq!(docs[0].sigaa_id.as_deref(), Some("99881"));
+        assert_eq!(
+            docs[0].description.as_deref(),
+            Some("Resultados preliminares da turma 02")
+        );
+        assert_eq!(docs[0].topic_title.as_deref(), Some("Gravitação e Fluidos"));
+        assert_eq!(
+            docs[0].topic_period.as_deref(),
+            Some("11/08/2026 - 15/08/2026")
+        );
+        assert_eq!(docs[0].turma_id, "1614531");
     }
 }

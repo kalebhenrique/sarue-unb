@@ -6,7 +6,6 @@
   "packageManager": "pnpm@10.14.0",
   "scripts": {
     "dev": "node scripts/tauri-cli.mjs dev",
-    "web": "vite",
     "build": "tsc && vite build",
     "build:store": "tsc && vite build --mode store",
     "preview": "vite preview",
@@ -35,6 +34,7 @@
     "scrape:courses": "node --experimental-strip-types src/scrapers/courses-scraper.ts",
     "scrape:calendar": "node --experimental-strip-types src/scrapers/calendar-scraper.ts",
     "scrape:professors": "node --experimental-strip-types src/scrapers/professors-scraper.ts",
+    "scrape:evaluations": "tsx src/scrapers/professor-evaluations-scraper.ts",
     "scrape:ru": "node --experimental-strip-types src/scrapers/ru-scraper.ts",
     "scrape:all": "pnpm run scrape:grade && pnpm run scrape:courses && pnpm run data:split-curricula && pnpm run scrape:calendar",
     "data:split-curricula": "node scripts/split-curricula.mjs"
@@ -59,8 +59,7 @@
     "react": "^19.3.1",
     "react-day-picker": "^10.0.2",
     "react-dom": "^19.3.1",
-    "tailwind-merge": "^3.7.3",
-    "unpdf": "^3.0.0"
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -75,6 +74,7 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
+    "unpdf": "^3.0.0",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }

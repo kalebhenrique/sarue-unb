@@ -19,9 +19,24 @@ export const commands = {
 	getSigaaSemesters: () => typedError<SemesterOption[], string>(__TAURI_INVOKE("get_sigaa_semesters")),
 	getSigaaProfessors: () => typedError<ScrapedProfessor[], string>(__TAURI_INVOKE("get_sigaa_professors")),
 	scrapeSigaaClasses: (departmentId: string, year: string, period: string) => typedError<ScrapedDiscipline[], string>(__TAURI_INVOKE("scrape_sigaa_classes", { departmentId, year, period })),
+	searchSigaaClasses: (departmentId: string, year: string, period: string, query: string) => typedError<ScrapedDiscipline[], string>(__TAURI_INVOKE("search_sigaa_classes", { departmentId, year, period, query })),
 	getCoursesCatalog: () => typedError<CourseCatalogItem[], string>(__TAURI_INVOKE("get_courses_catalog")),
 	getCourseCurriculum: (courseId: string) => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("get_course_curriculum", { courseId })),
 	getAllCurricula: () => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("get_all_curricula")),
+	findCurriculaByPrefix: (prefix: string) => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("find_curricula_by_prefix", { prefix })),
+	findCurriculumByIdOrCode: (curriculumId: string | null, curriculumCode: string | null) => typedError<{
+	id: string,
+	course_id: string,
+	course_name: string,
+	code: string,
+	created_year?: string | null,
+	status: string,
+	shift?: string | null,
+	total_hours?: number | null,
+	mandatory_disciplines?: CurriculumDiscipline[],
+	elective_disciplines?: CurriculumDiscipline[],
+	complementary_disciplines?: CurriculumDiscipline[],
+} | null, string>(__TAURI_INVOKE("find_curriculum_by_id_or_code", { curriculumId, curriculumCode })),
 	fetchSigaaAcademicHistory: (matricula: string, senha: string) => typedError<AcademicHistoryPayload, string>(__TAURI_INVOKE("fetch_sigaa_academic_history", { matricula, senha })),
 	solveSchedules: (candidateClasses: ScrapedClass[], preferenceShift: string | null) => typedError<ScheduleOption[], string>(__TAURI_INVOKE("solve_schedules", { candidateClasses, preferenceShift })),
 	checkScheduleConflicts: (classes: ScrapedClass[]) => typedError<string[], string>(__TAURI_INVOKE("check_schedule_conflicts", { classes })),
@@ -35,6 +50,7 @@ export const commands = {
 	backupVaultFile: (filename: string) => typedError<string, string>(__TAURI_INVOKE("backup_vault_file", { filename })),
 	restoreVaultFile: (filename: string) => typedError<null, string>(__TAURI_INVOKE("restore_vault_file", { filename })),
 	fetchProfessorEvaluationsCsv: (forceRefresh: boolean) => typedError<string, string>(__TAURI_INVOKE("fetch_professor_evaluations_csv", { forceRefresh })),
+	fetchProfessorEvaluationsBundle: (forceRefresh: boolean) => typedError<string, string>(__TAURI_INVOKE("fetch_professor_evaluations_bundle", { forceRefresh })),
 	setBackgroundRun: (enabled: boolean) => typedError<null, string>(__TAURI_INVOKE("set_background_run", { enabled })),
 	isBackgroundRunEnabled: () => typedError<boolean, string>(__TAURI_INVOKE("is_background_run_enabled")),
 	getSyncOnlyOnWifi: () => typedError<boolean, string>(__TAURI_INVOKE("get_sync_only_on_wifi")),
@@ -49,6 +65,8 @@ export const commands = {
 	fetchAcademicCalendarsCdn: () => typedError<string, string>(__TAURI_INVOKE("fetch_academic_calendars_cdn")),
 	fetchStudentWallet: (matricula: string, senha: string) => typedError<StudentWalletSyncPayload, string>(__TAURI_INVOKE("fetch_student_wallet", { matricula, senha })),
 	fetchSigaaDocumentPdf: (documentKind: string, matricula: string, senha: string) => typedError<string, string>(__TAURI_INVOKE("fetch_sigaa_document_pdf", { documentKind, matricula, senha })),
+	downloadSigaaCourseDocument: (turmaId: string, courseName: string, sigaaId: string | null, title: string, matricula: string, senha: string) => typedError<CourseDocumentDownloadDto, string>(__TAURI_INVOKE("download_sigaa_course_document", { turmaId, courseName, sigaaId, title, matricula, senha })),
+	saveCourseDocumentFile: (base64Data: string, filename: string, mimeType: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("save_course_document_file", { base64Data, filename, mimeType, title })),
 	fetchSigaaInstitutionalEvaluations: (matricula: string, senha: string) => typedError<InstitutionalEvaluation[], string>(__TAURI_INVOKE("fetch_sigaa_institutional_evaluations", { matricula, senha })),
 	fetchSigaaInstitutionalQuestionnaire: (matricula: string, senha: string, evaluationId: number) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("fetch_sigaa_institutional_questionnaire", { matricula, senha, evaluationId })),
 	saveSigaaInstitutionalEvaluationDraft: (matricula: string, senha: string, evaluationId: number, answers: { [key in string]: string | null }) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("save_sigaa_institutional_evaluation_draft", { matricula, senha, evaluationId, answers })),
@@ -129,6 +147,7 @@ export type Course = {
 	absences?: number | null,
 	maxAbsences?: number | null,
 	teachingPlan?: TeachingPlan | null,
+	documents?: CourseDocument[],
 };
 
 export type CourseCatalogItem = {
@@ -140,6 +159,22 @@ export type CourseCatalogItem = {
 	modality: string,
 	coordinator?: string | null,
 	curricula_ids?: string[],
+};
+
+export type CourseDocument = {
+	id: string,
+	sigaaId: string | null,
+	title: string,
+	description: string | null,
+	topicTitle: string | null,
+	topicPeriod: string | null,
+	turmaId: string,
+};
+
+export type CourseDocumentDownloadDto = {
+	base64: string,
+	filename: string,
+	mimeType: string,
 };
 
 export type CurriculumDiscipline = {

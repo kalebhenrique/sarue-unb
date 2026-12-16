@@ -33,6 +33,20 @@ struct RenderStudentCardArgs {
     pdf_base64: String,
 }
 
+#[cfg(target_os = "android")]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RenderHtmlToPdfArgs {
+    html: String,
+}
+
+#[cfg(target_os = "android")]
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RenderHtmlToPdfResponse {
+    pdf_base64: String,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[cfg(mobile)]
@@ -267,6 +281,26 @@ impl<R: Runtime> Share<R> {
             .run_mobile_plugin::<PlayStoreCheckResponse>("isPlayStoreInstall", ())
             .map(|r| r.is_play_store)
             .or(Ok(false))
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn render_html_to_pdf(&self, html: String) -> Result<String> {
+        let _ = html;
+        Err(Error::Tauri(tauri::Error::Io(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "render_html_to_pdf via plugin mobile disponível apenas no Android",
+        ))))
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn render_html_to_pdf(&self, html: String) -> Result<String> {
+        self.mobile_plugin_handle
+            .run_mobile_plugin::<RenderHtmlToPdfResponse>(
+                "renderHtmlToPdf",
+                RenderHtmlToPdfArgs { html },
+            )
+            .map(|r| r.pdf_base64)
+            .map_err(Into::into)
     }
 }
 

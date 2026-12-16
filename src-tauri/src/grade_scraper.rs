@@ -658,6 +658,148 @@ impl SigaaGradeScraper {
         }
     }
 
+    /// Filtra estruturas curriculares por prefixo de código diretamente em Rust,
+    /// evitando trafegar ~26 MB de `curricula.json` pela ponte IPC.
+    pub async fn find_curricula_by_prefix(
+        prefix: &str,
+    ) -> Result<Vec<CurriculumStructure>, String> {
+        let trimmed = prefix.trim();
+        if trimmed.is_empty() {
+            return Ok(vec![]);
+        }
+
+        let ensure_cached = || async {
+            {
+                let lock = get_curricula_lock().read().await;
+                if let Some(cached) = &*lock {
+                    return Ok(cached
+                        .iter()
+                        .filter(|c| c.code.starts_with(trimmed))
+                        .cloned()
+                        .collect::<Vec<_>>());
+                }
+            }
+
+            let all_curricula =
+                Self::fetch_static_json::<Vec<CurriculumStructure>>("curricula.json").await?;
+            let matched: Vec<CurriculumStructure> = all_curricula
+                .iter()
+                .filter(|c| c.code.starts_with(trimmed))
+                .cloned()
+                .collect();
+
+            let mut lock = get_curricula_lock().write().await;
+            *lock = Some(all_curricula);
+            Ok::<Vec<CurriculumStructure>, String>(matched)
+        };
+
+        match ensure_cached().await {
+            Ok(list) => Ok(list),
+            Err(e) => {
+                log::warn!(
+                    "[SigaaData] Erro ao buscar currículos por prefixo '{}': {}",
+                    trimmed,
+                    e
+                );
+                Ok(vec![])
+            }
+        }
+    }
+
+    /// Busca uma única matriz curricular por `id` ou `code` exato/prefixo em Rust,
+    /// sem serializar os ~26 MB do catálogo inteiro para a WebView.
+    pub async fn find_curriculum_by_id_or_code(
+        curriculum_id: Option<&str>,
+        curriculum_code: Option<&str>,
+    ) -> Result<Option<CurriculumStructure>, String> {
+        let target_id = curriculum_id.map(str::trim).filter(|s| !s.is_empty());
+        let target_code = curriculum_code.map(str::trim).filter(|s| !s.is_empty());
+        if target_id.is_none() && target_code.is_none() {
+            return Ok(None);
+        }
+
+        let pick = |list: &[CurriculumStructure]| -> Option<CurriculumStructure> {
+            if let Some(id) = target_id {
+                if let Some(found) = list.iter().find(|c| c.id == id) {
+                    return Some(found.clone());
+                }
+            }
+            if let Some(code) = target_code {
+                if let Some(found) = list.iter().find(|c| c.code == code) {
+                    return Some(found.clone());
+                }
+                if let Some(prefix) = code.split('/').next().filter(|p| !p.is_empty()) {
+                    if let Some(found) = list.iter().find(|c| c.code.starts_with(prefix)) {
+                        return Some(found.clone());
+                    }
+                }
+            }
+            None
+        };
+
+        {
+            let lock = get_curricula_lock().read().await;
+            if let Some(cached) = &*lock {
+                return Ok(pick(cached));
+            }
+        }
+
+        match Self::fetch_static_json::<Vec<CurriculumStructure>>("curricula.json").await {
+            Ok(all_curricula) => {
+                let found = pick(&all_curricula);
+                let mut lock = get_curricula_lock().write().await;
+                *lock = Some(all_curricula);
+                Ok(found)
+            }
+            Err(e) => {
+                log::warn!(
+                    "[SigaaData] Erro ao localizar currículo (id={:?}, code={:?}): {}",
+                    target_id,
+                    target_code,
+                    e
+                );
+                Ok(None)
+            }
+        }
+    }
+
+    /// Filtra disciplinas/turmas por consulta textual (código, nome ou sigla, sem acentos)
+    /// diretamente em Rust, evitando varredura e normalização NFD na main thread JS.
+    pub async fn search_department_classes(
+        department_id: &str,
+        year: &str,
+        period: &str,
+        query: &str,
+    ) -> Result<Vec<ScrapedDiscipline>, String> {
+        let all = Self::scrape_department_classes(department_id, year, period).await?;
+        let normalized_q = normalize_pt_search_text(query);
+        if normalized_q.is_empty() {
+            return Ok(all);
+        }
+
+        let filtered = all
+            .into_iter()
+            .filter(|d| {
+                if normalize_pt_search_text(&d.code).contains(&normalized_q) {
+                    return true;
+                }
+                if normalize_pt_search_text(&d.name).contains(&normalized_q) {
+                    return true;
+                }
+                if let Some(acr) = &d.acronym {
+                    if normalize_pt_search_text(acr) == normalized_q {
+                        return true;
+                    }
+                }
+                d.acronyms
+                    .iter()
+                    .any(|a| normalize_pt_search_text(a) == normalized_q)
+            })
+            .collect();
+
+        Ok(filtered)
+    }
+
     /// Obtém o catálogo de docentes publicado em professors.json.
     /// Não raspa o SIGAA como fallback: se o catálogo estiver indisponível,
     /// degrada para uma lista vazia (avaliações sem docentes verificados).
@@ -1097,6 +1239,24 @@ impl SigaaGradeScraper {
     }
 }
 
+fn normalize_pt_search_text(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.trim().chars() {
+        let mapped = match ch {
+            'á' | 'à' | 'â' | 'ã' | 'ä' | 'Á' | 'À' | 'Â' | 'Ã' | 'Ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' | 'Í' | 'Ì' | 'Î' | 'Ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' | 'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' | 'Ú' | 'Ù' | 'Û' | 'Ü' => 'u',
+            'ç' | 'Ç' => 'c',
+            'ñ' | 'Ñ' => 'n',
+            other => other.to_ascii_lowercase(),
+        };
+        out.push(mapped);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1198,5 +1358,15 @@ mod tests {
             .expect("Deve aplicar defaults para campos opcionais ausentes");
         assert_eq!(parsed_disc[0].classes[0].teachers.len(), 0);
         assert_eq!(parsed_disc[0].classes[0].schedule_slots.len(), 0);
+    }
+
+    #[test]
+    fn test_normalize_pt_search_text() {
+        assert_eq!(normalize_pt_search_text("  Cálculo 1  "), "calculo 1");
+        assert_eq!(
+            normalize_pt_search_text("Organização e Arquitetura"),
+            "organizacao e arquitetura"
+        );
+        assert_eq!(normalize_pt_search_text("CIC0004"), "cic0004");
     }
 }
