@@ -81,6 +81,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::restore_vault_file,
         commands::fetch_professor_evaluations_csv,
         commands::fetch_professor_evaluations_bundle,
+        commands::query_professor_evaluations,
         commands::set_background_run,
         commands::is_background_run_enabled,
         commands::get_sync_only_on_wifi,

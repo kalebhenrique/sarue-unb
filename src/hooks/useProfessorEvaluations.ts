@@ -89,52 +89,30 @@ export function useProfessorEvaluations() {
           sortBy,
         };
 
-        if (needsBaseLoad) {
-          // Aquece/atualiza a base enriquecida uma única vez antes de agregar
-          await useCases.getProfessorEvaluations.execute(
-            undefined,
+        const result = await useCases.getProfessorEvaluations.querySummaries(
+          filters,
+          {
             forceRefresh,
-          );
-          const [
-            summaryList,
-            disciplineSummaryList,
-            unfilteredSummaryList,
-            unfilteredDisciplineSummaryList,
-          ] = await Promise.all([
-            useCases.getProfessorEvaluations.getSummaries(filters, false),
-            useCases.getProfessorEvaluations.getDisciplineSummaries(
-              filters,
-              false,
-            ),
-            useCases.getProfessorEvaluations.getSummaries(undefined, false),
-            useCases.getProfessorEvaluations.getDisciplineSummaries(
-              undefined,
-              false,
-            ),
-          ]);
-          if (!mountedRef.current || requestId !== requestIdRef.current) return false;
-          setSummaries(summaryList);
-          setDisciplineSummaries(disciplineSummaryList);
-          setUnfilteredSummaries(unfilteredSummaryList);
-          setUnfilteredDisciplineSummaries(unfilteredDisciplineSummaryList);
+            includeUnfiltered: needsBaseLoad,
+          },
+        );
+        if (!mountedRef.current || requestId !== requestIdRef.current) return false;
+
+        setSummaries(result.summaries);
+        setDisciplineSummaries(result.disciplineSummaries);
+        if (needsBaseLoad) {
+          const nextUnfilteredSummaries =
+            result.unfilteredSummaries ?? result.summaries;
+          const nextUnfilteredDisciplineSummaries =
+            result.unfilteredDisciplineSummaries ?? result.disciplineSummaries;
+          setUnfilteredSummaries(nextUnfilteredSummaries);
+          setUnfilteredDisciplineSummaries(nextUnfilteredDisciplineSummaries);
           cachedEvalSnapshot = {
-            summaries: unfilteredSummaryList,
-            disciplineSummaries: unfilteredDisciplineSummaryList,
-            unfilteredSummaries: unfilteredSummaryList,
-            unfilteredDisciplineSummaries: unfilteredDisciplineSummaryList,
+            summaries: nextUnfilteredSummaries,
+            disciplineSummaries: nextUnfilteredDisciplineSummaries,
+            unfilteredSummaries: nextUnfilteredSummaries,
+            unfilteredDisciplineSummaries: nextUnfilteredDisciplineSummaries,
           };
-        } else {
-          // Em mudanças de filtro/busca, recalcula apenas os agregados filtrados
-          const [summaryList, disciplineSummaryList] = await Promise.all([
-            useCases.getProfessorEvaluations.getSummaries(filters, false),
-            useCases.getProfessorEvaluations.getDisciplineSummaries(
-              filters,
-              false,
-            ),
-          ]);
-          if (!mountedRef.current || requestId !== requestIdRef.current) return false;
-          setSummaries(summaryList);
-          setDisciplineSummaries(disciplineSummaryList);
         }
 
         hasLoadedOnceRef.current = true;

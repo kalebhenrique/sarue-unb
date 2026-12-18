@@ -1462,6 +1462,23 @@ pub async fn fetch_professor_evaluations_bundle(
 
 #[command]
 #[specta::specta]
+pub async fn query_professor_evaluations(
+    app: AppHandle,
+    filters: Option<crate::professor_evaluations::ProfessorEvaluationFiltersDto>,
+    force_refresh: bool,
+    include_unfiltered: bool,
+) -> Result<crate::professor_evaluations::ProfessorEvaluationsQueryResultDto, String> {
+    crate::professor_evaluations::query_professor_evaluations(
+        &app,
+        filters,
+        force_refresh,
+        include_unfiltered,
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
 pub async fn fetch_professor_evaluations_csv(force_refresh: bool) -> Result<String, String> {
     if !force_refresh {
         let lock = get_evaluations_csv_lock().read().await;
