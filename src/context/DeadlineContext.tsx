@@ -46,12 +46,6 @@ function persistDismissedAbsenceId(id: string): void {
   } catch {}
 }
 
-/**
- * Reabilita as notificações de faltas de uma disciplina: remove os ids
- * dispensados (`absence:${courseKey}:{critical,exceeded}`) para que um aviso
- * dispensado durante um teste de ajuste manual não silencie para sempre o
- * aviso real, quando a situação de verdade chegar ao limite.
- */
 function clearDismissedAbsenceIds(courseKey: string): boolean {
   try {
     const current = readDismissedAbsenceIds();
@@ -82,11 +76,6 @@ interface DeadlineContextValue {
   refresh: () => Promise<void>;
   dismissDocumentNotification: (id: string) => Promise<void>;
   dismissAbsenceNotification: (id: string) => void;
-  /**
-   * Reabilita os avisos de faltas da disciplina (remove ids dispensados e
-   * reavalia). Usada ao restaurar o valor oficial do SIGAA depois de um
-   * ajuste manual de teste.
-   */
   resetAbsenceNotifications: (discipline: Discipline) => void;
 }
 
@@ -187,16 +176,9 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, []);
 
-  /**
-   * Restaurar o valor oficial do SIGAA também reabilita os avisos de faltas
-   * da disciplina: um check dado durante o teste do ajuste manual não deve
-   * silenciar para sempre a notificação da situação real.
-   */
   const resetAbsenceNotifications = useCallback(
     (discipline: Discipline) => {
       clearDismissedAbsenceIds(getAbsenceCourseKey(discipline));
-      // Reavalia imediatamente: se o valor oficial também estiver no limite,
-      // o aviso volta a aparecer; badge é recalculado junto.
       void refresh();
     },
     [refresh],
