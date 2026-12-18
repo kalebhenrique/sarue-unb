@@ -385,10 +385,6 @@ export class GetFlowchartUseCase {
 
     for (const d of profile.completedDisciplines || []) {
       if (isMatrSituation(d.situation) && !inProgressCodeSet.has(d.code)) {
-        // O SIGAA mantém a linha de matrícula (MATR) da seção "Cursando" até o
-        // fim do semestre, mesmo depois de lançar a nota final no histórico
-        // (mesmo código + período). Essa MATR é fantasma: a disciplina já tem
-        // situação final e não conta como cursando.
         const matrPeriod = (d.period || "").trim();
         const hasFinalEntrySamePeriod =
           matrPeriod.length > 0 &&
@@ -680,62 +676,13 @@ export class GetFlowchartUseCase {
       effectiveProgressPercentage = profile.percentualIntegralizado;
     }
 
-    // Enquanto houver semestre em andamento (MATR/MATRICULADO) e estivermos usando o
-    // percentual oficial do SIGAA, aprovações desse semestre ainda não foram somadas ao
-    // percentual oficial — mantemos suas horas na estimativa (+X%) e só reduzimos em caso
-    // de reprovação/trancamento, até o SIGAA finalizar o semestre.
-    const incompletePeriods = new Set<string>();
-    for (const entry of [
-      ...(profile.transcriptEntries || []),
-      ...(profile.completedDisciplines || []),
-    ]) {
-      const period = (entry.period || "").trim();
-      if (period && isMatrSituation(entry.situation)) {
-        incompletePeriods.add(period);
-      }
-    }
-
-    const pendingOfficialApprovedCodes = new Set<string>();
-    const pendingOfficialApprovedDisciplines: {
-      code: string;
-      workloadHours?: number;
-    }[] = [];
-    if (
-      isNativeCurriculum &&
-      !hasManualOverrides &&
-      profile.percentualIntegralizado != null &&
-      incompletePeriods.size > 0
-    ) {
-      const seenCodes = new Set(allInProgressDisciplines.map((d) => d.code));
-      for (const entry of [
-        ...(profile.transcriptEntries || []),
-        ...(profile.completedDisciplines || []),
-      ]) {
-        const period = (entry.period || "").trim();
-        if (!period || !incompletePeriods.has(period)) continue;
-        if (!entry.isCompleted || manualUncompleted.has(entry.code)) continue;
-        if (seenCodes.has(entry.code)) continue;
-        seenCodes.add(entry.code);
-        pendingOfficialApprovedCodes.add(entry.code);
-        pendingOfficialApprovedDisciplines.push({
-          code: entry.code,
-          workloadHours:
-            entry.workloadHours ?? resolveDiscInfo(entry.code).hours,
-        });
-      }
-    }
-
     const completedForProjection = [
       ...(profile.completedDisciplines || [])
         .filter(
-          (d) =>
-            d.isCompleted &&
-            !manualUncompleted.has(d.code) &&
-            !pendingOfficialApprovedCodes.has(d.code),
+          (d) => d.isCompleted && !manualUncompleted.has(d.code),
         )
         .map((d) => ({ code: d.code, workloadHours: d.workloadHours })),
       ...(profile.manualCompletedCodes || [])
-        .filter((code) => !pendingOfficialApprovedCodes.has(code))
         .map((code) => ({
           code,
           workloadHours: resolveDiscInfo(code).hours,
@@ -745,13 +692,10 @@ export class GetFlowchartUseCase {
     const projection = computeWorkloadProjection({
       curriculum,
       completedDisciplines: completedForProjection,
-      inProgressDisciplines: [
-        ...allInProgressDisciplines.map((d) => ({
-          code: d.code,
-          workloadHours: d.workloadHours,
-        })),
-        ...pendingOfficialApprovedDisciplines,
-      ],
+      inProgressDisciplines: allInProgressDisciplines.map((d) => ({
+        code: d.code,
+        workloadHours: d.workloadHours,
+      })),
       pendingMandatory: effectiveChObrigatoriaPendente,
       pendingOptional: effectiveChOptativaPendente ?? 0,
       pendingComplementary: chComplementarPendenteValue ?? 0,

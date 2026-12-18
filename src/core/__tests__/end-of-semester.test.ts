@@ -31,7 +31,7 @@ const TEST_CURRICULUM: CurriculumStructure = {
 describe('Fim de semestre — Meu Curso (integralização parcial)', () => {
   const useCase = new GetFlowchartUseCase();
 
-  it('mantém horas de APR na estimativa +X% enquanto houver MATR no semestre e só reduz para REP', () => {
+  it('reduz o +X% de cursando assim que a nota é lançada e só o MATR segue como cursando', () => {
     const baseProfile: StudentAcademicProfile = {
       matricula: '220001',
       courseName: 'Ciência da Computação',
@@ -59,7 +59,7 @@ describe('Fim de semestre — Meu Curso (integralização parcial)', () => {
     expect(initial.metrics.inProgressHours).toBe(180);
     expect(initial.metrics.inProgressProgressPercentage).toBe(6);
 
-    // Saiu 1 APR (CIC0001), 2 ainda MATR: mantém 180h (+6%) até o SIGAA finalizar o semestre
+    // Saiu 1 APR (CIC0001): sai das horas cursando → 120h (+4%)
     const afterOnePass = useCase.execute(TEST_CURRICULUM, {
       ...baseProfile,
       completedDisciplines: [
@@ -68,10 +68,10 @@ describe('Fim de semestre — Meu Curso (integralização parcial)', () => {
         { code: 'CIC0003', name: 'Disc 3', workloadHours: 60, period: '2026.2', situation: 'MATR', isCompleted: false },
       ],
     });
-    expect(afterOnePass.metrics.inProgressHours).toBe(180);
-    expect(afterOnePass.metrics.inProgressProgressPercentage).toBe(6);
+    expect(afterOnePass.metrics.inProgressHours).toBe(120);
+    expect(afterOnePass.metrics.inProgressProgressPercentage).toBe(4);
 
-    // Saiu 1 REP (CIC0002), 1 APR, 1 MATR: reduz 60h → 120h (+4%)
+    // Saiu 1 REP (CIC0002), 1 APR, 1 MATR: só o MATR segue → 60h (+2%)
     const afterOneFail = useCase.execute(TEST_CURRICULUM, {
       ...baseProfile,
       completedDisciplines: [
@@ -80,8 +80,8 @@ describe('Fim de semestre — Meu Curso (integralização parcial)', () => {
         { code: 'CIC0003', name: 'Disc 3', workloadHours: 60, period: '2026.2', situation: 'MATR', isCompleted: false },
       ],
     });
-    expect(afterOneFail.metrics.inProgressHours).toBe(120);
-    expect(afterOneFail.metrics.inProgressProgressPercentage).toBe(4);
+    expect(afterOneFail.metrics.inProgressHours).toBe(60);
+    expect(afterOneFail.metrics.inProgressProgressPercentage).toBe(2);
   });
 });
 
