@@ -53,7 +53,6 @@ export class TauriAcademicProfileRepository implements IAcademicProfileRepositor
   }
 
   async saveProfile(profile: StudentAcademicProfile): Promise<void> {
-    await this.fallbackRepo.saveProfile(profile);
     const db = await getDatabase();
     if (db) {
       try {
@@ -62,10 +61,12 @@ export class TauriAcademicProfileRepository implements IAcademicProfileRepositor
            ON CONFLICT(id) DO UPDATE SET payload = $2, updated_at = $3;`,
           [PROFILE_ROW_ID, JSON.stringify(profile), profile.updatedAt || new Date().toISOString()]
         );
+        return;
       } catch (e) {
         console.warn('[TauriAcademicProfileRepository] Falha ao salvar perfil no SQLite:', e);
       }
     }
+    await this.fallbackRepo.saveProfile(profile);
   }
 
   async clearProfile(): Promise<void> {

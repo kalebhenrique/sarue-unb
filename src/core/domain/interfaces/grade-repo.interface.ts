@@ -40,6 +40,7 @@ export interface IGradeRepository {
   ): Promise<ScheduleOption[]>;
   checkConflicts(classes: ScrapedClass[]): Promise<string[]>;
   saveGrade(grade: SavedGrade): Promise<void>;
+  saveGradesBatch?(grades: SavedGrade[]): Promise<void>;
   getSavedGrade(semester?: string): Promise<SavedGrade | null>;
   clearSavedGrade(semester?: string): Promise<void>;
 }

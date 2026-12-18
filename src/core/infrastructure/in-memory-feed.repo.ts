@@ -4,7 +4,11 @@ import type {
   CourseAssociation,
   CourseDocumentNotification,
 } from '../domain/entities/course';
-import type { IFeedRepository, FeedFilterOptions } from '../domain/interfaces/feed-repo.interface';
+import type {
+  IFeedRepository,
+  FeedFilterOptions,
+  FeedItemStateUpdate,
+} from '../domain/interfaces/feed-repo.interface';
 
 export class InMemoryFeedRepository implements IFeedRepository {
   private items: Map<string, FeedItem> = new Map();
@@ -98,6 +102,12 @@ export class InMemoryFeedRepository implements IFeedRepository {
     }
   }
 
+  async markItemsAsCompletedBatch(ids: string[], isCompleted: boolean): Promise<void> {
+    for (const id of ids) {
+      await this.markItemAsCompleted(id, isCompleted);
+    }
+  }
+
   async archiveItem(id: string, isArchived: boolean): Promise<void> {
     const existing = this.items.get(id);
     if (existing) {
@@ -107,6 +117,12 @@ export class InMemoryFeedRepository implements IFeedRepository {
       this.manuallyUnarchivedIds.delete(id);
     } else {
       this.manuallyUnarchivedIds.add(id);
+    }
+  }
+
+  async archiveItemsBatch(ids: string[], isArchived: boolean): Promise<void> {
+    for (const id of ids) {
+      await this.archiveItem(id, isArchived);
     }
   }
 
@@ -123,6 +139,19 @@ export class InMemoryFeedRepository implements IFeedRepository {
   async deleteItem(id: string): Promise<void> {
     this.items.delete(id);
     this.manuallyUnarchivedIds.delete(id);
+  }
+
+  async deleteItemsBatch(ids: string[]): Promise<void> {
+    for (const id of ids) {
+      await this.deleteItem(id);
+    }
+  }
+
+  async applyFeedStatesBatch(states: FeedItemStateUpdate[]): Promise<void> {
+    for (const state of states) {
+      await this.markItemAsCompleted(state.id, state.isCompleted);
+      await this.archiveItem(state.id, state.isArchived);
+    }
   }
 
   async getCourses(): Promise<Course[]> {
@@ -185,6 +214,12 @@ export class InMemoryFeedRepository implements IFeedRepository {
       ...association,
       updatedAt: association.updatedAt || new Date().toISOString(),
     });
+  }
+
+  async saveAssociationsBatch(associations: CourseAssociation[]): Promise<void> {
+    for (const association of associations) {
+      await this.saveAssociation(association);
+    }
   }
 
   async clear(): Promise<void> {

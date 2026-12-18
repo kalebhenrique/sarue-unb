@@ -458,6 +458,11 @@ export class TauriGradeRepository implements IGradeRepository {
   }
 
   async saveGrade(grade: SavedGrade): Promise<void> {
+    await this.saveGradesBatch([grade]);
+  }
+
+  async saveGradesBatch(grades: SavedGrade[]): Promise<void> {
+    if (grades.length === 0) return;
     const db = await this.getDb();
     if (!db) {
       if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
@@ -465,22 +470,41 @@ export class TauriGradeRepository implements IGradeRepository {
           "Banco de dados local indisponível no momento. Tente salvar novamente.",
         );
       }
-      inMemorySavedGrades.set(grade.semester, grade);
-      inMemoryLatestGrade = grade;
+      for (const grade of grades) {
+        inMemorySavedGrades.set(grade.semester, grade);
+        inMemoryLatestGrade = grade;
+      }
       return;
     }
-    await db.execute(
-      `INSERT OR REPLACE INTO saved_grades (id, name, semester, data, updated_at) VALUES ($1, $2, $3, $4, $5)`,
-      [
-        grade.id,
-        grade.name,
-        grade.semester,
-        JSON.stringify(grade.selectedClasses),
-        grade.updatedAt,
-      ],
-    );
-    inMemorySavedGrades.set(grade.semester, grade);
-    inMemoryLatestGrade = grade;
+
+    const CHUNK_SIZE = 25;
+    for (let i = 0; i < grades.length; i += CHUNK_SIZE) {
+      const chunk = grades.slice(i, i + CHUNK_SIZE);
+      const params: (string | number | null)[] = [];
+      const placeholders = chunk
+        .map((grade) => {
+          const base = params.length;
+          params.push(
+            grade.id,
+            grade.name,
+            grade.semester,
+            JSON.stringify(grade.selectedClasses),
+            grade.updatedAt,
+          );
+          return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5})`;
+        })
+        .join(", ");
+
+      await db.execute(
+        `INSERT OR REPLACE INTO saved_grades (id, name, semester, data, updated_at) VALUES ${placeholders}`,
+        params,
+      );
+    }
+
+    for (const grade of grades) {
+      inMemorySavedGrades.set(grade.semester, grade);
+      inMemoryLatestGrade = grade;
+    }
   }
 
   async getSavedGrade(semester?: string): Promise<SavedGrade | null> {

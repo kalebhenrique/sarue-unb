@@ -416,7 +416,6 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
           lastUpdated: new Date().toISOString(),
         });
         notifyFeedListeners();
-        notifySyncComplete();
         return "success";
       } catch (err: unknown) {
         if (isCancelled()) return "cancelled";
@@ -472,7 +471,6 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
           lastUpdated: new Date().toISOString(),
         });
         notifyFeedListeners();
-        notifySyncComplete();
         return "success";
       } catch (err: unknown) {
         if (isCancelled()) return "cancelled";

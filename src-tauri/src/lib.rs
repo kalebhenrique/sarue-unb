@@ -132,6 +132,59 @@ pub fn builder() -> Builder<tauri::Wry> {
     ])
 }
 
+pub fn app_migrations() -> Vec<tauri_plugin_sql::Migration> {
+    vec![
+        tauri_plugin_sql::Migration {
+            version: 1,
+            description: "create_initial_schema",
+            sql: include_str!("../migrations/01_initial_schema.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 2,
+            description: "create_app_settings",
+            sql: include_str!("../migrations/02_app_settings.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 3,
+            description: "create_user_calendar_events",
+            sql: include_str!("../migrations/03_user_calendar_events.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 4,
+            description: "create_ru_and_wallet",
+            sql: include_str!("../migrations/04_ru_and_wallet.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 5,
+            description: "fix_ru_and_wallet_schema",
+            sql: include_str!("../migrations/05_fix_ru_and_wallet_schema.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 6,
+            description: "create_google_calendar_sync",
+            sql: include_str!("../migrations/06_google_calendar_sync.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 7,
+            description: "documents_and_feed_semester",
+            sql: include_str!("../migrations/07_documents_and_feed_semester.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 8,
+            description: "performance_indexes",
+            sql: include_str!("../migrations/08_performance_indexes.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+    ]
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = builder();
@@ -144,53 +197,6 @@ pub fn run() {
         )
         .expect("Falha ao exportar bindings TypeScript");
 
-    fn get_migrations() -> Vec<tauri_plugin_sql::Migration> {
-        vec![
-            tauri_plugin_sql::Migration {
-                version: 1,
-                description: "create_initial_schema",
-                sql: include_str!("../migrations/01_initial_schema.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 2,
-                description: "create_app_settings",
-                sql: include_str!("../migrations/02_app_settings.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 3,
-                description: "create_user_calendar_events",
-                sql: include_str!("../migrations/03_user_calendar_events.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 4,
-                description: "create_ru_and_wallet",
-                sql: include_str!("../migrations/04_ru_and_wallet.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 5,
-                description: "fix_ru_and_wallet_schema",
-                sql: include_str!("../migrations/05_fix_ru_and_wallet_schema.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 6,
-                description: "create_google_calendar_sync",
-                sql: include_str!("../migrations/06_google_calendar_sync.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 7,
-                description: "documents_and_feed_semester",
-                sql: include_str!("../migrations/07_documents_and_feed_semester.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-        ]
-    }
-
     #[allow(unused_mut)]
     let mut app_builder = tauri::Builder::default()
         .manage(BackgroundRunState(std::sync::atomic::AtomicBool::new(true)))
@@ -200,8 +206,8 @@ pub fn run() {
         ))
         .plugin(
             tauri_plugin_sql::Builder::default()
-                .add_migrations("sqlite:sarue_unb.db", get_migrations())
-                .add_migrations("sqlite:sarue_unb_dev.db", get_migrations())
+                .add_migrations("sqlite:sarue_unb.db", app_migrations())
+                .add_migrations("sqlite:sarue_unb_dev.db", app_migrations())
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())

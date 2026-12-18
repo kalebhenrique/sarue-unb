@@ -38,17 +38,22 @@ export async function resolveCourseIdForProfile(
   }
 }
 
-// Cache de sessão para navegação instantânea
 let cachedCurricula: CurriculumStructure[] | null = null;
 let cachedCurriculaScope: string | null = null;
 let cachedProfile: StudentAcademicProfile | null | undefined;
 let cachedSelectedCurriculum: CurriculumStructure | null = null;
+let myCourseCacheGeneration = 0;
+
+export function getMyCourseCacheGeneration(): number {
+  return myCourseCacheGeneration;
+}
 
 export function resetMyCourseCache() {
   cachedProfile = null;
   cachedCurricula = null;
   cachedCurriculaScope = null;
   cachedSelectedCurriculum = null;
+  myCourseCacheGeneration += 1;
   notifyMyCourseListeners();
 }
 

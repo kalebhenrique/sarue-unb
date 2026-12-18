@@ -26,8 +26,26 @@ export class GetFeedUseCase {
     await this.feedRepo.markItemAsCompleted(id, isCompleted);
   }
 
+  async markAsCompletedBatch(ids: string[], isCompleted: boolean): Promise<void> {
+    if (ids.length === 0) return;
+    if (this.feedRepo.markItemsAsCompletedBatch) {
+      await this.feedRepo.markItemsAsCompletedBatch(ids, isCompleted);
+      return;
+    }
+    await Promise.all(ids.map((id) => this.feedRepo.markItemAsCompleted(id, isCompleted)));
+  }
+
   async archiveItem(id: string, isArchived: boolean = true): Promise<void> {
     await this.feedRepo.archiveItem(id, isArchived);
+  }
+
+  async archiveItemsBatch(ids: string[], isArchived: boolean): Promise<void> {
+    if (ids.length === 0) return;
+    if (this.feedRepo.archiveItemsBatch) {
+      await this.feedRepo.archiveItemsBatch(ids, isArchived);
+      return;
+    }
+    await Promise.all(ids.map((id) => this.feedRepo.archiveItem(id, isArchived)));
   }
 
   async autoArchiveItems(ids: string[]): Promise<void> {
@@ -41,6 +59,15 @@ export class GetFeedUseCase {
 
   async deleteItem(id: string): Promise<void> {
     await this.feedRepo.deleteItem(id);
+  }
+
+  async deleteItemsBatch(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    if (this.feedRepo.deleteItemsBatch) {
+      await this.feedRepo.deleteItemsBatch(ids);
+      return;
+    }
+    await Promise.all(ids.map((id) => this.feedRepo.deleteItem(id)));
   }
 
   async clear(): Promise<void> {
