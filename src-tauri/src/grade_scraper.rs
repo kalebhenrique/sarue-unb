@@ -21,12 +21,14 @@ struct DisciplineSearchKey {
 struct IndexedClasses {
     all: Vec<ScrapedDiscipline>,
     by_department: HashMap<String, Vec<usize>>,
+    by_code: HashMap<String, usize>,
     search_keys: Vec<DisciplineSearchKey>,
 }
 
 impl IndexedClasses {
     fn from_disciplines(all: Vec<ScrapedDiscipline>) -> Self {
         let mut by_department: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut by_code: HashMap<String, usize> = HashMap::with_capacity(all.len());
         let mut search_keys = Vec::with_capacity(all.len());
 
         for (idx, d) in all.iter().enumerate() {
@@ -34,6 +36,7 @@ impl IndexedClasses {
                 .entry(d.department_id.clone())
                 .or_default()
                 .push(idx);
+            by_code.entry(d.code.trim().to_uppercase()).or_insert(idx);
             search_keys.push(DisciplineSearchKey {
                 code: normalize_pt_search_text(&d.code),
                 name: normalize_pt_search_text(&d.name),
@@ -49,6 +52,7 @@ impl IndexedClasses {
         Self {
             all,
             by_department,
+            by_code,
             search_keys,
         }
     }
@@ -59,6 +63,7 @@ struct IndexedCurricula {
     by_id: HashMap<String, usize>,
     by_code: HashMap<String, usize>,
     by_course_id: HashMap<String, Vec<usize>>,
+    discipline_names: HashMap<String, String>,
 }
 
 impl IndexedCurricula {
@@ -66,6 +71,7 @@ impl IndexedCurricula {
         let mut by_id = HashMap::with_capacity(all.len());
         let mut by_code = HashMap::with_capacity(all.len());
         let mut by_course_id: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut discipline_names: HashMap<String, String> = HashMap::new();
 
         for (idx, c) in all.iter().enumerate() {
             by_id.entry(c.id.clone()).or_insert(idx);
@@ -74,6 +80,19 @@ impl IndexedCurricula {
                 .entry(c.course_id.clone())
                 .or_default()
                 .push(idx);
+            for list in [
+                &c.mandatory_disciplines,
+                &c.elective_disciplines,
+                &c.complementary_disciplines,
+            ] {
+                for d in list {
+                    if !d.code.is_empty() && !d.name.is_empty() {
+                        discipline_names
+                            .entry(d.code.trim().to_uppercase())
+                            .or_insert_with(|| d.name.clone());
+                    }
+                }
+            }
         }
 
         Self {
@@ -81,6 +100,7 @@ impl IndexedCurricula {
             by_id,
             by_code,
             by_course_id,
+            discipline_names,
         }
     }
 }
@@ -355,6 +375,25 @@ pub struct CurriculumStructure {
     pub elective_disciplines: Vec<CurriculumDiscipline>,
     #[serde(default)]
     pub complementary_disciplines: Vec<CurriculumDiscipline>,
+}
+
+/// Resumo leve de uma estrutura curricular (~65 KB para toda a UnB vs ~25.5 MB com 189k disciplinas).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct CurriculumSummaryDto {
+    pub id: String,
+    pub course_id: String,
+    pub course_name: String,
+    pub code: String,
+    #[serde(default)]
+    pub created_year: Option<String>,
+    pub status: String,
+    #[serde(default)]
+    pub shift: Option<String>,
+    #[serde(default)]
+    pub total_hours: Option<u32>,
+    pub mandatory_count: u32,
+    pub elective_count: u32,
+    pub complementary_count: u32,
 }
 
 pub struct SigaaGradeScraper;
@@ -924,6 +963,117 @@ impl SigaaGradeScraper {
                 log::warn!("[SigaaData] Erro ao carregar todos os currículos: {}", e);
                 Ok(vec![])
             }
+        }
+    }
+
+    /// Retorna apenas os cabeçalhos/contagens das 600+ matrizes da UnB (~65 KB via IPC
+    /// em vez de ~25.5 MB de `curricula.json` com 189k disciplinas).
+    pub async fn list_curriculum_summaries() -> Result<Vec<CurriculumSummaryDto>, String> {
+        match Self::load_indexed_curricula().await {
+            Ok(indexed) => Ok(indexed
+                .all
+                .iter()
+                .map(|c| CurriculumSummaryDto {
+                    id: c.id.clone(),
+                    course_id: c.course_id.clone(),
+                    course_name: c.course_name.clone(),
+                    code: c.code.clone(),
+                    created_year: c.created_year.clone(),
+                    status: c.status.clone(),
+                    shift: c.shift.clone(),
+                    total_hours: c.total_hours,
+                    mandatory_count: c.mandatory_disciplines.len() as u32,
+                    elective_count: c.elective_disciplines.len() as u32,
+                    complementary_count: c.complementary_disciplines.len() as u32,
+                })
+                .collect()),
+            Err(e) => {
+                log::warn!("[SigaaData] Erro ao carregar resumos de currículos: {}", e);
+                Ok(vec![])
+            }
+        }
+    }
+
+    /// Resolve nomes oficiais de disciplinas para um conjunto de códigos diretamente em Rust,
+    /// consultando o índice de currículos e a oferta do semestre atual (sem trafegar MBs no IPC).
+    pub async fn resolve_discipline_names(
+        codes: &[String],
+    ) -> Result<HashMap<String, String>, String> {
+        let mut remaining: Vec<String> = codes
+            .iter()
+            .map(|c| c.trim().to_uppercase())
+            .filter(|c| !c.is_empty())
+            .collect();
+        remaining.sort();
+        remaining.dedup();
+
+        if remaining.is_empty() {
+            return Ok(HashMap::new());
+        }
+
+        let mut resolved: HashMap<String, String> = HashMap::with_capacity(remaining.len());
+
+        // 1. Consulta o índice de currículos (já em memória ou carregado sob demanda em Rust)
+        if let Ok(indexed) = Self::load_indexed_curricula().await {
+            remaining.retain(|code| {
+                if let Some(name) = indexed.discipline_names.get(code) {
+                    resolved.insert(code.clone(), name.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+
+        // 2. Se ainda faltar algum código, consulta a oferta de turmas do semestre atual em Rust
+        if !remaining.is_empty() {
+            let (year, period) = Self::resolve_current_semester().await;
+            if let Ok(Some(classes_idx)) = Self::load_indexed_classes(&year, &period).await {
+                for code in &remaining {
+                    if let Some(&idx) = classes_idx.by_code.get(code) {
+                        let disc = &classes_idx.all[idx];
+                        if !disc.name.is_empty() {
+                            resolved.insert(code.clone(), disc.name.clone());
+                        }
+                    }
+                }
+            }
+        }
+
+        Ok(resolved)
+    }
+
+    /// Retorna apenas as disciplinas/turmas correspondentes aos códigos solicitados (~KB via IPC
+    /// em vez de trafegar 7.4 MB com todas as 4.700+ disciplinas).
+    pub async fn get_classes_by_codes(
+        codes: &[String],
+        year: &str,
+        period: &str,
+    ) -> Result<Vec<ScrapedDiscipline>, String> {
+        let normalized: Vec<String> = codes
+            .iter()
+            .map(|c| c.trim().to_uppercase())
+            .filter(|c| !c.is_empty())
+            .collect();
+        if normalized.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        match Self::load_indexed_classes(year, period).await {
+            Ok(Some(indexed)) => {
+                let mut seen = std::collections::HashSet::new();
+                let mut out = Vec::new();
+                for code in normalized {
+                    if let Some(&idx) = indexed.by_code.get(&code) {
+                        if seen.insert(idx) {
+                            out.push(indexed.all[idx].clone());
+                        }
+                    }
+                }
+                Ok(out)
+            }
+            Ok(None) => Ok(Vec::new()),
+            Err(_) => Ok(Vec::new()),
         }
     }
 

@@ -469,6 +469,16 @@ pub async fn search_sigaa_classes(
 
 #[command]
 #[specta::specta]
+pub async fn get_sigaa_classes_by_codes(
+    codes: Vec<String>,
+    year: String,
+    period: String,
+) -> Result<Vec<crate::grade_scraper::ScrapedDiscipline>, String> {
+    crate::grade_scraper::SigaaGradeScraper::get_classes_by_codes(&codes, &year, &period).await
+}
+
+#[command]
+#[specta::specta]
 pub async fn get_courses_catalog() -> Result<Vec<crate::grade_scraper::CourseCatalogItem>, String> {
     crate::grade_scraper::SigaaGradeScraper::fetch_courses_catalog().await
 }
@@ -485,6 +495,21 @@ pub async fn get_course_curriculum(
 #[specta::specta]
 pub async fn get_all_curricula() -> Result<Vec<crate::grade_scraper::CurriculumStructure>, String> {
     crate::grade_scraper::SigaaGradeScraper::fetch_all_curricula().await
+}
+
+#[command]
+#[specta::specta]
+pub async fn list_curriculum_summaries(
+) -> Result<Vec<crate::grade_scraper::CurriculumSummaryDto>, String> {
+    crate::grade_scraper::SigaaGradeScraper::list_curriculum_summaries().await
+}
+
+#[command]
+#[specta::specta]
+pub async fn resolve_discipline_names(
+    codes: Vec<String>,
+) -> Result<HashMap<String, String>, String> {
+    crate::grade_scraper::SigaaGradeScraper::resolve_discipline_names(&codes).await
 }
 
 #[command]

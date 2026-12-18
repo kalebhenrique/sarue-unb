@@ -108,21 +108,40 @@ const normalizeText = (text: string) =>
     .toLowerCase()
     .trim();
 
+// Pré-índice em memória (WeakMap por disciplina) para evitar NFD + regex + generateAcronyms a cada tecla
+interface DisciplineSearchMeta {
+  codeNorm: string;
+  nameNorm: string;
+  acronymNorm: string | null;
+  acronymsNorm: string[];
+}
+const disciplineSearchMetaCache = new WeakMap<ScrapedDiscipline, DisciplineSearchMeta>();
+
+function getDisciplineSearchMeta(d: ScrapedDiscipline): DisciplineSearchMeta {
+  const cached = disciplineSearchMetaCache.get(d);
+  if (cached) return cached;
+  const hasAcr = Boolean(d.acronym);
+  const hasAcrs = Boolean(d.acronyms && d.acronyms.length > 0);
+  const gen = hasAcr && hasAcrs ? null : generateAcronyms(d.name);
+  const acr = d.acronym || gen?.acronym || null;
+  const acrs = hasAcrs ? d.acronyms! : (gen?.acronyms ?? []);
+  const meta: DisciplineSearchMeta = {
+    codeNorm: normalizeText(d.code),
+    nameNorm: normalizeText(d.name),
+    acronymNorm: acr ? normalizeText(acr) : null,
+    acronymsNorm: acrs.map(normalizeText),
+  };
+  disciplineSearchMetaCache.set(d, meta);
+  return meta;
+}
+
 const matchesDiscipline = (d: ScrapedDiscipline, q: string): boolean => {
-  if (normalizeText(d.code).includes(q)) return true;
-  if (normalizeText(d.name).includes(q)) return true;
+  const meta = getDisciplineSearchMeta(d);
+  if (meta.codeNorm.includes(q)) return true;
+  if (meta.nameNorm.includes(q)) return true;
+  if (meta.acronymNorm && meta.acronymNorm === q) return true;
 
-  // Busca via sigla (ex.: C1 para Cálculo 1, OAC para Organização e Arquitetura de Computadores)
-  const acronym = d.acronym || generateAcronyms(d.name).acronym;
-  if (acronym && normalizeText(acronym) === q) return true;
-
-  const acronyms =
-    d.acronyms && d.acronyms.length > 0
-      ? d.acronyms
-      : generateAcronyms(d.name).acronyms;
-
-  for (const ac of acronyms) {
-    const normAc = normalizeText(ac);
+  for (const normAc of meta.acronymsNorm) {
     if (normAc === q) return true;
     if (q.length >= 2 && normAc.includes(q)) return true;
   }
@@ -1521,10 +1540,14 @@ export async function sendDisciplineToGradeAction(
 
     const targetSemester = `${targetYear}.${targetPeriod}`;
 
-    // Busca turmas da matéria no catálogo
+    // Busca apenas a disciplina desejada por código em Rust (~2 KB vs 7.4 MB)
     let foundClasses: ScrapedClass[] = [];
     try {
-      const disciplines = await container.useCases.scrapeClasses.execute('ALL', targetYear, targetPeriod);
+      const disciplines = await container.useCases.scrapeClasses.getByCodes(
+        [code],
+        targetYear,
+        targetPeriod,
+      );
       const matched = disciplines.find((d) => d.code.toUpperCase() === code.toUpperCase());
       if (matched && matched.classes.length > 0) {
         foundClasses = matched.classes;

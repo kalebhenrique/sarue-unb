@@ -20,9 +20,12 @@ export const commands = {
 	getSigaaProfessors: () => typedError<ScrapedProfessor[], string>(__TAURI_INVOKE("get_sigaa_professors")),
 	scrapeSigaaClasses: (departmentId: string, year: string, period: string) => typedError<ScrapedDiscipline[], string>(__TAURI_INVOKE("scrape_sigaa_classes", { departmentId, year, period })),
 	searchSigaaClasses: (departmentId: string, year: string, period: string, query: string) => typedError<ScrapedDiscipline[], string>(__TAURI_INVOKE("search_sigaa_classes", { departmentId, year, period, query })),
+	getSigaaClassesByCodes: (codes: string[], year: string, period: string) => typedError<ScrapedDiscipline[], string>(__TAURI_INVOKE("get_sigaa_classes_by_codes", { codes, year, period })),
 	getCoursesCatalog: () => typedError<CourseCatalogItem[], string>(__TAURI_INVOKE("get_courses_catalog")),
 	getCourseCurriculum: (courseId: string) => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("get_course_curriculum", { courseId })),
 	getAllCurricula: () => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("get_all_curricula")),
+	listCurriculumSummaries: () => typedError<CurriculumSummaryDto[], string>(__TAURI_INVOKE("list_curriculum_summaries")),
+	resolveDisciplineNames: (codes: string[]) => typedError<{ [key in string]: string }, string>(__TAURI_INVOKE("resolve_discipline_names", { codes })),
 	findCurriculaByPrefix: (prefix: string) => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("find_curricula_by_prefix", { prefix })),
 	findCurriculumByIdOrCode: (curriculumId: string | null, curriculumCode: string | null) => typedError<{
 	id: string,
