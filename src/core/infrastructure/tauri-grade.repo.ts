@@ -399,21 +399,29 @@ export class TauriGradeRepository implements IGradeRepository {
   }
 
   async saveGrade(grade: SavedGrade): Promise<void> {
+    const db = await this.getDb();
+    if (!db) {
+      if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+        throw new Error(
+          "Banco de dados local indisponível no momento. Tente salvar novamente.",
+        );
+      }
+      inMemorySavedGrades.set(grade.semester, grade);
+      inMemoryLatestGrade = grade;
+      return;
+    }
+    await db.execute(
+      `INSERT OR REPLACE INTO saved_grades (id, name, semester, data, updated_at) VALUES ($1, $2, $3, $4, $5)`,
+      [
+        grade.id,
+        grade.name,
+        grade.semester,
+        JSON.stringify(grade.selectedClasses),
+        grade.updatedAt,
+      ],
+    );
     inMemorySavedGrades.set(grade.semester, grade);
     inMemoryLatestGrade = grade;
-    const db = await this.getDb();
-    if (db) {
-      await db.execute(
-        `INSERT OR REPLACE INTO saved_grades (id, name, semester, data, updated_at) VALUES ($1, $2, $3, $4, $5)`,
-        [
-          grade.id,
-          grade.name,
-          grade.semester,
-          JSON.stringify(grade.selectedClasses),
-          grade.updatedAt,
-        ],
-      );
-    }
   }
 
   async getSavedGrade(semester?: string): Promise<SavedGrade | null> {
