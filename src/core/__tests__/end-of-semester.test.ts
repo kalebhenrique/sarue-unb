@@ -122,6 +122,56 @@ describe('Fim de semestre — Ocultar disciplina e arquivar/apagar feed', () => 
     expect(isDisciplineGradedInProfile(discipline, profileGradedNow)).toBe(true);
   });
 
+  it('detecta menção por nome normalizado exato quando a turma do SIGAA não traz o código oficial (sem confundir nomes parecidos)', () => {
+    const fisica2: Discipline = {
+      id: 'sigaa-1614531',
+      code: 'FISICA 2',
+      name: 'FISICA 2',
+      semester: '2026.2',
+      aprenderCourses: [],
+      teamsCourses: [],
+    };
+    const sinais: Discipline = {
+      id: 'sigaa-1614247',
+      code: 'SINAIS E SISTEMAS EM TEMPO CONTÍNUO',
+      name: 'SINAIS E SISTEMAS EM TEMPO CONTÍNUO',
+      semester: '2026.2',
+      aprenderCourses: [],
+      teamsCourses: [{ id: 't-1', code: 'SSTC', name: 'SSTC (2026/2)', semester: '2026.2', platform: 'teams' }],
+    };
+
+    const profileOnlyExpGraded: StudentAcademicProfile = {
+      matricula: '220001',
+      courseName: 'Engenharia',
+      level: 'GRADUAÇÃO',
+      admissionYear: '2022.1',
+      completedDisciplines: [],
+      transcriptEntries: [
+        { code: 'IFD0177', name: 'FISICA 2 EXPERIMENTAL', period: '2026.2', grade: 'MS', situation: 'APR', isCompleted: true },
+        { code: 'IFD0175', name: 'FÍSICA 2', period: '2026.2', grade: '-', situation: 'MATR', isCompleted: false },
+        { code: 'ENE0067', name: 'SINAIS E SISTEMAS EM TEMPO CONTÍNUO', period: '2026.2', grade: 'II', situation: 'REP', isCompleted: false },
+      ],
+      manualCompletedCodes: [],
+      manualUncompletedCodes: [],
+      updatedAt: '2026-12-18T00:00:00Z',
+    };
+
+    // FISICA 2 ainda está MATR e não deve confundir com FISICA 2 EXPERIMENTAL
+    expect(isDisciplineGradedInProfile(fisica2, profileOnlyExpGraded)).toBe(false);
+    // SINAIS já recebeu REP/II no mesmo semestre mesmo sem código oficial na turma
+    expect(isDisciplineGradedInProfile(sinais, profileOnlyExpGraded)).toBe(true);
+
+    const profileFisica2Graded: StudentAcademicProfile = {
+      ...profileOnlyExpGraded,
+      transcriptEntries: [
+        { code: 'IFD0177', name: 'FISICA 2 EXPERIMENTAL', period: '2026.2', grade: 'MS', situation: 'APR', isCompleted: true },
+        { code: 'IFD0175', name: 'FÍSICA 2', period: '2026.2', grade: 'SS', situation: 'APR', isCompleted: true },
+        { code: 'ENE0067', name: 'SINAIS E SISTEMAS EM TEMPO CONTÍNUO', period: '2026.2', grade: 'II', situation: 'REP', isCompleted: false },
+      ],
+    };
+    expect(isDisciplineGradedInProfile(fisica2, profileFisica2Graded)).toBe(true);
+  });
+
   it('auto-arquiva respeitando desarquivamento manual e permite apagar permanentemente', async () => {
     const repo = new InMemoryFeedRepository();
     const getFeed = new GetFeedUseCase(repo);
