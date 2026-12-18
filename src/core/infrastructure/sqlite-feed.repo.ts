@@ -133,15 +133,35 @@ function markHousekeepingCompleted(): void {
   } catch {}
 }
 
+const DB_LOAD_RETRY_DELAYS_MS = [150, 400, 800];
+
 export async function getDatabase(): Promise<Database | null> {
   if (!isTauriEnvironment()) return null;
 
   if (!cachedDbPromise) {
-    cachedDbPromise = (async () => {
+    let loadPromise: Promise<Database | null> | null = null;
+    loadPromise = (async (): Promise<Database | null> => {
       try {
         const { default: Database } = await import('@tauri-apps/plugin-sql');
         const { SQLITE_DB_NAME } = await import('./db-config');
-        const db = await Database.load(SQLITE_DB_NAME);
+
+        let db: Database | null = null;
+        let lastErr: unknown = null;
+        for (let attempt = 0; attempt <= DB_LOAD_RETRY_DELAYS_MS.length; attempt++) {
+          try {
+            db = await Database.load(SQLITE_DB_NAME);
+            break;
+          } catch (err) {
+            lastErr = err;
+            const delay = DB_LOAD_RETRY_DELAYS_MS[attempt];
+            if (delay !== undefined) {
+              await new Promise((resolve) => setTimeout(resolve, delay));
+            }
+          }
+        }
+        if (!db) {
+          throw lastErr ?? new Error('Falha ao carregar SQLite');
+        }
 
         try {
           await db.execute('PRAGMA busy_timeout = 5000;');
@@ -223,10 +243,15 @@ export async function getDatabase(): Promise<Database | null> {
 
         return db;
       } catch (err) {
+        // Nunca cacheia `null` para o resto da sessão: permite reconectar nas próximas operações
+        if (cachedDbPromise === loadPromise) {
+          cachedDbPromise = null;
+        }
         console.warn('SQLite nativo não inicializado, operando com espelho em memória:', err);
         return null;
       }
     })();
+    cachedDbPromise = loadPromise;
   }
 
   return cachedDbPromise;
