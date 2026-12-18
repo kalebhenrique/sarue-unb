@@ -22,6 +22,8 @@ interface EvaluationsSessionSnapshot {
   unfilteredDisciplineSummaries: DisciplineSummary[];
 }
 
+const DEFAULT_SORT_BY: ProfessorEvaluationSortBy = "recommendation_desc";
+
 let cachedEvalSnapshot: EvaluationsSessionSnapshot | null = null;
 
 export function useProfessorEvaluations() {
@@ -60,7 +62,7 @@ export function useProfessorEvaluations() {
     DifficultyLevel | "all"
   >("all");
   const [sortBy, setSortBy] = useState<ProfessorEvaluationSortBy>(
-    "recommendation_desc",
+    DEFAULT_SORT_BY,
   );
 
   const mountedRef = useRef(true);
@@ -100,6 +102,11 @@ export function useProfessorEvaluations() {
 
         setSummaries(result.summaries);
         setDisciplineSummaries(result.disciplineSummaries);
+        const isDefaultQuery =
+          debouncedQuery.trim() === "" &&
+          selectedCampus === "all" &&
+          selectedDifficulty === "all" &&
+          sortBy === DEFAULT_SORT_BY;
         if (needsBaseLoad) {
           const nextUnfilteredSummaries =
             result.unfilteredSummaries ?? result.summaries;
@@ -107,11 +114,20 @@ export function useProfessorEvaluations() {
             result.unfilteredDisciplineSummaries ?? result.disciplineSummaries;
           setUnfilteredSummaries(nextUnfilteredSummaries);
           setUnfilteredDisciplineSummaries(nextUnfilteredDisciplineSummaries);
+          cachedEvalSnapshot = isDefaultQuery
+            ? {
+                summaries: result.summaries,
+                disciplineSummaries: result.disciplineSummaries,
+                unfilteredSummaries: nextUnfilteredSummaries,
+                unfilteredDisciplineSummaries:
+                  nextUnfilteredDisciplineSummaries,
+              }
+            : null;
+        } else if (isDefaultQuery && cachedEvalSnapshot) {
           cachedEvalSnapshot = {
-            summaries: nextUnfilteredSummaries,
-            disciplineSummaries: nextUnfilteredDisciplineSummaries,
-            unfilteredSummaries: nextUnfilteredSummaries,
-            unfilteredDisciplineSummaries: nextUnfilteredDisciplineSummaries,
+            ...cachedEvalSnapshot,
+            summaries: result.summaries,
+            disciplineSummaries: result.disciplineSummaries,
           };
         }
 
