@@ -223,10 +223,30 @@ fn option_value(option: ElementRef<'_>) -> String {
         .unwrap_or_else(|| option.text().collect::<String>())
 }
 
+fn option_sel() -> &'static Selector {
+    static SEL: OnceLock<Selector> = OnceLock::new();
+    SEL.get_or_init(|| Selector::parse("option").unwrap())
+}
+
+fn input_sel() -> &'static Selector {
+    static SEL: OnceLock<Selector> = OnceLock::new();
+    SEL.get_or_init(|| Selector::parse("input").unwrap())
+}
+
+fn select_name_sel() -> &'static Selector {
+    static SEL: OnceLock<Selector> = OnceLock::new();
+    SEL.get_or_init(|| Selector::parse("select[name]").unwrap())
+}
+
+fn textarea_name_sel() -> &'static Selector {
+    static SEL: OnceLock<Selector> = OnceLock::new();
+    SEL.get_or_init(|| Selector::parse("textarea[name]").unwrap())
+}
+
 fn selected_value(select: ElementRef<'_>) -> String {
-    let sel = Selector::parse("option").unwrap();
+    let sel = option_sel();
     let mut first: Option<ElementRef<'_>> = None;
-    for opt in select.select(&sel) {
+    for opt in select.select(sel) {
         if first.is_none() {
             first = Some(opt);
         }
@@ -248,8 +268,7 @@ fn form_defaults(form: ElementRef<'_>) -> Vec<(String, String)> {
         map.insert(k, v);
     };
 
-    let input_sel = Selector::parse("input").unwrap();
-    for field in form.select(&input_sel) {
+    for field in form.select(input_sel()) {
         let Some(name) = field.value().attr("name") else {
             continue;
         };
@@ -275,8 +294,7 @@ fn form_defaults(form: ElementRef<'_>) -> Vec<(String, String)> {
         insert(name.to_string(), val);
     }
 
-    let select_sel = Selector::parse("select[name]").unwrap();
-    for field in form.select(&select_sel) {
+    for field in form.select(select_name_sel()) {
         if field.value().attr("disabled").is_some() {
             continue;
         }
@@ -285,8 +303,7 @@ fn form_defaults(form: ElementRef<'_>) -> Vec<(String, String)> {
         }
     }
 
-    let textarea_sel = Selector::parse("textarea[name]").unwrap();
-    for field in form.select(&textarea_sel) {
+    for field in form.select(textarea_name_sel()) {
         if field.value().attr("disabled").is_some() {
             continue;
         }
@@ -507,9 +524,8 @@ fn extract_intro_start_postback(html: &str) -> Result<(String, Vec<(String, Stri
 }
 
 fn read_choices(select: ElementRef<'_>) -> Vec<InstitutionalEvaluationChoice> {
-    let opt_sel = Selector::parse("option").unwrap();
     let mut choices = Vec::new();
-    for opt in select.select(&opt_sel) {
+    for opt in select.select(option_sel()) {
         if opt.value().attr("disabled").is_some() {
             continue;
         }

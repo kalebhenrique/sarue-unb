@@ -1589,12 +1589,14 @@ fn clean_html_to_text(raw_html: &str) -> String {
     if raw_html.trim().is_empty() {
         return String::new();
     }
-    let with_breaks = regex::Regex::new(r"(?i)<(br\s*/?|/p|/div|/li|/h[1-6]|/tr|/blockquote)>")
-        .map(|re| re.replace_all(raw_html, "\n").into_owned())
-        .unwrap_or_else(|_| raw_html.to_string());
-    let no_tags = regex::Regex::new(r"<[^>]+>")
-        .map(|re| re.replace_all(&with_breaks, "").into_owned())
-        .unwrap_or(with_breaks);
+    static BREAKS_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static TAGS_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let breaks_re = BREAKS_RE.get_or_init(|| {
+        regex::Regex::new(r"(?i)<(br\s*/?|/p|/div|/li|/h[1-6]|/tr|/blockquote)>").unwrap()
+    });
+    let tags_re = TAGS_RE.get_or_init(|| regex::Regex::new(r"<[^>]+>").unwrap());
+    let with_breaks = breaks_re.replace_all(raw_html, "\n");
+    let no_tags = tags_re.replace_all(&with_breaks, "");
     let decoded = no_tags
         .replace("&nbsp;", " ")
         .replace("&#160;", " ")
@@ -2777,6 +2779,7 @@ pub async fn enrich_teams_via_reqwest(
     for line in &trace {
         log::info!("[Teams Sync Trace] {}", line);
     }
+    #[cfg(all(debug_assertions, unix))]
     let _ = std::fs::write("/tmp/sarue-teams-debug.log", trace.join("\n"));
 
     if require_live_api && !api_succeeded {

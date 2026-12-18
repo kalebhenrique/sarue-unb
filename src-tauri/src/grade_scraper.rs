@@ -1,56 +1,190 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::sync::OnceLock;
-use tokio::sync::RwLock;
+use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+use tokio::sync::{Mutex, RwLock};
 
 const CDN_BASE_URL: &str =
     "https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data";
 const GITHUB_PAGES_BASE_URL: &str = "https://kalebhenrique.github.io/sarue-unb/data";
-const USER_AGENT: &str = "Sarue-UnB/0.1.0 (Desktop App; Tauri)";
+const USER_AGENT: &str = "Sarue-UnB/0.7.3 (Desktop App; Tauri)";
+const DISK_CACHE_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 
-// Cache em memória indexado por semestre ("{year}-{period}") para evitar múltiplos downloads
-static CLASSES_CACHE: OnceLock<RwLock<HashMap<String, Vec<ScrapedDiscipline>>>> = OnceLock::new();
-static SEMESTERS_CACHE: OnceLock<RwLock<Option<Vec<SemesterOption>>>> = OnceLock::new();
-static DEPARTMENTS_CACHE: OnceLock<RwLock<Option<Vec<Department>>>> = OnceLock::new();
-static COURSES_CACHE: OnceLock<RwLock<Option<Vec<CourseCatalogItem>>>> = OnceLock::new();
-static CURRICULA_CACHE: OnceLock<RwLock<Option<Vec<CurriculumStructure>>>> = OnceLock::new();
-static PROFESSORS_CACHE: OnceLock<RwLock<Option<Vec<ScrapedProfessor>>>> = OnceLock::new();
+struct DisciplineSearchKey {
+    code: String,
+    name: String,
+    acronym: Option<String>,
+    acronyms: Vec<String>,
+}
 
-fn get_classes_lock() -> &'static RwLock<HashMap<String, Vec<ScrapedDiscipline>>> {
+struct IndexedClasses {
+    all: Vec<ScrapedDiscipline>,
+    by_department: HashMap<String, Vec<usize>>,
+    search_keys: Vec<DisciplineSearchKey>,
+}
+
+impl IndexedClasses {
+    fn from_disciplines(all: Vec<ScrapedDiscipline>) -> Self {
+        let mut by_department: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut search_keys = Vec::with_capacity(all.len());
+
+        for (idx, d) in all.iter().enumerate() {
+            by_department
+                .entry(d.department_id.clone())
+                .or_default()
+                .push(idx);
+            search_keys.push(DisciplineSearchKey {
+                code: normalize_pt_search_text(&d.code),
+                name: normalize_pt_search_text(&d.name),
+                acronym: d.acronym.as_deref().map(normalize_pt_search_text),
+                acronyms: d
+                    .acronyms
+                    .iter()
+                    .map(|a| normalize_pt_search_text(a))
+                    .collect(),
+            });
+        }
+
+        Self {
+            all,
+            by_department,
+            search_keys,
+        }
+    }
+}
+
+struct IndexedCurricula {
+    all: Vec<CurriculumStructure>,
+    by_id: HashMap<String, usize>,
+    by_code: HashMap<String, usize>,
+    by_course_id: HashMap<String, Vec<usize>>,
+}
+
+impl IndexedCurricula {
+    fn from_curricula(all: Vec<CurriculumStructure>) -> Self {
+        let mut by_id = HashMap::with_capacity(all.len());
+        let mut by_code = HashMap::with_capacity(all.len());
+        let mut by_course_id: HashMap<String, Vec<usize>> = HashMap::new();
+
+        for (idx, c) in all.iter().enumerate() {
+            by_id.entry(c.id.clone()).or_insert(idx);
+            by_code.entry(c.code.clone()).or_insert(idx);
+            by_course_id
+                .entry(c.course_id.clone())
+                .or_default()
+                .push(idx);
+        }
+
+        Self {
+            all,
+            by_id,
+            by_code,
+            by_course_id,
+        }
+    }
+}
+
+// Diretório persistente para cache em disco dos JSONs do CDN (inicializado em lib.rs)
+static DISK_CACHE_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+// Clientes HTTP compartilhados (connection pooling + reutilização TLS)
+static HTTP_CLIENT_DEFAULT: OnceLock<reqwest::Client> = OnceLock::new();
+static HTTP_CLIENT_FAST: OnceLock<reqwest::Client> = OnceLock::new();
+
+// Cache em memória com Arc + índices pré-computados (elimina clones de 7-39 MB por leitura)
+static CLASSES_CACHE: OnceLock<RwLock<HashMap<String, Arc<IndexedClasses>>>> = OnceLock::new();
+static SEMESTERS_CACHE: OnceLock<RwLock<Option<Arc<Vec<SemesterOption>>>>> = OnceLock::new();
+static DEPARTMENTS_CACHE: OnceLock<RwLock<Option<Arc<Vec<Department>>>>> = OnceLock::new();
+static COURSES_CACHE: OnceLock<RwLock<Option<Arc<Vec<CourseCatalogItem>>>>> = OnceLock::new();
+static CURRICULA_CACHE: OnceLock<RwLock<Option<Arc<IndexedCurricula>>>> = OnceLock::new();
+static PROFESSORS_CACHE: OnceLock<RwLock<Option<Arc<Vec<ScrapedProfessor>>>>> = OnceLock::new();
+
+fn get_classes_lock() -> &'static RwLock<HashMap<String, Arc<IndexedClasses>>> {
     CLASSES_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
-fn get_semesters_lock() -> &'static RwLock<Option<Vec<SemesterOption>>> {
+fn get_semesters_lock() -> &'static RwLock<Option<Arc<Vec<SemesterOption>>>> {
     SEMESTERS_CACHE.get_or_init(|| RwLock::new(None))
 }
 
-fn get_depts_lock() -> &'static RwLock<Option<Vec<Department>>> {
+fn get_depts_lock() -> &'static RwLock<Option<Arc<Vec<Department>>>> {
     DEPARTMENTS_CACHE.get_or_init(|| RwLock::new(None))
 }
 
-fn get_courses_lock() -> &'static RwLock<Option<Vec<CourseCatalogItem>>> {
+fn get_courses_lock() -> &'static RwLock<Option<Arc<Vec<CourseCatalogItem>>>> {
     COURSES_CACHE.get_or_init(|| RwLock::new(None))
 }
 
-fn get_curricula_lock() -> &'static RwLock<Option<Vec<CurriculumStructure>>> {
+fn get_curricula_lock() -> &'static RwLock<Option<Arc<IndexedCurricula>>> {
     CURRICULA_CACHE.get_or_init(|| RwLock::new(None))
 }
 
-fn get_professors_lock() -> &'static RwLock<Option<Vec<ScrapedProfessor>>> {
+fn get_professors_lock() -> &'static RwLock<Option<Arc<Vec<ScrapedProfessor>>>> {
     PROFESSORS_CACHE.get_or_init(|| RwLock::new(None))
 }
 
-static PROFESSORS_FETCH_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+// Coalescing locks para evitar thundering herd em downloads pesados simultâneos
+static CLASSES_FETCH_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static CURRICULA_FETCH_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static PROFESSORS_FETCH_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
-fn get_professors_fetch_lock() -> &'static tokio::sync::Mutex<()> {
-    PROFESSORS_FETCH_LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+fn get_classes_fetch_lock() -> &'static Mutex<()> {
+    CLASSES_FETCH_LOCK.get_or_init(|| Mutex::new(()))
 }
 
-type CourseCurriculaEntry = Option<(String, Vec<CurriculumStructure>)>;
+fn get_curricula_fetch_lock() -> &'static Mutex<()> {
+    CURRICULA_FETCH_LOCK.get_or_init(|| Mutex::new(()))
+}
+
+fn get_professors_fetch_lock() -> &'static Mutex<()> {
+    PROFESSORS_FETCH_LOCK.get_or_init(|| Mutex::new(()))
+}
+
+type CourseCurriculaEntry = Option<(String, Arc<Vec<CurriculumStructure>>)>;
 static COURSE_CURRICULA_CACHE: OnceLock<RwLock<CourseCurriculaEntry>> = OnceLock::new();
 
 fn get_course_curricula_lock() -> &'static RwLock<CourseCurriculaEntry> {
     COURSE_CURRICULA_CACHE.get_or_init(|| RwLock::new(None))
+}
+
+/// Configura o diretório de cache persistente em disco para os JSONs do CDN.
+pub fn init_disk_cache_dir(dir: PathBuf) {
+    let _ = DISK_CACHE_DIR.set(dir);
+}
+
+fn disk_cache_path(file_name: &str) -> Option<PathBuf> {
+    let base = DISK_CACHE_DIR.get()?;
+    let safe_name = file_name.replace(['/', '\\'], "_");
+    Some(base.join(safe_name))
+}
+
+fn read_disk_cache_bytes_sync(path: &std::path::Path, require_fresh: bool) -> Option<Vec<u8>> {
+    let meta = std::fs::metadata(path).ok()?;
+    if require_fresh {
+        let is_fresh = meta
+            .modified()
+            .ok()
+            .and_then(|m| m.elapsed().ok())
+            .map(|age| age < DISK_CACHE_TTL)
+            .unwrap_or(false);
+        if !is_fresh {
+            return None;
+        }
+    }
+    std::fs::read(path).ok()
+}
+
+fn write_disk_cache_bytes_sync(path: PathBuf, bytes: Vec<u8>) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let tmp = path.with_extension("tmp");
+    if std::fs::write(&tmp, &bytes).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+    } else {
+        let _ = std::fs::write(&path, &bytes);
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -251,43 +385,69 @@ impl SigaaGradeScraper {
         }
     }
 
-    /// Cliente HTTP para requests com timeout adequado
-    fn http_client() -> reqwest::Client {
-        reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(30))
-            .user_agent(USER_AGENT)
-            .build()
-            .unwrap_or_else(|_| reqwest::Client::new())
+    /// Cliente HTTP compartilhado para requests com timeout adequado (connection pooling + TLS reuse)
+    fn http_client() -> &'static reqwest::Client {
+        HTTP_CLIENT_DEFAULT.get_or_init(|| {
+            reqwest::Client::builder()
+                .timeout(Duration::from_secs(30))
+                .user_agent(USER_AGENT)
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new())
+        })
+    }
+
+    fn fast_http_client() -> &'static reqwest::Client {
+        HTTP_CLIENT_FAST.get_or_init(|| {
+            reqwest::Client::builder()
+                .timeout(Duration::from_secs(8))
+                .user_agent(USER_AGENT)
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new())
+        })
     }
 
     /// Busca um arquivo JSON diretamente das origens remotas (GitHub Pages / CDN),
     /// útil para catálogos que podem receber novos semestres sem rebuild do app.
-    async fn fetch_remote_json<T: for<'de> Deserialize<'de>>(file_name: &str) -> Result<T, String> {
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(8))
-            .user_agent(USER_AGENT)
-            .build()
-            .unwrap_or_else(|_| Self::http_client());
+    async fn fetch_remote_json<T: for<'de> Deserialize<'de> + Send + 'static>(
+        file_name: &str,
+    ) -> Result<T, String> {
+        let client = Self::fast_http_client();
 
         let url_pages = format!("{}/{}", GITHUB_PAGES_BASE_URL, file_name);
         if let Ok(res) = client.get(&url_pages).send().await {
             if res.status().is_success() {
-                if let Ok(data) = res.json::<T>().await {
-                    return Ok(data);
+                if let Ok(bytes) = res.bytes().await {
+                    let parsed =
+                        tokio::task::spawn_blocking(move || serde_json::from_slice::<T>(&bytes))
+                            .await;
+                    if let Ok(Ok(data)) = parsed {
+                        return Ok(data);
+                    }
                 }
             }
         }
 
         let url_raw = format!("{}/{}", CDN_BASE_URL, file_name);
         match client.get(&url_raw).send().await {
-            Ok(res) if res.status().is_success() => res.json::<T>().await.map_err(|e| {
-                log::warn!(
-                    "[SigaaData] Falha ao deserializar JSON remoto de {}: {}",
-                    url_raw,
-                    e
-                );
-                "Não foi possível interpretar os dados do catálogo da UnB.".to_string()
-            }),
+            Ok(res) if res.status().is_success() => {
+                let bytes = res
+                    .bytes()
+                    .await
+                    .map_err(|e| crate::http_error::describe_reqwest_error("Catálogo UnB", &e))?;
+                tokio::task::spawn_blocking(move || serde_json::from_slice::<T>(&bytes))
+                    .await
+                    .map_err(|_| {
+                        "Não foi possível interpretar os dados do catálogo da UnB.".to_string()
+                    })?
+                    .map_err(|e| {
+                        log::warn!(
+                            "[SigaaData] Falha ao deserializar JSON remoto de {}: {}",
+                            url_raw,
+                            e
+                        );
+                        "Não foi possível interpretar os dados do catálogo da UnB.".to_string()
+                    })
+            }
             Ok(res) => Err(crate::http_error::describe_http_status(
                 "Catálogo UnB",
                 res.status(),
@@ -299,112 +459,190 @@ impl SigaaGradeScraper {
         }
     }
 
-    /// Busca um arquivo JSON a partir do disco local (Desktop) ou CDN
-    async fn fetch_static_json<T: for<'de> Deserialize<'de>>(file_name: &str) -> Result<T, String> {
-        #[cfg(not(target_os = "android"))]
-        {
-            let mut candidates = vec![
-                std::path::PathBuf::from(format!("public/data/{}", file_name)),
-                std::path::PathBuf::from(format!("../public/data/{}", file_name)),
-                std::path::PathBuf::from(format!("data/{}", file_name)),
-                std::path::PathBuf::from(format!("../data/{}", file_name)),
-            ];
+    /// Busca um arquivo JSON a partir do disco local (dev/bundle), cache persistente em disco ou CDN.
+    /// Todo I/O de disco e deserialização pesada (`serde_json`) roda em `spawn_blocking`.
+    async fn fetch_static_json<T: for<'de> Deserialize<'de> + Send + 'static>(
+        file_name: &str,
+    ) -> Result<T, String> {
+        // 1. Tenta disco local (dev/resources no Desktop) e cache persistente fresco (Desktop + Android)
+        let fname_owned = file_name.to_string();
+        let cache_path = disk_cache_path(file_name);
+        let cache_path_for_read = cache_path.clone();
 
-            if let Ok(cwd) = std::env::current_dir() {
-                candidates.push(cwd.join("public").join("data").join(file_name));
-                candidates.push(cwd.join("data").join(file_name));
-                if let Some(parent) = cwd.parent() {
-                    candidates.push(parent.join("public").join("data").join(file_name));
-                    candidates.push(parent.join("data").join(file_name));
-                }
-            }
+        let local_hit = tokio::task::spawn_blocking(move || -> Option<T> {
+            #[cfg(not(target_os = "android"))]
+            {
+                let mut candidates = vec![
+                    PathBuf::from(format!("public/data/{}", fname_owned)),
+                    PathBuf::from(format!("../public/data/{}", fname_owned)),
+                    PathBuf::from(format!("data/{}", fname_owned)),
+                    PathBuf::from(format!("../data/{}", fname_owned)),
+                ];
 
-            if let Ok(exe_path) = std::env::current_exe() {
-                if let Some(exe_dir) = exe_path.parent() {
-                    candidates.push(exe_dir.join("public").join("data").join(file_name));
-                    candidates.push(exe_dir.join("data").join(file_name));
-                    candidates.push(
-                        exe_dir
-                            .join("resources")
-                            .join("public")
-                            .join("data")
-                            .join(file_name),
-                    );
-                    candidates.push(exe_dir.join("resources").join("data").join(file_name));
-                    if let Some(contents_dir) = exe_dir.parent() {
-                        candidates.push(
-                            contents_dir
-                                .join("Resources")
-                                .join("public")
-                                .join("data")
-                                .join(file_name),
-                        );
-                        candidates
-                            .push(contents_dir.join("Resources").join("data").join(file_name));
+                if let Ok(cwd) = std::env::current_dir() {
+                    candidates.push(cwd.join("public").join("data").join(&fname_owned));
+                    candidates.push(cwd.join("data").join(&fname_owned));
+                    if let Some(parent) = cwd.parent() {
+                        candidates.push(parent.join("public").join("data").join(&fname_owned));
+                        candidates.push(parent.join("data").join(&fname_owned));
                     }
                 }
-            }
 
-            for path in &candidates {
-                if path.exists() {
-                    if let Ok(content) = std::fs::read_to_string(path) {
-                        if let Ok(data) = serde_json::from_str::<T>(&content) {
-                            return Ok(data);
+                if let Ok(exe_path) = std::env::current_exe() {
+                    if let Some(exe_dir) = exe_path.parent() {
+                        candidates.push(exe_dir.join("public").join("data").join(&fname_owned));
+                        candidates.push(exe_dir.join("data").join(&fname_owned));
+                        candidates.push(
+                            exe_dir
+                                .join("resources")
+                                .join("public")
+                                .join("data")
+                                .join(&fname_owned),
+                        );
+                        candidates.push(exe_dir.join("resources").join("data").join(&fname_owned));
+                        if let Some(contents_dir) = exe_dir.parent() {
+                            candidates.push(
+                                contents_dir
+                                    .join("Resources")
+                                    .join("public")
+                                    .join("data")
+                                    .join(&fname_owned),
+                            );
+                            candidates.push(
+                                contents_dir
+                                    .join("Resources")
+                                    .join("data")
+                                    .join(&fname_owned),
+                            );
+                        }
+                    }
+                }
+
+                for path in &candidates {
+                    if path.exists() {
+                        if let Ok(bytes) = std::fs::read(path) {
+                            if let Ok(data) = serde_json::from_slice::<T>(&bytes) {
+                                return Some(data);
+                            }
                         }
                     }
                 }
             }
+
+            if let Some(path) = cache_path_for_read {
+                if let Some(bytes) = read_disk_cache_bytes_sync(&path, true) {
+                    if let Ok(data) = serde_json::from_slice::<T>(&bytes) {
+                        return Some(data);
+                    }
+                }
+            }
+
+            None
+        })
+        .await
+        .ok()
+        .flatten();
+
+        if let Some(data) = local_hit {
+            return Ok(data);
         }
 
+        // 2. Baixa do CDN (GitHub Pages -> raw.githubusercontent) e persiste bytes brutos no cache em disco
         let client = Self::http_client();
         let url_pages = format!("{}/{}", GITHUB_PAGES_BASE_URL, file_name);
         if let Ok(res) = client.get(&url_pages).send().await {
             if res.status().is_success() {
-                if let Ok(data) = res.json::<T>().await {
-                    return Ok(data);
+                if let Ok(bytes) = res.bytes().await {
+                    let bytes_vec = bytes.to_vec();
+                    let cache_path_write = cache_path.clone();
+                    let parsed = tokio::task::spawn_blocking(move || {
+                        let parsed = serde_json::from_slice::<T>(&bytes_vec);
+                        if parsed.is_ok() {
+                            if let Some(path) = cache_path_write {
+                                write_disk_cache_bytes_sync(path, bytes_vec);
+                            }
+                        }
+                        parsed
+                    })
+                    .await;
+                    if let Ok(Ok(data)) = parsed {
+                        return Ok(data);
+                    }
                 }
             }
         }
 
         let url_raw = format!("{}/{}", CDN_BASE_URL, file_name);
-        match client.get(&url_raw).send().await {
-            Ok(res) if res.status().is_success() => res.json::<T>().await.map_err(|e| {
-                log::warn!(
-                    "[SigaaData] Falha ao deserializar JSON de {}: {}",
-                    url_raw,
-                    e
-                );
-                "Não foi possível interpretar os dados do catálogo da UnB.".to_string()
-            }),
-            Ok(res) => Err(crate::http_error::describe_http_status(
-                "Catálogo UnB",
-                res.status(),
-            )),
-            Err(e) => Err(crate::http_error::describe_reqwest_error(
-                "Catálogo UnB",
-                &e,
-            )),
+        let remote_err = match client.get(&url_raw).send().await {
+            Ok(res) if res.status().is_success() => match res.bytes().await {
+                Ok(bytes) => {
+                    let bytes_vec = bytes.to_vec();
+                    let cache_path_write = cache_path.clone();
+                    let parsed = tokio::task::spawn_blocking(move || {
+                        let parsed = serde_json::from_slice::<T>(&bytes_vec);
+                        if parsed.is_ok() {
+                            if let Some(path) = cache_path_write {
+                                write_disk_cache_bytes_sync(path, bytes_vec);
+                            }
+                        }
+                        parsed
+                    })
+                    .await;
+                    match parsed {
+                        Ok(Ok(data)) => return Ok(data),
+                        Ok(Err(e)) => {
+                            log::warn!(
+                                "[SigaaData] Falha ao deserializar JSON de {}: {}",
+                                url_raw,
+                                e
+                            );
+                            "Não foi possível interpretar os dados do catálogo da UnB.".to_string()
+                        }
+                        Err(_) => {
+                            "Não foi possível interpretar os dados do catálogo da UnB.".to_string()
+                        }
+                    }
+                }
+                Err(e) => crate::http_error::describe_reqwest_error("Catálogo UnB", &e),
+            },
+            Ok(res) => crate::http_error::describe_http_status("Catálogo UnB", res.status()),
+            Err(e) => crate::http_error::describe_reqwest_error("Catálogo UnB", &e),
+        };
+
+        // 3. Degradação offline: tenta cache em disco expirado antes de falhar
+        if let Some(path) = cache_path {
+            let stale_hit = tokio::task::spawn_blocking(move || {
+                let bytes = read_disk_cache_bytes_sync(&path, false)?;
+                serde_json::from_slice::<T>(&bytes).ok()
+            })
+            .await
+            .ok()
+            .flatten();
+            if let Some(data) = stale_hit {
+                return Ok(data);
+            }
         }
+
+        Err(remote_err)
     }
 
     /// Obtém a lista de departamentos da UnB consumindo o JSON estático com fallback
     pub async fn fetch_departments() -> Result<Vec<Department>, String> {
-        // Verifica cache de memória
         {
             let lock = get_depts_lock().read().await;
             if let Some(cached) = &*lock {
-                return Ok(cached.clone());
+                return Ok(cached.as_ref().clone());
             }
         }
 
         match Self::fetch_static_json::<Vec<Department>>("departments.json").await {
             Ok(departments) if !departments.is_empty() => {
+                let arc = Arc::new(departments);
                 let mut lock = get_depts_lock().write().await;
-                *lock = Some(departments.clone());
-                Ok(departments)
+                *lock = Some(Arc::clone(&arc));
+                Ok(arc.as_ref().clone())
             }
             Ok(_) | Err(_) => {
-                // Fallback offline resiliente
                 log::warn!("[SigaaData] Usando departamentos de fallback offline");
                 Ok(Self::fallback_departments())
             }
@@ -417,7 +655,7 @@ impl SigaaGradeScraper {
         {
             let lock = get_semesters_lock().read().await;
             if let Some(cached) = &*lock {
-                return Ok(cached.clone());
+                return Ok(cached.as_ref().clone());
             }
         }
 
@@ -436,8 +674,10 @@ impl SigaaGradeScraper {
                     semesters.into_iter().filter(|s| s.period != "3").collect();
                 if !clean.is_empty() {
                     if from_remote {
+                        let arc = Arc::new(clean);
                         let mut lock = get_semesters_lock().write().await;
-                        *lock = Some(clean.clone());
+                        *lock = Some(Arc::clone(&arc));
+                        return Ok(arc.as_ref().clone());
                     }
                     return Ok(clean);
                 }
@@ -448,45 +688,50 @@ impl SigaaGradeScraper {
         Ok(Vec::new())
     }
 
-    /// Obtém as turmas ofertadas para o semestre `(year, period)` filtrando pelo ID do departamento
-    /// (ou todas se `department_id` for "ALL" ou vazio).
-    pub async fn scrape_department_classes(
-        department_id: &str,
+    /// Resolve o semestre atual (year, period) a partir do `semesters.json` ou do relógio local.
+    pub async fn resolve_current_semester() -> (String, String) {
+        let semesters = Self::fetch_semesters().await.unwrap_or_default();
+        if let Some(curr) = semesters.iter().find(|s| s.is_current) {
+            return (curr.year.clone(), curr.period.clone());
+        }
+        if let Some(first) = semesters.first() {
+            return (first.year.clone(), first.period.clone());
+        }
+        use chrono::Datelike;
+        let now = chrono::Local::now();
+        let current_year = now.year().to_string();
+        let current_period = if now.month() <= 6 { "1" } else { "2" };
+        (current_year, current_period.to_string())
+    }
+
+    /// Carrega (ou retorna do cache) o catálogo de turmas pré-indexado para `(year, period)`.
+    /// Retornar `Arc<IndexedClasses>` evita clonar 7.4 MB em leituras internas (busca, oferta SIGAA).
+    async fn load_indexed_classes(
         year: &str,
         period: &str,
-    ) -> Result<Vec<ScrapedDiscipline>, String> {
-        let is_all = department_id.is_empty()
-            || department_id.eq_ignore_ascii_case("all")
-            || department_id == "*";
+    ) -> Result<Option<Arc<IndexedClasses>>, String> {
         let sem_key = format!("{year}-{period}");
 
-        // 1. Tenta cache em memória para este semestre
         {
             let lock = get_classes_lock().read().await;
             if let Some(cached) = lock.get(&sem_key) {
-                if is_all {
-                    return Ok(cached.clone());
-                }
-                let filtered: Vec<ScrapedDiscipline> = cached
-                    .iter()
-                    .filter(|d| d.department_id == department_id)
-                    .cloned()
-                    .collect();
-                if !filtered.is_empty() {
-                    return Ok(filtered);
-                } else {
-                    return Ok(Self::fallback_disciplines_for_dept(department_id));
-                }
+                return Ok(Some(Arc::clone(cached)));
             }
         }
 
-        // 2. Busca o arquivo específico do semestre (`classes-{year}-{period}.json`)
+        let _guard = get_classes_fetch_lock().lock().await;
+        {
+            let lock = get_classes_lock().read().await;
+            if let Some(cached) = lock.get(&sem_key) {
+                return Ok(Some(Arc::clone(cached)));
+            }
+        }
+
         let semester_filename = format!("classes-{year}-{period}.json");
         let mut fetch_result =
             Self::fetch_static_json::<Vec<ScrapedDiscipline>>(&semester_filename).await;
 
         // Fallback para `classes.json` apenas quando o semestre solicitado é o semestre atual
-        // (evita retornar turmas do semestre atual ao selecionar um semestre futuro ainda sem oferta)
         if fetch_result.is_err() {
             let semesters = Self::fetch_semesters().await.unwrap_or_default();
             let is_current_semester = if semesters.is_empty() {
@@ -508,32 +753,57 @@ impl SigaaGradeScraper {
                     "[SigaaData] Sem arquivo {} disponível para semestre não-corrente no momento.",
                     semester_filename
                 );
-                return Ok(Vec::new());
+                return Ok(None);
             }
         }
 
-        match fetch_result {
-            Ok(all_disciplines) => {
-                let filtered: Vec<ScrapedDiscipline> = if is_all {
-                    all_disciplines.clone()
-                } else {
-                    all_disciplines
-                        .iter()
-                        .filter(|d| d.department_id == department_id)
-                        .cloned()
-                        .collect()
-                };
+        let all_disciplines = fetch_result?;
+        let indexed = tokio::task::spawn_blocking(move || {
+            Arc::new(IndexedClasses::from_disciplines(all_disciplines))
+        })
+        .await
+        .map_err(|_| "Falha interna ao indexar catálogo de turmas.".to_string())?;
 
-                // Armazena no cache indexado pelo semestre
-                let mut lock = get_classes_lock().write().await;
-                lock.insert(sem_key, all_disciplines);
+        let mut lock = get_classes_lock().write().await;
+        lock.insert(sem_key, Arc::clone(&indexed));
+        Ok(Some(indexed))
+    }
 
-                if filtered.is_empty() && !is_all {
-                    Ok(Self::fallback_disciplines_for_dept(department_id))
-                } else {
-                    Ok(filtered)
+    /// Executa uma função de leitura sobre todas as turmas do semestre atual sem clonar os 7.4 MB.
+    pub async fn with_current_semester_offer<R>(
+        f: impl FnOnce(&[ScrapedDiscipline]) -> R,
+    ) -> Result<R, String> {
+        let (year, period) = Self::resolve_current_semester().await;
+        match Self::load_indexed_classes(&year, &period).await? {
+            Some(indexed) => Ok(f(&indexed.all)),
+            None => Ok(f(&[])),
+        }
+    }
+
+    /// Obtém as turmas ofertadas para o semestre `(year, period)` filtrando pelo ID do departamento
+    /// (ou todas se `department_id` for "ALL" ou vazio).
+    pub async fn scrape_department_classes(
+        department_id: &str,
+        year: &str,
+        period: &str,
+    ) -> Result<Vec<ScrapedDiscipline>, String> {
+        let is_all = department_id.is_empty()
+            || department_id.eq_ignore_ascii_case("all")
+            || department_id == "*";
+
+        match Self::load_indexed_classes(year, period).await {
+            Ok(Some(indexed)) => {
+                if is_all {
+                    return Ok(indexed.all.clone());
                 }
+                if let Some(indices) = indexed.by_department.get(department_id) {
+                    if !indices.is_empty() {
+                        return Ok(indices.iter().map(|&i| indexed.all[i].clone()).collect());
+                    }
+                }
+                Ok(Self::fallback_disciplines_for_dept(department_id))
             }
+            Ok(None) => Ok(Vec::new()),
             Err(e) => {
                 log::warn!(
                     "[SigaaData] Erro ao buscar turmas estáticas ({}), usando fallback local para depto {}",
@@ -550,15 +820,16 @@ impl SigaaGradeScraper {
         {
             let lock = get_courses_lock().read().await;
             if let Some(cached) = &*lock {
-                return Ok(cached.clone());
+                return Ok(cached.as_ref().clone());
             }
         }
 
         match Self::fetch_static_json::<Vec<CourseCatalogItem>>("courses.json").await {
             Ok(courses) if !courses.is_empty() => {
+                let arc = Arc::new(courses);
                 let mut lock = get_courses_lock().write().await;
-                *lock = Some(courses.clone());
-                Ok(courses)
+                *lock = Some(Arc::clone(&arc));
+                Ok(arc.as_ref().clone())
             }
             Ok(_) | Err(_) => {
                 log::warn!("[SigaaData] Usando catálogo de cursos de fallback offline");
@@ -567,21 +838,48 @@ impl SigaaGradeScraper {
         }
     }
 
+    /// Carrega (ou retorna do cache) todas as estruturas curriculares indexadas por `id`, `code` e `course_id`.
+    async fn load_indexed_curricula() -> Result<Arc<IndexedCurricula>, String> {
+        {
+            let lock = get_curricula_lock().read().await;
+            if let Some(cached) = &*lock {
+                return Ok(Arc::clone(cached));
+            }
+        }
+
+        let _guard = get_curricula_fetch_lock().lock().await;
+        {
+            let lock = get_curricula_lock().read().await;
+            if let Some(cached) = &*lock {
+                return Ok(Arc::clone(cached));
+            }
+        }
+
+        let all_curricula =
+            Self::fetch_static_json::<Vec<CurriculumStructure>>("curricula.json").await?;
+        let indexed = tokio::task::spawn_blocking(move || {
+            Arc::new(IndexedCurricula::from_curricula(all_curricula))
+        })
+        .await
+        .map_err(|_| "Falha interna ao indexar matrizes curriculares.".to_string())?;
+
+        let mut lock = get_curricula_lock().write().await;
+        *lock = Some(Arc::clone(&indexed));
+        Ok(indexed)
+    }
+
     /// Obtém as estruturas curriculares de um curso
     pub async fn fetch_course_curriculum(
         course_id: &str,
     ) -> Result<Vec<CurriculumStructure>, String> {
-        // course_id do catálogo é numérico; a checagem barra path traversal no nome de arquivo
         let safe_id = !course_id.is_empty() && course_id.chars().all(|c| c.is_ascii_alphanumeric());
 
-        // 1. Arquivo por curso no CDN (~centenas de KB) — evita baixar curricula.json
-        //    inteiro (~40 MB) quando só as matrizes de um curso importam.
         if safe_id {
             {
                 let lock = get_course_curricula_lock().read().await;
                 if let Some((cached_id, cached)) = &*lock {
                     if cached_id == course_id {
-                        return Ok(cached.clone());
+                        return Ok(cached.as_ref().clone());
                     }
                 }
             }
@@ -591,39 +889,21 @@ impl SigaaGradeScraper {
                 Self::fetch_static_json::<Vec<CurriculumStructure>>(&file_name).await
             {
                 if !per_course.is_empty() {
+                    let arc = Arc::new(per_course);
                     let mut lock = get_course_curricula_lock().write().await;
-                    *lock = Some((course_id.to_string(), per_course.clone()));
-                    return Ok(per_course);
+                    *lock = Some((course_id.to_string(), Arc::clone(&arc)));
+                    return Ok(arc.as_ref().clone());
                 }
             }
         }
 
-        {
-            let lock = get_curricula_lock().read().await;
-            if let Some(cached) = &*lock {
-                let filtered: Vec<CurriculumStructure> = cached
-                    .iter()
-                    .filter(|c| c.course_id == course_id)
-                    .cloned()
-                    .collect();
-                if !filtered.is_empty() {
-                    return Ok(filtered);
+        match Self::load_indexed_curricula().await {
+            Ok(indexed) => {
+                if let Some(indices) = indexed.by_course_id.get(course_id) {
+                    Ok(indices.iter().map(|&i| indexed.all[i].clone()).collect())
+                } else {
+                    Ok(Vec::new())
                 }
-            }
-        }
-
-        match Self::fetch_static_json::<Vec<CurriculumStructure>>("curricula.json").await {
-            Ok(all_curricula) => {
-                let filtered: Vec<CurriculumStructure> = all_curricula
-                    .iter()
-                    .filter(|c| c.course_id == course_id)
-                    .cloned()
-                    .collect();
-
-                let mut lock = get_curricula_lock().write().await;
-                *lock = Some(all_curricula);
-
-                Ok(filtered)
             }
             Err(e) => {
                 log::warn!(
@@ -638,19 +918,8 @@ impl SigaaGradeScraper {
 
     /// Obtém todas as estruturas curriculares catalogadas da UnB
     pub async fn fetch_all_curricula() -> Result<Vec<CurriculumStructure>, String> {
-        {
-            let lock = get_curricula_lock().read().await;
-            if let Some(cached) = &*lock {
-                return Ok(cached.clone());
-            }
-        }
-
-        match Self::fetch_static_json::<Vec<CurriculumStructure>>("curricula.json").await {
-            Ok(all_curricula) => {
-                let mut lock = get_curricula_lock().write().await;
-                *lock = Some(all_curricula.clone());
-                Ok(all_curricula)
-            }
+        match Self::load_indexed_curricula().await {
+            Ok(indexed) => Ok(indexed.all.clone()),
             Err(e) => {
                 log::warn!("[SigaaData] Erro ao carregar todos os currículos: {}", e);
                 Ok(vec![])
@@ -668,33 +937,13 @@ impl SigaaGradeScraper {
             return Ok(vec![]);
         }
 
-        let ensure_cached = || async {
-            {
-                let lock = get_curricula_lock().read().await;
-                if let Some(cached) = &*lock {
-                    return Ok(cached
-                        .iter()
-                        .filter(|c| c.code.starts_with(trimmed))
-                        .cloned()
-                        .collect::<Vec<_>>());
-                }
-            }
-
-            let all_curricula =
-                Self::fetch_static_json::<Vec<CurriculumStructure>>("curricula.json").await?;
-            let matched: Vec<CurriculumStructure> = all_curricula
+        match Self::load_indexed_curricula().await {
+            Ok(indexed) => Ok(indexed
+                .all
                 .iter()
                 .filter(|c| c.code.starts_with(trimmed))
                 .cloned()
-                .collect();
-
-            let mut lock = get_curricula_lock().write().await;
-            *lock = Some(all_curricula);
-            Ok::<Vec<CurriculumStructure>, String>(matched)
-        };
-
-        match ensure_cached().await {
-            Ok(list) => Ok(list),
+                .collect()),
             Err(e) => {
                 log::warn!(
                     "[SigaaData] Erro ao buscar currículos por prefixo '{}': {}",
@@ -718,38 +967,25 @@ impl SigaaGradeScraper {
             return Ok(None);
         }
 
-        let pick = |list: &[CurriculumStructure]| -> Option<CurriculumStructure> {
-            if let Some(id) = target_id {
-                if let Some(found) = list.iter().find(|c| c.id == id) {
-                    return Some(found.clone());
-                }
-            }
-            if let Some(code) = target_code {
-                if let Some(found) = list.iter().find(|c| c.code == code) {
-                    return Some(found.clone());
-                }
-                if let Some(prefix) = code.split('/').next().filter(|p| !p.is_empty()) {
-                    if let Some(found) = list.iter().find(|c| c.code.starts_with(prefix)) {
-                        return Some(found.clone());
+        match Self::load_indexed_curricula().await {
+            Ok(indexed) => {
+                if let Some(id) = target_id {
+                    if let Some(&idx) = indexed.by_id.get(id) {
+                        return Ok(Some(indexed.all[idx].clone()));
                     }
                 }
-            }
-            None
-        };
-
-        {
-            let lock = get_curricula_lock().read().await;
-            if let Some(cached) = &*lock {
-                return Ok(pick(cached));
-            }
-        }
-
-        match Self::fetch_static_json::<Vec<CurriculumStructure>>("curricula.json").await {
-            Ok(all_curricula) => {
-                let found = pick(&all_curricula);
-                let mut lock = get_curricula_lock().write().await;
-                *lock = Some(all_curricula);
-                Ok(found)
+                if let Some(code) = target_code {
+                    if let Some(&idx) = indexed.by_code.get(code) {
+                        return Ok(Some(indexed.all[idx].clone()));
+                    }
+                    if let Some(prefix) = code.split('/').next().filter(|p| !p.is_empty()) {
+                        if let Some(found) = indexed.all.iter().find(|c| c.code.starts_with(prefix))
+                        {
+                            return Ok(Some(found.clone()));
+                        }
+                    }
+                }
+                Ok(None)
             }
             Err(e) => {
                 log::warn!(
@@ -764,52 +1000,84 @@ impl SigaaGradeScraper {
     }
 
     /// Filtra disciplinas/turmas por consulta textual (código, nome ou sigla, sem acentos)
-    /// diretamente em Rust, evitando varredura e normalização NFD na main thread JS.
+    /// diretamente em Rust usando chaves pré-normalizadas e `Arc` (sem clonar os 7.4 MB).
     pub async fn search_department_classes(
         department_id: &str,
         year: &str,
         period: &str,
         query: &str,
     ) -> Result<Vec<ScrapedDiscipline>, String> {
-        let all = Self::scrape_department_classes(department_id, year, period).await?;
         let normalized_q = normalize_pt_search_text(query);
         if normalized_q.is_empty() {
-            return Ok(all);
+            return Self::scrape_department_classes(department_id, year, period).await;
         }
 
-        let filtered = all
-            .into_iter()
-            .filter(|d| {
-                if normalize_pt_search_text(&d.code).contains(&normalized_q) {
-                    return true;
-                }
-                if normalize_pt_search_text(&d.name).contains(&normalized_q) {
-                    return true;
-                }
-                if let Some(acr) = &d.acronym {
-                    if normalize_pt_search_text(acr) == normalized_q {
-                        return true;
-                    }
-                }
-                d.acronyms
-                    .iter()
-                    .any(|a| normalize_pt_search_text(a) == normalized_q)
-            })
-            .collect();
+        let is_all = department_id.is_empty()
+            || department_id.eq_ignore_ascii_case("all")
+            || department_id == "*";
 
-        Ok(filtered)
+        let indexed = match Self::load_indexed_classes(year, period).await {
+            Ok(Some(idx)) => idx,
+            Ok(None) => return Ok(Vec::new()),
+            Err(_) => {
+                let fallback = Self::fallback_disciplines_for_dept(department_id);
+                return Ok(fallback
+                    .into_iter()
+                    .filter(|d| {
+                        normalize_pt_search_text(&d.code).contains(&normalized_q)
+                            || normalize_pt_search_text(&d.name).contains(&normalized_q)
+                            || d.acronym
+                                .as_deref()
+                                .is_some_and(|a| normalize_pt_search_text(a) == normalized_q)
+                            || d.acronyms
+                                .iter()
+                                .any(|a| normalize_pt_search_text(a) == normalized_q)
+                    })
+                    .collect());
+            }
+        };
+
+        let matches_key = |key: &DisciplineSearchKey| -> bool {
+            if key.code.contains(&normalized_q) || key.name.contains(&normalized_q) {
+                return true;
+            }
+            if key.acronym.as_deref() == Some(normalized_q.as_str()) {
+                return true;
+            }
+            key.acronyms.iter().any(|a| a == &normalized_q)
+        };
+
+        if is_all {
+            let filtered = indexed
+                .search_keys
+                .iter()
+                .enumerate()
+                .filter(|(_, key)| matches_key(key))
+                .map(|(idx, _)| indexed.all[idx].clone())
+                .collect();
+            return Ok(filtered);
+        }
+
+        if let Some(indices) = indexed.by_department.get(department_id) {
+            let filtered = indices
+                .iter()
+                .filter(|&&idx| matches_key(&indexed.search_keys[idx]))
+                .map(|&idx| indexed.all[idx].clone())
+                .collect();
+            return Ok(filtered);
+        }
+
+        Ok(Vec::new())
     }
 
     /// Obtém o catálogo de docentes publicado em professors.json.
     /// Não raspa o SIGAA como fallback: se o catálogo estiver indisponível,
     /// degrada para uma lista vazia (avaliações sem docentes verificados).
-    /// O catálogo é gerado pelo scraper próprio (professors-scraper.ts) e
-    /// publicado pelo workflow trimestral scrape-professors.yml.
     pub async fn fetch_professors() -> Result<Vec<ScrapedProfessor>, String> {
         {
             let lock = get_professors_lock().read().await;
             if let Some(cached) = &*lock {
-                return Ok(cached.clone());
+                return Ok(cached.as_ref().clone());
             }
         }
 
@@ -817,7 +1085,7 @@ impl SigaaGradeScraper {
         {
             let lock = get_professors_lock().read().await;
             if let Some(cached) = &*lock {
-                return Ok(cached.clone());
+                return Ok(cached.as_ref().clone());
             }
         }
 
@@ -825,15 +1093,13 @@ impl SigaaGradeScraper {
             Self::fetch_static_json::<Vec<ScrapedProfessor>>("professors.json").await
         {
             if !professors.is_empty() {
+                let arc = Arc::new(professors);
                 let mut lock = get_professors_lock().write().await;
-                *lock = Some(professors.clone());
-                return Ok(professors);
+                *lock = Some(Arc::clone(&arc));
+                return Ok(arc.as_ref().clone());
             }
         }
 
-        // Degrada sem docentes verificados em vez de raspar o SIGAA inteiro
-        // dentro do app; a síntese "catálogo a partir das turmas" vive apenas
-        // no scraper (GradeScraper.buildProfessorsCatalog).
         Ok(Vec::new())
     }
 
@@ -843,7 +1109,7 @@ impl SigaaGradeScraper {
         }
         if let Ok(mut lock) = get_professors_lock().try_write() {
             if lock.is_none() {
-                *lock = Some(professors);
+                *lock = Some(Arc::new(professors));
             }
         }
     }

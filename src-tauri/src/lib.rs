@@ -247,6 +247,7 @@ pub fn run() {
                 .unwrap_or_else(|_| std::path::PathBuf::from("."));
 
             let _ = std::fs::create_dir_all(&app_data_dir);
+            grade_scraper::init_disk_cache_dir(app_data_dir.join("cdn-cache"));
 
             let salt_filename = if cfg!(debug_assertions) {
                 "vault_dev.salt"

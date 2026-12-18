@@ -65,15 +65,20 @@ fn clean_sigaa_html_to_text(raw_html: &str) -> String {
     if raw_html.trim().is_empty() {
         return String::new();
     }
-    let no_scripts = Regex::new(r"(?is)<(?:script|style)[^>]*>.*?</(?:script|style)>")
-        .map(|re| re.replace_all(raw_html, "").into_owned())
-        .unwrap_or_else(|_| raw_html.to_string());
-    let with_breaks = Regex::new(r"(?i)<(br\s*/?|/p|/div|/li|/h[1-6]|/tr|/blockquote)>")
-        .map(|re| re.replace_all(&no_scripts, "\n").into_owned())
-        .unwrap_or(no_scripts);
-    let no_tags = Regex::new(r"<[^>]+>")
-        .map(|re| re.replace_all(&with_breaks, "").into_owned())
-        .unwrap_or(with_breaks);
+    static SCRIPTS_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static BREAKS_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static TAGS_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+
+    let scripts_re = SCRIPTS_RE
+        .get_or_init(|| Regex::new(r"(?is)<(?:script|style)[^>]*>.*?</(?:script|style)>").unwrap());
+    let breaks_re = BREAKS_RE.get_or_init(|| {
+        Regex::new(r"(?i)<(br\s*/?|/p|/div|/li|/h[1-6]|/tr|/blockquote)>").unwrap()
+    });
+    let tags_re = TAGS_RE.get_or_init(|| Regex::new(r"<[^>]+>").unwrap());
+
+    let no_scripts = scripts_re.replace_all(raw_html, "");
+    let with_breaks = breaks_re.replace_all(&no_scripts, "\n");
+    let no_tags = tags_re.replace_all(&with_breaks, "");
     let decoded = decode_html_entities(&no_tags)
         .replace('\u{00A0}', " ")
         .replace('\u{200B}', "");
@@ -89,7 +94,9 @@ fn clean_sigaa_html_to_text(raw_html: &str) -> String {
 }
 
 fn parse_br_datetime_to_iso(raw: &str) -> Option<String> {
-    let re = Regex::new(r"(\d{2})/(\d{2})/(\d{4})(?:\s+(\d{2}):(\d{2}))?").ok()?;
+    static BR_DATETIME_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let re = BR_DATETIME_RE
+        .get_or_init(|| Regex::new(r"(\d{2})/(\d{2})/(\d{4})(?:\s+(\d{2}):(\d{2}))?").unwrap());
     let cap = re.captures(raw)?;
     let day: u32 = cap.get(1)?.as_str().parse().ok()?;
     let month: u32 = cap.get(2)?.as_str().parse().ok()?;
@@ -647,40 +654,38 @@ impl SigaaClient {
         total
     }
 
-    /// Busca a oferta de turmas (dataset estático) e linka com as matriculadas.
-    /// Falha silenciosamente para nunca derrubar o sync.
+    /// Busca a oferta de turmas do semestre atual (dataset estático em cache `Arc`, sem clonar 7.4 MB)
+    /// e linka com as matriculadas. Falha silenciosamente para nunca derrubar o sync.
     async fn enrich_courses_with_offer(mut courses: Vec<Course>) -> Vec<Course> {
-        let offer =
-            match crate::grade_scraper::SigaaGradeScraper::scrape_department_classes("ALL", "", "")
-                .await
-            {
-                Ok(list) => list,
-                Err(e) => {
-                    log::warn!(
-                        "[SigaaClient] Oferta de turmas indisponível para linkar docente/turma: {}",
-                        e
-                    );
-                    return courses;
-                }
-            };
-        Self::apply_offer_link(&mut courses, &offer);
+        if let Err(e) =
+            crate::grade_scraper::SigaaGradeScraper::with_current_semester_offer(|offer| {
+                Self::apply_offer_link(&mut courses, offer);
+            })
+            .await
+        {
+            log::warn!(
+                "[SigaaClient] Oferta de turmas indisponível para linkar docente/turma: {}",
+                e
+            );
+        }
         courses
     }
 
     /// Extrai parâmetros passados para jsfcljs({...}) em atributos onclick do JSF.
     pub fn extract_jsf_params_from_onclick(onclick_str: &str) -> HashMap<String, String> {
+        static PARAMS_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+        static PAIR_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+
         let mut map = HashMap::new();
         let decoded = decode_html_entities(onclick_str);
-        let Ok(params_re) = Regex::new(r#"jsfcljs\([^,]+,\s*\{([^}]+)\}"#) else {
-            return map;
-        };
+        let params_re =
+            PARAMS_RE.get_or_init(|| Regex::new(r#"jsfcljs\([^,]+,\s*\{([^}]+)\}"#).unwrap());
         let Some(cap) = params_re.captures(&decoded) else {
             return map;
         };
         let inner = cap.get(1).unwrap().as_str();
-        let Ok(pair_re) = Regex::new(r#"['"]([^'"]+)['"]\s*:\s*['"]([^'"]*)['"]"#) else {
-            return map;
-        };
+        let pair_re = PAIR_RE
+            .get_or_init(|| Regex::new(r#"['"]([^'"]+)['"]\s*:\s*['"]([^'"]*)['"]"#).unwrap());
         for pair in pair_re.captures_iter(inner) {
             let k = pair.get(1).unwrap().as_str();
             let v = pair.get(2).unwrap().as_str();
@@ -712,15 +717,19 @@ impl SigaaClient {
             .unwrap_or_else(|| "j_id1".to_string());
         form_data.insert("javax.faces.ViewState".to_string(), vs);
 
+        let clean_turma_id = turma_id.strip_prefix("sigaa-").unwrap_or(turma_id);
         let access_map = Self::extract_courses_access_map(portal_html);
-        let found = access_map.get(turma_id).or_else(|| {
-            let norm = Self::normalize_discipline_name(course_name);
-            if !norm.is_empty() {
-                access_map.get(&norm)
-            } else {
-                None
-            }
-        });
+        let found = access_map
+            .get(turma_id)
+            .or_else(|| access_map.get(clean_turma_id))
+            .or_else(|| {
+                let norm = Self::normalize_discipline_name(course_name);
+                if !norm.is_empty() {
+                    access_map.get(&norm)
+                } else {
+                    None
+                }
+            });
 
         let form_id = if let Some((fid, params)) = found {
             for (k, v) in params {
@@ -732,9 +741,9 @@ impl SigaaClient {
             form_data.insert(default_form_name.clone(), default_form_name.clone());
             form_data.insert(
                 "form_acessarTurmaVirtual:frontEndIdTurma".to_string(),
-                turma_id.to_string(),
+                clean_turma_id.to_string(),
             );
-            form_data.insert("frontEndIdTurma".to_string(), turma_id.to_string());
+            form_data.insert("frontEndIdTurma".to_string(), clean_turma_id.to_string());
             default_form_name
         };
 
@@ -5005,29 +5014,10 @@ fn decode_html_entities(input: &str) -> String {
         .replace("&amp;", "&")
 }
 
-/// Codifica bytes em base64 padrão (RFC 4648)
+/// Codifica bytes em base64 padrão (RFC 4648) usando a crate `base64`
 pub fn base64_encode(data: &[u8]) -> String {
-    const CHARSET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
-    for chunk in data.chunks(3) {
-        let b0 = chunk[0];
-        let b1 = if chunk.len() > 1 { chunk[1] } else { 0 };
-        let b2 = if chunk.len() > 2 { chunk[2] } else { 0 };
-
-        out.push(CHARSET[(b0 >> 2) as usize] as char);
-        out.push(CHARSET[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
-        if chunk.len() > 1 {
-            out.push(CHARSET[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char);
-        } else {
-            out.push('=');
-        }
-        if chunk.len() > 2 {
-            out.push(CHARSET[(b2 & 0x3f) as usize] as char);
-        } else {
-            out.push('=');
-        }
-    }
-    out
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD.encode(data)
 }
 
 #[cfg(test)]
