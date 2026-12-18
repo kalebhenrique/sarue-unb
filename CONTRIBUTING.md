@@ -215,6 +215,7 @@ pnpm tauri build
 
 - **Clean Architecture**: Consulte o [ARCHITECTURE.md](ARCHITECTURE.md). As regras de fronteira são estritas e checadas pelo linter: use cases e UI dependem de contratos e do container de dependências, nunca importe arquivos internos de `infrastructure` diretamente fora de `src/core`.
 - **Identidade Visual**: Siga o estilo visual neobrutalista amigável documentado no [DESIGN.md](DESIGN.md).
+- **Comentários**: Não adicione comentários que explicam o código — o código deve ser autoexplicável por nomes claros de funções, variáveis e tipos. A única exceção são comentários curtos em `useEffect` e hooks/efeitos derivados quando houver workaround, dependência não óbvia ou ordem de execução sensível.
 
 ---
 
