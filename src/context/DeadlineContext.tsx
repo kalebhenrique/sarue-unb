@@ -6,21 +6,22 @@ import React, {
   useMemo,
   useRef,
   useState,
-} from 'react';
-import { useContainer } from './ContainerContext';
-import { subscribeToFeedUpdates } from '../hooks/useFeed';
-import { subscribeToSyncComplete } from './SyncContext';
+} from "react";
+import { useContainer } from "./ContainerContext";
+import { subscribeToFeedUpdates } from "../hooks/useFeed";
+import { subscribeToSyncComplete } from "./SyncContext";
 import {
   evaluateAbsenceNotifications,
+  getAbsenceCourseKey,
   getDisciplineAbsenceOverride,
   type AbsenceNotification,
   type CourseDocumentNotification,
   type DeadlineEntry,
   type Discipline,
-} from '@/core';
+} from "@/core";
 
 const DISMISSED_ABSENCE_NOTIFICATIONS_KEY =
-  'sarue:dismissed_absence_notifications';
+  "sarue:dismissed_absence_notifications";
 
 function readDismissedAbsenceIds(): Set<string> {
   try {
@@ -28,7 +29,7 @@ function readDismissedAbsenceIds(): Set<string> {
     if (!raw) return new Set();
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      return new Set(parsed.filter((v): v is string => typeof v === 'string'));
+      return new Set(parsed.filter((v): v is string => typeof v === "string"));
     }
   } catch {}
   return new Set();
@@ -45,6 +46,31 @@ function persistDismissedAbsenceId(id: string): void {
   } catch {}
 }
 
+/**
+ * Reabilita as notificações de faltas de uma disciplina: remove os ids
+ * dispensados (`absence:${courseKey}:{critical,exceeded}`) para que um aviso
+ * dispensado durante um teste de ajuste manual não silencie para sempre o
+ * aviso real, quando a situação de verdade chegar ao limite.
+ */
+function clearDismissedAbsenceIds(courseKey: string): boolean {
+  try {
+    const current = readDismissedAbsenceIds();
+    const criticalId = `absence:${courseKey}:critical`;
+    const exceededId = `absence:${courseKey}:exceeded`;
+    const next = Array.from(current).filter(
+      (id) => id !== criticalId && id !== exceededId,
+    );
+    if (next.length === current.size) return false;
+    localStorage.setItem(
+      DISMISSED_ABSENCE_NOTIFICATIONS_KEY,
+      JSON.stringify(next),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 interface DeadlineContextValue {
   entries: DeadlineEntry[];
   documentNotifications: CourseDocumentNotification[];
@@ -56,6 +82,12 @@ interface DeadlineContextValue {
   refresh: () => Promise<void>;
   dismissDocumentNotification: (id: string) => Promise<void>;
   dismissAbsenceNotification: (id: string) => void;
+  /**
+   * Reabilita os avisos de faltas da disciplina (remove ids dispensados e
+   * reavalia). Usada ao restaurar o valor oficial do SIGAA depois de um
+   * ajuste manual de teste.
+   */
+  resetAbsenceNotifications: (discipline: Discipline) => void;
 }
 
 const DeadlineContext = createContext<DeadlineContextValue | null>(null);
@@ -119,7 +151,7 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
         setDisciplines(disciplinesResult.disciplines);
       }
     } catch (err) {
-      console.error('Erro ao avaliar prazos:', err);
+      console.error("Erro ao avaliar prazos:", err);
     } finally {
       if (mountedRef.current && requestId === requestIdRef.current) {
         hasLoadedOnceRef.current = true;
@@ -133,7 +165,9 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
     async (id: string) => {
       setDocumentNotifications((prev) => {
         const next = prev.filter((item) => item.id !== id);
-        setBadgeCount((count) => Math.max(0, count - (prev.length - next.length)));
+        setBadgeCount((count) =>
+          Math.max(0, count - (prev.length - next.length)),
+        );
         return next;
       });
       await repos.feedRepo.dismissDocumentNotification?.(id);
@@ -153,18 +187,37 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, []);
 
+  /**
+   * Restaurar o valor oficial do SIGAA também reabilita os avisos de faltas
+   * da disciplina: um check dado durante o teste do ajuste manual não deve
+   * silenciar para sempre a notificação da situação real.
+   */
+  const resetAbsenceNotifications = useCallback(
+    (discipline: Discipline) => {
+      clearDismissedAbsenceIds(getAbsenceCourseKey(discipline));
+      // Reavalia imediatamente: se o valor oficial também estiver no limite,
+      // o aviso volta a aparecer; badge é recalculado junto.
+      void refresh();
+    },
+    [refresh],
+  );
+
   useEffect(() => {
     let active = true;
-    void Promise.resolve().then(() => {
-      if (active) void refresh();
-    });
+    let refreshScheduled = false;
+    const scheduleRefresh = () => {
+      if (!active || refreshScheduled) return;
+      refreshScheduled = true;
+      void Promise.resolve().then(() => {
+        refreshScheduled = false;
+        if (active) void refresh();
+      });
+    };
 
-    const unsubscribeFeed = subscribeToFeedUpdates(() => {
-      void refresh();
-    });
-    const unsubscribeSync = subscribeToSyncComplete(() => {
-      void refresh();
-    });
+    scheduleRefresh();
+
+    const unsubscribeFeed = subscribeToFeedUpdates(scheduleRefresh);
+    const unsubscribeSync = subscribeToSyncComplete(scheduleRefresh);
 
     return () => {
       active = false;
@@ -185,6 +238,7 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
       refresh,
       dismissDocumentNotification,
       dismissAbsenceNotification,
+      resetAbsenceNotifications,
     }),
     [
       entries,
@@ -197,6 +251,7 @@ export const DeadlineProvider: React.FC<{ children: React.ReactNode }> = ({
       refresh,
       dismissDocumentNotification,
       dismissAbsenceNotification,
+      resetAbsenceNotifications,
     ],
   );
 
@@ -211,7 +266,7 @@ export function useDeadlines(): DeadlineContextValue {
   const context = useContext(DeadlineContext);
   if (!context) {
     throw new Error(
-      'useDeadlines deve ser utilizado dentro de um DeadlineProvider',
+      "useDeadlines deve ser utilizado dentro de um DeadlineProvider",
     );
   }
   return context;

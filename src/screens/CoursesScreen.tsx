@@ -44,7 +44,11 @@ export const CoursesScreen: React.FC = () => {
     disciplineNames: academicDisciplineNames,
     isLoading: isLoadingAcademicProfile,
   } = useMyCourse();
-  const { documentNotifications, dismissDocumentNotification } = useDeadlines();
+  const {
+    documentNotifications,
+    dismissDocumentNotification,
+    resetAbsenceNotifications,
+  } = useDeadlines();
   const unreadDocumentIds = useMemo(
     () => new Set(documentNotifications.map((n) => n.documentId)),
     [documentNotifications],
@@ -182,6 +186,9 @@ export const CoursesScreen: React.FC = () => {
       writeAbsenceOverride(selectedDiscipline, value);
       setAbsenceOverridesVersion((v) => v + 1);
       notifyFeedListeners();
+      if (value === null) {
+        resetAbsenceNotifications(selectedDiscipline);
+      }
     }
   };
 
