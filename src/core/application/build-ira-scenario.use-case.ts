@@ -35,8 +35,9 @@ function normalizeMention(grade?: string): IraMention | null {
  * - trancadas (TR) não viram linhas — viram contadores de trancamento,
  *   classificados pela natureza na matriz (sem correspondência, contam como
  *   optativas, a penalidade mais leve);
- * - cursando agora (MATR) vira o bloco "Cursando agora" com menção vazia
- *   (o aluno prevê a menção do semestre corrente, como no passo 3 do Excel);
+ * - cursando agora (MATR) com menção vazia (o aluno prevê a menção): se o
+ *   período dela já tem notas lançadas no histórico, entra no MESMO semestre;
+ *   só um período sem nota nenhuma vira o bloco "Cursando agora";
  * - disciplinas sem período identificável caem em "Semestre não identificado".
  */
 /**
@@ -76,6 +77,7 @@ export class BuildIraScenarioUseCase {
     const historyByPeriod = new Map<string, IraScenarioDiscipline[]>();
     const unknownPeriod: IraScenarioDiscipline[] = [];
     const currentSemester: IraScenarioDiscipline[] = [];
+    const matrByPeriod = new Map<string, IraScenarioDiscipline[]>();
     let trancadasObrigatorias = 0;
     let trancadasOptativas = 0;
 
@@ -126,7 +128,17 @@ export class BuildIraScenarioUseCase {
       if (situation === 'CANC') continue;
 
       if (situation === 'MATR') {
-        currentSemester.push(toDiscipline(entry));
+        // Cursando: guarda por período para decidir depois se o semestre já
+        // tem notas lançadas (fica no mesmo semestre do histórico) ou se vira
+        // bloco "Cursando agora".
+        const period = (entry.period || '').trim();
+        if (PERIOD_PATTERN.test(period)) {
+          const bucket = matrByPeriod.get(period) || [];
+          bucket.push(toDiscipline(entry));
+          matrByPeriod.set(period, bucket);
+        } else {
+          currentSemester.push(toDiscipline(entry));
+        }
         continue;
       }
 
@@ -142,6 +154,17 @@ export class BuildIraScenarioUseCase {
     }
 
     const semesters: IraScenarioSemester[] = [];
+
+    // MATR de um período que já tem notas lançadas fica no MESMO semestre
+    // (menção vazia, peso igual ao das notas lançadas); só o período sem
+    // nenhuma nota ainda vira o bloco "Cursando agora".
+    for (const [period, list] of matrByPeriod) {
+      if (historyByPeriod.has(period)) {
+        historyByPeriod.get(period)?.push(...list);
+      } else {
+        currentSemester.push(...list);
+      }
+    }
 
     const sortedPeriods = [...historyByPeriod.keys()].sort();
     sortedPeriods.forEach((period, index) => {
