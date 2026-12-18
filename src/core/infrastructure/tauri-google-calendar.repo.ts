@@ -51,21 +51,27 @@ interface SqliteMappingRow {
 
 export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository {
   private tableInitialized = false;
+  private tokenCache: GoogleTokensSnapshot | null = null;
 
   constructor(
     private readonly strongholdRepo: StrongholdCredentialsRepository,
   ) {}
 
-  private async readTokens(): Promise<GoogleTokensSnapshot> {
+  private async readTokens(bypassCache = false): Promise<GoogleTokensSnapshot> {
+    if (!bypassCache && this.tokenCache) {
+      return this.tokenCache;
+    }
     const values =
       await this.strongholdRepo.readSecretValues(GOOGLE_VAULT_KEYS);
-    return {
+    const snapshot: GoogleTokensSnapshot = {
       refreshToken: values.google_cal_refresh_token ?? null,
       accessToken: values.google_cal_access_token ?? null,
       expiresAt: values.google_cal_expires_at ?? null,
       calendarId: values.google_cal_calendar_id ?? null,
       calendarName: values.google_cal_calendar_name ?? null,
     };
+    this.tokenCache = snapshot;
+    return snapshot;
   }
 
   private async ensureTable(): Promise<void> {
@@ -120,6 +126,7 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
     );
     if (res.status === "error") {
       if (res.error.includes("GOOGLE_TOKEN_REVOKED")) {
+        this.tokenCache = null;
         await this.strongholdRepo.removeSecretValues(GOOGLE_VAULT_KEYS);
       }
       throw new Error(res.error);
@@ -138,6 +145,7 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
       google_cal_refresh_token: updated.refreshToken,
       google_cal_expires_at: updated.expiresAt,
     });
+    this.tokenCache = updated;
 
     return { accessToken: nextAccessToken, snapshot: updated };
   }
@@ -185,6 +193,13 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
       google_cal_calendar_id: calRes.data.calendarId,
       google_cal_calendar_name: calRes.data.summary,
     });
+    this.tokenCache = {
+      accessToken,
+      refreshToken,
+      expiresAt: oauthRes.data.expiresAt,
+      calendarId: calRes.data.calendarId,
+      calendarName: calRes.data.summary,
+    };
 
     saveGoogleCalendarSyncMeta({ lastError: null });
 
@@ -217,6 +232,7 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
       await commands.googleCalendarRevokeToken(tokenToRevoke).catch(() => {});
     }
 
+    this.tokenCache = null;
     await this.strongholdRepo.removeSecretValues(GOOGLE_VAULT_KEYS);
     await this.clearMappings();
     clearGoogleCalendarSyncMeta();
@@ -241,6 +257,11 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
           google_cal_calendar_id: retry.data.calendarId,
           google_cal_calendar_name: retry.data.summary,
         });
+        this.tokenCache = {
+          ...refreshed.snapshot,
+          calendarId: retry.data.calendarId,
+          calendarName: retry.data.summary,
+        };
         return retry.data.calendarId;
       }
       throw new Error(res.error);
@@ -251,6 +272,11 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
         google_cal_calendar_id: res.data.calendarId,
         google_cal_calendar_name: res.data.summary,
       });
+      this.tokenCache = {
+        ...snapshot,
+        calendarId: res.data.calendarId,
+        calendarName: res.data.summary,
+      };
     }
     return res.data.calendarId;
   }

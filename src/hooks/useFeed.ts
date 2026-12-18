@@ -90,20 +90,30 @@ export function useFeed() {
   const loadFeed = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     try {
-      const [feedItems, absoluteItems, courseList, disciplinesResult] =
+      const isDefaultFilter =
+        selectedPlatform === "all" &&
+        selectedType === "all" &&
+        !debouncedSearchQuery &&
+        !showArchived;
+
+      // Evita executar duas queries idênticas em `feed_items` quando os filtros estão no padrão.
+      const [feedItems, absoluteItemsOrNull, courseList, disciplinesResult] =
         await Promise.all([
           useCases.getFeed.execute({
             platform: selectedPlatform,
             itemType: selectedType,
             searchQuery: debouncedSearchQuery,
-            onlyArchived: showArchived ? true : undefined,
+            onlyArchived: showArchived ? true : false,
           }),
-          useCases.getFeed.execute({
-            onlyArchived: false,
-          }),
+          isDefaultFilter
+            ? Promise.resolve(null)
+            : useCases.getFeed.execute({
+                onlyArchived: false,
+              }),
           useCases.getCourses.execute(),
           useCases.getCourses.getDisciplines(),
         ]);
+      const absoluteItems = absoluteItemsOrNull ?? feedItems;
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
       setItems(feedItems);
@@ -113,12 +123,6 @@ export function useFeed() {
       setDisciplines(disciplinesResult.disciplines);
       setUnmatchedCourses(disciplinesResult.unmatchedCourses);
       setOtherCourses(disciplinesResult.otherCourses);
-
-      const isDefaultFilter =
-        selectedPlatform === "all" &&
-        selectedType === "all" &&
-        !debouncedSearchQuery &&
-        !showArchived;
 
       cachedFeedSnapshot = {
         items: isDefaultFilter ? feedItems : absoluteItems,
