@@ -2335,6 +2335,33 @@ pub async fn validate_vault_directory(
 
 #[command]
 #[specta::specta]
+pub async fn stat_vault_file(
+    app: AppHandle,
+    location: String,
+    filename: String,
+) -> Result<Option<crate::vault::VaultFileStatDto>, String> {
+    crate::vault::validate_vault_filename(&filename)?;
+
+    #[cfg(desktop)]
+    {
+        let _ = app;
+        tokio::task::spawn_blocking(move || {
+            crate::vault::stat_desktop_vault_file(std::path::Path::new(&location), &filename)
+        })
+        .await
+        .map_err(|e| format!("Falha ao inspecionar arquivo do Vault: {e}"))?
+        .map(Some)
+    }
+
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, location, filename);
+        Ok(None)
+    }
+}
+
+#[command]
+#[specta::specta]
 pub async fn read_vault_files(
     app: AppHandle,
     location: String,

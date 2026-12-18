@@ -107,6 +107,11 @@ export const commands = {
 	displayName: string,
 } | null, string>(__TAURI_INVOKE("pick_vault_directory")),
 	validateVaultDirectory: (location: string) => typedError<VaultValidationDto, string>(__TAURI_INVOKE("validate_vault_directory", { location })),
+	statVaultFile: (location: string, filename: string) => typedError<{
+	dirExists: boolean,
+	exists: boolean,
+	fingerprint: string | null,
+} | null, string>(__TAURI_INVOKE("stat_vault_file", { location, filename })),
 	readVaultFiles: (location: string, filenames: string[]) => typedError<VaultFileDto[], string>(__TAURI_INVOKE("read_vault_files", { location, filenames })),
 	writeVaultFile: (location: string, filename: string, content: string) => typedError<null, string>(__TAURI_INVOKE("write_vault_file", { location, filename, content })),
 	googleCalendarIsConfigured: () => __TAURI_INVOKE<boolean>("google_calendar_is_configured"),
@@ -765,6 +770,12 @@ export type TeamsCreds = {
 export type VaultFileDto = {
 	filename: string,
 	content: string,
+};
+
+export type VaultFileStatDto = {
+	dirExists: boolean,
+	exists: boolean,
+	fingerprint: string | null,
 };
 
 export type VaultStatus = {

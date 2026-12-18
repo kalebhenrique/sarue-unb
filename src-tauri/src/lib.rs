@@ -117,6 +117,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::check_apk_release_update,
         commands::pick_vault_directory,
         commands::validate_vault_directory,
+        commands::stat_vault_file,
         commands::read_vault_files,
         commands::write_vault_file,
         commands::google_calendar_is_configured,

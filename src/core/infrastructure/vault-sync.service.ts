@@ -50,8 +50,17 @@ const dirtyListeners = new Set<DirtyListener>();
 const stateListeners = new Set<StateListener>();
 const remoteAppliedListeners = new Set<RemoteAppliedListener>();
 
+interface CachedRemoteVaultEntry {
+  location: string;
+  fingerprint: string;
+  payload: VaultFilePayload;
+  normalized: Partial<Record<BackupCategoryKey, unknown>>;
+  hashes: Partial<Record<BackupCategoryKey, string>>;
+}
+
 let isApplyingRemoteData = false;
 let activeSyncPromise: Promise<VaultSyncResult | null> | null = null;
+let cachedRemoteVault: CachedRemoteVaultEntry | null = null;
 
 function emitStateChanged(): void {
   for (const listener of stateListeners) {
@@ -221,6 +230,7 @@ export function saveVaultSyncState(state: VaultSyncState): void {
 }
 
 export function disconnectVault(): void {
+  cachedRemoteVault = null;
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.removeItem(STORAGE_KEYS.VAULT_CONFIG);
@@ -572,6 +582,23 @@ async function readVaultPayload(
   return entry ? parseVaultFile(entry.content) : null;
 }
 
+function buildCachedRemoteEntry(
+  location: string,
+  fingerprint: string,
+  payload: VaultFilePayload,
+): CachedRemoteVaultEntry {
+  const normalized: Partial<Record<BackupCategoryKey, unknown>> = {};
+  const hashes: Partial<Record<BackupCategoryKey, string>> = {};
+  for (const category of BACKUP_CATEGORY_ORDER) {
+    if (payload.data[category] !== undefined) {
+      const norm = normalizeCategoryValue(category, payload.data[category]);
+      normalized[category] = norm;
+      hashes[category] = computeCanonicalHash(norm);
+    }
+  }
+  return { location, fingerprint, payload, normalized, hashes };
+}
+
 async function writeVaultPayload(
   vaultStorage: IVaultStoragePort,
   config: VaultConfig,
@@ -579,7 +606,7 @@ async function writeVaultPayload(
   categoryUpdatedAt: Partial<Record<BackupCategoryKey, string>>,
   appVersion: string,
   nowIso: string,
-): Promise<void> {
+): Promise<VaultFilePayload> {
   const payload: VaultFilePayload = {
     app: BACKUP_APP_ID,
     schemaVersion: VAULT_SCHEMA_VERSION,
@@ -594,6 +621,23 @@ async function writeVaultPayload(
     VAULT_FILENAME,
     JSON.stringify(payload, null, 2),
   );
+  if (vaultStorage.statFile) {
+    try {
+      const stat = await vaultStorage.statFile(config.location, VAULT_FILENAME);
+      if (stat?.exists && stat.fingerprint) {
+        cachedRemoteVault = buildCachedRemoteEntry(
+          config.location,
+          stat.fingerprint,
+          payload,
+        );
+      } else {
+        cachedRemoteVault = null;
+      }
+    } catch {
+      cachedRemoteVault = null;
+    }
+  }
+  return payload;
 }
 
 /**
@@ -636,6 +680,7 @@ export async function linkVaultDirectory(
   deps: VaultSyncDeps,
   options?: { syncSettings?: boolean },
 ): Promise<{ config: VaultConfig; result: VaultSyncResult }> {
+  cachedRemoteVault = null;
   const validation = await deps.vaultStorage.validateDirectory(picked.location);
   if (!validation.valid) {
     throw new Error(
@@ -797,12 +842,55 @@ export async function syncVault(
     if (!config) return null;
 
     const prevState = getVaultSyncState();
-    const validation = await deps.vaultStorage.validateDirectory(config.location);
-    if (!validation.valid) {
-      const reason =
-        validation.reason ?? 'A pasta do Vault não está acessível.';
-      saveVaultSyncState({ ...prevState, lastError: reason });
-      throw new Error(reason);
+    let remote: VaultFilePayload | null = null;
+    let cachedRemote: CachedRemoteVaultEntry | null = null;
+
+    const stat = deps.vaultStorage.statFile
+      ? await deps.vaultStorage.statFile(config.location, VAULT_FILENAME)
+      : null;
+
+    if (stat) {
+      if (!stat.dirExists) {
+        const reason = 'A pasta do Vault não existe mais neste caminho.';
+        cachedRemoteVault = null;
+        saveVaultSyncState({ ...prevState, lastError: reason });
+        throw new Error(reason);
+      }
+      if (stat.exists) {
+        if (
+          stat.fingerprint &&
+          cachedRemoteVault &&
+          cachedRemoteVault.location === config.location &&
+          cachedRemoteVault.fingerprint === stat.fingerprint
+        ) {
+          cachedRemote = cachedRemoteVault;
+          remote = cachedRemote.payload;
+        } else {
+          remote = await readVaultPayload(deps.vaultStorage, config.location);
+          if (remote && stat.fingerprint) {
+            cachedRemote = buildCachedRemoteEntry(
+              config.location,
+              stat.fingerprint,
+              remote,
+            );
+            cachedRemoteVault = cachedRemote;
+          } else {
+            cachedRemoteVault = null;
+          }
+        }
+      } else {
+        cachedRemoteVault = null;
+      }
+    } else {
+      const validation = await deps.vaultStorage.validateDirectory(config.location);
+      if (!validation.valid) {
+        const reason =
+          validation.reason ?? 'A pasta do Vault não está acessível.';
+        cachedRemoteVault = null;
+        saveVaultSyncState({ ...prevState, lastError: reason });
+        throw new Error(reason);
+      }
+      remote = await readVaultPayload(deps.vaultStorage, config.location);
     }
 
     const nowIso = new Date().toISOString();
@@ -814,8 +902,6 @@ export async function syncVault(
       ...localPayload.data,
       settings: filterPortableBackupSettings(localPayload.data.settings),
     };
-
-    const remote = await readVaultPayload(deps.vaultStorage, config.location);
 
     const pulledCategories: BackupCategoryKey[] = [];
     const pushedCategories: BackupCategoryKey[] = [];
@@ -853,10 +939,12 @@ export async function syncVault(
       );
       const remoteVal = remote?.data[category];
       const normalizedRemote = hasRemoteCategory
-        ? normalizeCategoryValue(category, remoteVal)
+        ? cachedRemote && category in cachedRemote.normalized
+          ? cachedRemote.normalized[category]
+          : normalizeCategoryValue(category, remoteVal)
         : null;
       const remoteHash = hasRemoteCategory
-        ? computeCanonicalHash(normalizedRemote)
+        ? cachedRemote?.hashes[category] ?? computeCanonicalHash(normalizedRemote)
         : null;
       const remoteTs =
         remote?.categoryUpdatedAt?.[category] ??
@@ -946,21 +1034,35 @@ export async function syncVault(
     }
 
     if (shouldWriteVault) {
-      await writeVaultPayload(
-        deps.vaultStorage,
-        config,
-        nextVaultData,
-        nextCategoryUpdatedAt,
-        deps.appVersion,
-        nowIso,
-      );
+      try {
+        await writeVaultPayload(
+          deps.vaultStorage,
+          config,
+          nextVaultData,
+          nextCategoryUpdatedAt,
+          deps.appVersion,
+          nowIso,
+        );
+      } catch (err) {
+        const reason =
+          err instanceof Error ? err.message : 'Falha ao gravar arquivo no Vault.';
+        saveVaultSyncState({ ...prevState, lastError: reason });
+        throw err;
+      }
     }
 
-    saveVaultSyncState({
-      lastSyncedAt: nowIso,
-      lastSyncedHashes: nextHashes,
-      lastError: undefined,
-    });
+    const hasChanges =
+      pulledCategories.length > 0 ||
+      pushedCategories.length > 0 ||
+      mergedCategories.length > 0 ||
+      shouldWriteVault;
+    if (hasChanges || prevState.lastError || !prevState.lastSyncedAt) {
+      saveVaultSyncState({
+        lastSyncedAt: nowIso,
+        lastSyncedHashes: nextHashes,
+        lastError: undefined,
+      });
+    }
 
     emitRemoteApplied(categoriesToApply, appliedSettings);
 
