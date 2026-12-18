@@ -157,10 +157,14 @@ export class BuildIraScenarioUseCase {
 
     // MATR de um período que já tem notas lançadas fica no MESMO semestre
     // (menção vazia, peso igual ao das notas lançadas); só o período sem
-    // nenhuma nota ainda vira o bloco "Cursando agora".
+    // nenhuma nota ainda vira o bloco "Cursando agora". Se o mesmo código já
+    // tem linha com menção no período (o SIGAA mantém a MATR da matrícula
+    // depois de lançar a nota), mantém só a linha lançada.
     for (const [period, list] of matrByPeriod) {
-      if (historyByPeriod.has(period)) {
-        historyByPeriod.get(period)?.push(...list);
+      const bucket = historyByPeriod.get(period);
+      if (bucket) {
+        const presentCodes = new Set(bucket.map((d) => d.code));
+        bucket.push(...list.filter((d) => !presentCodes.has(d.code)));
       } else {
         currentSemester.push(...list);
       }

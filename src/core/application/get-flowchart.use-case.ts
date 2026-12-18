@@ -385,6 +385,24 @@ export class GetFlowchartUseCase {
 
     for (const d of profile.completedDisciplines || []) {
       if (isMatrSituation(d.situation) && !inProgressCodeSet.has(d.code)) {
+        // O SIGAA mantém a linha de matrícula (MATR) da seção "Cursando" até o
+        // fim do semestre, mesmo depois de lançar a nota final no histórico
+        // (mesmo código + período). Essa MATR é fantasma: a disciplina já tem
+        // situação final e não conta como cursando.
+        const matrPeriod = (d.period || "").trim();
+        const hasFinalEntrySamePeriod =
+          matrPeriod.length > 0 &&
+          (profile.completedDisciplines || []).some((e) => {
+            const sit = (e.situation || "").trim().toUpperCase();
+            return (
+              e.code === d.code &&
+              sit.length > 0 &&
+              !isMatrSituation(e.situation) &&
+              (e.period || "").trim() === matrPeriod
+            );
+          });
+        if (hasFinalEntrySamePeriod) continue;
+
         const fromMandatory = mandatoryByCode.get(d.code);
         const fromElective = electiveByCode.get(d.code);
         const fromComplementary = complementaryByCode.get(d.code);
