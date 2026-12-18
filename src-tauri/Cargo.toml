@@ -46,6 +46,7 @@ sha2 = "0.10"
 
 [dev-dependencies]
 iota_stronghold = "2.1.0"
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "migrate"] }
 zeroize = "1"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
