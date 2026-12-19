@@ -7,6 +7,18 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.7.4",
+    date: "18/12/2026",
+    title:
+      "Fim de Ano Festivo, Montar Grade por Código e App Ainda Mais Rápido",
+    items: [
+      "Visual de fim de ano: o mascote ganha gorro de Papai Noel e o resumo do semestre ganha luzes piscantes.",
+      "Notificações: restaurar o valor oficial do SIGAA volta a habilitar avisos de faltas dispensados durante um teste.",
+      "Desempenho: sincronização, Docentes e Feed muito mais rápidos, com escritas em lote no SQLite, índices e caches otimizados.",
+      "Correções de diversos bugs e melhorias visuais.",
+    ],
+  },
+  {
     version: "0.7.3",
     date: "16/12/2026",
     title:
