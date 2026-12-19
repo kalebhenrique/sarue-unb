@@ -15,7 +15,8 @@ colors:
   pencil-orange: "#FB923C"
   institutional-green: "#006633"
   grid-paper: "#E8EFF8"
-  paper-cream: "#FAF7EE"
+  paper: "#FFFFFF"
+  cream: "#FAF7EE"
   paper-gray: "#F5F5F5"
   pastel-blue: "#EBF3FF"
   pastel-green: "#E6F8EE"
@@ -39,6 +40,18 @@ colors:
   ink-disc-purple: "#7E22CE"
   ink-disc-orange: "#C2410C"
   ink-disc-sky: "#0369A1"
+  dept-sky: "#38BDF8"
+  dept-teal: "#2DD4BF"
+  dept-lime: "#A3E635"
+  dept-pink: "#F472B6"
+  dept-indigo: "#818CF8"
+  dept-fuchsia: "#E879F9"
+  dept-sky-edge: "#0369A1"
+  dept-teal-edge: "#0F766E"
+  dept-lime-edge: "#4D7C0F"
+  dept-pink-edge: "#BE185D"
+  dept-indigo-edge: "#4338CA"
+  dept-fuchsia-edge: "#A21CAF"
   viva-green: "#16A34A"
   viva-yellow: "#EAB308"
   viva-purple: "#A855F7"
@@ -87,6 +100,12 @@ colors:
   ink-disc-purple-dark: "#E9D5FF"
   ink-disc-orange-dark: "#FED7AA"
   ink-disc-sky-dark: "#A5F3FC"
+  dept-sky-edge-dark: "#7DD3FC"
+  dept-teal-edge-dark: "#5EEAD4"
+  dept-lime-edge-dark: "#BEF264"
+  dept-pink-edge-dark: "#F9A8D4"
+  dept-indigo-edge-dark: "#A5B4FC"
+  dept-fuchsia-edge-dark: "#F0ABFC"
   ink-success-dark: "#4ADE80"
   ink-error-dark: "#F87171"
   blue-ink-dark: "#8FB3FF"
@@ -281,6 +300,10 @@ components:
   skeleton-block:
     backgroundColor: "#E5E5E5"
     rounded: "4px"
+  bottom-sheet:
+    backgroundColor: "{colors.paper}"
+    textColor: "#000000"
+    rounded: "16px 16px 0 0"
   toast-popup:
     backgroundColor: "{colors.grid-paper}"
     textColor: "#000000"
@@ -307,7 +330,7 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Saruê UnB
-Colors: primary: pen-blue #2563EB; secondary: highlighter-yellow #FFE600; tertiary: notebook-purple #C084FC; neutral: grid-paper #E8EFF8; accent: sticker-blue #60A5FA; brand: pen-blue-brand #468AFB (+27 more in the sidecar)
+Colors: primary: pen-blue #2563EB; secondary: highlighter-yellow #FFE600; tertiary: notebook-purple #C084FC; neutral: grid-paper #E8EFF8; accent: sticker-blue #60A5FA; brand: pen-blue-brand #468AFB (+34 more in the sidecar)
 Fonts: Plus Jakarta Sans (display, title, heading, stat, body, label, micro); ui-monospace (mono-code)
 Spacing: xs 6px, sm 8px, md 16px, lg 24px, xl 32px
 Radius: xs 6px, sm 8px, md 12px, lg 16px, pill 9999px
@@ -327,5 +350,5 @@ Don't:
 - Don't dar adesivo (borda + sombra) a ação terciária de barra — é link de serviço.
 - Don't criar elemento interativo com sombra que não afunde no active (A Regra do Afundar).
 - Don't fazer hover levantar o adesivo (translate negativo ou sombra crescendo) — o adesivo só afunda, com snap inteiro, e fica a 1px do papel em sombra de 3px (A Regra do Afundar).
-- (+12 more)
+- (+10 more)
 Full: .impeccable/design-full.md (read a section when you need its detail)

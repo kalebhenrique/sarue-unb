@@ -15,7 +15,8 @@ colors:
   pencil-orange: "#FB923C"
   institutional-green: "#006633"
   grid-paper: "#E8EFF8"
-  paper-cream: "#FAF7EE"
+  paper: "#FFFFFF"
+  cream: "#FAF7EE"
   paper-gray: "#F5F5F5"
   pastel-blue: "#EBF3FF"
   pastel-green: "#E6F8EE"
@@ -39,6 +40,18 @@ colors:
   ink-disc-purple: "#7E22CE"
   ink-disc-orange: "#C2410C"
   ink-disc-sky: "#0369A1"
+  dept-sky: "#38BDF8"
+  dept-teal: "#2DD4BF"
+  dept-lime: "#A3E635"
+  dept-pink: "#F472B6"
+  dept-indigo: "#818CF8"
+  dept-fuchsia: "#E879F9"
+  dept-sky-edge: "#0369A1"
+  dept-teal-edge: "#0F766E"
+  dept-lime-edge: "#4D7C0F"
+  dept-pink-edge: "#BE185D"
+  dept-indigo-edge: "#4338CA"
+  dept-fuchsia-edge: "#A21CAF"
   viva-green: "#16A34A"
   viva-yellow: "#EAB308"
   viva-purple: "#A855F7"
@@ -88,6 +101,12 @@ colors:
   ink-disc-purple-dark: "#E9D5FF"
   ink-disc-orange-dark: "#FED7AA"
   ink-disc-sky-dark: "#A5F3FC"
+  dept-sky-edge-dark: "#7DD3FC"
+  dept-teal-edge-dark: "#5EEAD4"
+  dept-lime-edge-dark: "#BEF264"
+  dept-pink-edge-dark: "#F9A8D4"
+  dept-indigo-edge-dark: "#A5B4FC"
+  dept-fuchsia-edge-dark: "#F0ABFC"
   ink-success-dark: "#4ADE80"
   ink-error-dark: "#F87171"
   blue-ink-dark: "#8FB3FF"
@@ -282,6 +301,10 @@ components:
   skeleton-block:
     backgroundColor: "#E5E5E5"
     rounded: "4px"
+  bottom-sheet:
+    backgroundColor: "{colors.paper}"
+    textColor: "#000000"
+    rounded: "16px 16px 0 0"
   toast-popup:
     backgroundColor: "{colors.grid-paper}"
     textColor: "#000000"
@@ -359,7 +382,7 @@ Paleta de material escolar: uma cor de ação por intenção, versões pastel da
 ### Neutral
 - **Papel Quadriculado** (#E8EFF8): fundo do canvas do app — sempre com o grid de 32px por cima — e o papel de todos os popups (Select, Dropdown, Tooltip, Toast, Dialog).
 - **Creme Papel** (#FAF7EE): superfície alternativa quente; no catálogo de relatos é o papel do bloco "Feedback Sincero".
-- **Branco** (#FFFFFF): superfície padrão de cards, inputs, sidebar e botão outline.
+- **Branco** (#FFFFFF, token `--color-paper`): superfície padrão de cards, inputs, sidebar e botão outline — sempre via `bg-paper`, nunca `bg-white`, para a placa poder elevar sobre a base no escuro.
 - **Tinta Preta** (#000000): todas as bordas (2px), todas as sombras, texto primário, ícones, arestas do Fluxograma e pinos (handles).
 - **Tinta Suave** (#525252, escala neutral-400–800 do Tailwind): texto secundário e descrições — sempre font-medium no mínimo, nunca cinza de baixo contraste em peso leve. neutral-800 (#262626) também serve de fundo do alternador Arquivados ativo.
 - **Cinza Papel** (#F5F5F5, neutral-100): preenchimentos de hover, itens desabilitados, card de item concluído, nó bloqueado do Fluxograma, nota de didática sem relato.
@@ -382,6 +405,9 @@ Inks escuras da mesma família das cores de ação, usadas como TEXTO dos códig
 
 - **Tinta Azul** (#2563EB) / **Tinta Verde** (#15803D) / **Tinta Amarela** (#A16207) / **Tinta Roxa** (#7E22CE) / **Tinta Laranja** (#C2410C) / **Tinta Céu** (#0369A1): par tinta (texto) + pastel (fundo) da disciplina — Azul sobre Azul Pastel, Verde sobre Verde Pastel, Amarela sobre Amarelo Pastel, Roxa sobre Lilás Pastel, Laranja sobre Laranja Pastel, Céu sobre Céu Pastel. No escuro remapam para pastéis claros (>80% L).
 - **Thumb de Scroll** (#A3A3A3, hover #737373): scrollbar com borda preta de 2px, mantendo o estilo adesivo.
+
+### Paleta de Departamentos (Fluxograma)
+Os departamentos da matriz curricular vestem adesivos de uma paleta fechada de 12 tintas, atribuída em ordem alfabética de prefixo (MAT, CIC…) e ciclando quando houver mais de 12 — cor por posição, nunca escolhida à mão (`department-colors.ts`). Cada tinta é o par **adesivo** (fundo cheio com `text-ink`, exceto o azul, com texto branco) + **aresta** (tinta escura da mesma família). A paleta reaproveita as tintas de ação (Lilás Caderno #C084FC, Lápis Laranja #FB923C, Azul Caneta Ação #2563EB, Vermelho Correção #FF6B6B, Amarelo Marca-Texto #FFE600, Verde Giz #46E297) e acrescenta seis da família 400: **Céu** (#38BDF8), **Turquesa** (#2DD4BF), **Lima** (#A3E635), **Rosa** (#F472B6), **Índigo** (#818CF8) e **Fúcsia** (#E879F9). Arestas usam as tintas ink-disc correspondentes ou os pares `dept-*-edge` (#0369A1, #0F766E, #4D7C0F, #BE185D, #4338CA, #A21CAF); no escuro, arestas remapam para pastéis claros (#7DD3FC, #5EEAD4, #BEF264, #F9A8D4, #A5B4FC, #F0ABFC) — os adesivos não remapam em tema nenhum.
 
 ### Pastéis (superfícies, nunca texto)
 Versões lavadas das cores de ação, usadas como fundo de cards variante, alerts, blocos de ícone, filtros e estado de seleção — sempre com texto preto e borda preta: **Azul Pastel** (#EBF3FF), **Verde Pastel** (#E6F8EE), **Amarelo Pastel** (#FFF9D2), **Lilás Pastel** (#F3E8FF), **Vermelho Pastel** (#FFEBEB), **Laranja Pastel** (#FFEDD5), **Céu Pastel** (#E0F2FE).
@@ -462,7 +488,7 @@ A versão mobile é o mesmo mural com a física intacta e o esqueleto recalibrad
 
 **Tapbar (Bottom Tab Bar).** Cinco destinos fixos (Início, Disciplinas, RU, Notificações, Mais) em papel com `border-t-2 border-ink` e `env(safe-area-inset-bottom)` no respiro. **Icon-only**: ícones de 24px (stroke 2.5), sem rótulo de texto — o nome vive no `aria-label` de cada botão. O ativo veste o **thumb-adesivo Azul Caneta** (pill `rounded-xl` que desliza via `transform` em 150ms ease-out — mesma gramática do Segmented Control); inativos pretos. Alvos ≥48px. **Mais** usa o ícone **AlignJustify** (justify) e abre o BottomSheet de navegação; enquanto um sync está rodando, o ícone Mais dá lugar ao **RefreshCw girando** (pulso ~2s no início do sync) — `aria-expanded`, `aria-controls` e `aria-label` nunca mudam (os ícones são `aria-hidden`).
 
-**Bottom Sheet.** O popup de papel que sobe do chão: `bg-paper`, `border-t-2 border-ink`, `rounded-t-2xl`, alça de arrasto central, drag-to-dismiss (60px de arrasto ou 300px/s), véu de tinta escurecido sem blur (`bg-ink/70`). Todo **Select no mobile abre como BottomSheet** (mesma API do desktop; o Positioner vira `display:contents` e o sheet assume borda, arredondamento e altura `max-h-[min(60dvh,calc(100dvh-8rem))]`) — nunca dropdown ancorado em 360px. Entrada/saída em 220ms `cubic-bezier(0.22,1,0.36,1)`; `prefers-reduced-motion` pula o drag. **Ferramenta de edição longa** (Calculadora de Nota) usa altura fixa (`h-[82dvh]`, rolagem interna) em vez de `max-h`: cabeçalho e input nunca pulam verticalmente durante a digitação.
+**Bottom Sheet.** O popup de papel que sobe do chão: `bg-paper`, `border-t-2 border-ink`, `rounded-t-2xl`, alça de arrasto central, drag-to-dismiss (60px de arrasto ou 300px/s), véu de tinta escurecido sem blur (`bg-ink/70`). Todo **Select no mobile abre como BottomSheet** (mesma API do desktop; o Positioner vira `display:contents` e o sheet assume borda, arredondamento e altura `max-h-[calc(100dvh-var(--ime-bottom,0px)-env(safe-area-inset-top))]` com conteúdo de lista em até `80dvh`) — nunca dropdown ancorado em 360px. Entrada/saída em 220ms `cubic-bezier(0.22,1,0.36,1)`; `prefers-reduced-motion` pula o drag. **Ferramenta de edição longa** (Calculadora de Nota) usa altura fixa (`h-[82dvh]`, rolagem interna) em vez de `max-h`: cabeçalho e input nunca pulam verticalmente durante a digitação.
 
 **A Regra do Trilho Sem Fim.** Pills/chips de seleção que não cabem em uma linha (modelos de fórmula, filtros rápidos) não quebram em fileiras de `flex-wrap`: rodam em **trilho horizontal de linha única** (`flex flex-nowrap overflow-x-auto gap-2 pb-1 no-scrollbar`) — o utilitário `.no-scrollbar` esconde a barra sem matar o gesto.
 
@@ -512,7 +538,7 @@ Profundidade é **física e estrutural**: sombras são deslocamentos sólidos de
 
 A distinção se lê de longe: o que tem sombra 2px e raio 16px afunda quando clica; o que tem sombra 4px e raio 8px fica. Elementos pequenos de conteúdo (células da grade, cabeçalhos de dia, blocos de ícone) seguem o raio de conteúdo 8px. A borda-preta-2px continua universal (A Regra do Risco Preto).
 
-Ícones são Lucide com stroke 2.5 (mais grossos que o padrão) — combinando com a espessura das bordas; check de checkbox usa stroke 3. O logo é um bloco quadrado de **42px** com o mascote (`sarue-logo.png`), borda preta 2px, raio 12px e sombra de ação 2px — clicável, volta para a Home; com a sidebar recolhida, o hover troca o logo pelo adesivo azul de expandir. O wordmark "Saruê UnB" é font-extrabold 16px com o sufixo **UnB** em Azul UnB (#468AFB).
+Ícones são Lucide com stroke 2.5 (mais grossos que o padrão) — combinando com a espessura das bordas; check de checkbox usa stroke 3. O logo é um bloco quadrado de **42px** com o mascote (`sarue-logo.png`), borda preta 2px, raio 12px e sombra de ação 2px — clicável, volta para a Home; com a sidebar recolhida, o hover troca o logo pelo adesivo azul de expandir. Durante o recesso de dezembro o logo veste a variante sazonal do mascote de Papai Noel (`sarue-logo-santa.png`) — troca de adesivo, nunca de física. O wordmark "Saruê UnB" é font-extrabold 16px com o sufixo **UnB** em Azul UnB (#468AFB).
 
 ## Components
 
@@ -551,12 +577,12 @@ Modal de confirmação e formulário — folha de papel, não adesivo.
 - **Anatomia:** título 1.125rem/800 tracking apertado; descrição 0.75rem/600 neutral-600; rodapé com ações à direita (`flex-row` invertido em coluna em janela estreita). Botão fechar: adesivo de ação de ícone (borda 2px, raio 12px, sombra 2px, física completa) no canto superior direito, X 16px stroke 2.5.
 - **Modais informativas (dispensa única):** todas as modais informativas (`WelcomeSyncDialog`, `SyncStatusTooltip`, `ContributorsDialog`, `WithdrawalDeadlineDialog`, "Sobre os relatos" em Docentes e modo leitura do `CalendarEventDialog`) padronizam o botão de rodapé como `Button` primary `size="md"`, rótulo fixo **"Okay"** e largura responsiva `w-full sm:w-auto sm:min-w-32` (altura padrão 40px em mobile e desktop, sem overrides `min-h-11`). No `WelcomeSyncDialog`, os adesivos refletem o modo de entrada: plataformas conectadas (`credentials`), "Histórico PDF" em **Verde Giz** (`transcript`) ou "Modo sem login" em **Amarelo Marca-Texto** (`explore`).
 - **Diálogos internos de alerta** (confirmações dentro de confirmação) usam o adesivo micro 2px em cartão branco — variante compacta.
-- **Tela cheia no mobile (`mobileFullscreen`):** abaixo de `md` o dialog de criação/edição deixa de ser folha centrada e vira a própria página: `h-dvh`, sem borda e sem raio, rolagem em 1 coluna com `px-3`. O botão X sai; o **Voltar absoluto à esquerda do cabeçalho** (HeaderIconButton com ArrowLeft, via `DialogHeader`) fecha — mesma anatomia do drill-down. O rodapé (`DialogFooter`) gruda na base (`sticky bottom-0`, Papel, `border-t-2` de tinta a 15%) com ações em grade de 2 colunas e respiro de `env(safe-area-inset-bottom)`; a partir de `md` a mesma dialog volta a ser a folha padrão (max-w-lg, borda 2px, zoom 95%, ações à direita). Usado em dialog de evento do Calendário, seletor de matriz curricular e formulários de edição longa.
+- **Tela cheia no mobile (`mobileFullscreen`):** abaixo de `md` o dialog de criação/edição deixa de ser folha centrada e vira a própria página: altura cheia (`h-full` dentro de um container fixo que sobe com o teclado via `--ime-bottom`), sem borda e sem raio, rolagem em 1 coluna com `px-3`. O botão X sai; o **Voltar absoluto à esquerda do cabeçalho** (HeaderIconButton com ArrowLeft, via `DialogHeader`) fecha — mesma anatomia do drill-down. O rodapé (`DialogFooter`) gruda na base (`sticky bottom-0`, Papel, `border-t-2` de tinta a 15%) com ações em grade de 2 colunas e respiro de `env(safe-area-inset-bottom)`; a partir de `md` a mesma dialog volta a ser a folha padrão (max-w-lg, borda 2px, zoom 95%, ações à direita). Usado em dialog de evento do Calendário, seletor de matriz curricular e formulários de edição longa.
 
 ### BottomSheet
 Folha móvel ancorada na base usada em viewports mobile (`< md`) para seletores e calendários sem aperto horizontal (ex.: `Select` mobile e seletor semanal de dias no Cardápio RU).
 
-- **Estrutura:** renderizada via Portal sobre véu escurecido sem blur (`bg-ink/70`, `z-40`), topo com cantos arredondados e borda preta de 2px, handle horizontal centralizado para gesto `drag-to-dismiss` (fecha ao arrastar ≥ 60px ou com velocidade ≥ 300px/s). Não usa botão `X` redundante de fechar; fecha por arraste, clique no véu, botão Voltar do Android ou seleção de item. Para sheet sobre outro modal/sheet, a variante `elevated` sobe as camadas (véu `z-60`, folha `z-70`).
+- **Estrutura:** renderizada via Portal sobre véu escurecido sem blur (`bg-ink/70`, `z-40`), topo com cantos arredondados e borda preta de 2px, handle horizontal centralizado para gesto `drag-to-dismiss` (fecha ao arrastar ≥ 60px ou com velocidade ≥ 300px/s). A folha repousa em `bottom: var(--ime-bottom, 0px)` e sua altura máxima desconta teclado e safe-area do topo — o resize do teclado nunca corta a folha nem deixa folga fantasma. Não usa botão `X` redundante de fechar; fecha por arraste, clique no véu, botão Voltar do Android ou seleção de item. Para sheet sobre outro modal/sheet, a variante `elevated` sobe as camadas (véu `z-60`, folha `z-70`).
 - **Respeito ao viewport:** animada de forma a evitar barra de rolagem fantasma ou shift de layout durante a subida.
 
 ### Toolbar do Feed
@@ -752,12 +778,12 @@ Seletor com busca para listas longas (departamentos, cursos da UnB) — Popover 
 - **Números:** micro-ação 32px, raio 8px, física 2px; página atual vira **Azul Caneta Ação** travada (`aria-current="page"`). Setas são Button outline icon 32px. Janela compacta: primeira, última, vizinhas da atual, reticências no meio.
 
 ### Skeleton (conteúdo sem tinta)
-- **Style:** bloco neutro (#E5E5E5, neutral-200), raio pequeno de conteúdo (4px), pulso lento (`animate-pulse`); desligado com `prefers-reduced-motion` e com o toggle "Reduzir animações" de Settings.
+- **Style:** bloco neutro (#E5E5E5, neutral-200), raio pequeno de conteúdo (4px), pulso lento (`animate-pulse`); desligado com `prefers-reduced-motion` e com o toggle "Reduzir animações" de Settings — o mesmo gate que desliga as luzes festivas (`animate-festive-*`) do countdown de recesso de dezembro.
 - **Border:** nenhuma — ver A Regra do Bloco Sem Borda.
 - **FeedListSkeleton / MyCourseSkeleton:** espelham a geometria exata das seções reais (linhas de duas alturas com pill de prazo; banner, grade de métricas, "Cursando agora" pastel e accordion de semestres), com **larguras variadas e determinísticas** por linha — página viva, não fileira de blocos iguais; a troca skeleton → conteúdo acontece sem salto de layout.
 - **Quando existe:** só na primeira carga (`isLoading` sem carga concluída). Refetch local (SQLite) troca o conteúdo no lugar, sem skeleton, dim ou spinner intermediário — piscar é shift, não feedback.
 - **Arranque (AppBootSkeleton):** a primeira pintura do app já é skeleton: sidebar em cromo real (logo verdadeiro de 42px, divisórias de 2px, pill de sync sem tinta) e conteúdo max-w-6xl com título, toolbar do feed (card real, controles sem tinta) e `FeedListSkeleton` dentro de Card real — larguras determinísticas por linha, troca sem salto de layout. O cromo da casca leva o risco preto; o que espera conteúdo nunca leva.
-- **Fallback de tela (`ScreenSuspenseFallback`):** telas carregam sob demanda (lazy com preload); enquanto o chunk chega, um skeleton de página por aba (PageHeaderSkeleton espelhando o PageHeader real + o skeleton da própria tela: Feed, Disciplinas, RU, Notificações, Carteirinha) ocupa o lugar — mesma régua do AppBootSkeleton, sem flash branco na troca de abas. Skeletons de tela vivam junto à sua tela (`CoursesSkeleton`, `MyCourseSkeleton`, `RuMenuSkeleton`...), nunca num catálogo distante.
+- **Fallback de tela (`ScreenSuspenseFallback`):** telas carregam sob demanda (lazy com preload); enquanto o chunk chega, um skeleton de página por aba (PageHeaderSkeleton espelhando o PageHeader real + o skeleton da própria tela: Feed, Disciplinas, RU, Notificações, Carteirinha, Notas de versão) ocupa o lugar — mesma régua do AppBootSkeleton, sem flash branco na troca de abas. Skeletons de tela vivam junto à sua tela (`CoursesSkeleton`, `MyCourseSkeleton`, `RuMenuSkeleton`...), nunca num catálogo distante.
 
 **A Regra do Bloco Sem Borda.** Skeleton é conteúdo à espera de tinta: bloco neutro pulsante, nunca adesivo — borda e sombra pertencem ao Card que o contém. Bloco de loading com risco preto finge ser conteúdo.
 

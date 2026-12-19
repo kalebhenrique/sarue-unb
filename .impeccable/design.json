@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-16T13:47:55Z",
+  "generatedAt": "2026-12-19T12:30:00Z",
   "title": "Design System: Saruê UnB",
   "extensions": {
     "colorMeta": {
@@ -169,7 +169,22 @@
           "oklch(98% 0.008 230)"
         ]
       },
-      "paper-cream": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Papel (placa)",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(20% 0 0)",
+          "oklch(33% 0 0)",
+          "oklch(47% 0 0)",
+          "oklch(62% 0 0)",
+          "oklch(76% 0 0)",
+          "oklch(87% 0 0)",
+          "oklch(94% 0 0)",
+          "oklch(98% 0 0)"
+        ]
+      },
+      "cream": {
         "role": "neutral",
         "displayName": "Creme Papel",
         "canonical": "#FAF7EE",
@@ -497,6 +512,96 @@
           "oklch(76% 0.13 230)",
           "oklch(89% 0.08 230)",
           "oklch(96% 0.03 230)"
+        ]
+      },
+      "dept-sky": {
+        "role": "accent",
+        "displayName": "Adesivo Céu (departamento)",
+        "canonical": "#38BDF8",
+        "tonalRamp": [
+          "oklch(18% 0.05 230)",
+          "oklch(29% 0.08 230)",
+          "oklch(40% 0.11 230)",
+          "oklch(51% 0.14 230)",
+          "oklch(63% 0.16 230)",
+          "oklch(76% 0.13 230)",
+          "oklch(89% 0.08 230)",
+          "oklch(96% 0.03 230)"
+        ]
+      },
+      "dept-teal": {
+        "role": "accent",
+        "displayName": "Adesivo Turquesa (departamento)",
+        "canonical": "#2DD4BF",
+        "tonalRamp": [
+          "oklch(18% 0.05 175)",
+          "oklch(29% 0.08 175)",
+          "oklch(40% 0.11 175)",
+          "oklch(51% 0.14 175)",
+          "oklch(63% 0.16 175)",
+          "oklch(76% 0.13 175)",
+          "oklch(89% 0.08 175)",
+          "oklch(96% 0.03 175)"
+        ]
+      },
+      "dept-lime": {
+        "role": "accent",
+        "displayName": "Adesivo Lima (departamento)",
+        "canonical": "#A3E635",
+        "tonalRamp": [
+          "oklch(18% 0.06 130)",
+          "oklch(29% 0.1 130)",
+          "oklch(40% 0.14 130)",
+          "oklch(51% 0.17 130)",
+          "oklch(63% 0.19 130)",
+          "oklch(76% 0.16 130)",
+          "oklch(89% 0.1 130)",
+          "oklch(96% 0.05 130)"
+        ]
+      },
+      "dept-pink": {
+        "role": "accent",
+        "displayName": "Adesivo Rosa (departamento)",
+        "canonical": "#F472B6",
+        "tonalRamp": [
+          "oklch(18% 0.06 350)",
+          "oklch(29% 0.1 350)",
+          "oklch(40% 0.14 350)",
+          "oklch(51% 0.17 350)",
+          "oklch(63% 0.19 350)",
+          "oklch(76% 0.15 350)",
+          "oklch(89% 0.09 350)",
+          "oklch(96% 0.04 350)"
+        ]
+      },
+      "dept-indigo": {
+        "role": "accent",
+        "displayName": "Adesivo Índigo (departamento)",
+        "canonical": "#818CF8",
+        "tonalRamp": [
+          "oklch(18% 0.06 275)",
+          "oklch(29% 0.1 275)",
+          "oklch(40% 0.14 275)",
+          "oklch(51% 0.17 275)",
+          "oklch(63% 0.19 275)",
+          "oklch(76% 0.15 275)",
+          "oklch(89% 0.09 275)",
+          "oklch(96% 0.04 275)"
+        ]
+      },
+      "dept-fuchsia": {
+        "role": "accent",
+        "displayName": "Adesivo Fúcsia (departamento)",
+        "canonical": "#E879F9",
+        "tonalRamp": [
+          "oklch(18% 0.06 320)",
+          "oklch(29% 0.1 320)",
+          "oklch(40% 0.14 320)",
+          "oklch(51% 0.17 320)",
+          "oklch(63% 0.19 320)",
+          "oklch(76% 0.15 320)",
+          "oklch(89% 0.09 320)",
+          "oklch(96% 0.04 320)"
         ]
       }
     },
