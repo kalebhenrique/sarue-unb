@@ -117,11 +117,6 @@ export function isDecemberRecessCountdown(
   return countdown?.mode === "starting" && todayIso.slice(5, 7) === "12";
 }
 
-export function getCountdownTodayIso(): string {
-  // shortcut: data mockada temporariamente para preview do recesso de dezembro, reverter para getLocalTodayIso()
-  return "2026-12-20";
-}
-
 export function useIsDecemberRecess(): boolean {
   const { useCases } = useContainer();
   const [calendars, setCalendars] = useState<AcademicCalendar[]>([]);
@@ -136,7 +131,7 @@ export function useIsDecemberRecess(): boolean {
     };
   }, [useCases.getAcademicCalendar]);
 
-  const todayIso = getCountdownTodayIso();
+  const todayIso = getLocalTodayIso();
   return useMemo(
     () =>
       isDecemberRecessCountdown(
@@ -236,7 +231,7 @@ export const SemesterOverviewCard: React.FC = () => {
     useCalendar();
   const [deadlinesSheetOpen, setDeadlinesSheetOpen] = useState(false);
 
-  const todayIso = getCountdownTodayIso();
+  const todayIso = getLocalTodayIso();
   const tomorrowIso = useMemo(() => addDaysIso(todayIso, 1), [todayIso]);
 
   const countdown = useMemo(
