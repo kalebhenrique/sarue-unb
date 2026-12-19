@@ -292,7 +292,10 @@ body {
   *, *::before, *::after {
     transition-duration: 1ms !important;
   }
-  .animate-pulse {
+  .animate-pulse,
+  .animate-festive-blink,
+  .animate-festive-bulb-a,
+  .animate-festive-bulb-b {
     animation: none !important;
   }
 }
@@ -302,7 +305,10 @@ body {
 html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
   transition-duration: 1ms !important;
 }
-html.reduce-motion .animate-pulse {
+html.reduce-motion .animate-pulse,
+html.reduce-motion .animate-festive-blink,
+html.reduce-motion .animate-festive-bulb-a,
+html.reduce-motion .animate-festive-bulb-b {
   animation: none !important;
 }
 
@@ -333,4 +339,36 @@ input::-ms-clear {
   to {
     transform: scaleX(1);
   }
+}
+
+@keyframes sarue-festive-blink {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.98);
+  }
+}
+
+.animate-festive-blink {
+  animation: sarue-festive-blink 1.8s ease-in-out infinite;
+}
+
+@keyframes sarue-festive-bulb {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.animate-festive-bulb-a {
+  animation: sarue-festive-bulb 1.6s ease-in-out infinite;
+}
+
+.animate-festive-bulb-b {
+  animation: sarue-festive-bulb 1.6s ease-in-out 0.8s infinite;
 }

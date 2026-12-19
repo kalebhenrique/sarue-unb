@@ -514,6 +514,32 @@ Componentes Curriculares Cursados/Cursando
       expect(m.chOptativaTotal).toBe(3600 - (m.chObrigatoriaTotal ?? 0));
     });
 
+    it('não conta MATR fantasma de código já lançado no mesmo período como cursando', () => {
+      // Quirk do SIGAA: a linha de matrícula (MATR) permanece na seção Cursando
+      // mesmo depois da nota final (APR) aparecer no histórico.
+      const profile: StudentAcademicProfile = {
+        matricula: '202000000',
+        courseName: 'ENGENHARIA DE COMPUTAÇÃO',
+        level: 'GRADUAÇÃO',
+        admissionYear: '2022.1',
+        completedDisciplines: [
+          { code: 'CIC0099', name: 'OAC', workloadHours: 60, period: '2026.2', grade: 'MM', situation: 'APR', isCompleted: true },
+          { code: 'CIC0099', name: 'OAC', workloadHours: 60, period: '2026.2', situation: 'MATR', isCompleted: false },
+          { code: 'CIC0123', name: 'IA', workloadHours: 60, period: '2026.2', situation: 'MATR', isCompleted: false },
+        ],
+        manualCompletedCodes: [],
+        manualUncompletedCodes: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      const flowchart = flowchartUseCase.execute(MOCK_CURRICULUM, profile);
+
+      expect(flowchart.metrics.inProgressCount).toBe(1); // só IA; OAC já lançada
+      expect(
+        flowchart.inProgressDisciplines?.map((d) => d.code),
+      ).toEqual(['CIC0123']);
+    });
+
     it('deve expor totais exigidos por categoria com carga complementar e optativa mínima', () => {
       const profile: StudentAcademicProfile = {
         matricula: '',

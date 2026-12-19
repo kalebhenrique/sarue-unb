@@ -38,17 +38,22 @@ export async function resolveCourseIdForProfile(
   }
 }
 
-// Cache de sessão para navegação instantânea
 let cachedCurricula: CurriculumStructure[] | null = null;
 let cachedCurriculaScope: string | null = null;
 let cachedProfile: StudentAcademicProfile | null | undefined;
 let cachedSelectedCurriculum: CurriculumStructure | null = null;
+let myCourseCacheGeneration = 0;
+
+export function getMyCourseCacheGeneration(): number {
+  return myCourseCacheGeneration;
+}
 
 export function resetMyCourseCache() {
   cachedProfile = null;
   cachedCurricula = null;
   cachedCurriculaScope = null;
   cachedSelectedCurriculum = null;
+  myCourseCacheGeneration += 1;
   notifyMyCourseListeners();
 }
 
@@ -110,7 +115,7 @@ export function useMyCourse() {
         curricula =
           cachedCurriculaScope === 'ALL' && cachedCurricula
             ? cachedCurricula
-            : await useCases.manageAcademicProfile.getAllCurricula();
+            : await useCases.manageAcademicProfile.listCurriculumSummaries();
         curriculaScope = 'ALL';
       }
 
@@ -211,25 +216,20 @@ export function useMyCourse() {
           }
         }
 
-        const stillMissing = currentProfile.completedDisciplines.some((cd) => !cd.name || cd.name === cd.code);
-        if (stillMissing && typeof fetch !== 'undefined') {
+        const stillMissingCodes = currentProfile.completedDisciplines
+          .filter((cd) => !cd.name || cd.name === cd.code)
+          .map((cd) => cd.code);
+        if (stillMissingCodes.length > 0) {
           try {
-            const res = await fetch('/data/classes.json');
-            if (res.ok) {
-              const classesData = (await res.json()) as Array<{ code: string; name: string }>;
-              const classMap = new Map<string, string>();
-              for (const cl of classesData) {
-                if (cl.code && cl.name && !classMap.has(cl.code)) {
-                  classMap.set(cl.code, cl.name);
-                }
-              }
-              for (const cd of currentProfile.completedDisciplines) {
-                if (!cd.name || cd.name === cd.code) {
-                  const realName = classMap.get(cd.code);
-                  if (realName) {
-                    cd.name = realName;
-                    healed = true;
-                  }
+            const resolvedMap =
+              await useCases.manageAcademicProfile.resolveDisciplineNames(stillMissingCodes);
+            for (const cd of currentProfile.completedDisciplines) {
+              if (!cd.name || cd.name === cd.code) {
+                const realName =
+                  resolvedMap[cd.code.toUpperCase()] ?? resolvedMap[cd.code];
+                if (realName) {
+                  cd.name = realName;
+                  healed = true;
                 }
               }
             }
@@ -309,7 +309,20 @@ export function useMyCourse() {
           }
         }
 
-        cachedSelectedCurriculum = matched || curricula[0];
+        let finalSelected = matched || curricula[0];
+        if (
+          finalSelected &&
+          (finalSelected.isSummaryOnly || finalSelected.mandatoryDisciplines.length === 0)
+        ) {
+          const hydrated = await useCases.manageAcademicProfile.findCurriculumByIdOrCode(
+            finalSelected.id,
+            finalSelected.code,
+          );
+          if (hydrated) {
+            finalSelected = hydrated;
+          }
+        }
+        cachedSelectedCurriculum = finalSelected;
         if (!mountedRef.current || requestId !== requestIdRef.current) return;
         setSelectedCurriculum(cachedSelectedCurriculum);
       } else {
@@ -472,15 +485,26 @@ export function useMyCourse() {
 
   const selectCurriculum = useCallback(async (curr: CurriculumStructure) => {
     try {
-      const updated = await useCases.manageAcademicProfile.setCurriculum(curr);
+      // Se veio de `listCurriculumSummaries` (~65 KB), hidrata apenas a matriz escolhida (~150 KB)
+      let fullCurr = curr;
+      if (curr.isSummaryOnly || curr.mandatoryDisciplines.length === 0) {
+        const fetched = await useCases.manageAcademicProfile.findCurriculumByIdOrCode(
+          curr.id,
+          curr.code,
+        );
+        if (fetched) {
+          fullCurr = fetched;
+        }
+      }
+      const updated = await useCases.manageAcademicProfile.setCurriculum(fullCurr);
       cachedProfile = updated;
       setProfile(updated);
-      cachedSelectedCurriculum = curr;
-      setSelectedCurriculum(curr);
+      cachedSelectedCurriculum = fullCurr;
+      setSelectedCurriculum(fullCurr);
       notifyMyCourseListeners();
       toast.add({
         title: 'Matriz Curricular alterada',
-        description: `${curr.courseName} (${curr.code})`,
+        description: `${fullCurr.courseName} (${fullCurr.code})`,
         type: 'info',
       });
     } catch {
@@ -573,12 +597,12 @@ export function useMyCourse() {
 
   const loadAllCurricula = useCallback(async (): Promise<CurriculumStructure[]> => {
     try {
-      const all = await useCases.manageAcademicProfile.getAllCurricula();
-      if (all.length > 0) {
-        cachedCurricula = all;
+      const summaries = await useCases.manageAcademicProfile.listCurriculumSummaries();
+      if (summaries.length > 0) {
+        cachedCurricula = summaries;
         cachedCurriculaScope = 'ALL';
-        setAllCurricula(all);
-        return all;
+        setAllCurricula(summaries);
+        return summaries;
       }
     } catch (e) {
       console.warn('[useMyCourse] Falha ao carregar catálogo completo de matrizes:', e);
@@ -601,6 +625,15 @@ export function useMyCourse() {
             norm(c.courseName) === normCourse &&
             c.code.startsWith(nativeCode.split('/')[0])
         );
+      }
+      if (!native || native.isSummaryOnly || native.mandatoryDisciplines.length === 0) {
+        const fetched = await useCases.manageAcademicProfile.findCurriculumByIdOrCode(
+          native?.id || profile?.nativeCurriculumId,
+          nativeCode,
+        );
+        if (fetched) {
+          native = fetched;
+        }
       }
       const updated: StudentAcademicProfile = {
         ...profile!,

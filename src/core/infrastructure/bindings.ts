@@ -20,9 +20,12 @@ export const commands = {
 	getSigaaProfessors: () => typedError<ScrapedProfessor[], string>(__TAURI_INVOKE("get_sigaa_professors")),
 	scrapeSigaaClasses: (departmentId: string, year: string, period: string) => typedError<ScrapedDiscipline[], string>(__TAURI_INVOKE("scrape_sigaa_classes", { departmentId, year, period })),
 	searchSigaaClasses: (departmentId: string, year: string, period: string, query: string) => typedError<ScrapedDiscipline[], string>(__TAURI_INVOKE("search_sigaa_classes", { departmentId, year, period, query })),
+	getSigaaClassesByCodes: (codes: string[], year: string, period: string) => typedError<ScrapedDiscipline[], string>(__TAURI_INVOKE("get_sigaa_classes_by_codes", { codes, year, period })),
 	getCoursesCatalog: () => typedError<CourseCatalogItem[], string>(__TAURI_INVOKE("get_courses_catalog")),
 	getCourseCurriculum: (courseId: string) => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("get_course_curriculum", { courseId })),
 	getAllCurricula: () => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("get_all_curricula")),
+	listCurriculumSummaries: () => typedError<CurriculumSummaryDto[], string>(__TAURI_INVOKE("list_curriculum_summaries")),
+	resolveDisciplineNames: (codes: string[]) => typedError<{ [key in string]: string }, string>(__TAURI_INVOKE("resolve_discipline_names", { codes })),
 	findCurriculaByPrefix: (prefix: string) => typedError<CurriculumStructure[], string>(__TAURI_INVOKE("find_curricula_by_prefix", { prefix })),
 	findCurriculumByIdOrCode: (curriculumId: string | null, curriculumCode: string | null) => typedError<{
 	id: string,
@@ -51,6 +54,14 @@ export const commands = {
 	restoreVaultFile: (filename: string) => typedError<null, string>(__TAURI_INVOKE("restore_vault_file", { filename })),
 	fetchProfessorEvaluationsCsv: (forceRefresh: boolean) => typedError<string, string>(__TAURI_INVOKE("fetch_professor_evaluations_csv", { forceRefresh })),
 	fetchProfessorEvaluationsBundle: (forceRefresh: boolean) => typedError<string, string>(__TAURI_INVOKE("fetch_professor_evaluations_bundle", { forceRefresh })),
+	queryProfessorEvaluations: (filters: {
+	query?: string | null,
+	campus?: string | null,
+	recommendation?: string | null,
+	difficulty?: string | null,
+	attendance?: string | null,
+	sortBy?: string | null,
+} | null, forceRefresh: boolean, includeUnfiltered: boolean) => typedError<ProfessorEvaluationsQueryResultDto_Serialize, string>(__TAURI_INVOKE("query_professor_evaluations", { filters, forceRefresh, includeUnfiltered })),
 	setBackgroundRun: (enabled: boolean) => typedError<null, string>(__TAURI_INVOKE("set_background_run", { enabled })),
 	isBackgroundRunEnabled: () => typedError<boolean, string>(__TAURI_INVOKE("is_background_run_enabled")),
 	getSyncOnlyOnWifi: () => typedError<boolean, string>(__TAURI_INVOKE("get_sync_only_on_wifi")),
@@ -96,6 +107,11 @@ export const commands = {
 	displayName: string,
 } | null, string>(__TAURI_INVOKE("pick_vault_directory")),
 	validateVaultDirectory: (location: string) => typedError<VaultValidationDto, string>(__TAURI_INVOKE("validate_vault_directory", { location })),
+	statVaultFile: (location: string, filename: string) => typedError<{
+	dirExists: boolean,
+	exists: boolean,
+	fingerprint: string | null,
+} | null, string>(__TAURI_INVOKE("stat_vault_file", { location, filename })),
 	readVaultFiles: (location: string, filenames: string[]) => typedError<VaultFileDto[], string>(__TAURI_INVOKE("read_vault_files", { location, filenames })),
 	writeVaultFile: (location: string, filename: string, content: string) => typedError<null, string>(__TAURI_INVOKE("write_vault_file", { location, filename, content })),
 	googleCalendarIsConfigured: () => __TAURI_INVOKE<boolean>("google_calendar_is_configured"),
@@ -107,6 +123,7 @@ export const commands = {
 	googleCalendarUpsertEvent: (accessToken: string, calendarId: string, event: GoogleCalendarEventInput, existingGoogleEventId: string | null) => typedError<GoogleCalendarUpsertResult, string>(__TAURI_INVOKE("google_calendar_upsert_event", { accessToken, calendarId, event, existingGoogleEventId })),
 	googleCalendarDeleteEvent: (accessToken: string, calendarId: string, googleEventId: string) => typedError<null, string>(__TAURI_INVOKE("google_calendar_delete_event", { accessToken, calendarId, googleEventId })),
 	googleCalendarListEvents: (accessToken: string, calendarId: string) => typedError<GoogleCalendarRemoteEvent[], string>(__TAURI_INVOKE("google_calendar_list_events", { accessToken, calendarId })),
+	ensureSqliteLegacyColumns: (dbName: string) => typedError<null, string>(__TAURI_INVOKE("ensure_sqlite_legacy_columns", { dbName })),
 };
 
 /* Types */
@@ -206,9 +223,64 @@ export type CurriculumStructure = {
 	complementary_disciplines?: CurriculumDiscipline[],
 };
 
+/**  Resumo leve de uma estrutura curricular (~65 KB para toda a UnB vs ~25.5 MB com 189k disciplinas). */
+export type CurriculumSummaryDto = {
+	id: string,
+	course_id: string,
+	course_name: string,
+	code: string,
+	created_year?: string | null,
+	status: string,
+	shift?: string | null,
+	total_hours?: number | null,
+	mandatory_count: number,
+	elective_count: number,
+	complementary_count: number,
+};
+
 export type Department = {
 	id: string,
 	name: string,
+};
+
+export type DisciplineSummaryDto = DisciplineSummaryDto_Serialize | DisciplineSummaryDto_Deserialize;
+
+export type DisciplineSummaryDto_Deserialize = {
+	disciplineKey: string,
+	disciplineName: string,
+	disciplineCode?: string | null,
+	isSigaaVerified?: boolean | null,
+	evaluationsCount: number,
+	professorsCount: number,
+	averageDidatica: number | null,
+	recommendYesCount: number,
+	recommendDependeCount: number,
+	recommendNoCount: number,
+	recommendationRate: number,
+	hasConsistentLevels?: boolean | null,
+	campuses: string[],
+	departments: string[],
+	professors: string[],
+	evaluations: ProfessorEvaluationDto_Deserialize[],
+};
+
+export type DisciplineSummaryDto_Serialize = {
+	disciplineKey: string,
+	disciplineName: string,
+	disciplineCode?: string | null,
+	isSigaaVerified?: boolean | null,
+	evaluationsCount: number,
+	professorsCount: number,
+	averageDidatica: number | null,
+	recommendYesCount: number,
+	recommendDependeCount: number,
+	recommendNoCount: number,
+	recommendationRate: number,
+	hasConsistentLevels?: boolean | null,
+	campuses: string[],
+	departments: string[],
+	professors: string[],
+	evaluations: ProfessorEvaluationDto_Serialize[],
 };
 
 export type FeedAttachment = {
@@ -343,6 +415,193 @@ export type ProfessorDegree = {
 	end_year?: string | null,
 	course?: string | null,
 	institution?: string | null,
+};
+
+export type ProfessorDegreeEvalDto = ProfessorDegreeEvalDto_Serialize | ProfessorDegreeEvalDto_Deserialize;
+
+export type ProfessorDegreeEvalDto_Deserialize = {
+	level: string,
+	course?: string | null,
+	institution?: string | null,
+} & {
+	startYear?: string | null,
+} | {
+	start_year?: string | null,
+} & {
+	endYear?: string | null,
+} | {
+	end_year?: string | null,
+};
+
+export type ProfessorDegreeEvalDto_Serialize = {
+	level: string,
+	startYear?: string | null,
+	endYear?: string | null,
+	course?: string | null,
+	institution?: string | null,
+};
+
+export type ProfessorEvaluationDto = ProfessorEvaluationDto_Serialize | ProfessorEvaluationDto_Deserialize;
+
+export type ProfessorEvaluationDto_Deserialize = {
+	id: string,
+	timestamp?: string,
+	createdAtIso?: string,
+	campus: string,
+	campusRaw?: string,
+	discipline: string,
+	disciplineRaw?: string | null,
+	disciplineCode?: string | null,
+	modality?: string,
+	semester?: string,
+	department?: string,
+	professor: string,
+	professorRaw?: string | null,
+	siape?: string | null,
+	photoUrl?: string | null,
+	isSigaaVerified?: boolean | null,
+	didaticaScore?: number | null,
+	didaticaRaw?: string,
+	difficulty?: string,
+	difficultyLevel?: string | null,
+	workload?: string,
+	workloadLevel?: string | null,
+	material?: string,
+	recommendation: string,
+	recommendationRaw?: string,
+	feedback?: string,
+	evaluationMethods?: string,
+	hasMonitor?: string,
+	attendance?: string,
+	attendanceStrictness?: string,
+	outcome?: string,
+	caresAboutStudents?: string,
+	learnedContent?: string,
+};
+
+export type ProfessorEvaluationDto_Serialize = {
+	id: string,
+	timestamp: string,
+	createdAtIso: string,
+	campus: string,
+	campusRaw: string,
+	discipline: string,
+	disciplineRaw?: string | null,
+	disciplineCode?: string | null,
+	modality: string,
+	semester: string,
+	department: string,
+	professor: string,
+	professorRaw?: string | null,
+	siape?: string | null,
+	photoUrl?: string | null,
+	isSigaaVerified?: boolean | null,
+	didaticaScore: number | null,
+	didaticaRaw: string,
+	difficulty: string,
+	difficultyLevel?: string | null,
+	workload: string,
+	workloadLevel?: string | null,
+	material: string,
+	recommendation: string,
+	recommendationRaw: string,
+	feedback: string,
+	evaluationMethods: string,
+	hasMonitor: string,
+	attendance: string,
+	attendanceStrictness: string,
+	outcome: string,
+	caresAboutStudents: string,
+	learnedContent: string,
+};
+
+export type ProfessorEvaluationFiltersDto = {
+	query?: string | null,
+	campus?: string | null,
+	recommendation?: string | null,
+	difficulty?: string | null,
+	attendance?: string | null,
+	sortBy?: string | null,
+};
+
+export type ProfessorEvaluationsQueryResultDto = ProfessorEvaluationsQueryResultDto_Serialize | ProfessorEvaluationsQueryResultDto_Deserialize;
+
+export type ProfessorEvaluationsQueryResultDto_Deserialize = {
+	summaries: ProfessorSummaryDto_Deserialize[],
+	disciplineSummaries: DisciplineSummaryDto_Deserialize[],
+	unfilteredSummaries?: ProfessorSummaryDto_Deserialize[] | null,
+	unfilteredDisciplineSummaries?: DisciplineSummaryDto_Deserialize[] | null,
+};
+
+export type ProfessorEvaluationsQueryResultDto_Serialize = {
+	summaries: ProfessorSummaryDto_Serialize[],
+	disciplineSummaries: DisciplineSummaryDto_Serialize[],
+	unfilteredSummaries?: ProfessorSummaryDto_Serialize[] | null,
+	unfilteredDisciplineSummaries?: DisciplineSummaryDto_Serialize[] | null,
+};
+
+export type ProfessorSigaaProfileDto = ProfessorSigaaProfileDto_Serialize | ProfessorSigaaProfileDto_Deserialize;
+
+export type ProfessorSigaaProfileDto_Deserialize = {
+	sigaaUrl?: string | null,
+	lattesUrl?: string | null,
+	email?: string | null,
+	description?: string | null,
+	interests?: string | null,
+	education?: ProfessorDegreeEvalDto_Deserialize[] | null,
+	taughtDisciplines?: ProfessorTaughtDiscipline[] | null,
+};
+
+export type ProfessorSigaaProfileDto_Serialize = {
+	sigaaUrl?: string | null,
+	lattesUrl?: string | null,
+	email?: string | null,
+	description?: string | null,
+	interests?: string | null,
+	education?: ProfessorDegreeEvalDto_Serialize[] | null,
+	taughtDisciplines?: ProfessorTaughtDiscipline[] | null,
+};
+
+export type ProfessorSummaryDto = ProfessorSummaryDto_Serialize | ProfessorSummaryDto_Deserialize;
+
+export type ProfessorSummaryDto_Deserialize = {
+	professorKey: string,
+	professorName: string,
+	siape?: string | null,
+	photoUrl?: string | null,
+	isSigaaVerified?: boolean | null,
+	sigaaProfile?: ProfessorSigaaProfileDto_Deserialize | null,
+	evaluationsCount: number,
+	averageDidatica: number | null,
+	recommendYesCount: number,
+	recommendDependeCount: number,
+	recommendNoCount: number,
+	recommendationRate: number,
+	hasConsistentLevels?: boolean | null,
+	campuses: string[],
+	departments: string[],
+	disciplines: string[],
+	evaluations: ProfessorEvaluationDto_Deserialize[],
+};
+
+export type ProfessorSummaryDto_Serialize = {
+	professorKey: string,
+	professorName: string,
+	siape?: string | null,
+	photoUrl?: string | null,
+	isSigaaVerified?: boolean | null,
+	sigaaProfile?: ProfessorSigaaProfileDto_Serialize | null,
+	evaluationsCount: number,
+	averageDidatica: number | null,
+	recommendYesCount: number,
+	recommendDependeCount: number,
+	recommendNoCount: number,
+	recommendationRate: number,
+	hasConsistentLevels?: boolean | null,
+	campuses: string[],
+	departments: string[],
+	disciplines: string[],
+	evaluations: ProfessorEvaluationDto_Serialize[],
 };
 
 export type ProfessorTaughtDiscipline = {
@@ -512,6 +771,12 @@ export type TeamsCreds = {
 export type VaultFileDto = {
 	filename: string,
 	content: string,
+};
+
+export type VaultFileStatDto = {
+	dirExists: boolean,
+	exists: boolean,
+	fingerprint: string | null,
 };
 
 export type VaultStatus = {

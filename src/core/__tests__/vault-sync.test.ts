@@ -264,4 +264,35 @@ describe('vault-sync.service (arquivo único sarue-vault.json)', () => {
       gradeShift: 'matutino',
     });
   });
+
+  it('reaproveita cache remoto via statFile sem reler disco ou criar probe no sync no-op', async () => {
+    const repos = createTestRepos();
+    await repos.userEventsRepo.saveEvent(
+      makeEvent('ev-cache', 'Seminário', '2026-12-05T10:00:00.000Z'),
+    );
+
+    const vaultStorage = new InMemoryVaultStorageAdapter({ supported: true });
+    vaultStorage.seedDirectory(VAULT_DIR);
+
+    await linkVaultDirectory(
+      { location: VAULT_DIR, displayName: 'Sarue Vault' },
+      'use-local',
+      { repos, vaultStorage, appVersion: '0.7.3' },
+    );
+
+    const readsBefore = vaultStorage.readFilesCallCount;
+    const validatesBefore = vaultStorage.validateDirectoryCallCount;
+
+    const syncRes = await syncVault({
+      repos,
+      vaultStorage,
+      appVersion: '0.7.3',
+    });
+
+    expect(syncRes?.pulledCategories).toEqual([]);
+    expect(syncRes?.pushedCategories).toEqual([]);
+    expect(syncRes?.mergedCategories).toEqual([]);
+    expect(vaultStorage.readFilesCallCount).toBe(readsBefore);
+    expect(vaultStorage.validateDirectoryCallCount).toBe(validatesBefore);
+  });
 });

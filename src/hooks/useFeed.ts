@@ -90,20 +90,30 @@ export function useFeed() {
   const loadFeed = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     try {
-      const [feedItems, absoluteItems, courseList, disciplinesResult] =
+      const isDefaultFilter =
+        selectedPlatform === "all" &&
+        selectedType === "all" &&
+        !debouncedSearchQuery &&
+        !showArchived;
+
+      // Evita executar duas queries idênticas em `feed_items` quando os filtros estão no padrão.
+      const [feedItems, absoluteItemsOrNull, courseList, disciplinesResult] =
         await Promise.all([
           useCases.getFeed.execute({
             platform: selectedPlatform,
             itemType: selectedType,
             searchQuery: debouncedSearchQuery,
-            onlyArchived: showArchived ? true : undefined,
+            onlyArchived: showArchived ? true : false,
           }),
-          useCases.getFeed.execute({
-            onlyArchived: false,
-          }),
+          isDefaultFilter
+            ? Promise.resolve(null)
+            : useCases.getFeed.execute({
+                onlyArchived: false,
+              }),
           useCases.getCourses.execute(),
           useCases.getCourses.getDisciplines(),
         ]);
+      const absoluteItems = absoluteItemsOrNull ?? feedItems;
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
       setItems(feedItems);
@@ -113,12 +123,6 @@ export function useFeed() {
       setDisciplines(disciplinesResult.disciplines);
       setUnmatchedCourses(disciplinesResult.unmatchedCourses);
       setOtherCourses(disciplinesResult.otherCourses);
-
-      const isDefaultFilter =
-        selectedPlatform === "all" &&
-        selectedType === "all" &&
-        !debouncedSearchQuery &&
-        !showArchived;
 
       cachedFeedSnapshot = {
         items: isDefaultFilter ? feedItems : absoluteItems,
@@ -252,33 +256,28 @@ export function useFeed() {
     }
   };
 
-  // Ações em lote do modo Selecionar: executa em paralelo no SQLite local e notifica uma vez só no fim.
   const completeTasksBatch = async (ids: string[]) => {
     if (ids.length === 0) return;
-    await Promise.all(
-      ids.map((id) => useCases.getFeed.markAsCompleted(id, true)),
-    );
+    await useCases.getFeed.markAsCompletedBatch(ids, true);
+    const idSet = new Set(ids);
     setItems((prev) =>
       prev.map((item) =>
-        ids.includes(item.id) ? { ...item, isCompleted: true } : item,
+        idSet.has(item.id) ? { ...item, isCompleted: true } : item,
       ),
     );
-    // Conclusão muda prazos pendentes: o sino e o painel acompanham.
     notifyFeedListeners();
   };
 
   const archiveItemsBatch = async (ids: string[], isArchived: boolean) => {
     if (ids.length === 0) return;
-    await Promise.all(
-      ids.map((id) => useCases.getFeed.archiveItem(id, isArchived)),
-    );
-    // Mesma regra do single: quando o modo atual esconde os itens movidos, saem da lista
+    await useCases.getFeed.archiveItemsBatch(ids, isArchived);
+    const idSet = new Set(ids);
     if (showArchived !== isArchived) {
-      setItems((prev) => prev.filter((item) => !ids.includes(item.id)));
+      setItems((prev) => prev.filter((item) => !idSet.has(item.id)));
     } else {
       setItems((prev) =>
         prev.map((item) =>
-          ids.includes(item.id) ? { ...item, isArchived } : item,
+          idSet.has(item.id) ? { ...item, isArchived } : item,
         ),
       );
     }
@@ -292,7 +291,7 @@ export function useFeed() {
 
   const deleteItemsBatch = async (ids: string[]) => {
     if (ids.length === 0) return;
-    await Promise.all(ids.map((id) => useCases.getFeed.deleteItem(id)));
+    await useCases.getFeed.deleteItemsBatch(ids);
     const deletedSet = new Set(ids);
     setItems((prev) => prev.filter((item) => !deletedSet.has(item.id)));
     notifyFeedListeners();

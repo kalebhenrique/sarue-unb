@@ -22,6 +22,8 @@ interface EvaluationsSessionSnapshot {
   unfilteredDisciplineSummaries: DisciplineSummary[];
 }
 
+const DEFAULT_SORT_BY: ProfessorEvaluationSortBy = "recommendation_desc";
+
 let cachedEvalSnapshot: EvaluationsSessionSnapshot | null = null;
 
 export function useProfessorEvaluations() {
@@ -60,7 +62,7 @@ export function useProfessorEvaluations() {
     DifficultyLevel | "all"
   >("all");
   const [sortBy, setSortBy] = useState<ProfessorEvaluationSortBy>(
-    "recommendation_desc",
+    DEFAULT_SORT_BY,
   );
 
   const mountedRef = useRef(true);
@@ -89,52 +91,44 @@ export function useProfessorEvaluations() {
           sortBy,
         };
 
-        if (needsBaseLoad) {
-          // Aquece/atualiza a base enriquecida uma única vez antes de agregar
-          await useCases.getProfessorEvaluations.execute(
-            undefined,
+        const result = await useCases.getProfessorEvaluations.querySummaries(
+          filters,
+          {
             forceRefresh,
-          );
-          const [
-            summaryList,
-            disciplineSummaryList,
-            unfilteredSummaryList,
-            unfilteredDisciplineSummaryList,
-          ] = await Promise.all([
-            useCases.getProfessorEvaluations.getSummaries(filters, false),
-            useCases.getProfessorEvaluations.getDisciplineSummaries(
-              filters,
-              false,
-            ),
-            useCases.getProfessorEvaluations.getSummaries(undefined, false),
-            useCases.getProfessorEvaluations.getDisciplineSummaries(
-              undefined,
-              false,
-            ),
-          ]);
-          if (!mountedRef.current || requestId !== requestIdRef.current) return false;
-          setSummaries(summaryList);
-          setDisciplineSummaries(disciplineSummaryList);
-          setUnfilteredSummaries(unfilteredSummaryList);
-          setUnfilteredDisciplineSummaries(unfilteredDisciplineSummaryList);
+            includeUnfiltered: needsBaseLoad,
+          },
+        );
+        if (!mountedRef.current || requestId !== requestIdRef.current) return false;
+
+        setSummaries(result.summaries);
+        setDisciplineSummaries(result.disciplineSummaries);
+        const isDefaultQuery =
+          debouncedQuery.trim() === "" &&
+          selectedCampus === "all" &&
+          selectedDifficulty === "all" &&
+          sortBy === DEFAULT_SORT_BY;
+        if (needsBaseLoad) {
+          const nextUnfilteredSummaries =
+            result.unfilteredSummaries ?? result.summaries;
+          const nextUnfilteredDisciplineSummaries =
+            result.unfilteredDisciplineSummaries ?? result.disciplineSummaries;
+          setUnfilteredSummaries(nextUnfilteredSummaries);
+          setUnfilteredDisciplineSummaries(nextUnfilteredDisciplineSummaries);
+          cachedEvalSnapshot = isDefaultQuery
+            ? {
+                summaries: result.summaries,
+                disciplineSummaries: result.disciplineSummaries,
+                unfilteredSummaries: nextUnfilteredSummaries,
+                unfilteredDisciplineSummaries:
+                  nextUnfilteredDisciplineSummaries,
+              }
+            : null;
+        } else if (isDefaultQuery && cachedEvalSnapshot) {
           cachedEvalSnapshot = {
-            summaries: unfilteredSummaryList,
-            disciplineSummaries: unfilteredDisciplineSummaryList,
-            unfilteredSummaries: unfilteredSummaryList,
-            unfilteredDisciplineSummaries: unfilteredDisciplineSummaryList,
+            ...cachedEvalSnapshot,
+            summaries: result.summaries,
+            disciplineSummaries: result.disciplineSummaries,
           };
-        } else {
-          // Em mudanças de filtro/busca, recalcula apenas os agregados filtrados
-          const [summaryList, disciplineSummaryList] = await Promise.all([
-            useCases.getProfessorEvaluations.getSummaries(filters, false),
-            useCases.getProfessorEvaluations.getDisciplineSummaries(
-              filters,
-              false,
-            ),
-          ]);
-          if (!mountedRef.current || requestId !== requestIdRef.current) return false;
-          setSummaries(summaryList);
-          setDisciplineSummaries(disciplineSummaryList);
         }
 
         hasLoadedOnceRef.current = true;

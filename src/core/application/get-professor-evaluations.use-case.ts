@@ -14,7 +14,10 @@ import {
   hasConsistentDifficultyConsensus,
   professorKeyOf,
 } from "../domain/entities/professor-evaluation";
-import type { IProfessorEvaluationRepository } from "../domain/interfaces/professor-evaluation-repo.interface";
+import type {
+  IProfessorEvaluationRepository,
+  ProfessorEvaluationsQueryResult,
+} from "../domain/interfaces/professor-evaluation-repo.interface";
 import type { IGradeRepository } from "../domain/interfaces/grade-repo.interface";
 import { SIGAA_CURRENT_SEMESTER } from "../domain/entities/grade";
 
@@ -230,6 +233,70 @@ export class GetProfessorEvaluationsUseCase {
     return this.sortEvaluations(filtered, filters?.sortBy ?? "reviews_desc");
   }
 
+  async querySummaries(
+    filters?: ProfessorEvaluationFilters,
+    options?: { forceRefresh?: boolean; includeUnfiltered?: boolean },
+  ): Promise<ProfessorEvaluationsQueryResult> {
+    const forceRefresh = Boolean(options?.forceRefresh);
+    const includeUnfiltered = Boolean(options?.includeUnfiltered);
+
+    if (this.evaluationRepo.querySummaries) {
+      const nativeResult = await this.evaluationRepo.querySummaries(filters, {
+        forceRefresh,
+        includeUnfiltered,
+      });
+      if (nativeResult) {
+        return nativeResult;
+      }
+    }
+
+    if (forceRefresh) {
+      await this.getEnrichedEvaluations(true);
+    }
+
+    const [summaries, disciplineSummaries] = await Promise.all([
+      this.getSummaries(filters, false),
+      this.getDisciplineSummaries(filters, false),
+    ]);
+
+    if (!includeUnfiltered) {
+      return { summaries, disciplineSummaries };
+    }
+
+    const hasActiveFilter = Boolean(
+      filters &&
+      ((filters.query && filters.query.trim() !== "") ||
+        (filters.campus && filters.campus !== "all") ||
+        (filters.recommendation && filters.recommendation !== "all") ||
+        (filters.difficulty && filters.difficulty !== "all") ||
+        (filters.attendance && filters.attendance !== "all")),
+    );
+
+    if (
+      !hasActiveFilter &&
+      (!filters?.sortBy || filters.sortBy === "reviews_desc")
+    ) {
+      return {
+        summaries,
+        disciplineSummaries,
+        unfilteredSummaries: summaries,
+        unfilteredDisciplineSummaries: disciplineSummaries,
+      };
+    }
+
+    const [unfilteredSummaries, unfilteredDisciplineSummaries] =
+      await Promise.all([
+        this.getSummaries(undefined, false),
+        this.getDisciplineSummaries(undefined, false),
+      ]);
+    return {
+      summaries,
+      disciplineSummaries,
+      unfilteredSummaries,
+      unfilteredDisciplineSummaries,
+    };
+  }
+
   async getSummaries(
     filters?: ProfessorEvaluationFilters,
     forceRefresh = false,
@@ -278,6 +345,7 @@ export class GetProfessorEvaluationsUseCase {
         sigaaBySiape.set(siape, profile);
       }
     } else {
+      const built: Record<string, ProfessorSigaaProfile> = {};
       const sigaaCatalog =
         (await this.gradeRepo?.getProfessors?.().catch(() => [])) ?? [];
       for (const p of sigaaCatalog) {
@@ -291,7 +359,7 @@ export class GetProfessorEvaluationsUseCase {
           (p.education && p.education.length > 0) ||
           (p.taughtDisciplines && p.taughtDisciplines.length > 0)
         ) {
-          sigaaBySiape.set(p.siape, {
+          const profile: ProfessorSigaaProfile = {
             sigaaUrl: p.sigaaUrl,
             lattesUrl: p.lattesUrl,
             email: p.email,
@@ -299,9 +367,13 @@ export class GetProfessorEvaluationsUseCase {
             interests: p.interests,
             education: p.education,
             taughtDisciplines: p.taughtDisciplines,
-          });
+          };
+          sigaaBySiape.set(p.siape, profile);
+          built[p.siape] = profile;
         }
       }
+      // Cacheia o mapa construído (mesmo vazio) para nunca re-baixar 39 MB a cada tecla
+      this.profilesBySiapeCache = built;
     }
 
     for (const [professorKey, group] of groups.entries()) {

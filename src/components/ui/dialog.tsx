@@ -96,6 +96,7 @@ function DialogContent({
       <DialogOverlay className={mobileFullscreen ? "hidden md:block" : undefined} />
       <DialogFullscreenContext.Provider value={fullscreenCtx}>
         <div
+          style={{ bottom: "var(--ime-bottom, 0px)" }}
           className={cn(
             "fixed inset-0 z-50 flex items-center justify-center pointer-events-none",
             mobileFullscreen ? "p-0 md:p-4" : "p-4",
@@ -105,7 +106,7 @@ function DialogContent({
             data-slot="dialog-content"
             className={cn(
               mobileFullscreen
-                ? "relative pointer-events-auto bg-canvas data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 flex flex-col w-full h-dvh max-w-none rounded-none border-0 px-3 pt-3 pb-0 gap-4 overflow-y-auto overflow-x-hidden outline-hidden duration-150 [&>form]:flex [&>form]:flex-col [&>form]:flex-1 [&>form]:pb-0 md:[&>form]:block md:h-auto md:max-h-[90vh] md:grid md:max-w-lg md:rounded-lg md:border-2 md:border-ink md:p-6 md:overflow-hidden md:duration-200 md:data-closed:zoom-out-95 md:data-open:zoom-in-95 min-w-0"
+                ? "relative pointer-events-auto bg-canvas data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 flex flex-col w-full h-full max-w-none rounded-none border-0 px-3 pt-3 pb-0 gap-4 overflow-y-auto overflow-x-hidden outline-hidden duration-150 [&>form]:flex [&>form]:flex-col [&>form]:flex-1 [&>form]:pb-0 md:[&>form]:block md:h-auto md:max-h-[90vh] md:grid md:max-w-lg md:rounded-lg md:border-2 md:border-ink md:p-6 md:overflow-hidden md:duration-200 md:data-closed:zoom-out-95 md:data-open:zoom-in-95 min-w-0"
                 : "relative pointer-events-auto bg-canvas data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 grid w-full max-w-lg gap-4 rounded-lg border-2 border-ink p-6 duration-200 outline-hidden min-w-0 overflow-hidden",
               className,
             )}

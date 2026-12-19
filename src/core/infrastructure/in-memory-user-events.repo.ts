@@ -23,12 +23,22 @@ export class InMemoryUserEventsRepository implements IUserEventsRepository {
     this.events.set(event.id, { ...event });
   }
 
+  async saveEventsBatch(events: UserCalendarEvent[]): Promise<void> {
+    for (const event of events) {
+      this.events.set(event.id, { ...event });
+    }
+  }
+
   async updateEvent(event: UserCalendarEvent): Promise<void> {
     this.events.set(event.id, { ...event });
   }
 
   async deleteEvent(id: string): Promise<void> {
     this.events.delete(id);
+  }
+
+  async clearEvents(): Promise<void> {
+    this.events.clear();
   }
 
   async toggleCompleted(id: string): Promise<void> {

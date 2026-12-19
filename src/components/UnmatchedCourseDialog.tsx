@@ -84,8 +84,8 @@ export const UnmatchedCourseDialog: React.FC<UnmatchedCourseDialogProps> = ({
         if (!open) onClose();
       }}
     >
-      <DialogContent showCloseButton={true} className="sm:max-w-lg">
-        <DialogHeader className="pr-10">
+      <DialogContent mobileFullscreen showCloseButton={true} className="sm:max-w-lg">
+        <DialogHeader className="md:pr-10">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-neo-yellow border-2 border-ink flex items-center justify-center text-ink shrink-0">
               <Link2 className="w-4 h-4 stroke-[2.5]" />

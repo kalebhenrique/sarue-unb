@@ -3,6 +3,7 @@ import type {
   PickedVaultDirectory,
   VaultDirectoryValidation,
   VaultFileEntry,
+  VaultFileStat,
 } from '../domain/interfaces/vault-storage.interface';
 
 export class TauriVaultStorageAdapter implements IVaultStoragePort {
@@ -29,6 +30,18 @@ export class TauriVaultStorageAdapter implements IVaultStoragePort {
       valid: res.data.valid,
       reason: res.data.reason ?? undefined,
     };
+  }
+
+  async statFile(
+    location: string,
+    filename: string,
+  ): Promise<VaultFileStat | null> {
+    const { commands } = await import('./bindings');
+    const res = await commands.statVaultFile(location, filename);
+    if (res.status === 'error') {
+      throw new Error(res.error);
+    }
+    return res.data ?? null;
   }
 
   async readFiles(

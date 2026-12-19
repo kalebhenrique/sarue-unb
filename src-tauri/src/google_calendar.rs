@@ -225,11 +225,18 @@ struct RawTokenResponse {
     scope: Option<String>,
 }
 
+static GOOGLE_HTTP_CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+
 fn build_http_client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
+    if let Some(client) = GOOGLE_HTTP_CLIENT.get() {
+        return Ok(client.clone());
+    }
+    let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
         .build()
-        .map_err(|e| format!("Falha ao inicializar cliente HTTP: {e}"))
+        .map_err(|e| format!("Falha ao inicializar cliente HTTP: {e}"))?;
+    let _ = GOOGLE_HTTP_CLIENT.set(client.clone());
+    Ok(GOOGLE_HTTP_CLIENT.get().cloned().unwrap_or(client))
 }
 
 async fn exchange_code_for_tokens(

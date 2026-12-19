@@ -59,7 +59,13 @@ fn write_vault_key_file(path: &std::path::Path, key: &str) -> Result<(), String>
 
 #[command]
 #[specta::specta]
-pub fn get_or_create_vault_key(app: AppHandle) -> Result<String, String> {
+pub async fn get_or_create_vault_key(app: AppHandle) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || get_or_create_vault_key_blocking(&app))
+        .await
+        .map_err(|e| format!("Falha interna ao obter chave do cofre: {}", e))?
+}
+
+fn get_or_create_vault_key_blocking(app: &AppHandle) -> Result<String, String> {
     // Tupla única de perfil de ambiente para eliminar duplicação e alocações
     let (_service, _user, key_file_name) = if cfg!(debug_assertions) {
         ("br.unb.sarue.dev", "vault_master_key_dev", "vault_dev.key")
@@ -207,62 +213,74 @@ pub fn get_or_create_vault_key(app: AppHandle) -> Result<String, String> {
 
 #[command]
 #[specta::specta]
-pub fn delete_vault_file(app: AppHandle, filename: String) -> Result<(), String> {
+pub async fn delete_vault_file(app: AppHandle, filename: String) -> Result<(), String> {
     if !is_valid_vault_filename(&filename) {
         return Err("Nome de arquivo de cofre inválido".into());
     }
-    let data_dir = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| format!("Falha ao resolver diretório local de dados: {}", e))?;
-    let path = data_dir.join(&filename);
-    if path.exists() {
-        let _ = std::fs::remove_file(&path);
-    }
-    Ok(())
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let data_dir = app
+            .path()
+            .app_local_data_dir()
+            .map_err(|e| format!("Falha ao resolver diretório local de dados: {}", e))?;
+        let path = data_dir.join(&filename);
+        if path.exists() {
+            let _ = std::fs::remove_file(&path);
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("Falha interna ao remover arquivo do cofre: {}", e))?
 }
 
 #[command]
 #[specta::specta]
-pub fn backup_vault_file(app: AppHandle, filename: String) -> Result<String, String> {
+pub async fn backup_vault_file(app: AppHandle, filename: String) -> Result<String, String> {
     if !is_valid_vault_filename(&filename) {
         return Err("Nome de arquivo de cofre inválido".into());
     }
-    let data_dir = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| format!("Falha ao resolver diretório local de dados: {}", e))?;
-    let src = data_dir.join(&filename);
-    let timestamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let bak_filename = format!("{}.{}.bak", filename, timestamp);
-    let dst = data_dir.join(&bak_filename);
-    if src.exists() {
-        std::fs::rename(&src, &dst)
-            .map_err(|e| format!("Falha ao criar backup do cofre: {}", e))?;
-    }
-    Ok(bak_filename)
+    tokio::task::spawn_blocking(move || -> Result<String, String> {
+        let data_dir = app
+            .path()
+            .app_local_data_dir()
+            .map_err(|e| format!("Falha ao resolver diretório local de dados: {}", e))?;
+        let src = data_dir.join(&filename);
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let bak_filename = format!("{}.{}.bak", filename, timestamp);
+        let dst = data_dir.join(&bak_filename);
+        if src.exists() {
+            std::fs::rename(&src, &dst)
+                .map_err(|e| format!("Falha ao criar backup do cofre: {}", e))?;
+        }
+        Ok(bak_filename)
+    })
+    .await
+    .map_err(|e| format!("Falha interna ao criar backup do cofre: {}", e))?
 }
 
 #[command]
 #[specta::specta]
-pub fn restore_vault_file(app: AppHandle, filename: String) -> Result<(), String> {
+pub async fn restore_vault_file(app: AppHandle, filename: String) -> Result<(), String> {
     if !is_valid_vault_filename(&filename) {
         return Err("Nome de arquivo de cofre inválido".into());
     }
-    let data_dir = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| format!("Falha ao resolver diretório local de dados: {}", e))?;
-    let bak_path = data_dir.join(format!("{}.bak", filename));
-    let target_path = data_dir.join(&filename);
-    if bak_path.exists() {
-        std::fs::rename(&bak_path, &target_path)
-            .map_err(|e| format!("Falha ao restaurar backup do cofre: {}", e))?;
-    }
-    Ok(())
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let data_dir = app
+            .path()
+            .app_local_data_dir()
+            .map_err(|e| format!("Falha ao resolver diretório local de dados: {}", e))?;
+        let bak_path = data_dir.join(format!("{}.bak", filename));
+        let target_path = data_dir.join(&filename);
+        if bak_path.exists() {
+            std::fs::rename(&bak_path, &target_path)
+                .map_err(|e| format!("Falha ao restaurar backup do cofre: {}", e))?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("Falha interna ao restaurar backup do cofre: {}", e))?
 }
 
 #[command]
@@ -274,87 +292,96 @@ pub async fn sync_platforms(
     aprender3: Option<Aprender3Creds>,
     teams: Option<TeamsCreds>,
 ) -> Result<SyncResult, String> {
+    let want_aprender3 = platforms.contains(&PlatformType::Aprender3);
+    let want_sigaa = platforms.contains(&PlatformType::Sigaa);
+    let want_teams = platforms.contains(&PlatformType::Teams);
+
+    let aprender3_fut = async {
+        if !want_aprender3 {
+            return None;
+        }
+        let (cpf, senha) = match &aprender3 {
+            Some(c) => (c.cpf.trim(), c.password.as_str()),
+            None => ("", ""),
+        };
+        if cpf.is_empty() || senha.is_empty() {
+            return None;
+        }
+        let moodle = MoodleClient::new();
+        Some(moodle.sync_aprender3(cpf, senha).await)
+    };
+
+    let sigaa_fut = async {
+        if !want_sigaa {
+            return None;
+        }
+        let (matricula, senha) = match &sigaa {
+            Some(c) => (c.matricula.trim(), c.password.as_str()),
+            None => ("", ""),
+        };
+        if matricula.is_empty() || senha.is_empty() {
+            return None;
+        }
+        let client = SigaaClient::new();
+        Some(client.sync_sigaa(matricula, senha).await)
+    };
+
+    let teams_fut = async {
+        if !want_teams {
+            return None;
+        }
+        #[cfg(not(desktop))]
+        {
+            let _ = (&app, &teams);
+            None::<Result<(Vec<FeedItem>, Vec<Course>), String>>
+        }
+        #[cfg(desktop)]
+        {
+            #[cfg(target_os = "linux")]
+            {
+                // A sync via webview oculto (até 35s carregando o app inteiro
+                // do Teams) derrubava o WebProcess no Linux: a página principal
+                // recarregava sozinha e, às vezes, o app inteiro morria.
+                // Desligado no Linux até existir um caminho mais leve; a autenticação
+                // interativa (janela teams-auth) continua funcionando.
+                let _ = (&app, &teams);
+                None::<Result<(Vec<FeedItem>, Vec<Course>), String>>
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                let is_connected = teams.as_ref().and_then(|t| t.is_connected).unwrap_or(false);
+                let email = teams
+                    .as_ref()
+                    .and_then(|t| t.email.as_deref())
+                    .unwrap_or("");
+                if !is_connected {
+                    return None;
+                }
+                Some(crate::scraper::HiddenWebviewScraper::sync_teams(&app, email, "").await)
+            }
+        }
+    };
+
+    // Executa as plataformas solicitadas em paralelo para reduzir o tempo total de sync
+    let (aprender3_res, sigaa_res, teams_res) = tokio::join!(aprender3_fut, sigaa_fut, teams_fut);
+
     let mut all_items: Vec<FeedItem> = Vec::new();
     let mut all_courses: Vec<Course> = Vec::new();
     let mut errors: HashMap<PlatformType, String> = HashMap::new();
 
-    let moodle = MoodleClient::new();
-
-    for platform in platforms {
-        match platform {
-            PlatformType::Aprender3 => {
-                let (cpf, senha) = match &aprender3 {
-                    Some(c) => (c.cpf.trim(), c.password.as_str()),
-                    None => ("", ""),
-                };
-                if !cpf.is_empty() && !senha.is_empty() {
-                    match moodle.sync_aprender3(cpf, senha).await {
-                        Ok((items, courses)) => {
-                            all_items.extend(items);
-                            all_courses.extend(courses);
-                        }
-                        Err(e) => {
-                            errors.insert(PlatformType::Aprender3, e);
-                        }
-                    }
+    for (platform, result) in [
+        (PlatformType::Aprender3, aprender3_res),
+        (PlatformType::Sigaa, sigaa_res),
+        (PlatformType::Teams, teams_res),
+    ] {
+        if let Some(res) = result {
+            match res {
+                Ok((items, courses)) => {
+                    all_items.extend(items);
+                    all_courses.extend(courses);
                 }
-            }
-            PlatformType::Sigaa => {
-                let (matricula, senha) = match &sigaa {
-                    Some(c) => (c.matricula.trim(), c.password.as_str()),
-                    None => ("", ""),
-                };
-                if !matricula.is_empty() && !senha.is_empty() {
-                    let client = SigaaClient::new();
-                    match client.sync_sigaa(matricula, senha).await {
-                        Ok((items, courses)) => {
-                            all_items.extend(items);
-                            all_courses.extend(courses);
-                        }
-                        Err(e) => {
-                            errors.insert(PlatformType::Sigaa, e);
-                        }
-                    }
-                }
-            }
-            PlatformType::Teams => {
-                #[cfg(not(desktop))]
-                {
-                    let _ = (&app, &teams);
-                }
-                #[cfg(desktop)]
-                {
-                    #[cfg(target_os = "linux")]
-                    {
-                        // A sync via webview oculto (até 35s carregando o app inteiro
-                        // do Teams) derrubava o WebProcess no Linux: a página principal
-                        // recarregava sozinha e, às vezes, o app inteiro morria.
-                        // Desligado no Linux até existir um caminho mais leve; a autenticação
-                        // interativa (janela teams-auth) continua funcionando.
-                        let _ = (&app, &teams);
-                    }
-                    #[cfg(not(target_os = "linux"))]
-                    {
-                        let is_connected =
-                            teams.as_ref().and_then(|t| t.is_connected).unwrap_or(false);
-                        let email = teams
-                            .as_ref()
-                            .and_then(|t| t.email.as_deref())
-                            .unwrap_or("");
-                        if is_connected {
-                            match crate::scraper::HiddenWebviewScraper::sync_teams(&app, email, "")
-                                .await
-                            {
-                                Ok((items, courses)) => {
-                                    all_items.extend(items);
-                                    all_courses.extend(courses);
-                                }
-                                Err(e) => {
-                                    errors.insert(PlatformType::Teams, e);
-                                }
-                            }
-                        }
-                    }
+                Err(e) => {
+                    errors.insert(platform, e);
                 }
             }
         }
@@ -402,60 +429,10 @@ pub async fn get_sigaa_semesters() -> Result<Vec<crate::grade_scraper::SemesterO
 pub async fn get_sigaa_professors(
     app: AppHandle,
 ) -> Result<Vec<crate::grade_scraper::ScrapedProfessor>, String> {
-    // Android: fetch_static_json não lê disco e o catálogo (~39 MB) seria
-    // baixado do CDN a cada sessão. Cacheia em disco local com TTL de 24 h
-    // (catálogo é regenerado pelo workflow trimestral scrape-professors.yml).
-    #[cfg(target_os = "android")]
-    {
-        const PROFESSORS_CACHE_TTL: std::time::Duration =
-            std::time::Duration::from_secs(24 * 60 * 60);
-        let cache_path = app
-            .path()
-            .app_local_data_dir()
-            .map(|dir| dir.join("professors-cache.json"));
-
-        if let Ok(path) = &cache_path {
-            if let Ok(meta) = std::fs::metadata(path) {
-                let is_fresh = meta
-                    .modified()
-                    .ok()
-                    .and_then(|m| m.elapsed().ok())
-                    .map(|age| age < PROFESSORS_CACHE_TTL)
-                    .unwrap_or(false);
-                if is_fresh {
-                    if let Ok(content) = std::fs::read_to_string(path) {
-                        if let Ok(cached) = serde_json::from_str::<
-                            Vec<crate::grade_scraper::ScrapedProfessor>,
-                        >(&content)
-                        {
-                            if !cached.is_empty() {
-                                crate::grade_scraper::SigaaGradeScraper::warm_professors_cache(
-                                    cached.clone(),
-                                );
-                                return Ok(cached);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        let professors = crate::grade_scraper::SigaaGradeScraper::fetch_professors().await?;
-        if !professors.is_empty() {
-            if let Ok(path) = &cache_path {
-                if let Ok(json) = serde_json::to_string(&professors) {
-                    let _ = std::fs::write(path, json);
-                }
-            }
-        }
-        return Ok(professors);
-    }
-
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = &app;
-        crate::grade_scraper::SigaaGradeScraper::fetch_professors().await
-    }
+    // O cache persistente em disco (24h TTL + spawn_blocking + gravação de bytes brutos)
+    // agora vive centralizado em `SigaaGradeScraper::fetch_static_json` para Desktop e Android.
+    let _ = &app;
+    crate::grade_scraper::SigaaGradeScraper::fetch_professors().await
 }
 
 #[command]
@@ -492,6 +469,16 @@ pub async fn search_sigaa_classes(
 
 #[command]
 #[specta::specta]
+pub async fn get_sigaa_classes_by_codes(
+    codes: Vec<String>,
+    year: String,
+    period: String,
+) -> Result<Vec<crate::grade_scraper::ScrapedDiscipline>, String> {
+    crate::grade_scraper::SigaaGradeScraper::get_classes_by_codes(&codes, &year, &period).await
+}
+
+#[command]
+#[specta::specta]
 pub async fn get_courses_catalog() -> Result<Vec<crate::grade_scraper::CourseCatalogItem>, String> {
     crate::grade_scraper::SigaaGradeScraper::fetch_courses_catalog().await
 }
@@ -508,6 +495,21 @@ pub async fn get_course_curriculum(
 #[specta::specta]
 pub async fn get_all_curricula() -> Result<Vec<crate::grade_scraper::CurriculumStructure>, String> {
     crate::grade_scraper::SigaaGradeScraper::fetch_all_curricula().await
+}
+
+#[command]
+#[specta::specta]
+pub async fn list_curriculum_summaries(
+) -> Result<Vec<crate::grade_scraper::CurriculumSummaryDto>, String> {
+    crate::grade_scraper::SigaaGradeScraper::list_curriculum_summaries().await
+}
+
+#[command]
+#[specta::specta]
+pub async fn resolve_discipline_names(
+    codes: Vec<String>,
+) -> Result<HashMap<String, String>, String> {
+    crate::grade_scraper::SigaaGradeScraper::resolve_discipline_names(&codes).await
 }
 
 #[command]
@@ -829,24 +831,27 @@ pub async fn submit_sigaa_institutional_evaluation(
 
 #[command]
 #[specta::specta]
-pub fn solve_schedules(
+pub async fn solve_schedules(
     candidate_classes: Vec<crate::grade_scraper::ScrapedClass>,
     preference_shift: Option<char>,
 ) -> Result<Vec<crate::schedule_solver::ScheduleOption>, String> {
-    Ok(crate::schedule_solver::ScheduleSolver::solve(
-        candidate_classes,
-        preference_shift,
-    ))
+    tokio::task::spawn_blocking(move || {
+        crate::schedule_solver::ScheduleSolver::solve(candidate_classes, preference_shift)
+    })
+    .await
+    .map_err(|e| format!("Falha interna ao calcular opções de grade: {}", e))
 }
 
 #[command]
 #[specta::specta]
-pub fn check_schedule_conflicts(
+pub async fn check_schedule_conflicts(
     classes: Vec<crate::grade_scraper::ScrapedClass>,
 ) -> Result<Vec<String>, String> {
-    Ok(crate::schedule_solver::ScheduleSolver::find_conflicts(
-        &classes,
-    ))
+    tokio::task::spawn_blocking(move || {
+        crate::schedule_solver::ScheduleSolver::find_conflicts(&classes)
+    })
+    .await
+    .map_err(|e| format!("Falha interna ao verificar conflitos de horário: {}", e))
 }
 
 #[command]
@@ -907,21 +912,37 @@ const ACADEMIC_CALENDARS_CDN_URLS: &[&str] = &[
     "https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/calendars.json",
 ];
 
+static SHARED_CDN_HTTP_CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+
+fn shared_cdn_http_client() -> Result<reqwest::Client, String> {
+    if let Some(client) = SHARED_CDN_HTTP_CLIENT.get() {
+        return Ok(client.clone());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .user_agent("Sarue-UnB/0.7.4 (Tauri)")
+        .build()
+        .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
+    let _ = SHARED_CDN_HTTP_CLIENT.set(client.clone());
+    Ok(SHARED_CDN_HTTP_CLIENT.get().cloned().unwrap_or(client))
+}
+
 async fn fetch_cdn_json(
     urls: &[&str],
     resource_label: &str,
     empty_err: &str,
     fallback_err: &str,
 ) -> Result<String, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(10))
-        .user_agent("Sarue-UnB/0.7.3 (Tauri)")
-        .build()
-        .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
+    let client = shared_cdn_http_client()?;
 
     let mut last_err = String::new();
     for url in urls {
-        match client.get(*url).send().await {
+        match client
+            .get(*url)
+            .timeout(std::time::Duration::from_secs(10))
+            .send()
+            .await
+        {
             Ok(resp) if resp.status().is_success() => match resp.text().await {
                 Ok(text) if !text.trim().is_empty() => return Ok(text),
                 Ok(_) => last_err = empty_err.to_string(),
@@ -1466,6 +1487,23 @@ pub async fn fetch_professor_evaluations_bundle(
 
 #[command]
 #[specta::specta]
+pub async fn query_professor_evaluations(
+    app: AppHandle,
+    filters: Option<crate::professor_evaluations::ProfessorEvaluationFiltersDto>,
+    force_refresh: bool,
+    include_unfiltered: bool,
+) -> Result<crate::professor_evaluations::ProfessorEvaluationsQueryResultDto, String> {
+    crate::professor_evaluations::query_professor_evaluations(
+        &app,
+        filters,
+        force_refresh,
+        include_unfiltered,
+    )
+    .await
+}
+
+#[command]
+#[specta::specta]
 pub async fn fetch_professor_evaluations_csv(force_refresh: bool) -> Result<String, String> {
     if !force_refresh {
         let lock = get_evaluations_csv_lock().read().await;
@@ -1474,11 +1512,7 @@ pub async fn fetch_professor_evaluations_csv(force_refresh: bool) -> Result<Stri
         }
     }
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
-        .user_agent("Sarue-UnB/0.7.3 (Desktop App; Tauri)")
-        .build()
-        .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
+    let client = shared_cdn_http_client()?;
 
     let response = client
         .get(PROFESSOR_EVALUATIONS_CSV_URL)
@@ -1509,7 +1543,10 @@ pub async fn set_background_run(app: AppHandle, enabled: bool) -> Result<(), Str
     use tauri::Manager;
     let state = app.state::<crate::BackgroundRunState>();
     state.0.store(enabled, std::sync::atomic::Ordering::Relaxed);
-    let _ = crate::settings::save_background_run_enabled(&app, enabled);
+    let _ = tokio::task::spawn_blocking(move || {
+        let _ = crate::settings::save_background_run_enabled(&app, enabled);
+    })
+    .await;
     log::info!("Execução em segundo plano definida para: {}", enabled);
     Ok(())
 }
@@ -1531,7 +1568,9 @@ pub async fn get_sync_only_on_wifi(app: AppHandle) -> Result<bool, String> {
 #[command]
 #[specta::specta]
 pub async fn set_sync_only_on_wifi(app: AppHandle, enabled: bool) -> Result<(), String> {
-    crate::settings::save_sync_only_on_wifi(&app, enabled)?;
+    tokio::task::spawn_blocking(move || crate::settings::save_sync_only_on_wifi(&app, enabled))
+        .await
+        .map_err(|e| format!("Falha interna ao salvar preferência: {}", e))??;
     log::info!("Preferência sync_only_on_wifi atualizada para: {}", enabled);
     Ok(())
 }
@@ -1913,28 +1952,24 @@ pub async fn is_play_store_install(app: AppHandle) -> Result<bool, String> {
 }
 
 fn decode_base64_bytes(input: &str) -> Result<Vec<u8>, String> {
-    let mut out = Vec::with_capacity((input.len() * 3) / 4);
-    let mut buf: u32 = 0;
-    let mut bits: u32 = 0;
-    for b in input.bytes() {
-        let val = match b {
-            b'A'..=b'Z' => (b - b'A') as u32,
-            b'a'..=b'z' => (b - b'a' + 26) as u32,
-            b'0'..=b'9' => (b - b'0' + 52) as u32,
-            b'+' => 62,
-            b'/' => 63,
-            b'=' => break,
-            b' ' | b'\n' | b'\r' | b'\t' => continue,
-            _ => return Err("Base64 inválido no PDF.".to_string()),
-        };
-        buf = (buf << 6) | val;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push(((buf >> bits) & 0xFF) as u8);
-        }
+    use base64::Engine as _;
+    let trimmed = input.trim();
+    if trimmed
+        .bytes()
+        .any(|b| matches!(b, b' ' | b'\n' | b'\r' | b'\t'))
+    {
+        let compact: Vec<u8> = trimmed
+            .bytes()
+            .filter(|b| !matches!(b, b' ' | b'\n' | b'\r' | b'\t'))
+            .collect();
+        base64::engine::general_purpose::STANDARD
+            .decode(compact)
+            .map_err(|_| "Base64 inválido no PDF.".to_string())
+    } else {
+        base64::engine::general_purpose::STANDARD
+            .decode(trimmed)
+            .map_err(|_| "Base64 inválido no PDF.".to_string())
     }
-    Ok(out)
 }
 
 const MAX_PDF_BYTES: u64 = 25 * 1024 * 1024;
@@ -1946,17 +1981,19 @@ pub async fn extract_pdf_text(pdf_base64: String) -> Result<String, String> {
     if pdf_base64.len() > MAX_PDF_BASE64_LEN {
         return Err("O arquivo PDF é muito grande (limite de 25 MB).".to_string());
     }
-    let bytes = decode_base64_bytes(&pdf_base64)?;
-    if bytes.is_empty() {
-        return Err("O arquivo PDF selecionado está vazio.".to_string());
-    }
-    if bytes.len() as u64 > MAX_PDF_BYTES {
-        return Err("O arquivo PDF é muito grande (limite de 25 MB).".to_string());
-    }
-    let text = tokio::task::spawn_blocking(move || pdf_extract::extract_text_from_mem(&bytes))
-        .await
-        .map_err(|e| format!("Falha interna ao ler o PDF: {e}"))?
-        .map_err(|e| format!("Não foi possível extrair texto do PDF: {e}"))?;
+    let text = tokio::task::spawn_blocking(move || -> Result<String, String> {
+        let bytes = decode_base64_bytes(&pdf_base64)?;
+        if bytes.is_empty() {
+            return Err("O arquivo PDF selecionado está vazio.".to_string());
+        }
+        if bytes.len() as u64 > MAX_PDF_BYTES {
+            return Err("O arquivo PDF é muito grande (limite de 25 MB).".to_string());
+        }
+        pdf_extract::extract_text_from_mem(&bytes)
+            .map_err(|e| format!("Não foi possível extrair texto do PDF: {e}"))
+    })
+    .await
+    .map_err(|e| format!("Falha interna ao ler o PDF: {e}"))??;
     if text.trim().is_empty() {
         return Err("O PDF não contém texto legível.".to_string());
     }
@@ -2045,23 +2082,24 @@ pub async fn check_apk_release_update(
     app: AppHandle,
 ) -> Result<Option<ApkReleaseUpdateDto>, String> {
     let current_version = app.package_info().version.to_string();
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(10))
-        .user_agent("Sarue-UnB-Updater/1.0 (Tauri)")
-        .build()
-        .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
+    let client = shared_cdn_http_client()?;
 
     let release_page_default =
         "https://github.com/kalebhenrique/sarue-unb/releases/latest".to_string();
+    let latest_json_url =
+        "https://github.com/kalebhenrique/sarue-unb/releases/latest/download/latest.json";
 
     // 0. Fonte primária: latest.json da release (sem rate limit), com bloco `android.apk_url`
-    if let Ok(resp) = client
-        .get("https://github.com/kalebhenrique/sarue-unb/releases/latest/download/latest.json")
+    let mut cached_latest_json: Option<serde_json::Value> = None;
+    let mut latest_json_err: Option<String> = None;
+    match client
+        .get(latest_json_url)
+        .timeout(std::time::Duration::from_secs(10))
         .send()
         .await
     {
-        if resp.status().is_success() {
-            if let Ok(json) = resp.json::<serde_json::Value>().await {
+        Ok(resp) if resp.status().is_success() => match resp.json::<serde_json::Value>().await {
+            Ok(json) => {
                 let remote_version = json
                     .get("version")
                     .and_then(|v| v.as_str())
@@ -2089,7 +2127,25 @@ pub async fn check_apk_release_update(
                         }));
                     }
                 }
+                cached_latest_json = Some(json);
             }
+            Err(e) => {
+                latest_json_err = Some(crate::http_error::describe_reqwest_error(
+                    "servidor de atualizações",
+                    &e,
+                ));
+            }
+        },
+        Ok(resp) => {
+            latest_json_err =
+                crate::http_error::check_http_status("servidor de atualizações", resp.status())
+                    .err();
+        }
+        Err(e) => {
+            latest_json_err = Some(crate::http_error::describe_reqwest_error(
+                "servidor de atualizações",
+                &e,
+            ));
         }
     }
 
@@ -2097,6 +2153,7 @@ pub async fn check_apk_release_update(
     if let Ok(resp) = client
         .get("https://api.github.com/repos/kalebhenrique/sarue-unb/releases/latest")
         .header("Accept", "application/vnd.github+json")
+        .timeout(std::time::Duration::from_secs(10))
         .send()
         .await
     {
@@ -2164,20 +2221,15 @@ pub async fn check_apk_release_update(
         }
     }
 
-    // 2. Fallback: consulta latest.json da release (não sofre rate-limit da API do GitHub)
-    let latest_json_url =
-        "https://github.com/kalebhenrique/sarue-unb/releases/latest/download/latest.json";
-    let resp =
-        client.get(latest_json_url).send().await.map_err(|e| {
-            crate::http_error::describe_reqwest_error("servidor de atualizações", &e)
-        })?;
-
-    crate::http_error::check_http_status("servidor de atualizações", resp.status())?;
-
-    let json = resp
-        .json::<serde_json::Value>()
-        .await
-        .map_err(|e| crate::http_error::describe_reqwest_error("servidor de atualizações", &e))?;
+    // 2. Fallback: reutiliza o latest.json já baixado no passo 0 (evita segunda requisição idêntica)
+    let json = match cached_latest_json {
+        Some(j) => j,
+        None => {
+            return Err(latest_json_err.unwrap_or_else(|| {
+                "Não foi possível consultar o servidor de atualizações.".to_string()
+            }));
+        }
+    };
 
     let remote_version = json
         .get("version")
@@ -2278,6 +2330,33 @@ pub async fn validate_vault_directory(
             valid: false,
             reason: Some("Vault local não suportado nesta plataforma.".to_string()),
         })
+    }
+}
+
+#[command]
+#[specta::specta]
+pub async fn stat_vault_file(
+    app: AppHandle,
+    location: String,
+    filename: String,
+) -> Result<Option<crate::vault::VaultFileStatDto>, String> {
+    crate::vault::validate_vault_filename(&filename)?;
+
+    #[cfg(desktop)]
+    {
+        let _ = app;
+        tokio::task::spawn_blocking(move || {
+            crate::vault::stat_desktop_vault_file(std::path::Path::new(&location), &filename)
+        })
+        .await
+        .map_err(|e| format!("Falha ao inspecionar arquivo do Vault: {e}"))?
+        .map(Some)
+    }
+
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, location, filename);
+        Ok(None)
     }
 }
 
@@ -2449,6 +2528,36 @@ pub async fn google_calendar_list_events(
     calendar_id: String,
 ) -> Result<Vec<crate::google_calendar::GoogleCalendarRemoteEvent>, String> {
     crate::google_calendar::list_sarue_events(&access_token, &calendar_id).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn ensure_sqlite_legacy_columns(app: AppHandle, db_name: String) -> Result<(), String> {
+    let file_name = db_name.strip_prefix("sqlite:").unwrap_or(&db_name);
+    if file_name.is_empty() || file_name.contains('/') || file_name.contains('\\') {
+        return Err("Nome de banco de dados inválido.".to_string());
+    }
+
+    let candidates = [app.path().app_config_dir(), app.path().app_local_data_dir()];
+    let Some(db_path) = candidates
+        .into_iter()
+        .flatten()
+        .map(|dir| dir.join(file_name))
+        .find(|p| p.exists())
+    else {
+        return Ok(());
+    };
+
+    let url = format!("sqlite://{}", db_path.display());
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect(&url)
+        .await
+        .map_err(|e| format!("Falha ao abrir banco para checagem legada: {e}"))?;
+
+    let result = crate::ensure_legacy_sqlite_columns(&pool).await;
+    pool.close().await;
+    result
 }
 
 #[cfg(test)]

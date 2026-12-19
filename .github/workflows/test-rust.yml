@@ -36,5 +36,8 @@ jobs:
         with:
           workspaces: './src-tauri -> target'
 
-      - name: Run cargo test
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Run SQLite migration & Stronghold vault tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --test sqlite_migrations --test stronghold_vault
+
+      - name: Run Rust unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --bins

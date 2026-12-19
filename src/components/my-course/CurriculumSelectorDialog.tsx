@@ -255,13 +255,15 @@ export const CurriculumSelectorDialog: React.FC<
                   curr.code === currentCurriculumCode;
                 const isActive = curr.status === "Ativa";
 
+                const mandatoryLen =
+                  curr.mandatoryCount ?? curr.mandatoryDisciplines.length;
+                const electiveLen =
+                  curr.electiveCount ?? (curr.electiveDisciplines?.length ?? 0);
                 const meta = [
                   curr.shift ? `Turno: ${shiftLabel(curr.shift)}` : null,
                   curr.totalHours ? `${curr.totalHours}h totais` : null,
-                  `${curr.mandatoryDisciplines.length} obrigatórias`,
-                  curr.electiveDisciplines?.length > 0
-                    ? `${curr.electiveDisciplines.length} optativas`
-                    : null,
+                  `${mandatoryLen} obrigatórias`,
+                  electiveLen > 0 ? `${electiveLen} optativas` : null,
                   curr.createdYear ? `Criada em ${curr.createdYear}` : null,
                 ].filter(Boolean) as string[];
 

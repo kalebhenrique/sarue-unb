@@ -1,5 +1,5 @@
 import type { CompletedDiscipline, StudentAcademicProfile } from '../entities/academic-profile';
-import type { Discipline } from '../entities/course';
+import type { Course, Discipline } from '../entities/course';
 import type { FeedAttachment, FeedItem } from '../entities/feed-item';
 import { getDefaultAcademicSemester } from './semester';
 import { normalizeMention } from './semester-history';
@@ -32,6 +32,31 @@ export function extractDisciplineCodes(discipline: Pick<Discipline, 'code' | 'na
   return codes;
 }
 
+function normalizeDisciplineTitle(raw?: string | null): string {
+  const cleaned = (raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/^[A-Z]{2,5}\d{3,4}\s*[-–—]\s*/, '')
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned;
+}
+
+function extractDisciplineNames(
+  discipline: Pick<Discipline, 'name' | 'sigaaCourse'>,
+): Set<string> {
+  const names = new Set<string>();
+  const add = (val?: string | null) => {
+    const norm = normalizeDisciplineTitle(val);
+    if (norm) names.add(norm);
+  };
+  add(discipline.name);
+  add(discipline.sigaaCourse?.name);
+  return names;
+}
+
 function isFinalEntry(entry: CompletedDiscipline): boolean {
   const sit = (entry.situation || '').trim().toUpperCase();
   if (sit === 'MATR' || sit === 'MATRICULADO') return false;
@@ -43,6 +68,8 @@ function isFinalEntry(entry: CompletedDiscipline): boolean {
 /**
  * Retorna true quando a disciplina já recebeu menção ou situação final
  * (APR, REP, REPF, TR, CANC, etc.) no histórico para o mesmo semestre.
+ * Casa por código oficial (ex.: IFD0175) e, como fallback seguro quando a turma
+ * do SIGAA ainda não tem o código oficial, por nome normalizado exato no mesmo semestre.
  */
 export function isDisciplineGradedInProfile(
   discipline: Pick<Discipline, 'code' | 'name' | 'semester' | 'sigaaCourse' | 'aprenderCourses' | 'teamsCourses'>,
@@ -51,7 +78,8 @@ export function isDisciplineGradedInProfile(
   if (!profile) return false;
 
   const codes = extractDisciplineCodes(discipline);
-  if (codes.size === 0) return false;
+  const names = extractDisciplineNames(discipline);
+  if (codes.size === 0 && names.size === 0) return false;
 
   const targetSemester = normalizeSemesterCode(discipline.semester);
   const entries: CompletedDiscipline[] =
@@ -61,7 +89,10 @@ export function isDisciplineGradedInProfile(
 
   const matching = entries.filter((e) => {
     const entryCode = (e.code || '').trim().toUpperCase();
-    if (!entryCode || !codes.has(entryCode)) return false;
+    const entryName = normalizeDisciplineTitle(e.name);
+    const codeMatch = Boolean(entryCode && codes.has(entryCode));
+    const nameMatch = Boolean(entryName && names.has(entryName));
+    if (!codeMatch && !nameMatch) return false;
 
     const entryPeriod = normalizeSemesterCode(e.period);
     if (targetSemester && entryPeriod) {
@@ -127,6 +158,67 @@ export function findFeedItemsForDiscipline(
   discipline: Pick<Discipline, 'code' | 'name' | 'sigaaCourse' | 'aprenderCourses' | 'teamsCourses'>,
 ): FeedItem[] {
   return items.filter((item) => doesFeedItemBelongToDiscipline(item, discipline));
+}
+
+type DisciplineMentionTarget = Pick<
+  Discipline,
+  'code' | 'name' | 'semester' | 'sigaaCourse' | 'aprenderCourses' | 'teamsCourses'
+>;
+
+function courseAsDisciplineTarget(course: Course): DisciplineMentionTarget {
+  return {
+    code: course.code,
+    name: course.name,
+    semester: course.semester,
+    aprenderCourses: course.platform === 'aprender3' ? [course] : [],
+    teamsCourses: course.platform === 'teams' ? [course] : [],
+  };
+}
+
+/**
+ * Identifica itens ativos do feed pertencentes a disciplinas que já receberam menção final
+ * no mesmo semestre — cobrindo turmas vinculadas, externas (`unmatchedCourses`/`otherCourses`)
+ * e itens órfãos pelo próprio código/título do item.
+ */
+export function findGradedFeedItemIds(
+  activeItems: Pick<FeedItem, 'id' | 'semester' | 'courseName' | 'courseCode' | 'createdAt'>[],
+  profile: StudentAcademicProfile | null | undefined,
+  disciplinesResult: {
+    disciplines: DisciplineMentionTarget[];
+    unmatchedCourses?: Course[];
+    otherCourses?: Course[];
+  },
+): string[] {
+  if (!profile || activeItems.length === 0) return [];
+
+  const allTargets: DisciplineMentionTarget[] = [
+    ...disciplinesResult.disciplines,
+    ...(disciplinesResult.unmatchedCourses ?? []).map(courseAsDisciplineTarget),
+    ...(disciplinesResult.otherCourses ?? []).map(courseAsDisciplineTarget),
+  ];
+  const gradedTargets = allTargets.filter((target) =>
+    isDisciplineGradedInProfile(target, profile),
+  );
+
+  return activeItems
+    .filter((item) => {
+      if (gradedTargets.some((target) => doesFeedItemBelongToDiscipline(item, target))) {
+        return true;
+      }
+      const itemSemester = resolveFeedItemSemester(item, allTargets);
+      if (!itemSemester) return false;
+      return isDisciplineGradedInProfile(
+        {
+          code: item.courseCode ?? '',
+          name: item.courseName,
+          semester: itemSemester,
+          aprenderCourses: [],
+          teamsCourses: [],
+        },
+        profile,
+      );
+    })
+    .map((item) => item.id);
 }
 
 /** Resolve o semestre de um item do feed (ex.: "2026.2"). */

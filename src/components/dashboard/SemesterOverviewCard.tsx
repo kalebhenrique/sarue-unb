@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Calendar as CalendarIcon, Info } from "lucide-react";
 import {
   BottomSheet,
@@ -8,6 +8,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui";
 import { getCalendarEventColors } from "@/components/calendar/calendar-colors";
+import { useContainer } from "@/context/ContainerContext";
 import { getLocalTodayIso, useCalendar } from "@/hooks/useCalendar";
 import type { AcademicCalendar, UnifiedCalendarEvent } from "@/core";
 import { navigateToTab } from "@/lib/utils";
@@ -48,13 +49,13 @@ function diffCalendarDays(fromIso: string, toIso: string): number {
   return Math.round((toDate.getTime() - fromDate.getTime()) / 86_400_000);
 }
 
-interface SemesterCountdownInfo {
+export interface SemesterCountdownInfo {
   mode: "ending" | "starting";
   days: number;
   calendar: AcademicCalendar;
 }
 
-function resolveSemesterCountdown(
+export function resolveSemesterCountdown(
   calendars: AcademicCalendar[],
   fallbackCalendar: AcademicCalendar | null,
   todayIso: string,
@@ -109,6 +110,111 @@ function resolveSemesterCountdown(
   return null;
 }
 
+export function isDecemberRecessCountdown(
+  countdown: SemesterCountdownInfo | null,
+  todayIso: string,
+): boolean {
+  return countdown?.mode === "starting" && todayIso.slice(5, 7) === "12";
+}
+
+export function useIsDecemberRecess(): boolean {
+  const { useCases } = useContainer();
+  const [calendars, setCalendars] = useState<AcademicCalendar[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void useCases.getAcademicCalendar.execute().then((list) => {
+      if (active) setCalendars(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [useCases.getAcademicCalendar]);
+
+  const todayIso = getLocalTodayIso();
+  return useMemo(
+    () =>
+      isDecemberRecessCountdown(
+        resolveSemesterCountdown(calendars, null, todayIso),
+        todayIso,
+      ),
+    [calendars, todayIso],
+  );
+}
+
+const FESTIVE_BULBS = [
+  { x: 20, color: "#ff6b6b", group: "a" },
+  { x: 60, color: "#ffe600", group: "b" },
+  { x: 100, color: "#46e297", group: "a" },
+  { x: 140, color: "#468afb", group: "b" },
+  { x: 180, color: "#ff6b6b", group: "a" },
+  { x: 220, color: "#c084fc", group: "b" },
+  { x: 260, color: "#46e297", group: "a" },
+  { x: 300, color: "#ffe600", group: "b" },
+  { x: 340, color: "#468afb", group: "a" },
+] as const;
+
+const FestiveLightsGarland: React.FC = () => (
+  <svg
+    viewBox="0 0 360 24"
+    preserveAspectRatio="xMidYMin slice"
+    aria-hidden="true"
+    className="w-full h-6 block pointer-events-none select-none"
+  >
+    <path
+      d="M0,1 Q20,9 40,1 Q60,9 80,1 Q100,9 120,1 Q140,9 160,1 Q180,9 200,1 Q220,9 240,1 Q260,9 280,1 Q300,9 320,1 Q340,9 360,1"
+      fill="none"
+      stroke="#000000"
+      strokeWidth="2"
+    />
+    {FESTIVE_BULBS.map((bulb) => (
+      <g
+        key={bulb.x}
+        className={
+          bulb.group === "a" ? "animate-festive-bulb-a" : "animate-festive-bulb-b"
+        }
+      >
+        <rect x={bulb.x - 2.5} y={5} width="5" height="3.5" rx="1" fill="#000000" />
+        <ellipse
+          cx={bulb.x}
+          cy={14}
+          rx="4.4"
+          ry="5.8"
+          fill={bulb.color}
+          stroke="#000000"
+          strokeWidth="1.75"
+        />
+        <circle cx={bulb.x - 1.3} cy={12} r="1" fill="#ffffff" opacity="0.9" />
+      </g>
+    ))}
+  </svg>
+);
+
+const FestiveHolidaySticker: React.FC<{ className?: string }> = ({
+  className = "",
+}) => (
+  <div
+    className={`inline-flex items-center gap-1.5 w-fit rounded-md border-2 border-ink bg-pastel-red px-2 py-0.5 shadow-neo-xs -rotate-1 ${className}`}
+  >
+    <svg
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+      className="w-3 h-3 shrink-0 animate-festive-blink"
+    >
+      <path
+        d="M6 0.5 L7.4 4.6 L11.5 6 L7.4 7.4 L6 11.5 L4.6 7.4 L0.5 6 L4.6 4.6 Z"
+        className="fill-neo-coral dark:fill-ink-error"
+        stroke="#000000"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+    <span className="text-[11px] font-black uppercase tracking-wide text-ink-error animate-festive-blink leading-none">
+      Boas festas!
+    </span>
+  </div>
+);
+
 function hasAcademicDeadlines(cal: AcademicCalendar | null): boolean {
   if (!cal) return false;
   return Boolean(
@@ -157,6 +263,7 @@ export const SemesterOverviewCard: React.FC = () => {
 
   const activeCalendar = countdown?.calendar ?? academicCalendar;
   const hasCountdown = countdown !== null;
+  const showHolidaysGreeting = isDecemberRecessCountdown(countdown, todayIso);
   const showDeadlines = hasAcademicDeadlines(activeCalendar);
   const desktopEvents = upcomingEvents.slice(0, 3);
   const mobileEvents = upcomingEvents.slice(0, 2);
@@ -220,9 +327,17 @@ export const SemesterOverviewCard: React.FC = () => {
         <div className="flex flex-col md:flex-row">
           {/* Polo 1: Countdown do Semestre */}
           {countdown ? (
-            <div className="bg-pastel-yellow dark:bg-cream neo-card-highlight border-b-2 md:border-b-0 md:border-r-2 border-ink md:w-[228px] lg:w-[248px] shrink-0">
+            <div className="relative bg-pastel-yellow dark:bg-cream neo-card-highlight border-b-2 md:border-b-0 md:border-r-2 border-ink md:w-[228px] lg:w-[248px] shrink-0">
+              {showHolidaysGreeting ? (
+                <div className="absolute inset-x-0 top-0 pointer-events-none select-none">
+                  <FestiveLightsGarland />
+                </div>
+              ) : null}
+
               {/* Mobile: countdown grande horizontal com destaque real */}
-              <div className="flex md:hidden items-center justify-between gap-3 px-3.5 py-3">
+              <div
+                className={`flex md:hidden items-center justify-between gap-3 px-3.5 ${showHolidaysGreeting ? "pt-6 pb-3" : "py-3"}`}
+              >
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="text-4xl font-black tracking-tight leading-none text-black dark:text-neo-yellow tabular-nums shrink-0">
                     {countdown.days}
@@ -231,6 +346,9 @@ export const SemesterOverviewCard: React.FC = () => {
                     <p className="text-xs font-extrabold text-black leading-tight">
                       {countdownUnitLabel}
                     </p>
+                    {showHolidaysGreeting ? (
+                      <FestiveHolidaySticker className="mt-1.5" />
+                    ) : null}
                   </div>
                 </div>
 
@@ -249,9 +367,13 @@ export const SemesterOverviewCard: React.FC = () => {
               </div>
 
               {/* Desktop: bloco vertical centralizado com Tooltip de prazos */}
-              <div className="hidden md:flex flex-col justify-center h-full px-5 py-4 relative">
+              <div
+                className={`hidden md:flex flex-col justify-center h-full px-5 relative ${showHolidaysGreeting ? "pt-7 pb-4" : "py-4"}`}
+              >
                 {showDeadlines ? (
-                  <div className="absolute top-2.5 right-2.5">
+                  <div
+                    className={`absolute right-2.5 ${showHolidaysGreeting ? "top-6" : "top-2.5"}`}
+                  >
                     <Tooltip>
                       <TooltipTrigger
                         aria-label={`Prazos acadêmicos de ${semesterLabel}`}
@@ -279,6 +401,9 @@ export const SemesterOverviewCard: React.FC = () => {
                 <p className="text-xs font-extrabold text-black leading-snug mt-2 pr-4">
                   {countdownUnitLabel}
                 </p>
+                {showHolidaysGreeting ? (
+                  <FestiveHolidaySticker className="mt-2.5" />
+                ) : null}
               </div>
             </div>
           ) : null}

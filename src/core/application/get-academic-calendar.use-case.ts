@@ -76,6 +76,7 @@ export function isCalendarPastExtraordinaryEnrollment(
 
 export class GetAcademicCalendarUseCase {
   private cache: AcademicCalendar[] | null = null;
+  private inflight: Promise<AcademicCalendar[]> | null = null;
 
   constructor(private fallbackCalendars: AcademicCalendar[] = []) {}
 
@@ -90,11 +91,24 @@ export class GetAcademicCalendarUseCase {
    * Obtém a lista completa de calendários acadêmicos disponíveis.
    * No Tauri, busca o CDN (gh-pages) via comando Rust; em caso de falha ou fora do Tauri,
    * faz fallback para o bundle local (/data/calendars.json).
+   * Deduplica chamadas concorrentes em voo (boot / SyncContext / useGrade).
    */
   async execute(): Promise<AcademicCalendar[]> {
     if (this.cache && this.cache.length > 0) {
       return this.cache;
     }
+
+    if (this.inflight) {
+      return this.inflight;
+    }
+
+    this.inflight = this.fetchCalendars().finally(() => {
+      this.inflight = null;
+    });
+    return this.inflight;
+  }
+
+  private async fetchCalendars(): Promise<AcademicCalendar[]> {
 
     if (this.isTauriRuntime()) {
       try {

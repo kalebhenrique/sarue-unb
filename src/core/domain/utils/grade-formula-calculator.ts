@@ -396,16 +396,43 @@ export interface CalculationResult {
 
 /**
  * Calcula os requisitos de aprovação e notas restantes com base na fórmula e nas notas já obtidas.
+ * Faz parse da AST uma única vez e reutiliza o nó durante a busca binária (evita ~79 re-parses por tecla).
  */
 export function calculateApprovalRequirements(
   formulaStr: string,
   enteredGrades: Record<string, number | null | undefined>
 ): CalculationResult | null {
-  const validation = validateFormula(formulaStr);
-  if (!validation.isValid) return null;
+  const trimmed = formulaStr.trim();
+  if (!trimmed) return null;
 
-  const allVars = extractVariables(formulaStr);
+  const { tokens, error: tokenError } = tokenize(trimmed);
+  if (tokenError) return null;
+
+  let ast: ASTNode;
+  try {
+    ast = new Parser(tokens).parse();
+  } catch {
+    return null;
+  }
+
+  const seenVars = new Set<string>();
+  const allVars: string[] = [];
+  for (const token of tokens) {
+    if (token.type === "IDENT" && !seenVars.has(token.value)) {
+      seenVars.add(token.value);
+      allVars.push(token.value);
+    }
+  }
   if (allVars.length === 0) return null;
+
+  const evalCachedAst = (values: Record<string, number>): number | null => {
+    try {
+      const result = evaluateAST(ast, values);
+      return isFinite(result) ? result : null;
+    } catch {
+      return null;
+    }
+  };
 
   const filledVariables: string[] = [];
   const pendingVariables: string[] = [];
@@ -425,7 +452,7 @@ export function calculateApprovalRequirements(
 
   // Se todas estão preenchidas
   if (isFullyGraded) {
-    const finalGrade = evaluateFormula(formulaStr, cleanGrades);
+    const finalGrade = evalCachedAst(cleanGrades);
     if (finalGrade === null) return null;
     const rounded = Math.round(finalGrade * 100) / 100;
     const mention = getUnbMention(rounded);
@@ -464,8 +491,9 @@ export function calculateApprovalRequirements(
     tensScenario[p] = 10.0;
   }
 
-  const minGuaranteed = evaluateFormula(formulaStr, zerosScenario) ?? 0;
-  const maxPossible = evaluateFormula(formulaStr, tensScenario) ?? 10;
+  const minGuaranteed = evalCachedAst(zerosScenario) ?? 0;
+  const maxPossible = evalCachedAst(tensScenario) ?? 10;
+  const testScenario: Record<string, number> = { ...cleanGrades };
 
   const solveForTarget = (targetGrade: number, mention: UnbMention, label: string): TargetRequirement => {
     // 1. Já atingiu mesmo tirando 0 em todas as restantes?
@@ -499,11 +527,10 @@ export function calculateApprovalRequirements(
     let high = 10.0;
     for (let iter = 0; iter < 25; iter++) {
       const mid = (low + high) / 2;
-      const testScenario = { ...cleanGrades };
       for (const p of pendingVariables) {
         testScenario[p] = mid;
       }
-      const res = evaluateFormula(formulaStr, testScenario);
+      const res = evalCachedAst(testScenario);
       if (res !== null && res >= targetGrade) {
         high = mid;
       } else {

@@ -1,4 +1,4 @@
-import type { PlatformType } from './feed-item';
+import type { PlatformType } from "./feed-item";
 
 export interface TeachingPlanScheduleEntry {
   startDate: string;
@@ -112,7 +112,7 @@ export interface CurriculumDiscipline {
   name: string;
   workloadHours: number;
   level?: number;
-  nature: 'Obrigatória' | 'Optativa' | 'Complementar';
+  nature: "Obrigatória" | "Optativa" | "Complementar";
   prerequisitesRaw?: string;
   prerequisites: string[];
   corequisitesRaw?: string;
@@ -133,8 +133,11 @@ export interface CurriculumStructure {
   minElectiveHours?: number;
   maxElectiveHours?: number;
   minComplementaryHours?: number;
+  mandatoryCount?: number;
+  electiveCount?: number;
+  complementaryCount?: number;
+  isSummaryOnly?: boolean;
   mandatoryDisciplines: CurriculumDiscipline[];
   electiveDisciplines: CurriculumDiscipline[];
   complementaryDisciplines: CurriculumDiscipline[];
 }
-

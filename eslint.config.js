@@ -2,6 +2,46 @@ import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 
+const SQL_DDL_RE =
+  /\b(?:ALTER\s+TABLE|CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX)|DROP\s+(?:TABLE|INDEX))\b/i;
+
+const noSqlDdlPlugin = {
+  rules: {
+    "no-sql-ddl-in-ts": {
+      meta: {
+        type: "problem",
+        docs: {
+          description:
+            "Proíbe DDL SQL (ALTER/CREATE/DROP TABLE|INDEX) em JS/TS; alterações de schema devem ir em src-tauri/migrations/.",
+        },
+        schema: [],
+      },
+      create(context) {
+        const check = (node, text) => {
+          if (SQL_DDL_RE.test(text)) {
+            context.report({
+              node,
+              message:
+                "Schema DDL (ALTER/CREATE/DROP TABLE|INDEX) é proibido no JS/TS. Crie uma migration em src-tauri/migrations/ e registre em app_migrations() (src-tauri/src/lib.rs).",
+            });
+          }
+        };
+        return {
+          Literal(node) {
+            if (typeof node.value === "string") check(node, node.value);
+          },
+          TemplateLiteral(node) {
+            check(
+              node,
+              node.quasis.map((q) => q.value.raw).join(" "),
+            );
+          },
+        };
+      },
+    },
+  },
+};
+
 export default defineConfig(
   globalIgnores([
     "dist",
@@ -17,6 +57,13 @@ export default defineConfig(
         "error",
         { argsIgnorePattern: "^_" },
       ],
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { local: noSqlDdlPlugin },
+    rules: {
+      "local/no-sql-ddl-in-ts": "error",
     },
   },
   {
@@ -86,6 +133,13 @@ export default defineConfig(
           ],
         },
       ],
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { local: noSqlDdlPlugin },
+    rules: {
+      "local/no-sql-ddl-in-ts": "error",
     },
   },
   {

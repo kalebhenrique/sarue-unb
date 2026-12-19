@@ -453,16 +453,22 @@ export async function fetchAndCacheRuMenus(
   const nowIso = new Date().toISOString();
   inMemoryMenus.set(campus, fetched);
   const db = await getDatabase();
-  if (db) {
+  if (db && fetched.length > 0) {
     try {
-      for (const m of fetched) {
-        await db.execute(
-          `INSERT INTO ru_menus (campus, date, payload, updated_at)
-           VALUES ($1, $2, $3, $4)
-           ON CONFLICT(campus, date) DO UPDATE SET payload = $3, updated_at = $4;`,
-          [campus, m.date, JSON.stringify(m), nowIso]
-        );
-      }
+      const params: string[] = [];
+      const placeholders = fetched
+        .map((m) => {
+          const base = params.length;
+          params.push(campus, m.date, JSON.stringify(m), nowIso);
+          return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4})`;
+        })
+        .join(', ');
+      await db.execute(
+        `INSERT INTO ru_menus (campus, date, payload, updated_at)
+         VALUES ${placeholders}
+         ON CONFLICT(campus, date) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at;`,
+        params
+      );
     } catch (e) {
       console.warn('[ru-wallet.service] Falha ao salvar cardápios no SQLite:', e);
     }

@@ -380,11 +380,13 @@ export class InMemoryGradeRepository implements IGradeRepository {
     }
 
     if (typeof fetch !== "undefined" && !this.isUnitTest()) {
-      const urls = [
-        "https://kalebhenrique.github.io/sarue-unb/data/semesters.json",
-        "https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/semesters.json",
-        "/data/semesters.json",
-      ];
+      const urls = this.isTauriRuntime()
+        ? ["/data/semesters.json"]
+        : [
+            "https://kalebhenrique.github.io/sarue-unb/data/semesters.json",
+            "https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/semesters.json",
+            "/data/semesters.json",
+          ];
       for (const url of urls) {
         try {
           const isRemote = url.startsWith("http");
@@ -449,11 +451,13 @@ export class InMemoryGradeRepository implements IGradeRepository {
           (s) => s.year === year && s.period === period && s.isCurrent,
         );
       const semFile = `classes-${semKey}.json`;
-      const semUrls = [
-        `/data/${semFile}`,
-        `https://kalebhenrique.github.io/sarue-unb/data/${semFile}`,
-        `https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/${semFile}`,
-      ];
+      const semUrls = this.isTauriRuntime()
+        ? [`/data/${semFile}`]
+        : [
+            `/data/${semFile}`,
+            `https://kalebhenrique.github.io/sarue-unb/data/${semFile}`,
+            `https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data/${semFile}`,
+          ];
       const legacyUrls = this.isTauriRuntime()
         ? ["/data/classes.json"]
         : [

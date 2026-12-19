@@ -857,38 +857,46 @@ export async function applyUserBackup(
     restoredCategories.push('disciplineGrades');
   }
 
-  // 3. Eventos pessoais do Calendário
   if (selected.has('calendarEvents') && data.calendarEvents) {
     if (mode === 'replace') {
-      const existingEvents = await deps.repos.userEventsRepo.getEvents();
-      for (const ev of existingEvents) {
-        await deps.repos.userEventsRepo.deleteEvent(ev.id);
+      if (deps.repos.userEventsRepo.clearEvents) {
+        await deps.repos.userEventsRepo.clearEvents();
+      } else {
+        const existingEvents = await deps.repos.userEventsRepo.getEvents();
+        for (const ev of existingEvents) {
+          await deps.repos.userEventsRepo.deleteEvent(ev.id);
+        }
       }
     }
-    for (const ev of data.calendarEvents) {
-      await deps.repos.userEventsRepo.saveEvent(ev);
+    if (deps.repos.userEventsRepo.saveEventsBatch) {
+      await deps.repos.userEventsRepo.saveEventsBatch(data.calendarEvents);
+    } else {
+      for (const ev of data.calendarEvents) {
+        await deps.repos.userEventsRepo.saveEvent(ev);
+      }
     }
     restoredCategories.push('calendarEvents');
   }
 
-  // 4. Grades horárias salvas
   if (selected.has('savedGrades') && data.savedGrades) {
     if (mode === 'replace') {
       await deps.repos.gradeRepo.clearSavedGrade();
     }
-    for (const grade of data.savedGrades) {
-      await deps.repos.gradeRepo.saveGrade(grade);
+    if (deps.repos.gradeRepo.saveGradesBatch) {
+      await deps.repos.gradeRepo.saveGradesBatch(data.savedGrades);
+    } else {
+      for (const grade of data.savedGrades) {
+        await deps.repos.gradeRepo.saveGrade(grade);
+      }
     }
     restoredCategories.push('savedGrades');
   }
 
-  // 5. Simulador de IRA
   if (selected.has('iraScenario') && data.iraScenario) {
     await deps.repos.iraScenarioRepo.saveScenario(data.iraScenario);
     restoredCategories.push('iraScenario');
   }
 
-  // 6. Vínculos manuais de turmas (Aprender 3 <-> SIGAA)
   if (selected.has('courseAssociations') && data.courseAssociations) {
     if (mode === 'replace' && db) {
       try {
@@ -897,17 +905,21 @@ export async function applyUserBackup(
         console.warn('[user-backup] Falha ao limpar course_associations:', e);
       }
     }
-    for (const assoc of data.courseAssociations) {
-      await deps.repos.feedRepo.saveAssociation({
-        aprenderCourseId: assoc.aprenderCourseId,
-        sigaaCourseId: assoc.sigaaCourseId ?? null,
-        isIgnored: assoc.isIgnored,
-      });
+    const associations = data.courseAssociations.map((assoc) => ({
+      aprenderCourseId: assoc.aprenderCourseId,
+      sigaaCourseId: assoc.sigaaCourseId ?? null,
+      isIgnored: assoc.isIgnored,
+    }));
+    if (deps.repos.feedRepo.saveAssociationsBatch) {
+      await deps.repos.feedRepo.saveAssociationsBatch(associations);
+    } else {
+      for (const assoc of associations) {
+        await deps.repos.feedRepo.saveAssociation(assoc);
+      }
     }
     restoredCategories.push('courseAssociations');
   }
 
-  // 7. Estado manual de tarefas do Feed (concluídas / arquivadas)
   if (selected.has('feedStates') && data.feedStates) {
     if (mode === 'replace') {
       if (db) {
@@ -922,19 +934,26 @@ export async function applyUserBackup(
         const existingItems = await deps.repos.feedRepo.getItems({
           includeArchived: true,
         });
-        for (const item of existingItems) {
-          if (item.isCompleted) {
+        const resetStates = existingItems
+          .filter((item) => item.isCompleted || item.isArchived)
+          .map((item) => ({ id: item.id, isCompleted: false, isArchived: false }));
+        if (deps.repos.feedRepo.applyFeedStatesBatch) {
+          await deps.repos.feedRepo.applyFeedStatesBatch(resetStates);
+        } else {
+          for (const item of resetStates) {
             await deps.repos.feedRepo.markItemAsCompleted(item.id, false);
-          }
-          if (item.isArchived) {
             await deps.repos.feedRepo.archiveItem(item.id, false);
           }
         }
       }
     }
-    for (const state of data.feedStates) {
-      await deps.repos.feedRepo.markItemAsCompleted(state.id, state.isCompleted);
-      await deps.repos.feedRepo.archiveItem(state.id, state.isArchived);
+    if (deps.repos.feedRepo.applyFeedStatesBatch) {
+      await deps.repos.feedRepo.applyFeedStatesBatch(data.feedStates);
+    } else {
+      for (const state of data.feedStates) {
+        await deps.repos.feedRepo.markItemAsCompleted(state.id, state.isCompleted);
+        await deps.repos.feedRepo.archiveItem(state.id, state.isArchived);
+      }
     }
     restoredCategories.push('feedStates');
   }

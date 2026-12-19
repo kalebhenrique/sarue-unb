@@ -6,7 +6,11 @@ import type {
   CourseDocumentNotification,
   TeachingPlan,
 } from '../domain/entities/course';
-import type { IFeedRepository, FeedFilterOptions } from '../domain/interfaces/feed-repo.interface';
+import type {
+  IFeedRepository,
+  FeedFilterOptions,
+  FeedItemStateUpdate,
+} from '../domain/interfaces/feed-repo.interface';
 
 import type Database from '@tauri-apps/plugin-sql';
 
@@ -111,37 +115,37 @@ const inMemoryCourses = new Map<string, Course>();
 const inMemoryAssociations = new Map<string, CourseAssociation>();
 const inMemoryDocumentNotifications = new Map<string, CourseDocumentNotification>();
 
-const SQLITE_HOUSEKEEPING_KEY = 'sarue_sqlite_housekeeping_v6';
 const SQLITE_BATCH_CHUNK_SIZE = 25;
 
-function hasCompletedHousekeeping(): boolean {
-  try {
-    return (
-      typeof window !== 'undefined' &&
-      window.localStorage?.getItem(SQLITE_HOUSEKEEPING_KEY) === '1'
-    );
-  } catch {
-    return false;
-  }
-}
-
-function markHousekeepingCompleted(): void {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(SQLITE_HOUSEKEEPING_KEY, '1');
-    }
-  } catch {}
-}
+const DB_LOAD_RETRY_DELAYS_MS = [150, 400, 800];
 
 export async function getDatabase(): Promise<Database | null> {
   if (!isTauriEnvironment()) return null;
 
   if (!cachedDbPromise) {
-    cachedDbPromise = (async () => {
+    let loadPromise: Promise<Database | null> | null = null;
+    loadPromise = (async (): Promise<Database | null> => {
       try {
         const { default: Database } = await import('@tauri-apps/plugin-sql');
         const { SQLITE_DB_NAME } = await import('./db-config');
-        const db = await Database.load(SQLITE_DB_NAME);
+
+        let db: Database | null = null;
+        let lastErr: unknown = null;
+        for (let attempt = 0; attempt <= DB_LOAD_RETRY_DELAYS_MS.length; attempt++) {
+          try {
+            db = await Database.load(SQLITE_DB_NAME);
+            break;
+          } catch (err) {
+            lastErr = err;
+            const delay = DB_LOAD_RETRY_DELAYS_MS[attempt];
+            if (delay !== undefined) {
+              await new Promise((resolve) => setTimeout(resolve, delay));
+            }
+          }
+        }
+        if (!db) {
+          throw lastErr ?? new Error('Falha ao carregar SQLite');
+        }
 
         try {
           await db.execute('PRAGMA busy_timeout = 5000;');
@@ -149,84 +153,22 @@ export async function getDatabase(): Promise<Database | null> {
           await db.execute('PRAGMA synchronous = NORMAL;');
         } catch {}
 
-        if (!hasCompletedHousekeeping()) {
-          // Garante compatibilidade transparente com bases locais legadas pré-migrações (roda 1x por versão)
-          try { await db.execute('ALTER TABLE courses ADD COLUMN url TEXT;'); } catch {}
-          try { await db.execute('ALTER TABLE courses ADD COLUMN turma TEXT;'); } catch {}
-          try { await db.execute('ALTER TABLE courses ADD COLUMN absences INTEGER;'); } catch {}
-          try { await db.execute('ALTER TABLE courses ADD COLUMN max_absences INTEGER;'); } catch {}
-          try { await db.execute('ALTER TABLE courses ADD COLUMN teaching_plan TEXT;'); } catch {}
-          try { await db.execute('ALTER TABLE feed_items ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0;'); } catch {}
-          try { await db.execute('ALTER TABLE feed_items ADD COLUMN external_url TEXT;'); } catch {}
-          try {
-            const ruCols = await db.select<{ name: string }[]>(
-              'PRAGMA table_info(ru_menus);'
-            );
-            if (ruCols.length > 0 && !ruCols.some((c) => c.name === 'payload')) {
-              await db.execute('DROP TABLE IF EXISTS ru_menus;');
-            }
-            await db.execute(`CREATE TABLE IF NOT EXISTS ru_menus (
-              campus TEXT NOT NULL,
-              date TEXT NOT NULL,
-              payload TEXT NOT NULL,
-              updated_at TEXT NOT NULL,
-              PRIMARY KEY (campus, date)
-            );`);
-
-            const walletCols = await db.select<{ name: string }[]>(
-              'PRAGMA table_info(student_wallet);'
-            );
-            if (
-              walletCols.length > 0 &&
-              !walletCols.some((c) => c.name === 'payload')
-            ) {
-              await db.execute('DROP TABLE IF EXISTS student_wallet;');
-            }
-            await db.execute(`CREATE TABLE IF NOT EXISTS student_wallet (
-              id TEXT PRIMARY KEY,
-              payload TEXT NOT NULL,
-              updated_at TEXT NOT NULL
-            );`);
-          } catch {}
-
-          // Remove dados legados do MoodleMat (plataforma descontinuada) e banners antigos do Teams
-          try {
-            await db.execute("DELETE FROM courses WHERE platform = 'moodlemat';");
-            await db.execute("DELETE FROM feed_items WHERE platform = 'moodlemat';");
-            await db.execute("DELETE FROM courses WHERE platform = 'teams' AND (name LIKE '%language%' OR name LIKE '%restart%' OR name LIKE '%notifica%' OR name LIKE '%announcement%' OR name LIKE '%join or create%' OR name LIKE '%classes%' OR name LIKE '%equipes%' OR name = 'TEAMS');");
-            await db.execute("DELETE FROM feed_items WHERE platform = 'teams' AND (title LIKE '%desktop notifications%' OR title LIKE '%Apply and restart%' OR title LIKE '%Stay in the know%' OR title LIKE '%restart for change language%' OR content LIKE '%Stay in the know%' OR title LIKE '%Aviso: OAC Prof Ricardo Jacobi%');");
-            // Remove duplicatas antigas do fallback DOM (teams-dom-*) quando já existe postagem da API (teams-post-*) para a mesma turma
-            await db.execute(`DELETE FROM feed_items
-              WHERE platform = 'teams'
-                AND id LIKE 'teams-dom-%'
-                AND EXISTS (
-                  SELECT 1 FROM feed_items api
-                  WHERE api.platform = 'teams'
-                    AND api.id LIKE 'teams-post-%'
-                    AND LOWER(api.course_name) = LOWER(feed_items.course_name)
-                );`);
-            // Remove eventuais duplicatas exatas remanescentes no Teams (mesma turma, título e minuto)
-            await db.execute(`DELETE FROM feed_items
-              WHERE platform = 'teams'
-                AND rowid NOT IN (
-                  SELECT MIN(rowid)
-                  FROM feed_items
-                  WHERE platform = 'teams'
-                  GROUP BY LOWER(course_name), LOWER(title), SUBSTR(created_at, 1, 16)
-                );`);
-            await db.execute("DELETE FROM feed_items WHERE platform = 'sigaa' AND (title LIKE '%SimpleTogglePanelManager%' OR content LIKE '%SimpleTogglePanelManager%');");
-            markHousekeepingCompleted();
-          } catch (e) {
-            console.warn('Erro ao limpar dados legados no SQLite:', e);
-          }
-        }
+        try {
+          const { commands } = await import('./bindings');
+          await commands.ensureSqliteLegacyColumns(SQLITE_DB_NAME);
+        } catch {}
 
         return db;
       } catch (err) {
+        // Nunca cacheia `null` para o resto da sessão: permite reconectar nas próximas operações
+        if (cachedDbPromise === loadPromise) {
+          cachedDbPromise = null;
+        }
         console.warn('SQLite nativo não inicializado, operando com espelho em memória:', err);
         return null;
       }
     })();
+    cachedDbPromise = loadPromise;
   }
 
   return cachedDbPromise;
@@ -486,6 +428,33 @@ export class SqliteFeedRepository implements IFeedRepository {
     }
   }
 
+  async markItemsAsCompletedBatch(ids: string[], isCompleted: boolean): Promise<void> {
+    if (ids.length === 0) return;
+    for (const id of ids) {
+      const existing = inMemoryItems.get(id);
+      if (existing) {
+        inMemoryItems.set(id, { ...existing, isCompleted });
+      }
+    }
+
+    const db = await getDatabase();
+    if (db) {
+      try {
+        const flag = isCompleted ? 1 : 0;
+        for (let i = 0; i < ids.length; i += SQLITE_BATCH_CHUNK_SIZE) {
+          const chunk = ids.slice(i, i + SQLITE_BATCH_CHUNK_SIZE);
+          const placeholders = chunk.map((_, idx) => `$${idx + 2}`).join(', ');
+          await db.execute(
+            `UPDATE feed_items SET is_completed = $1 WHERE id IN (${placeholders})`,
+            [flag, ...chunk],
+          );
+        }
+      } catch (e) {
+        console.warn('Erro ao atualizar status de conclusão em lote no SQLite:', e);
+      }
+    }
+  }
+
   async archiveItem(id: string, isArchived: boolean): Promise<void> {
     const existing = inMemoryItems.get(id);
     if (existing) {
@@ -506,6 +475,39 @@ export class SqliteFeedRepository implements IFeedRepository {
         );
       } catch (e) {
         console.warn('Erro ao atualizar status de arquivamento no SQLite:', e);
+      }
+    }
+  }
+
+  async archiveItemsBatch(ids: string[], isArchived: boolean): Promise<void> {
+    if (ids.length === 0) return;
+    for (const id of ids) {
+      const existing = inMemoryItems.get(id);
+      if (existing) {
+        inMemoryItems.set(id, { ...existing, isArchived });
+      }
+      if (isArchived) {
+        inMemoryManuallyUnarchived.delete(id);
+      } else {
+        inMemoryManuallyUnarchived.add(id);
+      }
+    }
+
+    const db = await getDatabase();
+    if (db) {
+      try {
+        const hiddenFlag = isArchived ? 1 : 0;
+        const unarchivedFlag = isArchived ? 0 : 1;
+        for (let i = 0; i < ids.length; i += SQLITE_BATCH_CHUNK_SIZE) {
+          const chunk = ids.slice(i, i + SQLITE_BATCH_CHUNK_SIZE);
+          const placeholders = chunk.map((_, idx) => `$${idx + 3}`).join(', ');
+          await db.execute(
+            `UPDATE feed_items SET is_hidden = $1, manually_unarchived = $2 WHERE id IN (${placeholders})`,
+            [hiddenFlag, unarchivedFlag, ...chunk],
+          );
+        }
+      } catch (e) {
+        console.warn('Erro ao atualizar arquivamento em lote no SQLite:', e);
       }
     }
   }
@@ -550,6 +552,92 @@ export class SqliteFeedRepository implements IFeedRepository {
         await db.execute('DELETE FROM feed_items WHERE id = $1', [id]);
       } catch (e) {
         console.warn('Erro ao apagar item do feed no SQLite:', e);
+      }
+    }
+  }
+
+  async deleteItemsBatch(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    for (const id of ids) {
+      inMemoryItems.delete(id);
+      inMemoryManuallyUnarchived.delete(id);
+    }
+
+    const db = await getDatabase();
+    if (db) {
+      try {
+        for (let i = 0; i < ids.length; i += SQLITE_BATCH_CHUNK_SIZE) {
+          const chunk = ids.slice(i, i + SQLITE_BATCH_CHUNK_SIZE);
+          const placeholders = chunk.map((_, idx) => `$${idx + 1}`).join(', ');
+          await db.execute(
+            `DELETE FROM feed_items WHERE id IN (${placeholders})`,
+            chunk,
+          );
+        }
+      } catch (e) {
+        console.warn('Erro ao apagar itens do feed em lote no SQLite:', e);
+      }
+    }
+  }
+
+  async applyFeedStatesBatch(states: FeedItemStateUpdate[]): Promise<void> {
+    if (states.length === 0) return;
+    for (const state of states) {
+      const existing = inMemoryItems.get(state.id);
+      if (existing) {
+        inMemoryItems.set(state.id, {
+          ...existing,
+          isCompleted: state.isCompleted,
+          isArchived: state.isArchived,
+        });
+      }
+      if (state.isArchived) {
+        inMemoryManuallyUnarchived.delete(state.id);
+      } else {
+        inMemoryManuallyUnarchived.add(state.id);
+      }
+    }
+
+    const db = await getDatabase();
+    if (db) {
+      try {
+        for (let i = 0; i < states.length; i += SQLITE_BATCH_CHUNK_SIZE) {
+          const chunk = states.slice(i, i + SQLITE_BATCH_CHUNK_SIZE);
+          const params: (string | number)[] = [];
+          const completedCases: string[] = [];
+          const hiddenCases: string[] = [];
+          const unarchivedCases: string[] = [];
+          const idPlaceholders: string[] = [];
+
+          for (const state of chunk) {
+            const base = params.length;
+            const idParam = `$${base + 1}`;
+            const completedParam = `$${base + 2}`;
+            const hiddenParam = `$${base + 3}`;
+            const unarchivedParam = `$${base + 4}`;
+            params.push(
+              state.id,
+              state.isCompleted ? 1 : 0,
+              state.isArchived ? 1 : 0,
+              state.isArchived ? 0 : 1,
+            );
+            completedCases.push(`WHEN ${idParam} THEN ${completedParam}`);
+            hiddenCases.push(`WHEN ${idParam} THEN ${hiddenParam}`);
+            unarchivedCases.push(`WHEN ${idParam} THEN ${unarchivedParam}`);
+            idPlaceholders.push(idParam);
+          }
+
+          await db.execute(
+            `UPDATE feed_items
+             SET is_completed = CASE id ${completedCases.join(' ')} ELSE is_completed END,
+                 is_hidden = CASE id ${hiddenCases.join(' ')} ELSE is_hidden END,
+                 manually_unarchived = CASE id ${unarchivedCases.join(' ')} ELSE manually_unarchived END
+             WHERE id IN (${idPlaceholders.join(', ')})`,
+            params,
+          );
+        }
+      } catch (e) {
+        console.warn('Erro ao aplicar estados do feed em lote no SQLite:', e);
       }
     }
   }
@@ -699,23 +787,33 @@ export class SqliteFeedRepository implements IFeedRepository {
           );
         }
 
-        for (const n of newlyDetectedNotifications) {
+        for (let i = 0; i < newlyDetectedNotifications.length; i += SQLITE_BATCH_CHUNK_SIZE) {
+          const chunk = newlyDetectedNotifications.slice(i, i + SQLITE_BATCH_CHUNK_SIZE);
+          const params: (string | number | null)[] = [];
+          const valuesPlaceholders = chunk
+            .map((n) => {
+              const base = params.length;
+              params.push(
+                n.id,
+                n.courseId,
+                n.courseCode,
+                n.courseName,
+                n.turmaId,
+                n.sigaaId ?? null,
+                n.documentId,
+                n.documentTitle,
+                n.topicTitle ?? null,
+                n.detectedAt,
+              );
+              return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, 0)`;
+            })
+            .join(', ');
+
           await db.execute(
             `INSERT OR IGNORE INTO course_document_notifications (
               id, course_id, course_code, course_name, turma_id, sigaa_id, document_id, document_title, topic_title, detected_at, dismissed
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0)`,
-            [
-              n.id,
-              n.courseId,
-              n.courseCode,
-              n.courseName,
-              n.turmaId,
-              n.sigaaId ?? null,
-              n.documentId,
-              n.documentTitle,
-              n.topicTitle ?? null,
-              n.detectedAt,
-            ]
+            ) VALUES ${valuesPlaceholders}`,
+            params,
           );
         }
       } catch (e) {
@@ -809,23 +907,46 @@ export class SqliteFeedRepository implements IFeedRepository {
   }
 
   async saveAssociation(association: CourseAssociation): Promise<void> {
-    inMemoryAssociations.set(association.aprenderCourseId, { ...association });
+    await this.saveAssociationsBatch([association]);
+  }
+
+  async saveAssociationsBatch(associations: CourseAssociation[]): Promise<void> {
+    if (associations.length === 0) return;
+    const nowIso = new Date().toISOString();
+    for (const association of associations) {
+      inMemoryAssociations.set(association.aprenderCourseId, {
+        ...association,
+        updatedAt: association.updatedAt || nowIso,
+      });
+    }
     const db = await getDatabase();
     if (db) {
       try {
-        await db.execute(
-          `INSERT OR REPLACE INTO course_associations (
-            aprender_course_id, sigaa_course_id, is_ignored, updated_at
-          ) VALUES ($1, $2, $3, $4)`,
-          [
-            association.aprenderCourseId,
-            association.sigaaCourseId ?? null,
-            association.isIgnored ? 1 : 0,
-            association.updatedAt || new Date().toISOString(),
-          ]
-        );
+        for (let i = 0; i < associations.length; i += SQLITE_BATCH_CHUNK_SIZE) {
+          const chunk = associations.slice(i, i + SQLITE_BATCH_CHUNK_SIZE);
+          const params: (string | number | null)[] = [];
+          const valuesPlaceholders = chunk
+            .map((a) => {
+              const base = params.length;
+              params.push(
+                a.aprenderCourseId,
+                a.sigaaCourseId ?? null,
+                a.isIgnored ? 1 : 0,
+                a.updatedAt || nowIso,
+              );
+              return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4})`;
+            })
+            .join(', ');
+
+          await db.execute(
+            `INSERT OR REPLACE INTO course_associations (
+              aprender_course_id, sigaa_course_id, is_ignored, updated_at
+            ) VALUES ${valuesPlaceholders}`,
+            params,
+          );
+        }
       } catch (e) {
-        console.warn('Erro ao salvar associação no SQLite:', e);
+        console.warn('Erro ao salvar associações no SQLite:', e);
       }
     }
   }

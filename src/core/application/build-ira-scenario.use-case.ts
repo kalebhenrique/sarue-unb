@@ -35,8 +35,6 @@ function normalizeMention(grade?: string): IraMention | null {
  * - trancadas (TR) não viram linhas — viram contadores de trancamento,
  *   classificados pela natureza na matriz (sem correspondência, contam como
  *   optativas, a penalidade mais leve);
- * - cursando agora (MATR) vira o bloco "Cursando agora" com menção vazia
- *   (o aluno prevê a menção do semestre corrente, como no passo 3 do Excel);
  * - disciplinas sem período identificável caem em "Semestre não identificado".
  */
 /**
@@ -76,6 +74,7 @@ export class BuildIraScenarioUseCase {
     const historyByPeriod = new Map<string, IraScenarioDiscipline[]>();
     const unknownPeriod: IraScenarioDiscipline[] = [];
     const currentSemester: IraScenarioDiscipline[] = [];
+    const matrByPeriod = new Map<string, IraScenarioDiscipline[]>();
     let trancadasObrigatorias = 0;
     let trancadasOptativas = 0;
 
@@ -126,7 +125,14 @@ export class BuildIraScenarioUseCase {
       if (situation === 'CANC') continue;
 
       if (situation === 'MATR') {
-        currentSemester.push(toDiscipline(entry));
+        const period = (entry.period || '').trim();
+        if (PERIOD_PATTERN.test(period)) {
+          const bucket = matrByPeriod.get(period) || [];
+          bucket.push(toDiscipline(entry));
+          matrByPeriod.set(period, bucket);
+        } else {
+          currentSemester.push(toDiscipline(entry));
+        }
         continue;
       }
 
@@ -142,6 +148,16 @@ export class BuildIraScenarioUseCase {
     }
 
     const semesters: IraScenarioSemester[] = [];
+
+    for (const [period, list] of matrByPeriod) {
+      const bucket = historyByPeriod.get(period);
+      if (bucket) {
+        const presentCodes = new Set(bucket.map((d) => d.code));
+        bucket.push(...list.filter((d) => !presentCodes.has(d.code)));
+      } else {
+        currentSemester.push(...list);
+      }
+    }
 
     const sortedPeriods = [...historyByPeriod.keys()].sort();
     sortedPeriods.forEach((period, index) => {

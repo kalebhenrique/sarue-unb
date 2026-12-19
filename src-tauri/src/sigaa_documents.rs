@@ -1,6 +1,7 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use regex::Regex;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 const SIGAA_ORIGIN: &str = "https://sigaa.unb.br";
@@ -114,7 +115,8 @@ fn decode_basic_html_entities(input: &str) -> String {
         .replace("&nbsp;", " ");
 
     // Entidades numéricas decimais (ex.: &#237; -> í, &#243; -> ó)
-    let num_re = Regex::new(r"&#(\d{2,5});").unwrap();
+    static NUM_RE: OnceLock<Regex> = OnceLock::new();
+    let num_re = NUM_RE.get_or_init(|| Regex::new(r"&#(\d{2,5});").unwrap());
     s = num_re
         .replace_all(&s, |caps: &regex::Captures| {
             caps[1]
@@ -197,31 +199,46 @@ pub fn validate_report_html(html: &str, kind: HtmlDocumentKind) -> Result<(), St
 /// Se o script usar formato diferente ou não preencher, aplica fallback determinístico lendo
 /// os horários da tabela "Turmas Matriculadas" e preenchendo a "Tabela de Horários".
 pub fn prefill_schedule_grid_from_scripts(html: &str) -> String {
-    let script_re = Regex::new(r"(?is)<script\b[^>]*>([\s\S]*?)</script>").unwrap();
+    static SCRIPT_RE: OnceLock<Regex> = OnceLock::new();
+    static VAR_GET_RE: OnceLock<Regex> = OnceLock::new();
+    static VAR_SET_RE: OnceLock<Regex> = OnceLock::new();
+    static DIRECT_SET_RE: OnceLock<Regex> = OnceLock::new();
+    static HELPER_SET_RE: OnceLock<Regex> = OnceLock::new();
+
+    let script_re =
+        SCRIPT_RE.get_or_init(|| Regex::new(r"(?is)<script\b[^>]*>([\s\S]*?)</script>").unwrap());
 
     // 1) var elem = document.getElementById('3_M3'); ... elem.innerHTML = ...
-    let var_get_re = Regex::new(
-        r#"(?s)(?:var|let|const)?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*document\.getElementById\(\s*['"]([^'"]+)['"]\s*\)"#,
-    )
-    .unwrap();
+    let var_get_re = VAR_GET_RE.get_or_init(|| {
+        Regex::new(
+            r#"(?s)(?:var|let|const)?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*document\.getElementById\(\s*['"]([^'"]+)['"]\s*\)"#,
+        )
+        .unwrap()
+    });
     // Captura tanto atribuição direta (`elem.innerHTML = 'COD'`) quanto ternário do SIGAA
     // (`elem.innerHTML = elem.innerHTML == '---' ? 'COD' : elem.innerHTML + ', COD'`)
-    let var_set_re = Regex::new(
-        r#"(?s)([A-Za-z_$][A-Za-z0-9_$]*)\.innerHTML\s*(\+?=)\s*(?:[^;'"]*?\?\s*)?['"]([^'"]*)['"]"#,
-    )
-    .unwrap();
+    let var_set_re = VAR_SET_RE.get_or_init(|| {
+        Regex::new(
+            r#"(?s)([A-Za-z_$][A-Za-z0-9_$]*)\.innerHTML\s*(\+?=)\s*(?:[^;'"]*?\?\s*)?['"]([^'"]*)['"]"#,
+        )
+        .unwrap()
+    });
 
     // 2) document.getElementById('3_M3').innerHTML = 'ENE0067';
-    let direct_set_re = Regex::new(
-        r#"(?s)document\.getElementById\(\s*['"]([^'"]+)['"]\s*\)\.innerHTML\s*(\+?=)\s*(?:[^;'"]*?\?\s*)?['"]([^'"]*)['"]"#,
-    )
-    .unwrap();
+    let direct_set_re = DIRECT_SET_RE.get_or_init(|| {
+        Regex::new(
+            r#"(?s)document\.getElementById\(\s*['"]([^'"]+)['"]\s*\)\.innerHTML\s*(\+?=)\s*(?:[^;'"]*?\?\s*)?['"]([^'"]*)['"]"#,
+        )
+        .unwrap()
+    });
 
     // 3) setHorario('3_M3', 'ENE0067') ou $('#3_M3').html('ENE0067')
-    let helper_set_re = Regex::new(
-        r#"(?s)(?:setHorario\s*\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]*)['"]\s*\)|\$\(\s*['"]#([^'"]+)['"]\s*\)\.html\(\s*['"]([^'"]*)['"]\s*\))"#,
-    )
-    .unwrap();
+    let helper_set_re = HELPER_SET_RE.get_or_init(|| {
+        Regex::new(
+            r#"(?s)(?:setHorario\s*\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]*)['"]\s*\)|\$\(\s*['"]#([^'"]+)['"]\s*\)\.html\(\s*['"]([^'"]*)['"]\s*\))"#,
+        )
+        .unwrap()
+    });
 
     let mut cell_values: HashMap<String, String> = HashMap::new();
 
@@ -317,11 +334,18 @@ pub fn prefill_schedule_grid_from_scripts(html: &str) -> String {
 /// Fallback determinístico: lê `(código, horário SIGAA)` da tabela de turmas matriculadas
 /// e preenche as células correspondentes da "Tabela de Horários" (por horário da linha e coluna Dom..Sab).
 fn prefill_schedule_grid_from_enrolled_table(html: &str) -> String {
-    let tr_re = Regex::new(r"(?is)<tr\b[^>]*>([\s\S]*?)</tr>").unwrap();
-    let td_re = Regex::new(r"(?is)<td\b[^>]*>([\s\S]*?)</td>").unwrap();
-    let tag_re = Regex::new(r"(?is)<[^>]+>").unwrap();
-    let code_re = Regex::new(r"\b([A-Z]{3}\d{4})\b").unwrap();
-    let sched_token_re = Regex::new(r"\b([1-7]+)([MTN])([1-6]+)\b").unwrap();
+    static TR_RE: OnceLock<Regex> = OnceLock::new();
+    static TD_RE: OnceLock<Regex> = OnceLock::new();
+    static TAG_RE: OnceLock<Regex> = OnceLock::new();
+    static CODE_RE: OnceLock<Regex> = OnceLock::new();
+    static SCHED_TOKEN_RE: OnceLock<Regex> = OnceLock::new();
+
+    let tr_re = TR_RE.get_or_init(|| Regex::new(r"(?is)<tr\b[^>]*>([\s\S]*?)</tr>").unwrap());
+    let td_re = TD_RE.get_or_init(|| Regex::new(r"(?is)<td\b[^>]*>([\s\S]*?)</td>").unwrap());
+    let tag_re = TAG_RE.get_or_init(|| Regex::new(r"(?is)<[^>]+>").unwrap());
+    let code_re = CODE_RE.get_or_init(|| Regex::new(r"\b([A-Z]{3}\d{4})\b").unwrap());
+    let sched_token_re =
+        SCHED_TOKEN_RE.get_or_init(|| Regex::new(r"\b([1-7]+)([MTN])([1-6]+)\b").unwrap());
 
     // Mapeia (turno_periodo, dia_1_a_7) -> lista de códigos de disciplinas
     let mut slot_map: HashMap<(String, usize), Vec<String>> = HashMap::new();
@@ -416,7 +440,9 @@ fn prefill_schedule_grid_from_enrolled_table(html: &str) -> String {
         }
     };
 
-    let td_full_re = Regex::new(r"(?is)(<td\b[^>]*>)([\s\S]*?)(</td>)").unwrap();
+    static TD_FULL_RE: OnceLock<Regex> = OnceLock::new();
+    let td_full_re =
+        TD_FULL_RE.get_or_init(|| Regex::new(r"(?is)(<td\b[^>]*>)([\s\S]*?)(</td>)").unwrap());
 
     tr_re
         .replace_all(html, |tr_caps: &regex::Captures| {
@@ -481,7 +507,8 @@ fn sanitize_cell_text(raw: &str) -> String {
         .replace("\\t", " ")
         .replace("\\/", "/");
     // Permite apenas <br> / <br/> simples e texto escapado; bloqueia qualquer outra tag
-    let tag_re = Regex::new(r"(?is)<[^>]+>").unwrap();
+    static CELL_TAG_RE: OnceLock<Regex> = OnceLock::new();
+    let tag_re = CELL_TAG_RE.get_or_init(|| Regex::new(r"(?is)<[^>]+>").unwrap());
     tag_re
         .replace_all(unescaped.trim(), |caps: &regex::Captures| {
             let tag = caps[0].trim();
@@ -503,9 +530,19 @@ fn sanitize_cell_text(raw: &str) -> String {
 /// Remove `<script>`, `<noscript>`, handlers inline `on*` e injeta CSS mínimo de impressão A4
 /// preservando o `<!DOCTYPE>` (inclusive Quirks Mode) e os estilos originais do SIGAA.
 pub fn sanitize_and_prepare_print_html(html: &str) -> String {
-    let script_re = Regex::new(r"(?is)<script\b[^>]*>[\s\S]*?</script>").unwrap();
-    let noscript_re = Regex::new(r"(?is)<noscript\b[^>]*>[\s\S]*?</noscript>").unwrap();
-    let inline_handler_re = Regex::new(r#"(?i)\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*')"#).unwrap();
+    static SCRIPT_RE: OnceLock<Regex> = OnceLock::new();
+    static NOSCRIPT_RE: OnceLock<Regex> = OnceLock::new();
+    static INLINE_HANDLER_RE: OnceLock<Regex> = OnceLock::new();
+    static HEAD_CLOSE_RE: OnceLock<Regex> = OnceLock::new();
+    static CHARSET_META_RE: OnceLock<Regex> = OnceLock::new();
+    static ISO_RE: OnceLock<Regex> = OnceLock::new();
+
+    let script_re =
+        SCRIPT_RE.get_or_init(|| Regex::new(r"(?is)<script\b[^>]*>[\s\S]*?</script>").unwrap());
+    let noscript_re = NOSCRIPT_RE
+        .get_or_init(|| Regex::new(r"(?is)<noscript\b[^>]*>[\s\S]*?</noscript>").unwrap());
+    let inline_handler_re = INLINE_HANDLER_RE
+        .get_or_init(|| Regex::new(r#"(?i)\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*')"#).unwrap());
 
     let mut out = script_re.replace_all(html, "").into_owned();
     out = noscript_re.replace_all(&out, "").into_owned();
@@ -521,11 +558,14 @@ body { padding: 14px 18px !important; box-sizing: border-box; }
 }
 </style>"#;
 
-    let head_close_re = Regex::new(r"(?i)</head>").unwrap();
-    let charset_meta_re = Regex::new(r"(?i)<meta\b[^>]*charset\s*=").unwrap();
+    let head_close_re = HEAD_CLOSE_RE.get_or_init(|| Regex::new(r"(?i)</head>").unwrap());
+    let charset_meta_re =
+        CHARSET_META_RE.get_or_init(|| Regex::new(r"(?i)<meta\b[^>]*charset\s*=").unwrap());
     if charset_meta_re.is_match(&out) {
         // Garante UTF-8 já que salvamos/carregamos o HTML sanitizado em UTF-8
-        let iso_re = Regex::new(r"(?i)charset\s*=\s*(?:iso-8859-1|latin1|windows-1252)").unwrap();
+        let iso_re = ISO_RE.get_or_init(|| {
+            Regex::new(r"(?i)charset\s*=\s*(?:iso-8859-1|latin1|windows-1252)").unwrap()
+        });
         out = iso_re.replace_all(&out, "charset=UTF-8").into_owned();
     }
 
@@ -548,15 +588,24 @@ pub async fn inline_sigaa_resources(
     html: &str,
     base_url: &str,
 ) -> String {
+    static LINK_RE: OnceLock<Regex> = OnceLock::new();
+    static HREF_RE: OnceLock<Regex> = OnceLock::new();
+    static REL_RE: OnceLock<Regex> = OnceLock::new();
+    static IMG_RE: OnceLock<Regex> = OnceLock::new();
+    static SRC_RE: OnceLock<Regex> = OnceLock::new();
+
+    let link_re = LINK_RE.get_or_init(|| Regex::new(r#"(?is)<link\b[^>]*>"#).unwrap());
+    let href_re =
+        HREF_RE.get_or_init(|| Regex::new(r#"(?i)\bhref\s*=\s*(?:"([^"]+)"|'([^']+)')"#).unwrap());
+    let rel_re =
+        REL_RE.get_or_init(|| Regex::new(r#"(?i)\brel\s*=\s*(?:"([^"]+)"|'([^']+)')"#).unwrap());
+    let img_re = IMG_RE.get_or_init(|| Regex::new(r#"(?is)<img\b[^>]*>"#).unwrap());
+    let src_re =
+        SRC_RE.get_or_init(|| Regex::new(r#"(?i)\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')"#).unwrap());
+
     let mut out = html.to_string();
-    let mut css_cache: HashMap<String, Option<String>> = HashMap::new();
-    let mut img_cache: HashMap<String, Option<String>> = HashMap::new();
 
-    // 1. Inline <link rel="stylesheet" href="...">
-    let link_re = Regex::new(r#"(?is)<link\b[^>]*>"#).unwrap();
-    let href_re = Regex::new(r#"(?i)\bhref\s*=\s*(?:"([^"]+)"|'([^']+)')"#).unwrap();
-    let rel_re = Regex::new(r#"(?i)\brel\s*=\s*(?:"([^"]+)"|'([^']+)')"#).unwrap();
-
+    // 1. Coleta todos os <link rel="stylesheet"> e <img src="..."> com URL resolvida
     let link_matches: Vec<(String, String)> = link_re
         .find_iter(&out)
         .filter_map(|m| {
@@ -572,33 +621,11 @@ pub async fn inline_sigaa_resources(
             let href = href_re
                 .captures(tag)
                 .and_then(|c| c.get(1).or_else(|| c.get(2)))?
-                .as_str()
-                .to_string();
-            Some((tag.to_string(), href))
+                .as_str();
+            let url = resolve_sigaa_asset_url(href, base_url)?;
+            Some((tag.to_string(), url))
         })
         .collect();
-
-    for (tag, href) in link_matches {
-        let Some(url) = resolve_sigaa_asset_url(&href, base_url) else {
-            continue;
-        };
-        let css_opt = if let Some(cached) = css_cache.get(&url) {
-            cached.clone()
-        } else {
-            let fetched = fetch_text_asset(client, &url, MAX_CSS_BYTES).await;
-            css_cache.insert(url.clone(), fetched.clone());
-            fetched
-        };
-
-        if let Some(css) = css_opt {
-            let replacement = format!("<style>\n{css}\n</style>");
-            out = out.replacen(&tag, &replacement, 1);
-        }
-    }
-
-    // 2. Inline <img ... src="...">
-    let img_re = Regex::new(r#"(?is)<img\b[^>]*>"#).unwrap();
-    let src_re = Regex::new(r#"(?i)\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')"#).unwrap();
 
     let img_matches: Vec<(String, String)> = img_re
         .find_iter(&out)
@@ -607,28 +634,61 @@ pub async fn inline_sigaa_resources(
             let src = src_re
                 .captures(tag)
                 .and_then(|c| c.get(1).or_else(|| c.get(2)))?
-                .as_str()
-                .to_string();
+                .as_str();
             if src.trim().starts_with("data:") {
                 return None;
             }
-            Some((tag.to_string(), src))
+            let url = resolve_sigaa_asset_url(src, base_url)?;
+            Some((tag.to_string(), url))
         })
         .collect();
 
-    for (tag, src) in img_matches {
-        let Some(url) = resolve_sigaa_asset_url(&src, base_url) else {
-            continue;
-        };
-        let data_uri_opt = if let Some(cached) = img_cache.get(&url) {
-            cached.clone()
-        } else {
-            let fetched = fetch_image_data_uri(client, &url, MAX_IMAGE_BYTES).await;
-            img_cache.insert(url.clone(), fetched.clone());
-            fetched
-        };
+    // 2. Baixa todas as URLs únicas (CSS e imagens) em paralelo via JoinSet
+    let unique_css_urls: HashSet<String> = link_matches.iter().map(|(_, u)| u.clone()).collect();
+    let unique_img_urls: HashSet<String> = img_matches.iter().map(|(_, u)| u.clone()).collect();
 
-        if let Some(data_uri) = data_uri_opt {
+    let mut css_set = tokio::task::JoinSet::new();
+    for url in unique_css_urls {
+        let client_cloned = client.clone();
+        css_set.spawn(async move {
+            let fetched = fetch_text_asset(&client_cloned, &url, MAX_CSS_BYTES).await;
+            (url, fetched)
+        });
+    }
+
+    let mut img_set = tokio::task::JoinSet::new();
+    for url in unique_img_urls {
+        let client_cloned = client.clone();
+        img_set.spawn(async move {
+            let fetched = fetch_image_data_uri(&client_cloned, &url, MAX_IMAGE_BYTES).await;
+            (url, fetched)
+        });
+    }
+
+    let mut css_cache: HashMap<String, Option<String>> = HashMap::new();
+    while let Some(res) = css_set.join_next().await {
+        if let Ok((url, val)) = res {
+            css_cache.insert(url, val);
+        }
+    }
+
+    let mut img_cache: HashMap<String, Option<String>> = HashMap::new();
+    while let Some(res) = img_set.join_next().await {
+        if let Ok((url, val)) = res {
+            img_cache.insert(url, val);
+        }
+    }
+
+    // 3. Aplica substituições preservando ordem original no HTML
+    for (tag, url) in link_matches {
+        if let Some(Some(css)) = css_cache.get(&url) {
+            let replacement = format!("<style>\n{css}\n</style>");
+            out = out.replacen(&tag, &replacement, 1);
+        }
+    }
+
+    for (tag, url) in img_matches {
+        if let Some(Some(data_uri)) = img_cache.get(&url) {
             let replaced_tag = src_re
                 .replace(&tag, format!(r#" src="{data_uri}""#))
                 .into_owned();

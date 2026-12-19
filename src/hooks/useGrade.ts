@@ -39,13 +39,13 @@ interface CachedCatalogEntry {
   referenceLabel: string | null;
 }
 const disciplinesCache = new Map<string, CachedCatalogEntry>();
-
-// Cache da última grade salva para restauração instantânea ao revisitar a tela
-let savedGradeCache: SavedGrade | null = null;
+const savedGradesCache = new Map<string, SavedGrade | null>();
+let cachedSemestersList: SemesterOption[] | null = null;
 
 export function resetGradeCache() {
   disciplinesCache.clear();
-  savedGradeCache = null;
+  savedGradesCache.clear();
+  cachedSemestersList = null;
   notifyGradeUpdate();
 }
 
@@ -108,21 +108,40 @@ const normalizeText = (text: string) =>
     .toLowerCase()
     .trim();
 
+// Pré-índice em memória (WeakMap por disciplina) para evitar NFD + regex + generateAcronyms a cada tecla
+interface DisciplineSearchMeta {
+  codeNorm: string;
+  nameNorm: string;
+  acronymNorm: string | null;
+  acronymsNorm: string[];
+}
+const disciplineSearchMetaCache = new WeakMap<ScrapedDiscipline, DisciplineSearchMeta>();
+
+function getDisciplineSearchMeta(d: ScrapedDiscipline): DisciplineSearchMeta {
+  const cached = disciplineSearchMetaCache.get(d);
+  if (cached) return cached;
+  const hasAcr = Boolean(d.acronym);
+  const hasAcrs = Boolean(d.acronyms && d.acronyms.length > 0);
+  const gen = hasAcr && hasAcrs ? null : generateAcronyms(d.name);
+  const acr = d.acronym || gen?.acronym || null;
+  const acrs = hasAcrs ? d.acronyms! : (gen?.acronyms ?? []);
+  const meta: DisciplineSearchMeta = {
+    codeNorm: normalizeText(d.code),
+    nameNorm: normalizeText(d.name),
+    acronymNorm: acr ? normalizeText(acr) : null,
+    acronymsNorm: acrs.map(normalizeText),
+  };
+  disciplineSearchMetaCache.set(d, meta);
+  return meta;
+}
+
 const matchesDiscipline = (d: ScrapedDiscipline, q: string): boolean => {
-  if (normalizeText(d.code).includes(q)) return true;
-  if (normalizeText(d.name).includes(q)) return true;
+  const meta = getDisciplineSearchMeta(d);
+  if (meta.codeNorm.includes(q)) return true;
+  if (meta.nameNorm.includes(q)) return true;
+  if (meta.acronymNorm && meta.acronymNorm === q) return true;
 
-  // Busca via sigla (ex.: C1 para Cálculo 1, OAC para Organização e Arquitetura de Computadores)
-  const acronym = d.acronym || generateAcronyms(d.name).acronym;
-  if (acronym && normalizeText(acronym) === q) return true;
-
-  const acronyms =
-    d.acronyms && d.acronyms.length > 0
-      ? d.acronyms
-      : generateAcronyms(d.name).acronyms;
-
-  for (const ac of acronyms) {
-    const normAc = normalizeText(ac);
+  for (const normAc of meta.acronymsNorm) {
     if (normAc === q) return true;
     if (q.length >= 2 && normAc.includes(q)) return true;
   }
@@ -183,8 +202,10 @@ export function useGrade() {
   const container = useContainer();
 
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [semesters, setSemesters] = useState<SemesterOption[]>(() =>
-    normalizeAndSortSemestersDesc(deriveDefaultSemesters()),
+  const [semesters, setSemesters] = useState<SemesterOption[]>(
+    () =>
+      cachedSemestersList ??
+      normalizeAndSortSemestersDesc(deriveDefaultSemesters()),
   );
 
   // Preferência de turnos multi-select persiste entre visitas e filtra catálogo + solver
@@ -220,30 +241,34 @@ export function useGrade() {
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
   const [year, setYearState] = useState<string>(
-    () => getDefaultPlanningPeriod().year,
+    () => cachedSemestersList?.[0]?.year ?? getDefaultPlanningPeriod().year,
   );
 
   const [period, setPeriodState] = useState<string>(
-    () => getDefaultPlanningPeriod().period,
+    () => cachedSemestersList?.[0]?.period ?? getDefaultPlanningPeriod().period,
   );
 
   const initialCacheEntry = disciplinesCache.get(`all-${year}-${period}`);
   const [allDisciplines, setAllDisciplines] = useState<ScrapedDiscipline[]>(
     () => initialCacheEntry?.disciplines ?? [],
   );
+  const [hasCatalogSettled, setHasCatalogSettled] = useState<boolean>(() =>
+    Boolean(initialCacheEntry),
+  );
 
   const hasUserSelectedSemesterRef = useRef(false);
   const activeSemKeyRef = useRef(`${year}.${period}`);
   activeSemKeyRef.current = `${year}.${period}`;
 
-  // Estado da grade salva no SQLite (null = ainda não carregada ou inexistente no DB)
   const initialSemKey = `${year}.${period}`;
-  const matchingCache =
-    savedGradeCache && savedGradeCache.semester === initialSemKey ? savedGradeCache : null;
+  const hasCachedSavedGrade = savedGradesCache.has(initialSemKey);
+  const matchingCache = savedGradesCache.get(initialSemKey) ?? null;
   const [savedGradeClasses, setSavedGradeClasses] = useState<ScrapedClass[] | null>(
     () => (matchingCache ? (matchingCache.selectedClasses ?? []) : null),
   );
-  const [hasLoadedSavedGrade, setHasLoadedSavedGrade] = useState<boolean>(() => Boolean(matchingCache));
+  const [hasLoadedSavedGrade, setHasLoadedSavedGrade] = useState<boolean>(
+    () => hasCachedSavedGrade,
+  );
   const [editedClasses, setEditedClasses] = useState<ScrapedClass[]>(
     () => matchingCache?.selectedClasses ?? [],
   );
@@ -297,7 +322,9 @@ export function useGrade() {
       if (nextYear === year && nextPeriod === period) return;
       activeSemKeyRef.current = `${nextYear}.${nextPeriod}`;
       resetUnsavedTracking();
-      setAllDisciplines([]);
+      const cachedNext = disciplinesCache.get(`all-${nextYear}-${nextPeriod}`);
+      setAllDisciplines(cachedNext?.disciplines ?? []);
+      setHasCatalogSettled(Boolean(cachedNext));
       setYearState(nextYear);
       setPeriodState(nextPeriod);
       try {
@@ -310,7 +337,7 @@ export function useGrade() {
 
   const { allCredentials, hasCredentials } = useCredentials();
   const { profile, curriculum, flowchartData, isLoading: isProfileLoading } = useMyCourse();
-  const { courses: feedCourses } = useFeed();
+  const { courses: feedCourses, isLoading: isFeedLoading } = useFeed();
 
   const [calendar, setCalendar] = useState<AcademicCalendar | null>(null);
   const [currentSemesterCalendar, setCurrentSemesterCalendar] = useState<AcademicCalendar | null>(null);
@@ -708,17 +735,20 @@ export function useGrade() {
           ]);
           const sortedSems = normalizeAndSortSemestersDesc(sems ?? []);
           if (sortedSems.length > 0) {
+            cachedSemestersList = sortedSems;
             setSemesters(sortedSems);
 
-            // Seleciona automaticamente o semestre mais recente ofertado,
-            // preservando a escolha se o usuário já trocou manualmente.
             if (!hasUserSelectedSemesterRef.current && sortedSems[0]) {
               const latest = sortedSems[0];
               const latestKey = `${latest.year}.${latest.period}`;
               if (activeSemKeyRef.current !== latestKey) {
                 activeSemKeyRef.current = latestKey;
                 resetUnsavedTracking();
-                setAllDisciplines([]);
+                const cachedLatest = disciplinesCache.get(
+                  `all-${latest.year}-${latest.period}`,
+                );
+                setAllDisciplines(cachedLatest?.disciplines ?? []);
+                setHasCatalogSettled(Boolean(cachedLatest));
                 setYearState(latest.year);
                 setPeriodState(latest.period);
                 try {
@@ -750,7 +780,7 @@ export function useGrade() {
       try {
         const saved = await container.useCases.manageGrade.get(targetSemKey);
         if (!isMounted || activeSemKeyRef.current !== targetSemKey) return;
-        savedGradeCache = saved;
+        savedGradesCache.set(targetSemKey, saved);
         setHasLoadedSavedGrade(true);
         setSavedGradeClasses(saved ? (saved.selectedClasses ?? []) : null);
         if (!hasEditedGradeRef.current) {
@@ -807,10 +837,12 @@ export function useGrade() {
         setIsUsingReferenceCatalog(entry.isReference);
         setReferenceSemesterLabel(entry.referenceLabel);
         setAllDisciplines(entry.disciplines);
+        setHasCatalogSettled(true);
         return;
       }
 
       setIsScraping(true);
+      setHasCatalogSettled(false);
       setCatalogError(null);
       setIsUsingReferenceCatalog(false);
       setReferenceSemesterLabel(null);
@@ -864,6 +896,7 @@ export function useGrade() {
       } finally {
         if (activeSemKeyRef.current === `${y}.${p}`) {
           setIsScraping(false);
+          setHasCatalogSettled(true);
         }
       }
     },
@@ -1360,7 +1393,7 @@ export function useGrade() {
       };
 
       await container.useCases.manageGrade.save(grade);
-      savedGradeCache = grade;
+      savedGradesCache.set(grade.semester, grade);
       hasEditedGradeRef.current = false;
       setHasLoadedSavedGrade(true);
       setSavedGradeClasses(selectedClasses);
@@ -1444,6 +1477,12 @@ export function useGrade() {
     setActiveMode,
     hasEnrolledDisciplines,
     isProfileLoading,
+    isCurrentGradeLoading:
+      isProfileLoading ||
+      (hasEnrolledDisciplines &&
+        currentEnrolledClasses.length === 0 &&
+        (isFeedLoading || !hasCatalogSettled)),
+    isSavedGradeLoading: !hasLoadedSavedGrade,
     enrolledConflicts,
     hasCourseProfile,
     catalogTab,
@@ -1521,10 +1560,14 @@ export async function sendDisciplineToGradeAction(
 
     const targetSemester = `${targetYear}.${targetPeriod}`;
 
-    // Busca turmas da matéria no catálogo
+    // Busca apenas a disciplina desejada por código em Rust (~2 KB vs 7.4 MB)
     let foundClasses: ScrapedClass[] = [];
     try {
-      const disciplines = await container.useCases.scrapeClasses.execute('ALL', targetYear, targetPeriod);
+      const disciplines = await container.useCases.scrapeClasses.getByCodes(
+        [code],
+        targetYear,
+        targetPeriod,
+      );
       const matched = disciplines.find((d) => d.code.toUpperCase() === code.toUpperCase());
       if (matched && matched.classes.length > 0) {
         foundClasses = matched.classes;
@@ -1549,13 +1592,15 @@ export async function sendDisciplineToGradeAction(
       selectedClass,
     ];
 
-    await container.useCases.manageGrade.save({
+    const savedGrade: SavedGrade = {
       id: `grade-${targetYear}-${targetPeriod}`,
       name: `Grade ${targetSemester}`,
       semester: targetSemester,
       selectedClasses: updatedClasses,
       updatedAt: new Date().toISOString(),
-    });
+    };
+    await container.useCases.manageGrade.save(savedGrade);
+    savedGradesCache.set(targetSemester, savedGrade);
 
     notifyGradeUpdate();
 

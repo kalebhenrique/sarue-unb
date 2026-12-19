@@ -2,7 +2,10 @@ import React, { Suspense, lazy, useState } from "react";
 import { DashboardScreen } from "./screens/DashboardScreen";
 import { Sidebar, type NavTab } from "./components/Sidebar";
 import { AppBootSkeleton } from "./components/boot/AppBootSkeleton";
-import { ScreenSuspenseFallback } from "./components/boot/ScreenSuspenseFallback";
+import {
+  PatchNotesSkeleton,
+  ScreenSuspenseFallback,
+} from "./components/boot/ScreenSuspenseFallback";
 import { TooltipProvider, Toaster, ErrorBoundary, toast } from "@/components/ui";
 
 const SCREEN_LOADERS: Partial<Record<NavTab, () => Promise<unknown>>> = {
@@ -474,7 +477,13 @@ const AppShell: React.FC = () => {
                 onReset={() => setCurrentTab("home")}
               >
                 <Suspense
-                  fallback={<ScreenSuspenseFallback tab={effectiveTab} />}
+                  fallback={
+                    changelogOpen ? (
+                      <PatchNotesSkeleton />
+                    ) : (
+                      <ScreenSuspenseFallback tab={effectiveTab} />
+                    )
+                  }
                 >
                   {changelogOpen ? (
                     <PatchNotesView

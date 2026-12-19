@@ -27,7 +27,6 @@ interface SqliteUserEventRow {
 
 export class SqliteUserEventsRepository implements IUserEventsRepository {
   private fallbackRepo: InMemoryUserEventsRepository;
-  private tableInitialized = false;
 
   constructor() {
     this.fallbackRepo = new InMemoryUserEventsRepository(this.loadFromLocalStorage());
@@ -56,50 +55,11 @@ export class SqliteUserEventsRepository implements IUserEventsRepository {
     }
   }
 
-  private async ensureTable(): Promise<void> {
-    if (this.tableInitialized) return;
-    const db = await getDatabase();
-    if (!db) return;
-
-    try {
-      await db.execute(`
-        CREATE TABLE IF NOT EXISTS user_calendar_events (
-          id TEXT PRIMARY KEY,
-          title TEXT NOT NULL,
-          description TEXT,
-          date TEXT NOT NULL,
-          end_date TEXT,
-          start_time TEXT,
-          end_time TEXT,
-          all_day INTEGER NOT NULL DEFAULT 1,
-          category TEXT NOT NULL,
-          course_id TEXT,
-          course_code TEXT,
-          course_name TEXT,
-          location TEXT,
-          notify INTEGER NOT NULL DEFAULT 1,
-          is_completed INTEGER NOT NULL DEFAULT 0,
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL
-        );
-      `);
-      try {
-        await db.execute('ALTER TABLE user_calendar_events ADD COLUMN notify INTEGER NOT NULL DEFAULT 1;');
-      } catch {
-        // Coluna notify já existe no schema
-      }
-      this.tableInitialized = true;
-    } catch (e) {
-      console.warn('[SqliteUserEventsRepository] Falha ao verificar tabela user_calendar_events:', e);
-    }
-  }
-
   async getEvents(): Promise<UserCalendarEvent[]> {
     const db = await getDatabase();
     if (!db) return this.fallbackRepo.getEvents();
 
     try {
-      await this.ensureTable();
       const rows = await db.select<SqliteUserEventRow[]>(
         'SELECT * FROM user_calendar_events ORDER BY date ASC, start_time ASC;'
       );
@@ -134,7 +94,6 @@ export class SqliteUserEventsRepository implements IUserEventsRepository {
     if (!db) return this.fallbackRepo.getEventById(id);
 
     try {
-      await this.ensureTable();
       const rows = await db.select<SqliteUserEventRow[]>(
         'SELECT * FROM user_calendar_events WHERE id = $1 LIMIT 1;',
         [id]
@@ -168,48 +127,73 @@ export class SqliteUserEventsRepository implements IUserEventsRepository {
   }
 
   async saveEvent(event: UserCalendarEvent): Promise<void> {
-    // Atualiza fallback em memória e localStorage imediatamente
-    await this.fallbackRepo.saveEvent(event);
-    this.saveToLocalStorage(await this.fallbackRepo.getEvents());
+    await this.saveEventsBatch([event]);
+  }
+
+  async saveEventsBatch(events: UserCalendarEvent[]): Promise<void> {
+    if (events.length === 0) return;
 
     const db = await getDatabase();
-    if (!db) return;
+    if (!db) {
+      for (const event of events) {
+        await this.fallbackRepo.saveEvent(event);
+      }
+      this.saveToLocalStorage(await this.fallbackRepo.getEvents());
+      return;
+    }
 
     try {
-      await this.ensureTable();
-      await db.execute(
-        `INSERT INTO user_calendar_events (
-          id, title, description, date, end_date, start_time, end_time,
-          all_day, category, course_id, course_code, course_name, location,
-          notify, is_completed, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
-        ON CONFLICT(id) DO UPDATE SET
-          title = $2, description = $3, date = $4, end_date = $5,
-          start_time = $6, end_time = $7, all_day = $8, category = $9,
-          course_id = $10, course_code = $11, course_name = $12, location = $13,
-          notify = $14, is_completed = $15, updated_at = $17;`,
-        [
-          event.id,
-          event.title,
-          event.description ?? null,
-          event.date,
-          event.endDate ?? null,
-          event.startTime ?? null,
-          event.endTime ?? null,
-          event.allDay ? 1 : 0,
-          event.category,
-          event.courseId ?? null,
-          event.courseCode ?? null,
-          event.courseName ?? null,
-          event.location ?? null,
-          event.notify !== false ? 1 : 0,
-          event.isCompleted ? 1 : 0,
-          event.createdAt,
-          event.updatedAt,
-        ]
-      );
+      const CHUNK_SIZE = 25;
+      for (let i = 0; i < events.length; i += CHUNK_SIZE) {
+        const chunk = events.slice(i, i + CHUNK_SIZE);
+        const params: (string | number | null)[] = [];
+        const placeholders = chunk
+          .map((event) => {
+            const base = params.length;
+            params.push(
+              event.id,
+              event.title,
+              event.description ?? null,
+              event.date,
+              event.endDate ?? null,
+              event.startTime ?? null,
+              event.endTime ?? null,
+              event.allDay ? 1 : 0,
+              event.category,
+              event.courseId ?? null,
+              event.courseCode ?? null,
+              event.courseName ?? null,
+              event.location ?? null,
+              event.notify !== false ? 1 : 0,
+              event.isCompleted ? 1 : 0,
+              event.createdAt,
+              event.updatedAt,
+            );
+            return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11}, $${base + 12}, $${base + 13}, $${base + 14}, $${base + 15}, $${base + 16}, $${base + 17})`;
+          })
+          .join(', ');
+
+        await db.execute(
+          `INSERT INTO user_calendar_events (
+            id, title, description, date, end_date, start_time, end_time,
+            all_day, category, course_id, course_code, course_name, location,
+            notify, is_completed, created_at, updated_at
+          ) VALUES ${placeholders}
+          ON CONFLICT(id) DO UPDATE SET
+            title = excluded.title, description = excluded.description, date = excluded.date,
+            end_date = excluded.end_date, start_time = excluded.start_time, end_time = excluded.end_time,
+            all_day = excluded.all_day, category = excluded.category, course_id = excluded.course_id,
+            course_code = excluded.course_code, course_name = excluded.course_name, location = excluded.location,
+            notify = excluded.notify, is_completed = excluded.is_completed, updated_at = excluded.updated_at;`,
+          params,
+        );
+      }
     } catch (e) {
-      console.warn('[SqliteUserEventsRepository] Falha ao persistir evento no SQLite:', e);
+      console.warn('[SqliteUserEventsRepository] Falha ao persistir eventos no SQLite:', e);
+      for (const event of events) {
+        await this.fallbackRepo.saveEvent(event);
+      }
+      this.saveToLocalStorage(await this.fallbackRepo.getEvents());
     }
   }
 
@@ -218,35 +202,54 @@ export class SqliteUserEventsRepository implements IUserEventsRepository {
   }
 
   async deleteEvent(id: string): Promise<void> {
-    await this.fallbackRepo.deleteEvent(id);
-    this.saveToLocalStorage(await this.fallbackRepo.getEvents());
-
     const db = await getDatabase();
-    if (!db) return;
+    if (!db) {
+      await this.fallbackRepo.deleteEvent(id);
+      this.saveToLocalStorage(await this.fallbackRepo.getEvents());
+      return;
+    }
 
     try {
-      await this.ensureTable();
       await db.execute('DELETE FROM user_calendar_events WHERE id = $1;', [id]);
     } catch (e) {
       console.warn('[SqliteUserEventsRepository] Falha ao deletar evento no SQLite:', e);
+      await this.fallbackRepo.deleteEvent(id);
+      this.saveToLocalStorage(await this.fallbackRepo.getEvents());
+    }
+  }
+
+  async clearEvents(): Promise<void> {
+    await this.fallbackRepo.clearEvents();
+    const db = await getDatabase();
+    if (!db) {
+      this.saveToLocalStorage([]);
+      return;
+    }
+
+    try {
+      await db.execute('DELETE FROM user_calendar_events;');
+    } catch (e) {
+      console.warn('[SqliteUserEventsRepository] Falha ao limpar eventos no SQLite:', e);
     }
   }
 
   async toggleCompleted(id: string): Promise<void> {
-    await this.fallbackRepo.toggleCompleted(id);
-    this.saveToLocalStorage(await this.fallbackRepo.getEvents());
-
     const db = await getDatabase();
-    if (!db) return;
+    if (!db) {
+      await this.fallbackRepo.toggleCompleted(id);
+      this.saveToLocalStorage(await this.fallbackRepo.getEvents());
+      return;
+    }
 
     try {
-      await this.ensureTable();
       await db.execute(
         'UPDATE user_calendar_events SET is_completed = CASE WHEN is_completed = 1 THEN 0 ELSE 1 END, updated_at = $1 WHERE id = $2;',
         [new Date().toISOString(), id]
       );
     } catch (e) {
       console.warn('[SqliteUserEventsRepository] Falha ao alternar conclusão no SQLite:', e);
+      await this.fallbackRepo.toggleCompleted(id);
+      this.saveToLocalStorage(await this.fallbackRepo.getEvents());
     }
   }
 }

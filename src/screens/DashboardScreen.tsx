@@ -3,7 +3,10 @@ import { FeedList } from "../components/feed/FeedList";
 import { FeedListSkeleton } from "../components/feed/FeedListSkeleton";
 import { FeedToolbar } from "../components/feed/FeedToolbar";
 import { FeedDeleteDialog } from "../components/feed/FeedDeleteDialog";
-import { SemesterOverviewCard } from "../components/dashboard/SemesterOverviewCard";
+import {
+  SemesterOverviewCard,
+  useIsDecemberRecess,
+} from "../components/dashboard/SemesterOverviewCard";
 import {
   getDefaultAcademicSemester,
   resolveFeedItemSemester,
@@ -62,6 +65,7 @@ export const DashboardScreen: React.FC = () => {
     () => disciplines[0]?.semester || getDefaultAcademicSemester().semester,
     [disciplines],
   );
+  const isDecemberRecess = useIsDecemberRecess();
 
   const PAGE_SIZE = 25;
   const { hasUpdateAvailable, updateInfo } = useAppUpdater();
@@ -243,7 +247,11 @@ export const DashboardScreen: React.FC = () => {
             <span className="inline-flex items-center gap-2.5 md:hidden">
               <span className="w-10 h-10 border-2 border-ink rounded-xl overflow-hidden shadow-neo-sm flex items-center justify-center bg-paper shrink-0">
                 <img
-                  src="/sarue-logo.png"
+                  src={
+                    isDecemberRecess
+                      ? "/sarue-logo-santa.png"
+                      : "/sarue-logo.png"
+                  }
                   alt="Saruê UnB"
                   className="w-full h-full object-cover select-none pointer-events-none"
                 />

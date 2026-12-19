@@ -30,6 +30,7 @@ import { useUpdateAvailable, useWhatsNewVersion } from "../hooks/useAppUpdater";
 import { useDesktopRuSidebar } from "../hooks/useDesktopRuSidebar";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useSimulatedSyncProgress } from "../hooks/useSimulatedSyncProgress";
+import { useIsDecemberRecess } from "./dashboard/SemesterOverviewCard";
 import type { SyncStepInfo } from "../context/SyncContext";
 
 export type NavTab =
@@ -111,6 +112,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     (whatsNewVersion ? 1 : 0);
   const { isHidden: isRuHiddenInDesktop } = useDesktopRuSidebar();
   const isMobile = useMediaQuery("(max-width: 767px)");
+  const isDecemberRecess = useIsDecemberRecess();
   const [mobileSyncDialogOpen, setMobileSyncDialogOpen] = React.useState(false);
 
   // Popover de status: controlado pelo AppShell (ritual pós-cadastro), com fallback interno
@@ -416,7 +418,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                 >
                   <img
-                    src="/sarue-logo.png"
+                    src={
+                      isDecemberRecess
+                        ? "/sarue-logo-santa.png"
+                        : "/sarue-logo.png"
+                    }
                     alt="Saruê UnB"
                     className="w-full h-full object-cover select-none pointer-events-none"
                   />

@@ -22,6 +22,21 @@ export class ManageAcademicProfileUseCase {
     return this.repo.getAllCurricula();
   }
 
+  async listCurriculumSummaries(): Promise<CurriculumStructure[]> {
+    if (this.repo.listCurriculumSummaries) {
+      return this.repo.listCurriculumSummaries();
+    }
+    return this.repo.getAllCurricula();
+  }
+
+  async resolveDisciplineNames(codes: string[]): Promise<Record<string, string>> {
+    if (codes.length === 0) return {};
+    if (this.repo.resolveDisciplineNames) {
+      return this.repo.resolveDisciplineNames(codes);
+    }
+    return {};
+  }
+
   async findCurriculaByPrefix(prefix: string): Promise<CurriculumStructure[]> {
     if (this.repo.findCurriculaByPrefix) {
       return this.repo.findCurriculaByPrefix(prefix);

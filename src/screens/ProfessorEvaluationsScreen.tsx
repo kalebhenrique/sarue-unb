@@ -4,7 +4,10 @@ import { useScrollRestore } from "../hooks/useScrollRestore";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useContainer } from "../context/ContainerContext";
 import { subscribeToSyncComplete } from "../context/SyncContext";
-import { resolveCourseIdForProfile } from "../hooks/useMyCourse";
+import {
+  getMyCourseCacheGeneration,
+  resolveCourseIdForProfile,
+} from "../hooks/useMyCourse";
 import { STORAGE_KEYS } from "../lib/storage-keys";
 import {
   PageContainer,
@@ -55,7 +58,23 @@ import {
   EvaluationsToolbar,
 } from "@/components/evaluations";
 
+interface CourseScopeSnapshot {
+  generation: number;
+  hasCourseProfile: boolean;
+  courseCodes: Set<string>;
+}
+
 let cachedEvaluationViewMode: EvaluationViewMode = "professors";
+let cachedCourseScope: CourseScopeSnapshot | null = null;
+
+function readValidCourseScopeCache(): CourseScopeSnapshot | null {
+  if (!cachedCourseScope) return null;
+  if (cachedCourseScope.generation !== getMyCourseCacheGeneration()) {
+    cachedCourseScope = null;
+    return null;
+  }
+  return cachedCourseScope;
+}
 
 // Formulário da comunidade para enviar um novo relato de professor.
 const PROFESSOR_EVALUATIONS_FORM_URL =
@@ -108,15 +127,6 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
     }
   }, []);
 
-  const isCatalogReady =
-    !(isLoading && !hasLoadedOnce) && !(error && !hasLoadedOnce);
-  const aboutDialogOpen =
-    aboutDialogOverride !== null
-      ? aboutDialogOverride
-      : initiallyMobile && isCatalogReady && !hasSeenAbout;
-
-  // Valor inicial vem do localStorage; o setter grava a escolha para as
-  // próximas visitas. Sem preferência salva (ou storage bloqueado), liga.
   const [filterByCourse, setFilterByCourseState] = useState<boolean>(() => {
     try {
       return (
@@ -137,10 +147,27 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
     } catch {}
   }, []);
 
-  const [hasCourseProfile, setHasCourseProfile] = useState(false);
-  const [courseCodes, setCourseCodes] = useState<Set<string>>(new Set());
+  const [hasCourseProfile, setHasCourseProfile] = useState<boolean>(
+    () => readValidCourseScopeCache()?.hasCourseProfile ?? false,
+  );
+  const [courseCodes, setCourseCodes] = useState<Set<string>>(
+    () => readValidCourseScopeCache()?.courseCodes ?? new Set(),
+  );
+  const [isCourseScopeResolved, setIsCourseScopeResolved] = useState<boolean>(
+    () => readValidCourseScopeCache() !== null,
+  );
   const mountedRef = useRef(true);
   const courseScopeReqRef = useRef(0);
+
+  const waitingForCourseFilter = filterByCourse && !isCourseScopeResolved;
+  const isCatalogReady =
+    !(isLoading && !hasLoadedOnce) &&
+    !(error && !hasLoadedOnce) &&
+    !waitingForCourseFilter;
+  const aboutDialogOpen =
+    aboutDialogOverride !== null
+      ? aboutDialogOverride
+      : initiallyMobile && isCatalogReady && !hasSeenAbout;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -153,15 +180,23 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
     const reqId = ++courseScopeReqRef.current;
     const isCurrent = () =>
       mountedRef.current && reqId === courseScopeReqRef.current;
+    const commitScope = (hasProfile: boolean, codes: Set<string>) => {
+      cachedCourseScope = {
+        generation: getMyCourseCacheGeneration(),
+        hasCourseProfile: hasProfile,
+        courseCodes: codes,
+      };
+      setHasCourseProfile(hasProfile);
+      setCourseCodes(codes);
+      setIsCourseScopeResolved(true);
+    };
     try {
       const profile = await useCases.manageAcademicProfile.getProfile();
       if (!isCurrent()) return;
       if (!profile) {
-        setHasCourseProfile(false);
-        setCourseCodes(new Set());
+        commitScope(false, new Set());
         return;
       }
-      setHasCourseProfile(true);
 
       const courseId = await resolveCourseIdForProfile(
         profile,
@@ -169,18 +204,17 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
       );
       if (!isCurrent()) return;
       if (!courseId) {
-        setCourseCodes(new Set());
+        commitScope(true, new Set());
         return;
       }
       const curricula =
         await useCases.manageAcademicProfile.getCurriculaForCourse(courseId);
       if (!isCurrent()) return;
       if (!curricula.length) {
-        setCourseCodes(new Set());
+        commitScope(true, new Set());
         return;
       }
 
-      // Matriz atual do usuário + a mais recente do curso.
       const sorted = [...curricula].sort((a, b) =>
         (b.createdYear ?? "").localeCompare(a.createdYear ?? ""),
       );
@@ -205,7 +239,6 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
           if (d.code) codes.add(d.code.toUpperCase());
         }
       }
-      // Disciplinas adicionadas pelo usuário no Gerenciar currículo.
       const custom = profile.customCurriculum;
       if (custom) {
         for (const d of [
@@ -216,12 +249,15 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
           if (d.code) codes.add(d.code.toUpperCase());
         }
       }
-      setCourseCodes(codes);
+      commitScope(true, codes);
     } catch (e) {
       console.warn(
         "[Avaliações] Não foi possível carregar as matrizes do curso:",
         e,
       );
+      if (isCurrent()) {
+        setIsCourseScopeResolved(true);
+      }
     }
   }, [useCases, repos]);
 
@@ -354,7 +390,7 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  if (isLoading && !hasLoadedOnce) {
+  if ((isLoading && !hasLoadedOnce) || waitingForCourseFilter) {
     return (
       <PageContainer>
         <PageHeader icon={MessageSquareQuote} title="Docentes" />

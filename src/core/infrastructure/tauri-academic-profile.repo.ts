@@ -53,7 +53,6 @@ export class TauriAcademicProfileRepository implements IAcademicProfileRepositor
   }
 
   async saveProfile(profile: StudentAcademicProfile): Promise<void> {
-    await this.fallbackRepo.saveProfile(profile);
     const db = await getDatabase();
     if (db) {
       try {
@@ -62,10 +61,12 @@ export class TauriAcademicProfileRepository implements IAcademicProfileRepositor
            ON CONFLICT(id) DO UPDATE SET payload = $2, updated_at = $3;`,
           [PROFILE_ROW_ID, JSON.stringify(profile), profile.updatedAt || new Date().toISOString()]
         );
+        return;
       } catch (e) {
         console.warn('[TauriAcademicProfileRepository] Falha ao salvar perfil no SQLite:', e);
       }
     }
+    await this.fallbackRepo.saveProfile(profile);
   }
 
   async clearProfile(): Promise<void> {
@@ -93,6 +94,50 @@ export class TauriAcademicProfileRepository implements IAcademicProfileRepositor
     }
 
     return this.fallbackRepo.getAllCurricula();
+  }
+
+  async listCurriculumSummaries(): Promise<CurriculumStructure[]> {
+    try {
+      const { commands } = await import('@/core/infrastructure/bindings');
+      const response = await commands.listCurriculumSummaries();
+      if (response.status === 'ok' && response.data && response.data.length > 0) {
+        return response.data.map((s) => ({
+          id: s.id,
+          courseId: s.course_id,
+          courseName: s.course_name,
+          code: s.code,
+          createdYear: s.created_year ?? undefined,
+          status: s.status,
+          shift: s.shift ?? undefined,
+          totalHours: s.total_hours ?? undefined,
+          mandatoryCount: s.mandatory_count,
+          electiveCount: s.elective_count,
+          complementaryCount: s.complementary_count,
+          isSummaryOnly: true,
+          mandatoryDisciplines: [],
+          electiveDisciplines: [],
+          complementaryDisciplines: [],
+        }));
+      }
+    } catch (e) {
+      console.warn('[TauriAcademicProfileRepository] Erro ao listar resumos de currículos:', e);
+    }
+
+    return this.fallbackRepo.getAllCurricula();
+  }
+
+  async resolveDisciplineNames(codes: string[]): Promise<Record<string, string>> {
+    if (codes.length === 0) return {};
+    try {
+      const { commands } = await import('@/core/infrastructure/bindings');
+      const response = await commands.resolveDisciplineNames(codes);
+      if (response.status === 'ok' && response.data) {
+        return response.data as Record<string, string>;
+      }
+    } catch (e) {
+      console.warn('[TauriAcademicProfileRepository] Erro ao resolver nomes de disciplinas via Rust:', e);
+    }
+    return {};
   }
 
   async findCurriculaByPrefix(prefix: string): Promise<CurriculumStructure[]> {

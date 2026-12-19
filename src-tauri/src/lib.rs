@@ -62,9 +62,12 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::get_sigaa_professors,
         commands::scrape_sigaa_classes,
         commands::search_sigaa_classes,
+        commands::get_sigaa_classes_by_codes,
         commands::get_courses_catalog,
         commands::get_course_curriculum,
         commands::get_all_curricula,
+        commands::list_curriculum_summaries,
+        commands::resolve_discipline_names,
         commands::find_curricula_by_prefix,
         commands::find_curriculum_by_id_or_code,
         commands::fetch_sigaa_academic_history,
@@ -81,6 +84,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::restore_vault_file,
         commands::fetch_professor_evaluations_csv,
         commands::fetch_professor_evaluations_bundle,
+        commands::query_professor_evaluations,
         commands::set_background_run,
         commands::is_background_run_enabled,
         commands::get_sync_only_on_wifi,
@@ -113,6 +117,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::check_apk_release_update,
         commands::pick_vault_directory,
         commands::validate_vault_directory,
+        commands::stat_vault_file,
         commands::read_vault_files,
         commands::write_vault_file,
         commands::google_calendar_is_configured,
@@ -124,7 +129,160 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::google_calendar_upsert_event,
         commands::google_calendar_delete_event,
         commands::google_calendar_list_events,
+        commands::ensure_sqlite_legacy_columns,
     ])
+}
+
+pub async fn ensure_legacy_sqlite_columns(pool: &sqlx::SqlitePool) -> Result<(), String> {
+    use sqlx::Row;
+
+    let course_cols: Vec<String> = sqlx::query("PRAGMA table_info(courses);")
+        .fetch_all(pool)
+        .await
+        .map_err(|e| format!("Falha ao inspecionar tabela courses: {e}"))?
+        .into_iter()
+        .map(|row| row.get::<String, _>("name"))
+        .collect();
+
+    if !course_cols.is_empty() {
+        for (col, alter_sql) in [
+            (
+                "absences",
+                "ALTER TABLE courses ADD COLUMN absences INTEGER;",
+            ),
+            (
+                "max_absences",
+                "ALTER TABLE courses ADD COLUMN max_absences INTEGER;",
+            ),
+            (
+                "teaching_plan",
+                "ALTER TABLE courses ADD COLUMN teaching_plan TEXT;",
+            ),
+            (
+                "documents",
+                "ALTER TABLE courses ADD COLUMN documents TEXT;",
+            ),
+        ] {
+            if !course_cols.iter().any(|c| c == col) {
+                sqlx::query(alter_sql)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| format!("Falha ao adicionar coluna courses.{col}: {e}"))?;
+            }
+        }
+    }
+
+    let feed_cols: Vec<String> = sqlx::query("PRAGMA table_info(feed_items);")
+        .fetch_all(pool)
+        .await
+        .map_err(|e| format!("Falha ao inspecionar tabela feed_items: {e}"))?
+        .into_iter()
+        .map(|row| row.get::<String, _>("name"))
+        .collect();
+
+    if !feed_cols.is_empty() {
+        for (col, alter_sql) in [
+            (
+                "semester",
+                "ALTER TABLE feed_items ADD COLUMN semester TEXT;",
+            ),
+            (
+                "manually_unarchived",
+                "ALTER TABLE feed_items ADD COLUMN manually_unarchived INTEGER NOT NULL DEFAULT 0;",
+            ),
+            (
+                "attachments",
+                "ALTER TABLE feed_items ADD COLUMN attachments TEXT;",
+            ),
+        ] {
+            if !feed_cols.iter().any(|c| c == col) {
+                sqlx::query(alter_sql)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| format!("Falha ao adicionar coluna feed_items.{col}: {e}"))?;
+            }
+        }
+    }
+
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS course_document_notifications (
+          id TEXT PRIMARY KEY,
+          course_id TEXT NOT NULL,
+          course_code TEXT NOT NULL,
+          course_name TEXT NOT NULL,
+          turma_id TEXT NOT NULL,
+          sigaa_id TEXT,
+          document_id TEXT NOT NULL,
+          document_title TEXT NOT NULL,
+          topic_title TEXT,
+          detected_at TEXT NOT NULL,
+          dismissed INTEGER NOT NULL DEFAULT 0
+        );",
+    )
+    .execute(pool)
+    .await
+    .map_err(|e| format!("Falha ao garantir tabela course_document_notifications: {e}"))?;
+
+    Ok(())
+}
+
+pub fn app_migrations() -> Vec<tauri_plugin_sql::Migration> {
+    vec![
+        tauri_plugin_sql::Migration {
+            version: 1,
+            description: "create_initial_schema",
+            sql: include_str!("../migrations/01_initial_schema.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 2,
+            description: "create_app_settings",
+            sql: include_str!("../migrations/02_app_settings.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 3,
+            description: "create_user_calendar_events",
+            sql: include_str!("../migrations/03_user_calendar_events.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 4,
+            description: "create_ru_and_wallet",
+            sql: include_str!("../migrations/04_ru_and_wallet.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 5,
+            description: "fix_ru_and_wallet_schema",
+            sql: include_str!("../migrations/05_fix_ru_and_wallet_schema.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 6,
+            description: "create_google_calendar_sync",
+            sql: include_str!("../migrations/06_google_calendar_sync.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 7,
+            description: "documents_and_feed_semester",
+            sql: include_str!("../migrations/07_documents_and_feed_semester.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 8,
+            description: "performance_indexes",
+            sql: include_str!("../migrations/08_performance_indexes.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 9,
+            description: "cleanup_legacy_feed_data",
+            sql: include_str!("../migrations/09_cleanup_legacy_feed_data.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+    ]
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -139,53 +297,6 @@ pub fn run() {
         )
         .expect("Falha ao exportar bindings TypeScript");
 
-    fn get_migrations() -> Vec<tauri_plugin_sql::Migration> {
-        vec![
-            tauri_plugin_sql::Migration {
-                version: 1,
-                description: "create_initial_schema",
-                sql: include_str!("../migrations/01_initial_schema.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 2,
-                description: "create_app_settings",
-                sql: include_str!("../migrations/02_app_settings.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 3,
-                description: "create_user_calendar_events",
-                sql: include_str!("../migrations/03_user_calendar_events.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 4,
-                description: "create_ru_and_wallet",
-                sql: include_str!("../migrations/04_ru_and_wallet.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 5,
-                description: "fix_ru_and_wallet_schema",
-                sql: include_str!("../migrations/05_fix_ru_and_wallet_schema.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 6,
-                description: "create_google_calendar_sync",
-                sql: include_str!("../migrations/06_google_calendar_sync.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-            tauri_plugin_sql::Migration {
-                version: 7,
-                description: "documents_and_feed_semester",
-                sql: include_str!("../migrations/07_documents_and_feed_semester.sql"),
-                kind: tauri_plugin_sql::MigrationKind::Up,
-            },
-        ]
-    }
-
     #[allow(unused_mut)]
     let mut app_builder = tauri::Builder::default()
         .manage(BackgroundRunState(std::sync::atomic::AtomicBool::new(true)))
@@ -195,8 +306,8 @@ pub fn run() {
         ))
         .plugin(
             tauri_plugin_sql::Builder::default()
-                .add_migrations("sqlite:sarue_unb.db", get_migrations())
-                .add_migrations("sqlite:sarue_unb_dev.db", get_migrations())
+                .add_migrations("sqlite:sarue_unb.db", app_migrations())
+                .add_migrations("sqlite:sarue_unb_dev.db", app_migrations())
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
@@ -247,6 +358,7 @@ pub fn run() {
                 .unwrap_or_else(|_| std::path::PathBuf::from("."));
 
             let _ = std::fs::create_dir_all(&app_data_dir);
+            grade_scraper::init_disk_cache_dir(app_data_dir.join("cdn-cache"));
 
             let salt_filename = if cfg!(debug_assertions) {
                 "vault_dev.salt"

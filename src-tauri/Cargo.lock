@@ -4590,7 +4590,7 @@ dependencies = [
 
 [[package]]
 name = "sarue_unb"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "base64 0.22.1",
  "block2",
@@ -4616,6 +4616,7 @@ dependencies = [
  "sha2 0.10.9",
  "specta",
  "specta-typescript",
+ "sqlx",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

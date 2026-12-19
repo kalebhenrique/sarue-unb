@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
+  findGradedFeedItemIds,
   GetFlowchartUseCase,
   GetFeedUseCase,
   isDisciplineGradedInProfile,
   resolveFeedItemSemester,
+  type Course,
   type CurriculumStructure,
   type Discipline,
+  type FeedItem,
   type StudentAcademicProfile,
 } from '@/core';
 import { InMemoryFeedRepository } from '../infrastructure/in-memory-feed.repo';
@@ -31,7 +34,7 @@ const TEST_CURRICULUM: CurriculumStructure = {
 describe('Fim de semestre — Meu Curso (integralização parcial)', () => {
   const useCase = new GetFlowchartUseCase();
 
-  it('mantém horas de APR na estimativa +X% enquanto houver MATR no semestre e só reduz para REP', () => {
+  it('reduz o +X% de cursando assim que a nota é lançada e só o MATR segue como cursando', () => {
     const baseProfile: StudentAcademicProfile = {
       matricula: '220001',
       courseName: 'Ciência da Computação',
@@ -59,7 +62,7 @@ describe('Fim de semestre — Meu Curso (integralização parcial)', () => {
     expect(initial.metrics.inProgressHours).toBe(180);
     expect(initial.metrics.inProgressProgressPercentage).toBe(6);
 
-    // Saiu 1 APR (CIC0001), 2 ainda MATR: mantém 180h (+6%) até o SIGAA finalizar o semestre
+    // Saiu 1 APR (CIC0001): sai das horas cursando → 120h (+4%)
     const afterOnePass = useCase.execute(TEST_CURRICULUM, {
       ...baseProfile,
       completedDisciplines: [
@@ -68,10 +71,10 @@ describe('Fim de semestre — Meu Curso (integralização parcial)', () => {
         { code: 'CIC0003', name: 'Disc 3', workloadHours: 60, period: '2026.2', situation: 'MATR', isCompleted: false },
       ],
     });
-    expect(afterOnePass.metrics.inProgressHours).toBe(180);
-    expect(afterOnePass.metrics.inProgressProgressPercentage).toBe(6);
+    expect(afterOnePass.metrics.inProgressHours).toBe(120);
+    expect(afterOnePass.metrics.inProgressProgressPercentage).toBe(4);
 
-    // Saiu 1 REP (CIC0002), 1 APR, 1 MATR: reduz 60h → 120h (+4%)
+    // Saiu 1 REP (CIC0002), 1 APR, 1 MATR: só o MATR segue → 60h (+2%)
     const afterOneFail = useCase.execute(TEST_CURRICULUM, {
       ...baseProfile,
       completedDisciplines: [
@@ -80,8 +83,8 @@ describe('Fim de semestre — Meu Curso (integralização parcial)', () => {
         { code: 'CIC0003', name: 'Disc 3', workloadHours: 60, period: '2026.2', situation: 'MATR', isCompleted: false },
       ],
     });
-    expect(afterOneFail.metrics.inProgressHours).toBe(120);
-    expect(afterOneFail.metrics.inProgressProgressPercentage).toBe(4);
+    expect(afterOneFail.metrics.inProgressHours).toBe(60);
+    expect(afterOneFail.metrics.inProgressProgressPercentage).toBe(2);
   });
 });
 
@@ -120,6 +123,56 @@ describe('Fim de semestre — Ocultar disciplina e arquivar/apagar feed', () => 
       ],
     };
     expect(isDisciplineGradedInProfile(discipline, profileGradedNow)).toBe(true);
+  });
+
+  it('detecta menção por nome normalizado exato quando a turma do SIGAA não traz o código oficial (sem confundir nomes parecidos)', () => {
+    const fisica2: Discipline = {
+      id: 'sigaa-1614531',
+      code: 'FISICA 2',
+      name: 'FISICA 2',
+      semester: '2026.2',
+      aprenderCourses: [],
+      teamsCourses: [],
+    };
+    const sinais: Discipline = {
+      id: 'sigaa-1614247',
+      code: 'SINAIS E SISTEMAS EM TEMPO CONTÍNUO',
+      name: 'SINAIS E SISTEMAS EM TEMPO CONTÍNUO',
+      semester: '2026.2',
+      aprenderCourses: [],
+      teamsCourses: [{ id: 't-1', code: 'SSTC', name: 'SSTC (2026/2)', semester: '2026.2', platform: 'teams' }],
+    };
+
+    const profileOnlyExpGraded: StudentAcademicProfile = {
+      matricula: '220001',
+      courseName: 'Engenharia',
+      level: 'GRADUAÇÃO',
+      admissionYear: '2022.1',
+      completedDisciplines: [],
+      transcriptEntries: [
+        { code: 'IFD0177', name: 'FISICA 2 EXPERIMENTAL', period: '2026.2', grade: 'MS', situation: 'APR', isCompleted: true },
+        { code: 'IFD0175', name: 'FÍSICA 2', period: '2026.2', grade: '-', situation: 'MATR', isCompleted: false },
+        { code: 'ENE0067', name: 'SINAIS E SISTEMAS EM TEMPO CONTÍNUO', period: '2026.2', grade: 'II', situation: 'REP', isCompleted: false },
+      ],
+      manualCompletedCodes: [],
+      manualUncompletedCodes: [],
+      updatedAt: '2026-12-18T00:00:00Z',
+    };
+
+    // FISICA 2 ainda está MATR e não deve confundir com FISICA 2 EXPERIMENTAL
+    expect(isDisciplineGradedInProfile(fisica2, profileOnlyExpGraded)).toBe(false);
+    // SINAIS já recebeu REP/II no mesmo semestre mesmo sem código oficial na turma
+    expect(isDisciplineGradedInProfile(sinais, profileOnlyExpGraded)).toBe(true);
+
+    const profileFisica2Graded: StudentAcademicProfile = {
+      ...profileOnlyExpGraded,
+      transcriptEntries: [
+        { code: 'IFD0177', name: 'FISICA 2 EXPERIMENTAL', period: '2026.2', grade: 'MS', situation: 'APR', isCompleted: true },
+        { code: 'IFD0175', name: 'FÍSICA 2', period: '2026.2', grade: 'SS', situation: 'APR', isCompleted: true },
+        { code: 'ENE0067', name: 'SINAIS E SISTEMAS EM TEMPO CONTÍNUO', period: '2026.2', grade: 'II', situation: 'REP', isCompleted: false },
+      ],
+    };
+    expect(isDisciplineGradedInProfile(fisica2, profileFisica2Graded)).toBe(true);
   });
 
   it('auto-arquiva respeitando desarquivamento manual e permite apagar permanentemente', async () => {
@@ -167,5 +220,161 @@ describe('Fim de semestre — Ocultar disciplina e arquivar/apagar feed', () => 
     await getFeed.deleteItem('item-old');
     archived = await getFeed.execute({ onlyArchived: true });
     expect(archived.map((i) => i.id)).not.toContain('item-old');
+  });
+
+  it('auto-arquiva itens do Aprender 3 de turma externa/órfã cuja menção já saiu (ex.: IFD0177 fora do portal SIGAA)', () => {
+    const profile: StudentAcademicProfile = {
+      matricula: '221020904',
+      courseName: 'Engenharia de Computação',
+      level: 'GRADUAÇÃO',
+      admissionYear: '2022.1',
+      ira: 4.5,
+      percentualIntegralizado: 60,
+      chTotalCurriculo: 3200,
+      chObrigatoriaPendente: 1200,
+      chOptativaPendente: 0,
+      chComplementarPendente: 0,
+      completedDisciplines: [],
+      manualCompletedCodes: [],
+      manualUncompletedCodes: [],
+      updatedAt: '2026-12-18T00:00:00Z',
+      transcriptEntries: [
+        {
+          code: 'IFD0177',
+          name: 'FISICA 2 EXPERIMENTAL',
+          period: '2026.2',
+          grade: 'MS',
+          situation: 'APR',
+          isCompleted: true,
+        },
+        {
+          code: 'CIC0099',
+          name: 'ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES',
+          period: '2026.2',
+          grade: '-',
+          situation: 'MATR',
+          isCompleted: false,
+        },
+      ],
+    };
+
+    const oacDiscipline: Discipline = {
+      id: 'sigaa-oac',
+      code: 'CIC0099',
+      name: 'ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES',
+      semester: '2026.2',
+      aprenderCourses: [
+        {
+          id: 'aprender-31429',
+          code: 'CIC0099',
+          name: 'CIC0099 - ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES - Turma 02 - 2026/2',
+          semester: '2026.2',
+          platform: 'aprender3',
+        },
+      ],
+      teamsCourses: [],
+    };
+
+    const fis2ExpUnmatched: Course = {
+      id: 'aprender-30937',
+      code: 'IFD0177',
+      name: 'IFD0177 - FISICA 2 EXPERIMENTAL - Turma 03 - 2026/2',
+      semester: '2026.2',
+      platform: 'aprender3',
+    };
+
+    const activeItems: FeedItem[] = [
+      {
+        id: 'aprender-cm-1628446',
+        platform: 'aprender3',
+        title: 'Exercícios RARS - 1',
+        content: '',
+        courseName: 'CIC0099 - ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES - Turma 02 - 2026/2',
+        courseCode: 'CIC0099',
+        itemType: 'assignment',
+        createdAt: '2026-12-19T15:49:00Z',
+        dueDate: '2026-12-26T18:49:00Z',
+        semester: '2026.2',
+      },
+      {
+        id: 'aprender-cm-1605393',
+        platform: 'aprender3',
+        title: 'Ata - Calor específico',
+        content: '',
+        courseName: 'IFD0177 - FISICA 2 EXPERIMENTAL - Turma 03 - 2026/2',
+        courseCode: 'IFD0177',
+        itemType: 'assignment',
+        createdAt: '2026-11-10T23:50:00Z',
+        dueDate: '2026-11-18T02:50:00Z',
+        semester: '2026.2',
+      },
+      {
+        id: 'aprender-event-526131',
+        platform: 'aprender3',
+        title: 'Determinação do calor específico é devido',
+        content: '',
+        courseName: 'IFD0177 - FISICA 2 EXPERIMENTAL - Turma 03 - 2026/2',
+        courseCode: 'IFD0177',
+        itemType: 'assignment',
+        createdAt: '2026-11-14T23:50:00Z',
+        semester: '2026.2',
+      },
+    ];
+
+    // 1. Quando IFD0177 está em unmatchedCourses
+    const idsFromUnmatched = findGradedFeedItemIds(activeItems, profile, {
+      disciplines: [oacDiscipline],
+      unmatchedCourses: [fis2ExpUnmatched],
+      otherCourses: [],
+    });
+    expect(idsFromUnmatched).toEqual([
+      'aprender-cm-1605393',
+      'aprender-event-526131',
+    ]);
+
+    // 2. Mesmo quando IFD0177 foi ignorada/órfã (nem em disciplines nem em unmatchedCourses)
+    const idsFromOrphan = findGradedFeedItemIds(activeItems, profile, {
+      disciplines: [oacDiscipline],
+      unmatchedCourses: [],
+      otherCourses: [],
+    });
+    expect(idsFromOrphan).toEqual([
+      'aprender-cm-1605393',
+      'aprender-event-526131',
+    ]);
+
+    // 3. Item órfão sem semestre e sem createdAt válido não deve casar com reprovação antiga
+    const profileWithPastFail: StudentAcademicProfile = {
+      ...profile,
+      transcriptEntries: [
+        {
+          code: 'MAT0025',
+          name: 'CÁLCULO 1',
+          period: '2024.1',
+          grade: 'MI',
+          situation: 'REP',
+          isCompleted: false,
+        },
+      ],
+    };
+    const orphanWithoutPeriod: FeedItem[] = [
+      {
+        id: 'orphan-no-date',
+        platform: 'aprender3',
+        title: 'Aviso sem data',
+        content: '',
+        courseName: 'CÁLCULO 1',
+        courseCode: 'MAT0025',
+        itemType: 'post',
+        createdAt: '',
+      },
+    ];
+    expect(
+      findGradedFeedItemIds(orphanWithoutPeriod, profileWithPastFail, {
+        disciplines: [],
+        unmatchedCourses: [],
+        otherCourses: [],
+      }),
+    ).toEqual([]);
   });
 });

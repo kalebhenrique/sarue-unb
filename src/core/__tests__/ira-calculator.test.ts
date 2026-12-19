@@ -337,6 +337,55 @@ describe('BuildIraScenarioUseCase', () => {
     const scenario = build.execute(profile, CURRICULUM);
     expect(scenario.semesters[0].disciplines[0].credits).toBe(6);
   });
+
+  it('MATR de período com notas lançadas fica no mesmo semestre do histórico', () => {
+    const profile = makeProfile([
+      { code: 'CIC0004', name: 'APC', workloadHours: 90, period: '2020.1', grade: 'SS', situation: 'APR', isCompleted: true },
+      { code: 'CIC0099', name: 'SD1', workloadHours: 90, period: '2020.2', grade: 'MM', situation: 'APR', isCompleted: true },
+      // Notas de 2020.2 já saíram parcialmente; as demais seguem MATR no mesmo período
+      { code: 'CIC0123', name: 'IA', workloadHours: 60, period: '2020.2', situation: 'MATR', isCompleted: false },
+      { code: 'CIC0456', name: 'PAA', workloadHours: 60, period: '2020.2', situation: 'MATR', isCompleted: false },
+    ]);
+
+    const scenario = build.execute(profile, CURRICULUM);
+
+    // Sem bloco "Cursando agora": as MATR de 2020.2 entram no semestre 2020.2
+    expect(scenario.semesters.map((s) => s.id)).toEqual(['history:2020.1', 'history:2020.2']);
+    const sem2020_2 = scenario.semesters.find((s) => s.id === 'history:2020.2');
+    expect(sem2020_2?.disciplines.map((d) => d.code)).toEqual(['CIC0099', 'CIC0123', 'CIC0456']);
+    // MATR preservam menção vazia (linha "cursando" dentro do semestre)
+    expect(sem2020_2?.disciplines.filter((d) => d.mention === null)).toHaveLength(2);
+  });
+
+  it('MATR de período sem nota nenhuma segue no bloco Cursando agora', () => {
+    const profile = makeProfile([
+      { code: 'CIC0004', name: 'APC', workloadHours: 90, period: '2020.1', grade: 'SS', situation: 'APR', isCompleted: true },
+      { code: 'CIC0099', name: 'SD1', workloadHours: 90, period: '2020.2', situation: 'MATR', isCompleted: false },
+    ]);
+
+    const scenario = build.execute(profile, CURRICULUM);
+
+    expect(scenario.semesters.map((s) => s.id)).toEqual(['history:2020.1', 'current']);
+    expect(scenario.semesters[1].disciplines[0].mention).toBeNull();
+  });
+
+  it('MATR duplicada de código já lançado no mesmo período não cria linha extra', () => {
+    // Quirk do SIGAA: a linha de matrícula (MATR) permanece na seção Cursando
+    // mesmo depois da nota final (APR) aparecer no histórico.
+    const profile = makeProfile([
+      { code: 'CIC0004', name: 'APC', workloadHours: 90, period: '2020.1', grade: 'SS', situation: 'APR', isCompleted: true },
+      { code: 'CIC0099', name: 'SD1', workloadHours: 90, period: '2020.2', grade: 'MM', situation: 'APR', isCompleted: true },
+      { code: 'CIC0099', name: 'SD1', workloadHours: 90, period: '2020.2', situation: 'MATR', isCompleted: false },
+      { code: 'CIC0123', name: 'IA', workloadHours: 60, period: '2020.2', situation: 'MATR', isCompleted: false },
+    ]);
+
+    const scenario = build.execute(profile, CURRICULUM);
+
+    const sem2020_2 = scenario.semesters.find((s) => s.id === 'history:2020.2');
+    expect(sem2020_2?.disciplines.map((d) => d.code)).toEqual(['CIC0099', 'CIC0123']);
+    const sd1 = sem2020_2?.disciplines.find((d) => d.code === 'CIC0099');
+    expect(sd1?.mention).toBe('MM');
+  });
 });
 
 describe('creditsFromWorkload', () => {

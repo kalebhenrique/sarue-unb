@@ -419,3 +419,42 @@ export const ScreenSuspenseFallback: React.FC<ScreenSuspenseFallbackProps> = ({
       );
   }
 };
+
+export const PatchNotesSkeleton: React.FC = () => (
+  <PageContainer>
+    <PageHeaderSkeleton
+      titleWidth="w-56"
+      desktopAction={<Skeleton className="h-8 w-28 rounded-xl" />}
+      mobileAction={<Skeleton className="h-10 w-10 rounded-xl" />}
+    />
+    <div role="status" aria-busy="true">
+      <span className="sr-only">Carregando novidades e patch notes...</span>
+      <Card className="w-full p-4 sm:p-6">
+        <div className="space-y-6">
+          {[1, 2, 3].map((entry) => (
+            <section
+              key={entry}
+              className="border-b-2 border-ink/15 pb-6 last:border-b-0 last:pb-0 space-y-2.5"
+            >
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-8 w-16 rounded-full" />
+                <Skeleton className="ml-auto h-3.5 w-20" />
+              </div>
+              <Skeleton className="h-6 w-3/4" />
+              <div className="space-y-1.5 pt-0.5">
+                {[0, 1, 2, 3, 4, 5].map((item) => (
+                  <div key={item} className="flex items-start gap-2">
+                    <Skeleton className="mt-1.5 size-1.5 shrink-0 rounded-[2px]" />
+                    <Skeleton
+                      className={`h-4 ${item % 3 === 2 ? "w-2/3" : "w-full"}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </Card>
+    </div>
+  </PageContainer>
+);

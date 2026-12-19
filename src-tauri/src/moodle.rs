@@ -284,14 +284,42 @@ impl MoodleClient {
             let c_url = format!("{}/course/view.php?id={}", base_url, cid);
             course_tasks.spawn(async move {
                 let _permit = sem.acquire().await.ok()?;
-                let c_res = client
-                    .get(&c_url)
-                    .header("Referer", &referer)
-                    .send()
-                    .await
-                    .ok()?;
-                let c_html = c_res.text().await.ok()?;
-                Some(scrape_course_modules_html(&c_html, &course, now_epoch))
+                for attempt in 0..2 {
+                    match client.get(&c_url).header("Referer", &referer).send().await {
+                        Ok(c_res) if c_res.status().is_success() => match c_res.text().await {
+                            Ok(c_html) => {
+                                return Some(scrape_course_modules_html(
+                                    &c_html, &course, now_epoch,
+                                ));
+                            }
+                            Err(e) => {
+                                log::warn!(
+                                    "[MoodleClient] Falha ao ler HTML de {} (tentativa {}): {}",
+                                    c_url,
+                                    attempt + 1,
+                                    e
+                                );
+                            }
+                        },
+                        Ok(c_res) => {
+                            log::warn!(
+                                "[MoodleClient] HTTP {} ao buscar {} (tentativa {})",
+                                c_res.status(),
+                                c_url,
+                                attempt + 1
+                            );
+                        }
+                        Err(e) => {
+                            log::warn!(
+                                "[MoodleClient] Erro de rede ao buscar {} (tentativa {}): {}",
+                                c_url,
+                                attempt + 1,
+                                e
+                            );
+                        }
+                    }
+                }
+                None
             });
         }
 
@@ -449,8 +477,10 @@ pub fn extract_session_info(html: &str) -> Option<(String, u64)> {
 }
 
 pub fn parse_course_code_and_name(fullname: &str, shortname: &str) -> (String, String, String) {
-    let code_re = Regex::new(r"\b([A-Z]{3}\d{4})\b").unwrap();
-    let semester_re = Regex::new(r"(20\d{2}[./]\d)").unwrap();
+    static CODE_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static SEMESTER_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let code_re = CODE_RE.get_or_init(|| Regex::new(r"\b([A-Z]{3}\d{4})\b").unwrap());
+    let semester_re = SEMESTER_RE.get_or_init(|| Regex::new(r"(20\d{2}[./]\d)").unwrap());
 
     let code = if let Some(cap) = code_re.captures(fullname) {
         cap[1].to_string()
@@ -1057,9 +1087,11 @@ pub fn parse_moodle_date_to_epoch(text: &str, fallback_year: i32) -> Option<i64>
     };
 
     // Formato 1: "1 out. 2026, 23:50" ou "quinta-feira, 1 out. 2026, 23:50" ou "18 out. 2026, 23:59"
-    let re_with_year =
+    static RE_WITH_YEAR: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let re_with_year = RE_WITH_YEAR.get_or_init(|| {
         Regex::new(r"(\d{1,2})\s+([a-zA-ZçÇáéíóúâêôãõ]+)\.?\s+(\d{4}),?\s*(\d{1,2}):(\d{2})")
-            .ok()?;
+            .unwrap()
+    });
     if let Some(cap) = re_with_year.captures(text) {
         let day: u32 = cap[1].parse().ok()?;
         let month = month_num(&cap[2])?;
@@ -1076,8 +1108,10 @@ pub fn parse_moodle_date_to_epoch(text: &str, fallback_year: i32) -> Option<i64>
     }
 
     // Formato 2: "20 outubro, 23:59" (sem ano explícito)
-    let re_no_year =
-        Regex::new(r"(\d{1,2})\s+([a-zA-ZçÇáéíóúâêôãõ]+)\.?,?\s*(\d{1,2}):(\d{2})").ok()?;
+    static RE_NO_YEAR: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let re_no_year = RE_NO_YEAR.get_or_init(|| {
+        Regex::new(r"(\d{1,2})\s+([a-zA-ZçÇáéíóúâêôãõ]+)\.?,?\s*(\d{1,2}):(\d{2})").unwrap()
+    });
     if let Some(cap) = re_no_year.captures(text) {
         let day: u32 = cap[1].parse().ok()?;
         let month = month_num(&cap[2])?;
@@ -1094,7 +1128,9 @@ pub fn parse_moodle_date_to_epoch(text: &str, fallback_year: i32) -> Option<i64>
     }
 
     // Formato 3: "18/10/2026, 23:59" ou "18/10/2026 23:59"
-    let re_slash = Regex::new(r"(\d{1,2})/(\d{1,2})/(\d{4})[,\s]+(\d{1,2}):(\d{2})").ok()?;
+    static RE_SLASH: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let re_slash = RE_SLASH
+        .get_or_init(|| Regex::new(r"(\d{1,2})/(\d{1,2})/(\d{4})[,\s]+(\d{1,2}):(\d{2})").unwrap());
     if let Some(cap) = re_slash.captures(text) {
         let day: u32 = cap[1].parse().ok()?;
         let month: u32 = cap[2].parse().ok()?;
@@ -1130,18 +1166,31 @@ pub fn scrape_course_modules_html(html: &str, course: &Course, now_epoch: i64) -
     let mut items = Vec::new();
     let mut seen_ids = HashSet::new();
 
+    static ACTIVITY_SEL: std::sync::OnceLock<Selector> = std::sync::OnceLock::new();
+    static ACTIVITY_ITEM_SEL: std::sync::OnceLock<Selector> = std::sync::OnceLock::new();
+    static INSTANCE_SEL: std::sync::OnceLock<Selector> = std::sync::OnceLock::new();
+    static LINK_SEL: std::sync::OnceLock<Selector> = std::sync::OnceLock::new();
+    static DATES_SEL: std::sync::OnceLock<Selector> = std::sync::OnceLock::new();
+    static COMPLETION_SEL: std::sync::OnceLock<Selector> = std::sync::OnceLock::new();
+    static DESC_SEL: std::sync::OnceLock<Selector> = std::sync::OnceLock::new();
+
     let document = Html::parse_document(html);
-    let activity_sel = match Selector::parse("li.activity") {
-        Ok(s) => s,
-        Err(_) => return items,
-    };
-    let activity_item_sel = Selector::parse(".activity-item").ok();
-    let instance_sel = Selector::parse(".instancename").ok();
-    let link_sel = Selector::parse("a.stretched-link, a[href*='/mod/']").ok();
-    let dates_sel = Selector::parse("[data-region='activity-dates']").ok();
-    let completion_sel = Selector::parse("[data-region='completion-info']").ok();
-    let desc_sel =
-        Selector::parse(".activity-altcontent, .contentafterlink, .description .no-overflow").ok();
+    let activity_sel = ACTIVITY_SEL.get_or_init(|| Selector::parse("li.activity").unwrap());
+    let activity_item_sel =
+        Some(ACTIVITY_ITEM_SEL.get_or_init(|| Selector::parse(".activity-item").unwrap()));
+    let instance_sel = Some(INSTANCE_SEL.get_or_init(|| Selector::parse(".instancename").unwrap()));
+    let link_sel = Some(
+        LINK_SEL.get_or_init(|| Selector::parse("a.stretched-link, a[href*='/mod/']").unwrap()),
+    );
+    let dates_sel =
+        Some(DATES_SEL.get_or_init(|| Selector::parse("[data-region='activity-dates']").unwrap()));
+    let completion_sel = Some(
+        COMPLETION_SEL.get_or_init(|| Selector::parse("[data-region='completion-info']").unwrap()),
+    );
+    let desc_sel = Some(DESC_SEL.get_or_init(|| {
+        Selector::parse(".activity-altcontent, .contentafterlink, .description .no-overflow")
+            .unwrap()
+    }));
 
     let fallback_year = course
         .semester
@@ -1150,7 +1199,7 @@ pub fn scrape_course_modules_html(html: &str, course: &Course, now_epoch: i64) -
         .and_then(|y| y.parse::<i32>().ok())
         .unwrap_or(2026);
 
-    for element in document.select(&activity_sel) {
+    for element in document.select(activity_sel) {
         let class_attr = element.value().attr("class").unwrap_or("");
 
         let modtype = if class_attr.contains("modtype_assign") {
@@ -1237,7 +1286,7 @@ pub fn scrape_course_modules_html(html: &str, course: &Course, now_epoch: i64) -
         let mut due_epoch: Option<i64> = None;
         let mut raw_due_text = String::new();
 
-        if let Some(ref sel) = dates_sel {
+        if let Some(sel) = dates_sel {
             if let Some(dates_el) = element.select(sel).next() {
                 let inner_html = dates_el.inner_html();
                 for line in inner_html.split("<div>") {
@@ -1276,15 +1325,23 @@ pub fn scrape_course_modules_html(html: &str, course: &Course, now_epoch: i64) -
 
         let is_past_due = due_epoch.map(|ep| ep < now_epoch).unwrap_or(false);
 
-        let has_completion_indicator = if let Some(ref sel) = completion_sel {
+        let has_completion_indicator = if let Some(sel) = completion_sel {
             if let Some(comp_el) = element.select(sel).next() {
                 let comp_text = comp_el.text().collect::<Vec<_>>().join(" ").to_lowercase();
                 let comp_html = comp_el.html().to_lowercase();
-                comp_text.contains("concluído")
-                    || comp_text.contains("concluido")
-                    || comp_text.contains("feito")
-                    || comp_html.contains("data-togglegroup=\"done\"")
-                    || comp_html.contains("badge-success")
+                if comp_html.contains("data-toggletype=\"manual:mark-done\"")
+                    || comp_text.contains("marcar como feito")
+                {
+                    false
+                } else {
+                    comp_html.contains("data-togglegroup=\"done\"")
+                        || comp_html.contains("data-toggletype=\"manual:undo\"")
+                        || comp_html.contains("badge-success")
+                        || comp_text.contains("concluído")
+                        || comp_text.contains("concluido")
+                        || comp_text.trim() == "feito"
+                        || comp_text.contains("feito:")
+                }
             } else {
                 false
             }
@@ -1347,12 +1404,14 @@ pub fn clean_moodle_html_to_text(raw_html: &str) -> String {
     if raw_html.trim().is_empty() {
         return String::new();
     }
-    let with_breaks = Regex::new(r"(?i)<(br\s*/?|/p|/div|/li|/h[1-6]|/tr|/blockquote)>")
-        .map(|re| re.replace_all(raw_html, "\n").into_owned())
-        .unwrap_or_else(|_| raw_html.to_string());
-    let no_tags = Regex::new(r"<[^>]+>")
-        .map(|re| re.replace_all(&with_breaks, "").into_owned())
-        .unwrap_or(with_breaks);
+    static BREAKS_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static TAGS_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let breaks_re = BREAKS_RE.get_or_init(|| {
+        Regex::new(r"(?i)<(br\s*/?|/p|/div|/li|/h[1-6]|/tr|/blockquote)>").unwrap()
+    });
+    let tags_re = TAGS_RE.get_or_init(|| Regex::new(r"<[^>]+>").unwrap());
+    let with_breaks = breaks_re.replace_all(raw_html, "\n");
+    let no_tags = tags_re.replace_all(&with_breaks, "");
     let decoded = no_tags
         .replace("&nbsp;", " ")
         .replace("&#160;", " ")
@@ -1881,6 +1940,55 @@ mod tests {
             .unwrap();
         assert_eq!(it3.title, "Entrega Gerador de Imediatos");
         assert_eq!(it3.is_completed, Some(false));
+    }
+
+    #[test]
+    fn test_manual_mark_done_button_is_not_marked_completed() {
+        let reference_now = 1791946514; // Outubro de 2026
+        let html = r#"
+            <ul class="topics">
+                <li class="activity activity-wrapper quiz modtype_quiz hasinfo" id="module-1628446" data-for="cmitem" data-id="1628446">
+                    <div class="activity-item" data-activityname="Exercícios RARS - 1">
+                        <div class="activityname">
+                            <a href="https://aprender3.unb.br/mod/quiz/view.php?id=1628446" class="stretched-link">
+                                <span class="instancename">Exercícios RARS - 1</span>
+                            </a>
+                        </div>
+                        <div data-region="activity-dates" class="activity-dates">
+                            <div><strong>Fecha:</strong> sábado, 26 dez. 2026, 15:49</div>
+                        </div>
+                        <div data-region="completion-info">
+                            <button class="btn btn-outline-secondary btn-sm" data-action="toggle-manual-completion" data-toggletype="manual:mark-done">
+                                Marcar como feito
+                            </button>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        "#;
+
+        let course = Course {
+            id: "aprender-31429".to_string(),
+            code: "CIC0099".to_string(),
+            name: "CIC0099 - OAC".to_string(),
+            semester: "2026.2".to_string(),
+            platform: PlatformType::Aprender3,
+            professor: None,
+            classroom: None,
+            schedule: None,
+            class_group: None,
+            unread_count: None,
+            pending_assignments_count: None,
+            url: None,
+            absences: None,
+            max_absences: None,
+            teaching_plan: None,
+            documents: Vec::new(),
+        };
+
+        let items = scrape_course_modules_html(html, &course, reference_now);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].is_completed, Some(false));
     }
 
     #[tokio::test]

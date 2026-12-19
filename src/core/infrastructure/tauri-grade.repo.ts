@@ -16,6 +16,7 @@ import type {
 import type Database from "@tauri-apps/plugin-sql";
 import type {
   ScrapedClass as RawScrapedClass,
+  ScrapedDiscipline as RawScrapedDiscipline,
   ScheduleOption as RawScheduleOption,
   ScheduleSlot as RawScheduleSlot,
 } from "./bindings";
@@ -35,6 +36,51 @@ let cachedProfessorsInflight: Promise<ScrapedProfessor[]> | null = null;
 let cachedCoursesCatalog: CourseCatalogItem[] | null = null;
 const cachedCurriculaByCourse = new Map<string, CurriculumStructure[]>();
 const cachedClassesByScope = new Map<string, ScrapedDiscipline[]>();
+
+function mapRawDisciplines(
+  rawDisciplines: RawScrapedDiscipline[],
+  fallbackDeptId: string,
+): ScrapedDiscipline[] {
+  return rawDisciplines.map((d) => {
+    const hasNativeAcronym = Boolean(d.acronym);
+    const hasNativeAcronyms = Boolean(d.acronyms && d.acronyms.length > 0);
+    // Só gera siglas em JS quando o payload estático não trouxe siglas prontas
+    const gen =
+      hasNativeAcronym && hasNativeAcronyms ? null : generateAcronyms(d.name);
+    return {
+      code: d.code,
+      name: d.name,
+      departmentId: d.department_id || fallbackDeptId,
+      acronym: d.acronym || gen?.acronym || undefined,
+      acronyms: hasNativeAcronyms
+        ? d.acronyms
+        : gen && gen.acronyms.length > 0
+          ? gen.acronyms
+          : undefined,
+      classes: (d.classes || []).map((c: RawScrapedClass) => ({
+        id: c.id,
+        disciplineCode: c.discipline_code,
+        disciplineName: c.discipline_name,
+        classCode: c.class_code,
+        teachers: c.teachers || [],
+        classroom: c.classroom || "A definir",
+        scheduleCode: c.schedule_code,
+        scheduleDescription: c.schedule_description ?? undefined,
+        dateRange: c.date_range ?? undefined,
+        scheduleSlots: (c.schedule_slots || []).map((s: RawScheduleSlot) => ({
+          day: s.day,
+          dayName: s.day_name,
+          shift: s.shift as ScheduleSlot["shift"],
+          period: s.period,
+          timeRange: s.time_range,
+          globalSlotIndex: s.global_slot_index,
+        })),
+        vacancies: c.vacancies ?? undefined,
+        occupied: c.occupied ?? undefined,
+      })),
+    };
+  });
+}
 
 export class TauriGradeRepository implements IGradeRepository {
   private fallbackRepo = new InMemoryGradeRepository();
@@ -238,42 +284,7 @@ export class TauriGradeRepository implements IGradeRepository {
       const rawDisciplines = response.data;
 
       if (rawDisciplines && rawDisciplines.length > 0) {
-        // Mapeia snake_case para camelCase
-        const mapped = rawDisciplines.map((d) => {
-          const gen = generateAcronyms(d.name);
-          return {
-            code: d.code,
-            name: d.name,
-            departmentId: d.department_id || deptId,
-            acronym: d.acronym || gen.acronym || undefined,
-            acronyms:
-              d.acronyms ||
-              (gen.acronyms.length > 0 ? gen.acronyms : undefined),
-            classes: (d.classes || []).map((c: RawScrapedClass) => ({
-              id: c.id,
-              disciplineCode: c.discipline_code,
-              disciplineName: c.discipline_name,
-              classCode: c.class_code,
-              teachers: c.teachers || [],
-              classroom: c.classroom || "A definir",
-              scheduleCode: c.schedule_code,
-              scheduleDescription: c.schedule_description ?? undefined,
-              dateRange: c.date_range ?? undefined,
-              scheduleSlots: (c.schedule_slots || []).map(
-                (s: RawScheduleSlot) => ({
-                  day: s.day,
-                  dayName: s.day_name,
-                  shift: s.shift as ScheduleSlot["shift"],
-                  period: s.period,
-                  timeRange: s.time_range,
-                  globalSlotIndex: s.global_slot_index,
-                }),
-              ),
-              vacancies: c.vacancies ?? undefined,
-              occupied: c.occupied ?? undefined,
-            })),
-          };
-        });
+        const mapped = mapRawDisciplines(rawDisciplines, deptId);
         cachedClassesByScope.set(scopeKey, mapped);
         return mapped;
       }
@@ -283,42 +294,90 @@ export class TauriGradeRepository implements IGradeRepository {
     return this.fallbackRepo.scrapeDepartmentClasses(deptId, year, period);
   }
 
-  async checkConflicts(classes: ScrapedClass[]): Promise<string[]> {
-    try {
-      const { commands } = await import("@/core/infrastructure/bindings");
-      const response = await commands.checkScheduleConflicts(
-        classes.map((c) => ({
-          id: c.id,
-          discipline_code: c.disciplineCode,
-          discipline_name: c.disciplineName,
-          class_code: c.classCode,
-          teachers: c.teachers,
-          classroom: c.classroom,
-          schedule_code: c.scheduleCode,
-          schedule_description: c.scheduleDescription ?? null,
-          date_range: c.dateRange ?? null,
-          schedule_slots: c.scheduleSlots.map((s) => ({
-            day: s.day,
-            day_name: s.dayName,
-            shift: s.shift,
-            period: s.period,
-            time_range: s.timeRange,
-            global_slot_index: s.globalSlotIndex,
-          })),
-          vacancies: c.vacancies ?? null,
-          occupied: c.occupied ?? null,
-        })),
-      );
-      if (response.status === "ok") return response.data;
-    } catch (e) {
-      console.warn(
-        "[TauriGradeRepository] Falha ao checar conflitos via Tauri, usando solver local:",
-        e,
-      );
+  async getClassesByCodes(
+    codes: string[],
+    year: string,
+    period: string,
+  ): Promise<ScrapedDiscipline[]> {
+    const normalized = codes.map((c) => c.trim().toUpperCase()).filter(Boolean);
+    if (normalized.length === 0) return [];
+
+    const allCached = cachedClassesByScope.get(`${year}.${period}:ALL`);
+    if (allCached && allCached.length > 0) {
+      const codeSet = new Set(normalized);
+      return allCached.filter((d) => codeSet.has(d.code.trim().toUpperCase()));
     }
 
-    // Fallback TS delegado ao repositório em memória
-    return this.fallbackRepo.checkConflicts(classes);
+    try {
+      const { commands } = await import("@/core/infrastructure/bindings");
+      const response = await commands.getSigaaClassesByCodes(
+        normalized,
+        year,
+        period,
+      );
+      if (response.status === "ok" && response.data) {
+        return mapRawDisciplines(response.data, "ALL");
+      }
+    } catch {
+      // Fallback para o catálogo em memória
+    }
+
+    const all = await this.fallbackRepo.scrapeDepartmentClasses(
+      "ALL",
+      year,
+      period,
+    );
+    const codeSet = new Set(normalized);
+    return all.filter((d) => codeSet.has(d.code.trim().toUpperCase()));
+  }
+
+  async searchClasses(
+    deptId: string,
+    year: string,
+    period: string,
+    query: string,
+  ): Promise<ScrapedDiscipline[]> {
+    try {
+      const { commands } = await import("@/core/infrastructure/bindings");
+      const response = await commands.searchSigaaClasses(
+        deptId,
+        year,
+        period,
+        query,
+      );
+      if (response.status === "ok" && response.data) {
+        return mapRawDisciplines(response.data, deptId);
+      }
+    } catch {
+      // Fallback
+    }
+    return this.scrapeDepartmentClasses(deptId, year, period);
+  }
+
+  async checkConflicts(classes: ScrapedClass[]): Promise<string[]> {
+    const conflicts: string[] = [];
+    const seen = new Set<string>();
+    const slotMap = new Map<string, ScrapedClass>();
+
+    for (const c of classes) {
+      for (const slot of c.scheduleSlots) {
+        const key = `${slot.day}-${slot.globalSlotIndex}`;
+        const existing = slotMap.get(key);
+        if (existing) {
+          if (existing.disciplineCode !== c.disciplineCode) {
+            const desc = `Conflito na ${slot.dayName} (${slot.timeRange}) entre ${existing.disciplineCode} (Turma ${existing.classCode}) e ${c.disciplineCode} (Turma ${c.classCode})`;
+            if (!seen.has(desc)) {
+              seen.add(desc);
+              conflicts.push(desc);
+            }
+          }
+        } else {
+          slotMap.set(key, c);
+        }
+      }
+    }
+
+    return conflicts;
   }
 
   async solveSchedules(
@@ -399,20 +458,52 @@ export class TauriGradeRepository implements IGradeRepository {
   }
 
   async saveGrade(grade: SavedGrade): Promise<void> {
-    inMemorySavedGrades.set(grade.semester, grade);
-    inMemoryLatestGrade = grade;
+    await this.saveGradesBatch([grade]);
+  }
+
+  async saveGradesBatch(grades: SavedGrade[]): Promise<void> {
+    if (grades.length === 0) return;
     const db = await this.getDb();
-    if (db) {
+    if (!db) {
+      if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+        throw new Error(
+          "Banco de dados local indisponível no momento. Tente salvar novamente.",
+        );
+      }
+      for (const grade of grades) {
+        inMemorySavedGrades.set(grade.semester, grade);
+        inMemoryLatestGrade = grade;
+      }
+      return;
+    }
+
+    const CHUNK_SIZE = 25;
+    for (let i = 0; i < grades.length; i += CHUNK_SIZE) {
+      const chunk = grades.slice(i, i + CHUNK_SIZE);
+      const params: (string | number | null)[] = [];
+      const placeholders = chunk
+        .map((grade) => {
+          const base = params.length;
+          params.push(
+            grade.id,
+            grade.name,
+            grade.semester,
+            JSON.stringify(grade.selectedClasses),
+            grade.updatedAt,
+          );
+          return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5})`;
+        })
+        .join(", ");
+
       await db.execute(
-        `INSERT OR REPLACE INTO saved_grades (id, name, semester, data, updated_at) VALUES ($1, $2, $3, $4, $5)`,
-        [
-          grade.id,
-          grade.name,
-          grade.semester,
-          JSON.stringify(grade.selectedClasses),
-          grade.updatedAt,
-        ],
+        `INSERT OR REPLACE INTO saved_grades (id, name, semester, data, updated_at) VALUES ${placeholders}`,
+        params,
       );
+    }
+
+    for (const grade of grades) {
+      inMemorySavedGrades.set(grade.semester, grade);
+      inMemoryLatestGrade = grade;
     }
   }
 

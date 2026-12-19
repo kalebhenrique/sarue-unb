@@ -50,6 +50,14 @@ pub struct VaultFileDto {
     pub content: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VaultFileStatDto {
+    pub dir_exists: bool,
+    pub exists: bool,
+    pub fingerprint: Option<String>,
+}
+
 /// Garante que o nome de arquivo está na whitelist fechada do Vault.
 pub fn validate_vault_filename(filename: &str) -> Result<(), String> {
     if ALLOWED_VAULT_FILES.contains(&filename) {
@@ -154,6 +162,45 @@ pub fn validate_desktop_vault_directory(dir: &Path) -> VaultValidationDto {
             valid: false,
             reason: Some(format!("Sem permissão de escrita na pasta do Vault: {err}")),
         },
+    }
+}
+
+pub fn stat_desktop_vault_file(dir: &Path, filename: &str) -> Result<VaultFileStatDto, String> {
+    validate_vault_filename(filename)?;
+    if !dir.is_dir() {
+        return Ok(VaultFileStatDto {
+            dir_exists: false,
+            exists: false,
+            fingerprint: None,
+        });
+    }
+
+    let path = dir.join(filename);
+    match std::fs::metadata(&path) {
+        Ok(meta) if meta.is_file() => {
+            let modified_part = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| format!("{}:{}", d.as_secs(), d.subsec_nanos()))
+                .unwrap_or_else(|| "0:0".to_string());
+            Ok(VaultFileStatDto {
+                dir_exists: true,
+                exists: true,
+                fingerprint: Some(format!("{}:{}", meta.len(), modified_part)),
+            })
+        }
+        Ok(_) => Ok(VaultFileStatDto {
+            dir_exists: true,
+            exists: false,
+            fingerprint: None,
+        }),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(VaultFileStatDto {
+            dir_exists: true,
+            exists: false,
+            fingerprint: None,
+        }),
+        Err(err) => Err(format!("Falha ao inspecionar '{filename}': {err}")),
     }
 }
 
@@ -320,5 +367,33 @@ mod tests {
         assert_eq!(custom_resolved, custom);
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn stat_reports_missing_and_changes_fingerprint_on_update() {
+        let dir = std::env::temp_dir().join(format!("sarue_vault_stat_{}", rand::random::<u32>()));
+        std::fs::create_dir_all(&dir).expect("create temp vault dir");
+
+        let before = stat_desktop_vault_file(&dir, "sarue-vault.json").expect("stat before");
+        assert!(before.dir_exists);
+        assert!(!before.exists);
+        assert!(before.fingerprint.is_none());
+
+        write_desktop_vault_file_atomic(&dir, "sarue-vault.json", r#"{"ok":1}"#)
+            .expect("write initial");
+        let first = stat_desktop_vault_file(&dir, "sarue-vault.json").expect("stat first");
+        assert!(first.dir_exists);
+        assert!(first.exists);
+        assert!(first.fingerprint.is_some());
+
+        write_desktop_vault_file_atomic(&dir, "sarue-vault.json", r#"{"ok":12345}"#)
+            .expect("write updated");
+        let second = stat_desktop_vault_file(&dir, "sarue-vault.json").expect("stat second");
+        assert_ne!(first.fingerprint, second.fingerprint);
+
+        let _ = std::fs::remove_dir_all(&dir);
+        let missing_dir = stat_desktop_vault_file(&dir, "sarue-vault.json").expect("stat missing");
+        assert!(!missing_dir.dir_exists);
+        assert!(!missing_dir.exists);
     }
 }
