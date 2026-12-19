@@ -18,18 +18,18 @@ import {
   checkAndDisableRuNotificationsOnSemesterEnd,
   checkDueRuMenuNotification,
   checkIsAutoSyncAllowed,
-  doesFeedItemBelongToDiscipline,
   fetchAndCacheRuMenus,
   fetchAndCacheStudentWallet,
+  findGradedFeedItemIds,
   getGoogleCalendarSyncPrefs,
   getNotificationSettings,
   getSavedRuCampus,
-  isDisciplineGradedInProfile,
   isOnboardingNotificationsBlocked,
   loadNotificationSettings,
   subscribeOnboardingNotificationsGate,
   syncRuMenuNotifications,
   type CurriculumStructure,
+  type StudentAcademicProfile,
   isDemoModeActive,
 } from "@/core";
 import { checkForUpdates } from "../hooks/useAppUpdater";
@@ -430,10 +430,42 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
     [updateStep, useCases.syncPlatforms],
   );
 
+  const autoArchiveGradedItems = useCallback(
+    async (profileOverride?: StudentAcademicProfile | null) => {
+      try {
+        const profile =
+          profileOverride !== undefined
+            ? profileOverride
+            : await useCases.manageAcademicProfile.getProfile();
+        if (!profile) return;
+
+        const [disciplinesResult, activeItems] = await Promise.all([
+          useCases.getCourses.getDisciplines(),
+          useCases.getFeed.execute({ onlyArchived: false }),
+        ]);
+        const idsToArchive = findGradedFeedItemIds(
+          activeItems,
+          profile,
+          disciplinesResult,
+        );
+        if (idsToArchive.length > 0) {
+          await useCases.getFeed.autoArchiveItems(idsToArchive);
+          notifyFeedListeners();
+        }
+      } catch (archiveErr) {
+        console.warn(
+          "[SyncContext] Falha ao auto-arquivar itens de disciplinas com menção:",
+          archiveErr,
+        );
+      }
+    },
+    [useCases.getCourses, useCases.getFeed, useCases.manageAcademicProfile],
+  );
+
   const runAprender3Step = useCallback(
     async (
       isCancelled: () => boolean,
-      options?: { isAutoSync?: boolean },
+      options?: { isAutoSync?: boolean; skipAutoArchive?: boolean },
     ): Promise<"success" | "error" | "auth_error" | "cancelled"> => {
       updateStep("aprender3", {
         status: "syncing",
@@ -470,6 +502,10 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
           message: `${a3Courses.length} turmas • ${a3Items.length} tarefas/prazos`,
           lastUpdated: new Date().toISOString(),
         });
+        if (!options?.skipAutoArchive) {
+          await autoArchiveGradedItems();
+          if (isCancelled()) return "cancelled";
+        }
         notifyFeedListeners();
         return "success";
       } catch (err: unknown) {
@@ -482,7 +518,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         return isAuthErrorMessage(msg) ? "auth_error" : "error";
       }
     },
-    [updateStep, useCases.syncPlatforms],
+    [autoArchiveGradedItems, updateStep, useCases.syncPlatforms],
   );
 
   const runMyCourseAndWalletStep = useCallback(
@@ -515,32 +551,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         notifyMyCourseListeners();
 
         // Arquiva automaticamente itens do feed de disciplinas que já tiveram menção lançada
-        try {
-          const { disciplines: currentDisciplines } =
-            await useCases.getCourses.getDisciplines();
-          const graded = currentDisciplines.filter((d) =>
-            isDisciplineGradedInProfile(d, result.profile),
-          );
-          if (graded.length > 0) {
-            const activeItems = await useCases.getFeed.execute({
-              onlyArchived: false,
-            });
-            const idsToArchive = activeItems
-              .filter((item) =>
-                graded.some((d) => doesFeedItemBelongToDiscipline(item, d)),
-              )
-              .map((item) => item.id);
-            if (idsToArchive.length > 0) {
-              await useCases.getFeed.autoArchiveItems(idsToArchive);
-              notifyFeedListeners();
-            }
-          }
-        } catch (archiveErr) {
-          console.warn(
-            "[SyncContext] Falha ao auto-arquivar itens de disciplinas com menção:",
-            archiveErr,
-          );
-        }
+        await autoArchiveGradedItems(result.profile);
 
         const student = result.profile;
         studentCpf = student.cpf;
@@ -596,9 +607,8 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     },
     [
+      autoArchiveGradedItems,
       updateStep,
-      useCases.getCourses,
-      useCases.getFeed,
       useCases.manageAcademicProfile,
     ],
   );
@@ -885,7 +895,10 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
           }
           aprenderInFlight = true;
           try {
-            const outcome = await runAprender3Step(isCancelled, options);
+            const outcome = await runAprender3Step(isCancelled, {
+              ...options,
+              skipAutoArchive: true,
+            });
             if (outcome === "success") aprenderSuccess = true;
             else if (outcome === "error" || outcome === "auth_error") {
               aprenderError = true;
@@ -926,12 +939,18 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
               ? "Indisponível no modo demonstração"
               : "Requer conta do SIGAA configurada",
           });
+          if (aprenderSuccess) {
+            await autoArchiveGradedItems();
+          }
         } else {
           await runMyCourseAndWalletStep(
             sigaaCreds!,
             sigaaSuccess,
             isCancelled,
           );
+          if (!sigaaSuccess && aprenderSuccess) {
+            await autoArchiveGradedItems();
+          }
         }
         if (isCancelled()) return;
 
@@ -1008,6 +1027,8 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
                       : `${teamsCourses.length} turmas • ${teamsItems.length} avisos`,
                   lastUpdated: new Date().toISOString(),
                 });
+                await autoArchiveGradedItems();
+                if (isCancelled()) return;
                 setLastSyncedAt(new Date().toISOString());
                 notifyFeedListeners();
                 notifySyncComplete();
@@ -1037,6 +1058,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     },
     [
+      autoArchiveGradedItems,
       notifySyncSummary,
       runAprender3Step,
       runGhPagesStep,

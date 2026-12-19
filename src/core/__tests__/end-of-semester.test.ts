@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
+  findGradedFeedItemIds,
   GetFlowchartUseCase,
   GetFeedUseCase,
   isDisciplineGradedInProfile,
   resolveFeedItemSemester,
+  type Course,
   type CurriculumStructure,
   type Discipline,
+  type FeedItem,
   type StudentAcademicProfile,
 } from '@/core';
 import { InMemoryFeedRepository } from '../infrastructure/in-memory-feed.repo';
@@ -217,5 +220,161 @@ describe('Fim de semestre — Ocultar disciplina e arquivar/apagar feed', () => 
     await getFeed.deleteItem('item-old');
     archived = await getFeed.execute({ onlyArchived: true });
     expect(archived.map((i) => i.id)).not.toContain('item-old');
+  });
+
+  it('auto-arquiva itens do Aprender 3 de turma externa/órfã cuja menção já saiu (ex.: IFD0177 fora do portal SIGAA)', () => {
+    const profile: StudentAcademicProfile = {
+      matricula: '221020904',
+      courseName: 'Engenharia de Computação',
+      level: 'GRADUAÇÃO',
+      admissionYear: '2022.1',
+      ira: 4.5,
+      percentualIntegralizado: 60,
+      chTotalCurriculo: 3200,
+      chObrigatoriaPendente: 1200,
+      chOptativaPendente: 0,
+      chComplementarPendente: 0,
+      completedDisciplines: [],
+      manualCompletedCodes: [],
+      manualUncompletedCodes: [],
+      updatedAt: '2026-12-18T00:00:00Z',
+      transcriptEntries: [
+        {
+          code: 'IFD0177',
+          name: 'FISICA 2 EXPERIMENTAL',
+          period: '2026.2',
+          grade: 'MS',
+          situation: 'APR',
+          isCompleted: true,
+        },
+        {
+          code: 'CIC0099',
+          name: 'ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES',
+          period: '2026.2',
+          grade: '-',
+          situation: 'MATR',
+          isCompleted: false,
+        },
+      ],
+    };
+
+    const oacDiscipline: Discipline = {
+      id: 'sigaa-oac',
+      code: 'CIC0099',
+      name: 'ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES',
+      semester: '2026.2',
+      aprenderCourses: [
+        {
+          id: 'aprender-31429',
+          code: 'CIC0099',
+          name: 'CIC0099 - ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES - Turma 02 - 2026/2',
+          semester: '2026.2',
+          platform: 'aprender3',
+        },
+      ],
+      teamsCourses: [],
+    };
+
+    const fis2ExpUnmatched: Course = {
+      id: 'aprender-30937',
+      code: 'IFD0177',
+      name: 'IFD0177 - FISICA 2 EXPERIMENTAL - Turma 03 - 2026/2',
+      semester: '2026.2',
+      platform: 'aprender3',
+    };
+
+    const activeItems: FeedItem[] = [
+      {
+        id: 'aprender-cm-1628446',
+        platform: 'aprender3',
+        title: 'Exercícios RARS - 1',
+        content: '',
+        courseName: 'CIC0099 - ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES - Turma 02 - 2026/2',
+        courseCode: 'CIC0099',
+        itemType: 'assignment',
+        createdAt: '2026-12-19T15:49:00Z',
+        dueDate: '2026-12-26T18:49:00Z',
+        semester: '2026.2',
+      },
+      {
+        id: 'aprender-cm-1605393',
+        platform: 'aprender3',
+        title: 'Ata - Calor específico',
+        content: '',
+        courseName: 'IFD0177 - FISICA 2 EXPERIMENTAL - Turma 03 - 2026/2',
+        courseCode: 'IFD0177',
+        itemType: 'assignment',
+        createdAt: '2026-11-10T23:50:00Z',
+        dueDate: '2026-11-18T02:50:00Z',
+        semester: '2026.2',
+      },
+      {
+        id: 'aprender-event-526131',
+        platform: 'aprender3',
+        title: 'Determinação do calor específico é devido',
+        content: '',
+        courseName: 'IFD0177 - FISICA 2 EXPERIMENTAL - Turma 03 - 2026/2',
+        courseCode: 'IFD0177',
+        itemType: 'assignment',
+        createdAt: '2026-11-14T23:50:00Z',
+        semester: '2026.2',
+      },
+    ];
+
+    // 1. Quando IFD0177 está em unmatchedCourses
+    const idsFromUnmatched = findGradedFeedItemIds(activeItems, profile, {
+      disciplines: [oacDiscipline],
+      unmatchedCourses: [fis2ExpUnmatched],
+      otherCourses: [],
+    });
+    expect(idsFromUnmatched).toEqual([
+      'aprender-cm-1605393',
+      'aprender-event-526131',
+    ]);
+
+    // 2. Mesmo quando IFD0177 foi ignorada/órfã (nem em disciplines nem em unmatchedCourses)
+    const idsFromOrphan = findGradedFeedItemIds(activeItems, profile, {
+      disciplines: [oacDiscipline],
+      unmatchedCourses: [],
+      otherCourses: [],
+    });
+    expect(idsFromOrphan).toEqual([
+      'aprender-cm-1605393',
+      'aprender-event-526131',
+    ]);
+
+    // 3. Item órfão sem semestre e sem createdAt válido não deve casar com reprovação antiga
+    const profileWithPastFail: StudentAcademicProfile = {
+      ...profile,
+      transcriptEntries: [
+        {
+          code: 'MAT0025',
+          name: 'CÁLCULO 1',
+          period: '2024.1',
+          grade: 'MI',
+          situation: 'REP',
+          isCompleted: false,
+        },
+      ],
+    };
+    const orphanWithoutPeriod: FeedItem[] = [
+      {
+        id: 'orphan-no-date',
+        platform: 'aprender3',
+        title: 'Aviso sem data',
+        content: '',
+        courseName: 'CÁLCULO 1',
+        courseCode: 'MAT0025',
+        itemType: 'post',
+        createdAt: '',
+      },
+    ];
+    expect(
+      findGradedFeedItemIds(orphanWithoutPeriod, profileWithPastFail, {
+        disciplines: [],
+        unmatchedCourses: [],
+        otherCourses: [],
+      }),
+    ).toEqual([]);
   });
 });

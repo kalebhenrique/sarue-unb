@@ -1,5 +1,5 @@
 import type { CompletedDiscipline, StudentAcademicProfile } from '../entities/academic-profile';
-import type { Discipline } from '../entities/course';
+import type { Course, Discipline } from '../entities/course';
 import type { FeedAttachment, FeedItem } from '../entities/feed-item';
 import { getDefaultAcademicSemester } from './semester';
 import { normalizeMention } from './semester-history';
@@ -158,6 +158,67 @@ export function findFeedItemsForDiscipline(
   discipline: Pick<Discipline, 'code' | 'name' | 'sigaaCourse' | 'aprenderCourses' | 'teamsCourses'>,
 ): FeedItem[] {
   return items.filter((item) => doesFeedItemBelongToDiscipline(item, discipline));
+}
+
+type DisciplineMentionTarget = Pick<
+  Discipline,
+  'code' | 'name' | 'semester' | 'sigaaCourse' | 'aprenderCourses' | 'teamsCourses'
+>;
+
+function courseAsDisciplineTarget(course: Course): DisciplineMentionTarget {
+  return {
+    code: course.code,
+    name: course.name,
+    semester: course.semester,
+    aprenderCourses: course.platform === 'aprender3' ? [course] : [],
+    teamsCourses: course.platform === 'teams' ? [course] : [],
+  };
+}
+
+/**
+ * Identifica itens ativos do feed pertencentes a disciplinas que já receberam menção final
+ * no mesmo semestre — cobrindo turmas vinculadas, externas (`unmatchedCourses`/`otherCourses`)
+ * e itens órfãos pelo próprio código/título do item.
+ */
+export function findGradedFeedItemIds(
+  activeItems: Pick<FeedItem, 'id' | 'semester' | 'courseName' | 'courseCode' | 'createdAt'>[],
+  profile: StudentAcademicProfile | null | undefined,
+  disciplinesResult: {
+    disciplines: DisciplineMentionTarget[];
+    unmatchedCourses?: Course[];
+    otherCourses?: Course[];
+  },
+): string[] {
+  if (!profile || activeItems.length === 0) return [];
+
+  const allTargets: DisciplineMentionTarget[] = [
+    ...disciplinesResult.disciplines,
+    ...(disciplinesResult.unmatchedCourses ?? []).map(courseAsDisciplineTarget),
+    ...(disciplinesResult.otherCourses ?? []).map(courseAsDisciplineTarget),
+  ];
+  const gradedTargets = allTargets.filter((target) =>
+    isDisciplineGradedInProfile(target, profile),
+  );
+
+  return activeItems
+    .filter((item) => {
+      if (gradedTargets.some((target) => doesFeedItemBelongToDiscipline(item, target))) {
+        return true;
+      }
+      const itemSemester = resolveFeedItemSemester(item, allTargets);
+      if (!itemSemester) return false;
+      return isDisciplineGradedInProfile(
+        {
+          code: item.courseCode ?? '',
+          name: item.courseName,
+          semester: itemSemester,
+          aprenderCourses: [],
+          teamsCourses: [],
+        },
+        profile,
+      );
+    })
+    .map((item) => item.id);
 }
 
 /** Resolve o semestre de um item do feed (ex.: "2026.2"). */
