@@ -123,6 +123,10 @@ fn migrations_are_ordered_and_published_checksums_never_change() {
             8,
             "1f9058effdf50dfe79a14110a906b1552a4aefb5acf644af81416903fcc7871af498fd62dc17c5f329796514174244a5",
         ),
+        (
+            9,
+            "c4014a41b8ca5be28a39b6ba9618939d7d767c3f4f8deab90e788a0772b23577c6525bcd0688feb6c178908ab7d489db",
+        ),
     ];
 
     for (version, expected_hex) in pinned_checksums {

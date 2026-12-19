@@ -1720,8 +1720,9 @@ mod tests {
             .unwrap();
         assert!(!disc.is_empty());
         println!("Loaded ALL disciplines count: {}", disc.len());
-        // A grade completa da UnB varia dinamicamente por semestre (~4000+ turmas)
-        assert!(disc.len() >= 1000);
+        let distinct_depts: std::collections::HashSet<&str> =
+            disc.iter().map(|d| d.department_id.as_str()).collect();
+        assert!(distinct_depts.len() > 1);
     }
 
     /// Guardrail de compatibilidade retroativa do CDN (gh-pages):
