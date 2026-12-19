@@ -1,4 +1,4 @@
-use sarue_unb_lib::app_migrations;
+use sarue_unb_lib::{app_migrations, ensure_legacy_sqlite_columns};
 use sqlx::{
     migrate::{Migration as SqlxMigration, MigrationType, Migrator},
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
@@ -84,7 +84,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 #[test]
 fn migrations_are_ordered_and_published_checksums_never_change() {
     let migrations = to_sqlx_migrations(None);
-    assert!(migrations.len() >= 8);
+    assert!(migrations.len() >= 9);
 
     for (idx, m) in migrations.iter().enumerate() {
         assert_eq!(m.version, (idx + 1) as i64);
@@ -574,6 +574,283 @@ async fn upgrade_from_v6_preserves_google_calendar_and_supports_batch_updates() 
     assert_eq!(row2.get::<i64, _>("is_completed"), 0);
     assert_eq!(row2.get::<i64, _>("is_hidden"), 1);
     assert_eq!(row2.get::<i64, _>("manually_unarchived"), 0);
+
+    pool.close().await;
+}
+
+fn extract_insert_columns(source: &str, marker: &str) -> Vec<String> {
+    let start = source
+        .find(marker)
+        .unwrap_or_else(|| panic!("missing marker `{marker}` in sqlite-feed.repo.ts"))
+        + marker.len();
+    let rest = &source[start..];
+    let end = rest
+        .find(')')
+        .unwrap_or_else(|| panic!("missing closing `)` after `{marker}`"));
+    rest[..end]
+        .split(',')
+        .map(|col| col.trim().to_string())
+        .filter(|col| !col.is_empty())
+        .collect()
+}
+
+#[tokio::test]
+async fn migrated_schema_matches_sqlite_feed_repo_columns_and_queries() {
+    let db = TempDb::new("repo_contract");
+    let pool = open_pool(db.path()).await;
+    build_migrator(None)
+        .run(&pool)
+        .await
+        .expect("migrate latest");
+    ensure_legacy_sqlite_columns(&pool)
+        .await
+        .expect("ensure legacy columns");
+
+    let repo_src = include_str!("../../src/core/infrastructure/sqlite-feed.repo.ts");
+    let events_repo_src = include_str!("../../src/core/infrastructure/sqlite-user-events.repo.ts");
+
+    assert!(
+        !repo_src.contains("eslint-disable"),
+        "sqlite-feed.repo.ts must not suppress DDL lint rules"
+    );
+
+    let checks: [(&str, &str, &str, &str); 5] = [
+        (
+            "feed_items",
+            repo_src,
+            "INSERT INTO feed_items (",
+            "PRAGMA table_info(feed_items);",
+        ),
+        (
+            "courses",
+            repo_src,
+            "INSERT OR REPLACE INTO courses (",
+            "PRAGMA table_info(courses);",
+        ),
+        (
+            "course_document_notifications",
+            repo_src,
+            "INSERT OR IGNORE INTO course_document_notifications (",
+            "PRAGMA table_info(course_document_notifications);",
+        ),
+        (
+            "course_associations",
+            repo_src,
+            "INSERT OR REPLACE INTO course_associations (",
+            "PRAGMA table_info(course_associations);",
+        ),
+        (
+            "user_calendar_events",
+            events_repo_src,
+            "INSERT INTO user_calendar_events (",
+            "PRAGMA table_info(user_calendar_events);",
+        ),
+    ];
+
+    for (table, src, marker, pragma_sql) in checks {
+        let expected_cols = extract_insert_columns(src, marker);
+        assert!(
+            !expected_cols.is_empty(),
+            "expected non-empty columns for {table}"
+        );
+
+        let rows = sqlx::query(pragma_sql)
+            .fetch_all(&pool)
+            .await
+            .unwrap_or_else(|e| panic!("PRAGMA table_info({table}) failed: {e}"));
+        let actual_cols: Vec<String> = rows.iter().map(|r| r.get::<String, _>("name")).collect();
+
+        for col in &expected_cols {
+            assert!(
+                actual_cols.iter().any(|c| c == col),
+                "table `{table}` missing column `{col}` required by repository; actual={actual_cols:?}"
+            );
+        }
+    }
+
+    // Executa exatamente a query de saveCourses (incluindo absences, max_absences, teaching_plan e documents)
+    sqlx::query(
+        "INSERT OR REPLACE INTO courses (
+            id, code, name, semester, platform, professor, classroom, schedule, turma,
+            unread_count, pending_assignments_count, url, absences, max_absences, teaching_plan, documents
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16);",
+    )
+    .bind("aprender-31429")
+    .bind("CIC0099")
+    .bind("CIC0099 - OAC")
+    .bind("2026.2")
+    .bind("aprender3")
+    .bind(Option::<String>::None)
+    .bind(Option::<String>::None)
+    .bind(Option::<String>::None)
+    .bind(Option::<String>::None)
+    .bind(0_i64)
+    .bind(1_i64)
+    .bind(Some("https://aprender3.unb.br/course/view.php?id=31429"))
+    .bind(Some(0_i64))
+    .bind(Some(7_i64))
+    .bind(Option::<String>::None)
+    .bind(Some("[]"))
+    .execute(&pool)
+    .await
+    .expect("saveCourses upsert query must succeed against migrated schema");
+
+    // Executa exatamente a query de saveItems (com attachments e semester) contra o schema migrado
+    sqlx::query(
+        "INSERT INTO feed_items (
+            id, platform, title, content, course_name, course_code, author, item_type,
+            created_at, due_date, is_completed, is_hidden, external_url, semester, attachments
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         ON CONFLICT(id) DO UPDATE SET
+            title = excluded.title,
+            content = excluded.content,
+            course_name = excluded.course_name,
+            course_code = excluded.course_code,
+            author = excluded.author,
+            item_type = excluded.item_type,
+            created_at = excluded.created_at,
+            due_date = excluded.due_date,
+            is_completed = MAX(feed_items.is_completed, excluded.is_completed),
+            external_url = excluded.external_url,
+            semester = COALESCE(excluded.semester, feed_items.semester),
+            attachments = COALESCE(excluded.attachments, feed_items.attachments);",
+    )
+    .bind("aprender-cm-1628446")
+    .bind("aprender3")
+    .bind("Exercícios RARS - 1")
+    .bind("Questionário")
+    .bind("CIC0099 - OAC")
+    .bind("CIC0099")
+    .bind(Option::<String>::None)
+    .bind("assignment")
+    .bind("2026-12-18T00:00:00Z")
+    .bind(Some("2026-12-26T18:49:00Z"))
+    .bind(0_i64)
+    .bind(0_i64)
+    .bind(Some(
+        "https://aprender3.unb.br/mod/quiz/view.php?id=1628446",
+    ))
+    .bind(Some("2026.2"))
+    .bind(Some(
+        r#"[{"name":"roteiro.pdf","url":"https://aprender3.unb.br/x"}]"#,
+    ))
+    .execute(&pool)
+    .await
+    .expect("saveItems upsert query must succeed against migrated schema");
+
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn upgrade_from_v073_prod_with_preexisting_js_columns_cleans_legacy_data() {
+    let db = TempDb::new("from_v073_prod");
+
+    {
+        let pool = open_pool(db.path()).await;
+        build_migrator(Some(7))
+            .run(&pool)
+            .await
+            .expect("apply v1..v7");
+
+        // Simula colunas que a v0.7.3 já havia adicionado via housekeeping JS
+        for sql in [
+            "ALTER TABLE courses ADD COLUMN absences INTEGER;",
+            "ALTER TABLE courses ADD COLUMN max_absences INTEGER;",
+            "ALTER TABLE courses ADD COLUMN teaching_plan TEXT;",
+        ] {
+            sqlx::query(sql)
+                .execute(&pool)
+                .await
+                .expect("add v0.7.3 cols");
+        }
+
+        sqlx::query(
+            "INSERT INTO courses (id, code, name, semester, platform, absences, max_absences)
+             VALUES ('moodlemat-1', 'MM1', 'Old', '2025.1', 'moodlemat', 0, 10),
+                    ('aprender-31429', 'CIC0099', 'CIC0099 - OAC', '2026.2', 'aprender3', 0, 7);",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed courses");
+
+        sqlx::query(
+            "INSERT INTO feed_items (id, platform, title, content, course_name, course_code, item_type, created_at, is_completed, is_hidden)
+             VALUES ('mm-item', 'moodlemat', 'Old', '', 'Old', 'MM1', 'post', '2025-01-01T00:00:00Z', 0, 0),
+                    ('teams-banner', 'teams', 'Stay in the know', '', 'Teams', 'TEAMS', 'post', '2026-01-01T00:00:00Z', 0, 0),
+                    ('teams-post-1', 'teams', 'Aviso', 'oi', 'OAC', 'CIC0099', 'post', '2026-09-01T10:00:00Z', 0, 0),
+                    ('teams-dom-1', 'teams', 'Aviso DOM', 'oi', 'OAC', 'CIC0099', 'post', '2026-09-01T10:00:00Z', 0, 0),
+                    ('sigaa-junk', 'sigaa', 'SimpleTogglePanelManager', '', 'OAC', 'CIC0099', 'post', '2026-09-02T10:00:00Z', 0, 0),
+                    ('aprender-cm-1628446', 'aprender3', 'Exercícios RARS - 1', '', 'CIC0099 - OAC', 'CIC0099', 'assignment', '2026-12-18T00:00:00Z', 0, 0);",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed feed_items");
+
+        pool.close().await;
+    }
+
+    let pool = open_pool(db.path()).await;
+    build_migrator(None)
+        .run(&pool)
+        .await
+        .expect("upgrade v0.7.3 -> latest must not fail");
+    ensure_legacy_sqlite_columns(&pool)
+        .await
+        .expect("ensure_legacy_sqlite_columns must be idempotent on v0.7.3");
+
+    let surviving_courses: Vec<String> = sqlx::query_scalar("SELECT id FROM courses ORDER BY id;")
+        .fetch_all(&pool)
+        .await
+        .expect("list courses");
+    assert_eq!(surviving_courses, vec!["aprender-31429"]);
+
+    let surviving_items: Vec<String> = sqlx::query_scalar("SELECT id FROM feed_items ORDER BY id;")
+        .fetch_all(&pool)
+        .await
+        .expect("list feed_items");
+    assert_eq!(surviving_items, vec!["aprender-cm-1628446", "teams-post-1"]);
+
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn upgrade_from_v6_with_preexisting_courses_documents_recovers_attachments() {
+    let db = TempDb::new("from_v6_dirty_362d7af");
+
+    {
+        let pool = open_pool(db.path()).await;
+        build_migrator(Some(6))
+            .run(&pool)
+            .await
+            .expect("apply v1..v6");
+
+        // Simula o estado do commit 362d7af (courses.documents criado em JS antes da migration 07)
+        sqlx::query("ALTER TABLE courses ADD COLUMN documents TEXT;")
+            .execute(&pool)
+            .await
+            .expect("add courses.documents like 362d7af");
+
+        pool.close().await;
+    }
+
+    let pool = open_pool(db.path()).await;
+    // Mesmo que a migration 07 falhe por duplicate column name: documents,
+    // ensure_legacy_sqlite_columns garante todas as colunas necessárias no banco dev.
+    let _ = build_migrator(None).run(&pool).await;
+    ensure_legacy_sqlite_columns(&pool)
+        .await
+        .expect("recover missing columns when v7 collided with 362d7af");
+
+    let feed_cols: Vec<String> = sqlx::query("PRAGMA table_info(feed_items);")
+        .fetch_all(&pool)
+        .await
+        .expect("pragma feed_items")
+        .into_iter()
+        .map(|r| r.get::<String, _>("name"))
+        .collect();
+    assert!(feed_cols.iter().any(|c| c == "attachments"));
+    assert!(feed_cols.iter().any(|c| c == "semester"));
+    assert!(feed_cols.iter().any(|c| c == "manually_unarchived"));
 
     pool.close().await;
 }

@@ -115,27 +115,7 @@ const inMemoryCourses = new Map<string, Course>();
 const inMemoryAssociations = new Map<string, CourseAssociation>();
 const inMemoryDocumentNotifications = new Map<string, CourseDocumentNotification>();
 
-const SQLITE_HOUSEKEEPING_KEY = 'sarue_sqlite_housekeeping_v6';
 const SQLITE_BATCH_CHUNK_SIZE = 25;
-
-function hasCompletedHousekeeping(): boolean {
-  try {
-    return (
-      typeof window !== 'undefined' &&
-      window.localStorage?.getItem(SQLITE_HOUSEKEEPING_KEY) === '1'
-    );
-  } catch {
-    return false;
-  }
-}
-
-function markHousekeepingCompleted(): void {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(SQLITE_HOUSEKEEPING_KEY, '1');
-    }
-  } catch {}
-}
 
 const DB_LOAD_RETRY_DELAYS_MS = [150, 400, 800];
 
@@ -173,77 +153,10 @@ export async function getDatabase(): Promise<Database | null> {
           await db.execute('PRAGMA synchronous = NORMAL;');
         } catch {}
 
-        if (!hasCompletedHousekeeping()) {
-          // Garante compatibilidade transparente com bases locais legadas pré-migrações (roda 1x por versão)
-          try { await db.execute('ALTER TABLE courses ADD COLUMN url TEXT;'); } catch {}
-          try { await db.execute('ALTER TABLE courses ADD COLUMN turma TEXT;'); } catch {}
-          try { await db.execute('ALTER TABLE courses ADD COLUMN absences INTEGER;'); } catch {}
-          try { await db.execute('ALTER TABLE courses ADD COLUMN max_absences INTEGER;'); } catch {}
-          try { await db.execute('ALTER TABLE courses ADD COLUMN teaching_plan TEXT;'); } catch {}
-          try { await db.execute('ALTER TABLE feed_items ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0;'); } catch {}
-          try { await db.execute('ALTER TABLE feed_items ADD COLUMN external_url TEXT;'); } catch {}
-          try {
-            const ruCols = await db.select<{ name: string }[]>(
-              'PRAGMA table_info(ru_menus);'
-            );
-            if (ruCols.length > 0 && !ruCols.some((c) => c.name === 'payload')) {
-              await db.execute('DROP TABLE IF EXISTS ru_menus;');
-            }
-            await db.execute(`CREATE TABLE IF NOT EXISTS ru_menus (
-              campus TEXT NOT NULL,
-              date TEXT NOT NULL,
-              payload TEXT NOT NULL,
-              updated_at TEXT NOT NULL,
-              PRIMARY KEY (campus, date)
-            );`);
-
-            const walletCols = await db.select<{ name: string }[]>(
-              'PRAGMA table_info(student_wallet);'
-            );
-            if (
-              walletCols.length > 0 &&
-              !walletCols.some((c) => c.name === 'payload')
-            ) {
-              await db.execute('DROP TABLE IF EXISTS student_wallet;');
-            }
-            await db.execute(`CREATE TABLE IF NOT EXISTS student_wallet (
-              id TEXT PRIMARY KEY,
-              payload TEXT NOT NULL,
-              updated_at TEXT NOT NULL
-            );`);
-          } catch {}
-
-          // Remove dados legados do MoodleMat (plataforma descontinuada) e banners antigos do Teams
-          try {
-            await db.execute("DELETE FROM courses WHERE platform = 'moodlemat';");
-            await db.execute("DELETE FROM feed_items WHERE platform = 'moodlemat';");
-            await db.execute("DELETE FROM courses WHERE platform = 'teams' AND (name LIKE '%language%' OR name LIKE '%restart%' OR name LIKE '%notifica%' OR name LIKE '%announcement%' OR name LIKE '%join or create%' OR name LIKE '%classes%' OR name LIKE '%equipes%' OR name = 'TEAMS');");
-            await db.execute("DELETE FROM feed_items WHERE platform = 'teams' AND (title LIKE '%desktop notifications%' OR title LIKE '%Apply and restart%' OR title LIKE '%Stay in the know%' OR title LIKE '%restart for change language%' OR content LIKE '%Stay in the know%' OR title LIKE '%Aviso: OAC Prof Ricardo Jacobi%');");
-            // Remove duplicatas antigas do fallback DOM (teams-dom-*) quando já existe postagem da API (teams-post-*) para a mesma turma
-            await db.execute(`DELETE FROM feed_items
-              WHERE platform = 'teams'
-                AND id LIKE 'teams-dom-%'
-                AND EXISTS (
-                  SELECT 1 FROM feed_items api
-                  WHERE api.platform = 'teams'
-                    AND api.id LIKE 'teams-post-%'
-                    AND LOWER(api.course_name) = LOWER(feed_items.course_name)
-                );`);
-            // Remove eventuais duplicatas exatas remanescentes no Teams (mesma turma, título e minuto)
-            await db.execute(`DELETE FROM feed_items
-              WHERE platform = 'teams'
-                AND rowid NOT IN (
-                  SELECT MIN(rowid)
-                  FROM feed_items
-                  WHERE platform = 'teams'
-                  GROUP BY LOWER(course_name), LOWER(title), SUBSTR(created_at, 1, 16)
-                );`);
-            await db.execute("DELETE FROM feed_items WHERE platform = 'sigaa' AND (title LIKE '%SimpleTogglePanelManager%' OR content LIKE '%SimpleTogglePanelManager%');");
-            markHousekeepingCompleted();
-          } catch (e) {
-            console.warn('Erro ao limpar dados legados no SQLite:', e);
-          }
-        }
+        try {
+          const { commands } = await import('./bindings');
+          await commands.ensureSqliteLegacyColumns(SQLITE_DB_NAME);
+        } catch {}
 
         return db;
       } catch (err) {

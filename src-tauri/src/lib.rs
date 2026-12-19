@@ -129,7 +129,101 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::google_calendar_upsert_event,
         commands::google_calendar_delete_event,
         commands::google_calendar_list_events,
+        commands::ensure_sqlite_legacy_columns,
     ])
+}
+
+pub async fn ensure_legacy_sqlite_columns(pool: &sqlx::SqlitePool) -> Result<(), String> {
+    use sqlx::Row;
+
+    let course_cols: Vec<String> = sqlx::query("PRAGMA table_info(courses);")
+        .fetch_all(pool)
+        .await
+        .map_err(|e| format!("Falha ao inspecionar tabela courses: {e}"))?
+        .into_iter()
+        .map(|row| row.get::<String, _>("name"))
+        .collect();
+
+    if !course_cols.is_empty() {
+        for (col, alter_sql) in [
+            (
+                "absences",
+                "ALTER TABLE courses ADD COLUMN absences INTEGER;",
+            ),
+            (
+                "max_absences",
+                "ALTER TABLE courses ADD COLUMN max_absences INTEGER;",
+            ),
+            (
+                "teaching_plan",
+                "ALTER TABLE courses ADD COLUMN teaching_plan TEXT;",
+            ),
+            (
+                "documents",
+                "ALTER TABLE courses ADD COLUMN documents TEXT;",
+            ),
+        ] {
+            if !course_cols.iter().any(|c| c == col) {
+                sqlx::query(alter_sql)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| format!("Falha ao adicionar coluna courses.{col}: {e}"))?;
+            }
+        }
+    }
+
+    let feed_cols: Vec<String> = sqlx::query("PRAGMA table_info(feed_items);")
+        .fetch_all(pool)
+        .await
+        .map_err(|e| format!("Falha ao inspecionar tabela feed_items: {e}"))?
+        .into_iter()
+        .map(|row| row.get::<String, _>("name"))
+        .collect();
+
+    if !feed_cols.is_empty() {
+        for (col, alter_sql) in [
+            (
+                "semester",
+                "ALTER TABLE feed_items ADD COLUMN semester TEXT;",
+            ),
+            (
+                "manually_unarchived",
+                "ALTER TABLE feed_items ADD COLUMN manually_unarchived INTEGER NOT NULL DEFAULT 0;",
+            ),
+            (
+                "attachments",
+                "ALTER TABLE feed_items ADD COLUMN attachments TEXT;",
+            ),
+        ] {
+            if !feed_cols.iter().any(|c| c == col) {
+                sqlx::query(alter_sql)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| format!("Falha ao adicionar coluna feed_items.{col}: {e}"))?;
+            }
+        }
+    }
+
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS course_document_notifications (
+          id TEXT PRIMARY KEY,
+          course_id TEXT NOT NULL,
+          course_code TEXT NOT NULL,
+          course_name TEXT NOT NULL,
+          turma_id TEXT NOT NULL,
+          sigaa_id TEXT,
+          document_id TEXT NOT NULL,
+          document_title TEXT NOT NULL,
+          topic_title TEXT,
+          detected_at TEXT NOT NULL,
+          dismissed INTEGER NOT NULL DEFAULT 0
+        );",
+    )
+    .execute(pool)
+    .await
+    .map_err(|e| format!("Falha ao garantir tabela course_document_notifications: {e}"))?;
+
+    Ok(())
 }
 
 pub fn app_migrations() -> Vec<tauri_plugin_sql::Migration> {
@@ -180,6 +274,12 @@ pub fn app_migrations() -> Vec<tauri_plugin_sql::Migration> {
             version: 8,
             description: "performance_indexes",
             sql: include_str!("../migrations/08_performance_indexes.sql"),
+            kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+            version: 9,
+            description: "cleanup_legacy_feed_data",
+            sql: include_str!("../migrations/09_cleanup_legacy_feed_data.sql"),
             kind: tauri_plugin_sql::MigrationKind::Up,
         },
     ]

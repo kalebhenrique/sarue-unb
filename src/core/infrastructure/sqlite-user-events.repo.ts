@@ -27,7 +27,6 @@ interface SqliteUserEventRow {
 
 export class SqliteUserEventsRepository implements IUserEventsRepository {
   private fallbackRepo: InMemoryUserEventsRepository;
-  private tableInitialized = false;
 
   constructor() {
     this.fallbackRepo = new InMemoryUserEventsRepository(this.loadFromLocalStorage());
@@ -56,50 +55,11 @@ export class SqliteUserEventsRepository implements IUserEventsRepository {
     }
   }
 
-  private async ensureTable(): Promise<void> {
-    if (this.tableInitialized) return;
-    const db = await getDatabase();
-    if (!db) return;
-
-    try {
-      await db.execute(`
-        CREATE TABLE IF NOT EXISTS user_calendar_events (
-          id TEXT PRIMARY KEY,
-          title TEXT NOT NULL,
-          description TEXT,
-          date TEXT NOT NULL,
-          end_date TEXT,
-          start_time TEXT,
-          end_time TEXT,
-          all_day INTEGER NOT NULL DEFAULT 1,
-          category TEXT NOT NULL,
-          course_id TEXT,
-          course_code TEXT,
-          course_name TEXT,
-          location TEXT,
-          notify INTEGER NOT NULL DEFAULT 1,
-          is_completed INTEGER NOT NULL DEFAULT 0,
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL
-        );
-      `);
-      try {
-        await db.execute('ALTER TABLE user_calendar_events ADD COLUMN notify INTEGER NOT NULL DEFAULT 1;');
-      } catch {
-        // Coluna notify já existe no schema
-      }
-      this.tableInitialized = true;
-    } catch (e) {
-      console.warn('[SqliteUserEventsRepository] Falha ao verificar tabela user_calendar_events:', e);
-    }
-  }
-
   async getEvents(): Promise<UserCalendarEvent[]> {
     const db = await getDatabase();
     if (!db) return this.fallbackRepo.getEvents();
 
     try {
-      await this.ensureTable();
       const rows = await db.select<SqliteUserEventRow[]>(
         'SELECT * FROM user_calendar_events ORDER BY date ASC, start_time ASC;'
       );
@@ -134,7 +94,6 @@ export class SqliteUserEventsRepository implements IUserEventsRepository {
     if (!db) return this.fallbackRepo.getEventById(id);
 
     try {
-      await this.ensureTable();
       const rows = await db.select<SqliteUserEventRow[]>(
         'SELECT * FROM user_calendar_events WHERE id = $1 LIMIT 1;',
         [id]
@@ -184,7 +143,6 @@ export class SqliteUserEventsRepository implements IUserEventsRepository {
     }
 
     try {
-      await this.ensureTable();
       const CHUNK_SIZE = 25;
       for (let i = 0; i < events.length; i += CHUNK_SIZE) {
         const chunk = events.slice(i, i + CHUNK_SIZE);
@@ -252,7 +210,6 @@ export class SqliteUserEventsRepository implements IUserEventsRepository {
     }
 
     try {
-      await this.ensureTable();
       await db.execute('DELETE FROM user_calendar_events WHERE id = $1;', [id]);
     } catch (e) {
       console.warn('[SqliteUserEventsRepository] Falha ao deletar evento no SQLite:', e);
@@ -270,7 +227,6 @@ export class SqliteUserEventsRepository implements IUserEventsRepository {
     }
 
     try {
-      await this.ensureTable();
       await db.execute('DELETE FROM user_calendar_events;');
     } catch (e) {
       console.warn('[SqliteUserEventsRepository] Falha ao limpar eventos no SQLite:', e);
@@ -286,7 +242,6 @@ export class SqliteUserEventsRepository implements IUserEventsRepository {
     }
 
     try {
-      await this.ensureTable();
       await db.execute(
         'UPDATE user_calendar_events SET is_completed = CASE WHEN is_completed = 1 THEN 0 ELSE 1 END, updated_at = $1 WHERE id = $2;',
         [new Date().toISOString(), id]

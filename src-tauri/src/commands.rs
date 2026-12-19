@@ -2530,6 +2530,36 @@ pub async fn google_calendar_list_events(
     crate::google_calendar::list_sarue_events(&access_token, &calendar_id).await
 }
 
+#[tauri::command]
+#[specta::specta]
+pub async fn ensure_sqlite_legacy_columns(app: AppHandle, db_name: String) -> Result<(), String> {
+    let file_name = db_name.strip_prefix("sqlite:").unwrap_or(&db_name);
+    if file_name.is_empty() || file_name.contains('/') || file_name.contains('\\') {
+        return Err("Nome de banco de dados inválido.".to_string());
+    }
+
+    let candidates = [app.path().app_config_dir(), app.path().app_local_data_dir()];
+    let Some(db_path) = candidates
+        .into_iter()
+        .flatten()
+        .map(|dir| dir.join(file_name))
+        .find(|p| p.exists())
+    else {
+        return Ok(());
+    };
+
+    let url = format!("sqlite://{}", db_path.display());
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect(&url)
+        .await
+        .map_err(|e| format!("Falha ao abrir banco para checagem legada: {e}"))?;
+
+    let result = crate::ensure_legacy_sqlite_columns(&pool).await;
+    pool.close().await;
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

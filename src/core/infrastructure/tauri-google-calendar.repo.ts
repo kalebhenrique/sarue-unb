@@ -50,7 +50,6 @@ interface SqliteMappingRow {
 }
 
 export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository {
-  private tableInitialized = false;
   private tokenCache: GoogleTokensSnapshot | null = null;
 
   constructor(
@@ -72,21 +71,6 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
     };
     this.tokenCache = snapshot;
     return snapshot;
-  }
-
-  private async ensureTable(): Promise<void> {
-    if (this.tableInitialized) return;
-    const db = await getDatabase();
-    if (!db) return;
-    await db.execute(
-      `CREATE TABLE IF NOT EXISTS google_calendar_event_map (
-        local_event_id TEXT PRIMARY KEY,
-        google_event_id TEXT NOT NULL,
-        content_hash TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      )`,
-    );
-    this.tableInitialized = true;
   }
 
   private isTokenExpiringSoon(expiresAt: string | null): boolean {
@@ -289,7 +273,6 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
   }
 
   async listMappings(): Promise<GoogleCalendarEventMapping[]> {
-    await this.ensureTable();
     const db = await getDatabase();
     if (!db) return [];
     const rows = await db.select<SqliteMappingRow[]>(
@@ -394,7 +377,6 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
   }
 
   async saveMapping(mapping: GoogleCalendarEventMapping): Promise<void> {
-    await this.ensureTable();
     const db = await getDatabase();
     if (!db) return;
     await db.execute(
@@ -414,7 +396,6 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
   }
 
   async deleteMapping(localEventId: string): Promise<void> {
-    await this.ensureTable();
     const db = await getDatabase();
     if (!db) return;
     await db.execute(
@@ -424,7 +405,6 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
   }
 
   async clearMappings(): Promise<void> {
-    await this.ensureTable();
     const db = await getDatabase();
     if (!db) return;
     await db.execute("DELETE FROM google_calendar_event_map");

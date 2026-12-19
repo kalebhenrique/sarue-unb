@@ -123,6 +123,7 @@ export const commands = {
 	googleCalendarUpsertEvent: (accessToken: string, calendarId: string, event: GoogleCalendarEventInput, existingGoogleEventId: string | null) => typedError<GoogleCalendarUpsertResult, string>(__TAURI_INVOKE("google_calendar_upsert_event", { accessToken, calendarId, event, existingGoogleEventId })),
 	googleCalendarDeleteEvent: (accessToken: string, calendarId: string, googleEventId: string) => typedError<null, string>(__TAURI_INVOKE("google_calendar_delete_event", { accessToken, calendarId, googleEventId })),
 	googleCalendarListEvents: (accessToken: string, calendarId: string) => typedError<GoogleCalendarRemoteEvent[], string>(__TAURI_INVOKE("google_calendar_list_events", { accessToken, calendarId })),
+	ensureSqliteLegacyColumns: (dbName: string) => typedError<null, string>(__TAURI_INVOKE("ensure_sqlite_legacy_columns", { dbName })),
 };
 
 /* Types */
