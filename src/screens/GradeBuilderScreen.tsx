@@ -12,10 +12,12 @@ import {
   Alert,
   BottomSheet,
   Button,
+  Card,
   EmptyState,
   FloatingActionButton,
   PageContainer,
   PageHeader,
+  Skeleton,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -112,7 +114,8 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     activeMode,
     setActiveMode,
     hasEnrolledDisciplines,
-    isProfileLoading,
+    isCurrentGradeLoading,
+    isSavedGradeLoading,
     enrolledConflicts,
     hasCourseProfile,
     catalogTab,
@@ -727,34 +730,48 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
         />
       ) : null}
 
-      <ScheduleTimetable
-        ref={scheduleGridRef}
-        selectedClasses={selectedClasses}
-        slotOccupancy={slotOccupancy}
-        disciplineColorMap={disciplineColorMap}
-        year={year}
-        period={period}
-        conflicts={conflicts}
-        onDownloadPng={() =>
-          handleDownloadPng(scheduleGridRef.current, year, period)
-        }
-        isExportingPng={isExportingPng}
-        inSheet={inSheet}
-        editable
-        blockedSlots={blockedSlots}
-        onToggleBlockedSlot={toggleBlockedSlot}
-        onToggleBlockedDay={toggleBlockedDay}
-        onToggleBlockedTimeRow={toggleBlockedTimeRow}
-        lockedClassIds={lockedClassIds}
-        onToggleLockedClass={toggleLockedClass}
-        selectedShifts={selectedShifts}
-        onGenerateCombinations={() => runSolver(selectedShifts)}
-        isSolving={isSolving}
-        onSaveGrade={saveGrade}
-        isSaving={isSaving}
-        onClearGrade={clearGrade}
-        onRemoveClass={removeClass}
-      />
+      {isSavedGradeLoading && selectedClasses.length === 0 ? (
+        <Card className="p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-8 w-28" />
+          </div>
+          <div className="space-y-2.5">
+            {[1, 2, 3, 4].map((row) => (
+              <Skeleton key={row} className="h-12 w-full" />
+            ))}
+          </div>
+        </Card>
+      ) : (
+        <ScheduleTimetable
+          ref={scheduleGridRef}
+          selectedClasses={selectedClasses}
+          slotOccupancy={slotOccupancy}
+          disciplineColorMap={disciplineColorMap}
+          year={year}
+          period={period}
+          conflicts={conflicts}
+          onDownloadPng={() =>
+            handleDownloadPng(scheduleGridRef.current, year, period)
+          }
+          isExportingPng={isExportingPng}
+          inSheet={inSheet}
+          editable
+          blockedSlots={blockedSlots}
+          onToggleBlockedSlot={toggleBlockedSlot}
+          onToggleBlockedDay={toggleBlockedDay}
+          onToggleBlockedTimeRow={toggleBlockedTimeRow}
+          lockedClassIds={lockedClassIds}
+          onToggleLockedClass={toggleLockedClass}
+          selectedShifts={selectedShifts}
+          onGenerateCombinations={() => runSolver(selectedShifts)}
+          isSolving={isSolving}
+          onSaveGrade={saveGrade}
+          isSaving={isSaving}
+          onClearGrade={clearGrade}
+          onRemoveClass={removeClass}
+        />
+      )}
     </>
   );
 
@@ -799,7 +816,19 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       {/* ABA 1: GRADE ATUAL (semestre corrente) */}
       {activeMode === "current" ? (
         <div className="space-y-4">
-          {isProfileLoading ? null : !hasEnrolledDisciplines && currentEnrolledClasses.length === 0 ? (
+          {isCurrentGradeLoading ? (
+            <Card className="p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-6 w-52" />
+                <Skeleton className="h-8 w-28" />
+              </div>
+              <div className="space-y-2.5">
+                {[1, 2, 3].map((row) => (
+                  <Skeleton key={row} className="h-12 w-full" />
+                ))}
+              </div>
+            </Card>
+          ) : !hasEnrolledDisciplines && currentEnrolledClasses.length === 0 ? (
             <EmptyState
               title="Nenhuma turma matriculada no semestre atual"
               description="Conecte seu SIGAA ou importe seu histórico para visualizar sua grade atual aqui. Você também pode montar um planejamento na aba Montar Grade."
