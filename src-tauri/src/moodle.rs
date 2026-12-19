@@ -284,14 +284,42 @@ impl MoodleClient {
             let c_url = format!("{}/course/view.php?id={}", base_url, cid);
             course_tasks.spawn(async move {
                 let _permit = sem.acquire().await.ok()?;
-                let c_res = client
-                    .get(&c_url)
-                    .header("Referer", &referer)
-                    .send()
-                    .await
-                    .ok()?;
-                let c_html = c_res.text().await.ok()?;
-                Some(scrape_course_modules_html(&c_html, &course, now_epoch))
+                for attempt in 0..2 {
+                    match client.get(&c_url).header("Referer", &referer).send().await {
+                        Ok(c_res) if c_res.status().is_success() => match c_res.text().await {
+                            Ok(c_html) => {
+                                return Some(scrape_course_modules_html(
+                                    &c_html, &course, now_epoch,
+                                ));
+                            }
+                            Err(e) => {
+                                log::warn!(
+                                    "[MoodleClient] Falha ao ler HTML de {} (tentativa {}): {}",
+                                    c_url,
+                                    attempt + 1,
+                                    e
+                                );
+                            }
+                        },
+                        Ok(c_res) => {
+                            log::warn!(
+                                "[MoodleClient] HTTP {} ao buscar {} (tentativa {})",
+                                c_res.status(),
+                                c_url,
+                                attempt + 1
+                            );
+                        }
+                        Err(e) => {
+                            log::warn!(
+                                "[MoodleClient] Erro de rede ao buscar {} (tentativa {}): {}",
+                                c_url,
+                                attempt + 1,
+                                e
+                            );
+                        }
+                    }
+                }
+                None
             });
         }
 
@@ -1301,11 +1329,19 @@ pub fn scrape_course_modules_html(html: &str, course: &Course, now_epoch: i64) -
             if let Some(comp_el) = element.select(sel).next() {
                 let comp_text = comp_el.text().collect::<Vec<_>>().join(" ").to_lowercase();
                 let comp_html = comp_el.html().to_lowercase();
-                comp_text.contains("concluído")
-                    || comp_text.contains("concluido")
-                    || comp_text.contains("feito")
-                    || comp_html.contains("data-togglegroup=\"done\"")
-                    || comp_html.contains("badge-success")
+                if comp_html.contains("data-toggletype=\"manual:mark-done\"")
+                    || comp_text.contains("marcar como feito")
+                {
+                    false
+                } else {
+                    comp_html.contains("data-togglegroup=\"done\"")
+                        || comp_html.contains("data-toggletype=\"manual:undo\"")
+                        || comp_html.contains("badge-success")
+                        || comp_text.contains("concluído")
+                        || comp_text.contains("concluido")
+                        || comp_text.trim() == "feito"
+                        || comp_text.contains("feito:")
+                }
             } else {
                 false
             }
@@ -1904,6 +1940,55 @@ mod tests {
             .unwrap();
         assert_eq!(it3.title, "Entrega Gerador de Imediatos");
         assert_eq!(it3.is_completed, Some(false));
+    }
+
+    #[test]
+    fn test_manual_mark_done_button_is_not_marked_completed() {
+        let reference_now = 1791946514; // Outubro de 2026
+        let html = r#"
+            <ul class="topics">
+                <li class="activity activity-wrapper quiz modtype_quiz hasinfo" id="module-1628446" data-for="cmitem" data-id="1628446">
+                    <div class="activity-item" data-activityname="Exercícios RARS - 1">
+                        <div class="activityname">
+                            <a href="https://aprender3.unb.br/mod/quiz/view.php?id=1628446" class="stretched-link">
+                                <span class="instancename">Exercícios RARS - 1</span>
+                            </a>
+                        </div>
+                        <div data-region="activity-dates" class="activity-dates">
+                            <div><strong>Fecha:</strong> sábado, 26 dez. 2026, 15:49</div>
+                        </div>
+                        <div data-region="completion-info">
+                            <button class="btn btn-outline-secondary btn-sm" data-action="toggle-manual-completion" data-toggletype="manual:mark-done">
+                                Marcar como feito
+                            </button>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        "#;
+
+        let course = Course {
+            id: "aprender-31429".to_string(),
+            code: "CIC0099".to_string(),
+            name: "CIC0099 - OAC".to_string(),
+            semester: "2026.2".to_string(),
+            platform: PlatformType::Aprender3,
+            professor: None,
+            classroom: None,
+            schedule: None,
+            class_group: None,
+            unread_count: None,
+            pending_assignments_count: None,
+            url: None,
+            absences: None,
+            max_absences: None,
+            teaching_plan: None,
+            documents: Vec::new(),
+        };
+
+        let items = scrape_course_modules_html(html, &course, reference_now);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].is_completed, Some(false));
     }
 
     #[tokio::test]
