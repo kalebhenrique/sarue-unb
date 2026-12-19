@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   private var webViewRef: WebView? = null
+  private var lastImeBottomDp: Int = -1
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
@@ -29,9 +30,18 @@ class MainActivity : TauriActivity() {
     ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, insets ->
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
       val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-      val bottomInset = maxOf(bars.bottom, ime.bottom)
-      v.setPadding(bars.left, bars.top, bars.right, bottomInset)
-      insets.inset(bars.left, bars.top, bars.right, bottomInset)
+      v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+      val imeBottomPx = maxOf(0, ime.bottom - bars.bottom)
+      val imeBottomDp = (imeBottomPx / resources.displayMetrics.density).toInt()
+      val wv = webViewRef
+      if (wv != null && imeBottomDp != lastImeBottomDp) {
+        lastImeBottomDp = imeBottomDp
+        wv.evaluateJavascript(
+          "document.documentElement.style.setProperty('--ime-bottom','${imeBottomDp}px')",
+          null,
+        )
+      }
+      insets.inset(bars.left, bars.top, bars.right, bars.bottom)
     }
 
     SarueSyncWorker.syncSchedule(this)

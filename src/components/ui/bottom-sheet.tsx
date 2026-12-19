@@ -99,9 +99,14 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           animate={{ y: 0, opacity: 1 }}
           exit={shouldReduceMotion ? { opacity: 0 } : { y: "100%", opacity: 0 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          style={{ willChange: "transform" }}
+          style={{
+            willChange: "transform",
+            bottom: "var(--ime-bottom, 0px)",
+            maxHeight:
+              "calc(100dvh - var(--ime-bottom, 0px) - env(safe-area-inset-top))",
+          }}
           className={cn(
-            "fixed inset-x-0 bottom-0 w-full md:hidden overflow-hidden bg-paper border-t-2 border-ink rounded-t-2xl select-none",
+            "fixed inset-x-0 bottom-0 w-full md:hidden flex flex-col overflow-hidden bg-paper border-t-2 border-ink rounded-t-2xl select-none",
             elevated ? "z-[70]" : "z-50",
             dragOnlyOnHandle ? "touch-pan-y" : "touch-pan-x",
             className,
@@ -116,7 +121,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
                   : undefined
               }
               className={cn(
-                "w-full pt-2.5 pb-2.5 flex justify-center cursor-grab active:cursor-grabbing",
+                "w-full shrink-0 pt-2.5 pb-2.5 flex justify-center cursor-grab active:cursor-grabbing",
                 dragOnlyOnHandle && "touch-none",
                 handleClassName,
               )}
