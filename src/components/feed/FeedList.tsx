@@ -271,6 +271,17 @@ export const FeedList: React.FC<FeedListProps> = ({
         const archivedSemester = item.isArchived
           ? resolveFeedItemSemester(item, disciplines)
           : undefined;
+        const itemSemester = resolveFeedItemSemester(item, disciplines);
+        const isPastSemester = Boolean(
+          itemSemester &&
+            currentSemester &&
+            (semesterOrdinal(itemSemester) ?? 0) <
+              (semesterOrdinal(currentSemester) ?? 0),
+        );
+        const hasSigaaCourse = Boolean(
+          turmaIdByCourse.get(item.courseName) ||
+            (item.courseCode ? turmaIdByCourse.get(item.courseCode) : undefined),
+        );
         const canDeletePermanently = Boolean(
           item.isArchived &&
             onDelete &&
@@ -376,7 +387,10 @@ export const FeedList: React.FC<FeedListProps> = ({
                     const attKey = `${item.id}:att:${idx}`;
                     const isDownloading = downloadingAttachmentKey === attKey;
                     const isSigaa = item.platform === "sigaa";
-                    const canAction = isSigaa || Boolean(att.url);
+                    const isTeams = item.platform === "teams";
+                    const canAction = isSigaa
+                      ? !(isPastSemester && !hasSigaaCourse)
+                      : !isTeams && Boolean(att.url);
                     const chipClass =
                       "relative inline-flex items-center gap-2 max-w-full sm:max-w-[360px] rounded-xl border-2 border-ink bg-paper px-3.5 py-1.5 shadow-neo-sm overflow-hidden transition-all";
 
