@@ -1,0 +1,144 @@
+.mermaid {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background-color: var(--vp-c-bg-soft);
+  overflow-x: auto;
+}
+
+.mermaid svg {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+.data-flow {
+  margin: 1.5rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.df-zone {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+  background: var(--vp-c-bg-soft);
+}
+
+.df-zone--local {
+  border-color: var(--vp-c-brand-1);
+}
+
+.df-zone__title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+  margin-bottom: 0.75rem;
+}
+
+.df-sublabel {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vp-c-text-2);
+  margin: 0.9rem 0 0.5rem;
+}
+
+.df-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.df-row--storage {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.65rem;
+}
+
+.df-node {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.df-node strong {
+  color: var(--vp-c-text-1);
+}
+
+.df-node span {
+  color: var(--vp-c-text-2);
+  font-size: 0.8rem;
+}
+
+.df-node--accent {
+  border-color: var(--vp-c-brand-2);
+}
+
+.df-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--vp-c-brand-1);
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding: 0 0.1rem;
+}
+
+.df-connector {
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--vp-c-text-2);
+  padding: 0.25rem 0.5rem;
+}
+
+.df-connector strong {
+  color: var(--vp-c-text-1);
+}
+
+.df-split {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+
+.df-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+}
+
+.df-list li + li {
+  margin-top: 0.35rem;
+}
+
+.df-list strong {
+  color: var(--vp-c-text-1);
+}
+
+@media (max-width: 720px) {
+  .df-row,
+  .df-row--storage,
+  .df-split {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .df-arrow {
+    transform: rotate(90deg);
+  }
+}

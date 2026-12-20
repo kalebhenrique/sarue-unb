@@ -1,0 +1,7 @@
+node_modules/
+.vitepress/dist/
+.vitepress/cache/
+dev/arquitetura.md
+dev/contribuindo.md
+dev/design.md
+dev/produto.md

@@ -29,14 +29,14 @@ O **Saruê UnB** é um agregador acadêmico desktop de código aberto desenvolvi
 
 ## 3. Comunicação de Rede e Conexões Externas
 
-O aplicativo realiza requisições de rede **diretas e exclusivas** entre a máquina do usuário e as plataformas institucionais integradas:
+O aplicativo realiza requisições de rede **diretas** entre o dispositivo do usuário e os serviços abaixo (sem servidores intermediários do Saruê UnB):
 
-1. **SIGAA UnB:** `https://sigaa.unb.br`
-2. **Aprender 3 (Moodle UnB):** `https://aprender3.unb.br`
-3. **Microsoft Teams:** `https://teams.microsoft.com`
-4. **Google Calendar API (Opcional):** `https://oauth2.googleapis.com` e `https://www.googleapis.com/calendar/v3` — utilizada **exclusivamente** caso o usuário opte por ativar a sincronização automática na tela de Calendário. A integração usa o escopo mínimo `calendar.app.created` (cria e gerencia apenas a agenda secundária **"Saruê UnB"**, sem ler ou alterar compromissos pessoais de outras agendas), com tokens salvos apenas no cofre criptografado local (Stronghold/OS Keyring) e sem nenhum servidor intermediário.
+1. **UnB (SIGAA e Aprender 3):** `sigaa.unb.br`, `sig.unb.br`, `autenticacao.unb.br` e `aprender3.unb.br`
+2. **Microsoft Teams / Educação (Opcional):** `login.microsoftonline.com`, `teams.microsoft.com`, `teams.cloud.microsoft`, `amer.ng.msg.teams.microsoft.com`, `brazil.ng.msg.teams.microsoft.com`, `chatsvcagg.teams.microsoft.com`, `ic3.teams.office.com`, `api.spaces.skype.com`, `assignments.onenote.com`, `onenote.com` e `graph.microsoft.com`
+3. **Google Calendar API (Opcional):** `accounts.google.com`, `oauth2.googleapis.com` e `www.googleapis.com` (`/calendar/v3`) — utilizada **exclusivamente** caso o usuário opte por ativar a sincronização automática na tela de Calendário. A integração usa o escopo mínimo `calendar.app.created` (cria e gerencia apenas a agenda secundária **"Saruê UnB"**, sem ler ou alterar compromissos pessoais de outras agendas), com tokens salvos apenas no cofre criptografado local (Stronghold/OS Keyring).
+4. **Dados públicos estáticos e atualizações:** `kalebhenrique.github.io`, `raw.githubusercontent.com` (catálogos públicos em `/data/*.json`), `docs.google.com` (planilha pública de avaliações de docentes), `github.com` e `api.github.com` (verificação e download de versões no GitHub Releases).
 
-Nenhuma outra conexão de rede é realizada para coleta de telemetria ou analytics.
+Nenhuma outra conexão de rede é realizada para coleta de telemetria ou analytics. A lista auditável e o comando para conferi-la no código estão disponíveis em [https://kalebhenrique.github.io/sarue-unb/privacidade/auditoria-de-rede](https://kalebhenrique.github.io/sarue-unb/privacidade/auditoria-de-rede).
 
 ---
 
