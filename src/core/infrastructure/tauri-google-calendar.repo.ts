@@ -69,7 +69,9 @@ export class TauriGoogleCalendarRepository implements IGoogleCalendarRepository 
       calendarId: values.google_cal_calendar_id ?? null,
       calendarName: values.google_cal_calendar_name ?? null,
     };
-    this.tokenCache = snapshot;
+    if (snapshot.refreshToken || snapshot.accessToken || snapshot.calendarId) {
+      this.tokenCache = snapshot;
+    }
     return snapshot;
   }
 
