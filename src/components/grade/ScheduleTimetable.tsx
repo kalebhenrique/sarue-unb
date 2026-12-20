@@ -135,22 +135,6 @@ export const ScheduleTimetable = memo(
         [selectedClasses],
       );
 
-      // No modo editável, renderiza todos os horários dos turnos selecionados
-      // (além de qualquer slot ocupado por turma já adicionada).
-      const visibleTimeRows = useMemo(() => {
-        if (editable) {
-          return TIME_ROWS.filter(
-            (row) =>
-              activeShiftSet.has(row.shift as ShiftCode) ||
-              activeSlots.has(row.globalIndex),
-          );
-        }
-        if (selectedClasses.length > 0) {
-          return TIME_ROWS.filter((row) => activeSlots.has(row.globalIndex));
-        }
-        return TIME_ROWS;
-      }, [editable, activeShiftSet, activeSlots, selectedClasses.length]);
-
       const hasSaturdayActivity = useMemo(
         () =>
           selectedClasses.some((c) =>
@@ -166,6 +150,46 @@ export const ScheduleTimetable = memo(
             : DAYS_HEADER.filter((d) => d.id !== 7),
         [hasSaturdayActivity],
       );
+
+      const blockedSlotRowIndices = useMemo(() => {
+        const set = new Set<number>();
+        if (!blockedSlots || blockedSlots.size === 0) return set;
+        const dayIds = new Set(visibleDays.map((d) => d.id));
+        for (const key of blockedSlots) {
+          const [dayStr, slotStr] = key.split("-");
+          const day = Number(dayStr);
+          const slotIndex = Number(slotStr);
+          if (dayIds.has(day) && Number.isInteger(slotIndex)) {
+            set.add(slotIndex);
+          }
+        }
+        return set;
+      }, [blockedSlots, visibleDays]);
+
+      const visibleTimeRows = useMemo(() => {
+        if (editable) {
+          if (activeSlots.size > 0 || blockedSlotRowIndices.size > 0) {
+            return TIME_ROWS.filter(
+              (row) =>
+                activeSlots.has(row.globalIndex) ||
+                blockedSlotRowIndices.has(row.globalIndex),
+            );
+          }
+          return TIME_ROWS.filter((row) =>
+            activeShiftSet.has(row.shift as ShiftCode),
+          );
+        }
+        if (selectedClasses.length > 0) {
+          return TIME_ROWS.filter((row) => activeSlots.has(row.globalIndex));
+        }
+        return TIME_ROWS;
+      }, [
+        editable,
+        activeShiftSet,
+        activeSlots,
+        blockedSlotRowIndices,
+        selectedClasses.length,
+      ]);
 
       const gridColsClass =
         visibleDays.length === 5
