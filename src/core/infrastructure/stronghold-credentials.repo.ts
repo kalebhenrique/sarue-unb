@@ -77,10 +77,12 @@ export class StrongholdCredentialsRepository implements ICredentialsRepository {
 
         // Recupera a chave criptográfica segura armazenada no Chaveiro do Sistema Operacional (OS Keyring)
         let securePassword = this.vaultPassword;
+        let usedOsKey = false;
         try {
           const keyRes = await commands.getOrCreateVaultKey();
           if (keyRes.status === 'ok' && keyRes.data) {
             securePassword = keyRes.data;
+            usedOsKey = true;
           }
         } catch (keyErr) {
           console.warn('[Stronghold] Chave do SO indisponível, usando fallback de segurança:', keyErr);
@@ -169,7 +171,7 @@ export class StrongholdCredentialsRepository implements ICredentialsRepository {
                   await commands.deleteVaultFile(`${VAULT_FILE_NAME}.bak`);
                 } catch {}
               }
-            } else if (options?.allowAutoHealing) {
+            } else if (options?.allowAutoHealing && usedOsKey) {
               console.warn('[Stronghold] Cofre indecifrável em disco e gravação solicitada. Ativando auto-healing seguro...');
               let backedUp = false;
               try {
