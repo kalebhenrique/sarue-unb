@@ -1,5 +1,5 @@
 <h1 align="center">
-<strong>Saruê UnB</strong>
+<strong>Saruê UnB 🦡</strong>
 </h1>
 
 <p align="center">
@@ -11,8 +11,6 @@
 
 Saruê UnB é o **agregador acadêmico definitivo e moderno** para estudantes da [Universidade de Brasília (UnB)](https://www.unb.br), uma aplicação desktop e mobile (Android) de alta performance em **Tauri 2**, **Rust** e **React 19**. Ele centraliza e revitaliza a rotina universitária ao integrar **SIGAA**, **Aprender 3 (Moodle)** e **Microsoft Teams** em um feed unificado, sem atrito e com foco total em privacidade — mantendo todas as credenciais em um cofre criptográfico local e disponibilizando ferramentas essenciais como o **Monte sua Grade**, **Fluxograma Curricular interativo** de mais de 150 cursos e **Calculadora de IRA**.
 
----
-
 <p align="center">
     <img alt="Saruê UnB" src="public/sarue-logo.png" width="280">
 </p>
@@ -21,8 +19,6 @@ Saruê UnB é o **agregador acadêmico definitivo e moderno** para estudantes da
 
 Você pode baixar o Saruê UnB diretamente pelo site **[sarue.app.br](https://sarue.app.br)**, que utiliza a mesma fonte das **Releases** do repositório e oferece guias de instalação para cada plataforma.
 
----
-
 ## 📖 Documentação Oficial
 
 Acesse **[kalebhenrique.github.io/sarue-unb](https://kalebhenrique.github.io/sarue-unb/)** para consultar:
@@ -30,8 +26,6 @@ Acesse **[kalebhenrique.github.io/sarue-unb](https://kalebhenrique.github.io/sar
 - **[Privacidade & Transparência](https://kalebhenrique.github.io/sarue-unb/privacidade/)** — fluxo de dados, mapa auditável, auditoria de rede e modelo de ameaça
 - **[Guia do Usuário](https://kalebhenrique.github.io/sarue-unb/usuario/instalacao-e-atualizacoes)** — instalação, atualizações assinadas, backup e exclusão de dados
 - **[Documentação Dev](https://kalebhenrique.github.io/sarue-unb/dev/)** — arquitetura, módulos Rust/IPC, scrapers, cadeia de suprimentos e ADRs
-
----
 
 ## ✨ Funcionalidades Principais
 
@@ -46,8 +40,6 @@ Acesse **[kalebhenrique.github.io/sarue-unb](https://kalebhenrique.github.io/sar
 - **Performance Extrema com Dados Estáticos via CDN**
 - **Opções de Acessibilidade**
 
----
-
 ## 🤝 Contribuindo & Desenvolvimento
 
 O Saruê UnB é um projeto de código aberto feito por e para estudantes da UnB. Toda contribuição é bem-vinda: código, design, documentação e relatos de bugs.
@@ -61,8 +53,6 @@ Documentação complementar do projeto:
 - [PRODUCT.md](PRODUCT.md) — visão de produto, escopo e princípios
 - [PRIVACY.md](PRIVACY.md) — política de privacidade
 - [SECURITY.md](SECURITY.md) — reporte responsável de vulnerabilidades
-
----
 
 ## 📄 Licença
 
