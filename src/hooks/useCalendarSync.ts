@@ -3,6 +3,7 @@ import { useContainer } from '@/context/ContainerContext';
 import {
   deliverIcsFile,
   getGoogleCalendarSyncPrefs,
+  hydrateGoogleCalendarSettingsFromDb,
   isGoogleCalendarOAuthConfigured,
   saveGoogleCalendarSyncPrefs,
   type CalendarExportFilter,
@@ -55,11 +56,13 @@ export function useCalendarSync() {
 
   const refreshStatus = useCallback(async () => {
     try {
+      await hydrateGoogleCalendarSettingsFromDb();
       const [status, configured] = await Promise.all([
         useCases.syncGoogleCalendar.getStatus(),
         isGoogleCalendarOAuthConfigured(),
       ]);
       if (!mountedRef.current) return;
+      setPrefs(getGoogleCalendarSyncPrefs());
       setConnectionState(status);
       setIsOAuthConfigured(configured);
     } catch {

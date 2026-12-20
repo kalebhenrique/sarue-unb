@@ -377,4 +377,62 @@ describe('Fim de semestre — Ocultar disciplina e arquivar/apagar feed', () => 
       }),
     ).toEqual([]);
   });
+
+  it('auto-arquiva códigos compostos, nomes com sufixo de turma/semestre e semestre de verão (.4)', () => {
+    const profile: StudentAcademicProfile = {
+      matricula: '221020904',
+      courseName: 'Engenharia de Computação',
+      level: 'GRADUAÇÃO',
+      admissionYear: '2022.1',
+      completedDisciplines: [],
+      manualCompletedCodes: [],
+      manualUncompletedCodes: [],
+      updatedAt: '2026-12-20T00:00:00Z',
+      transcriptEntries: [
+        { code: 'FGA0158', name: 'ORIENTAÇÃO A OBJETOS', period: '2026.2', grade: 'SS', situation: 'APR', isCompleted: true },
+        { code: 'IFD0175', name: 'FÍSICA 2', period: '2026.2', grade: 'MS', situation: 'APR', isCompleted: true },
+        { code: 'MAT0025', name: 'CÁLCULO 1', period: '2026.4', grade: 'MM', situation: 'APR', isCompleted: true },
+      ],
+    };
+
+    const items: FeedItem[] = [
+      {
+        id: 'compound-code',
+        platform: 'aprender3',
+        title: 'Lista final',
+        content: '',
+        courseName: 'OO',
+        courseCode: 'FGA0158-T01',
+        itemType: 'assignment',
+        createdAt: '2026-11-10T10:00:00Z',
+        semester: '2026.2',
+      },
+      {
+        id: 'suffixed-name',
+        platform: 'teams',
+        title: 'Aviso final',
+        content: '',
+        courseName: 'FÍSICA 2 - Turma 01 (2026/2)',
+        itemType: 'post',
+        createdAt: '2026-11-15T10:00:00Z',
+        semester: '2026.2',
+      },
+      {
+        id: 'summer-item',
+        platform: 'sigaa',
+        title: 'Prova de verão',
+        content: '',
+        courseName: 'CÁLCULO 1',
+        courseCode: 'MAT0025',
+        itemType: 'post',
+        createdAt: '2026-01-20T10:00:00Z',
+        semester: '2026.4',
+      },
+    ];
+
+    expect(
+      findGradedFeedItemIds(items, profile, { disciplines: [] }),
+    ).toEqual(['compound-code', 'suffixed-name', 'summer-item']);
+    expect(resolveFeedItemSemester(items[2])).toBe('2026.4');
+  });
 });

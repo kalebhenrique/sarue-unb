@@ -23,6 +23,16 @@ Você pode baixar o Saruê UnB diretamente pelo site **[sarue.app.br](https://sa
 
 ---
 
+## 📖 Documentação Oficial
+
+Acesse **[kalebhenrique.github.io/sarue-unb](https://kalebhenrique.github.io/sarue-unb/)** para consultar:
+
+- **[Privacidade & Transparência](https://kalebhenrique.github.io/sarue-unb/privacidade/)** — fluxo de dados, mapa auditável, auditoria de rede e modelo de ameaça
+- **[Guia do Usuário](https://kalebhenrique.github.io/sarue-unb/usuario/instalacao-e-atualizacoes)** — instalação, atualizações assinadas, backup e exclusão de dados
+- **[Documentação Dev](https://kalebhenrique.github.io/sarue-unb/dev/)** — arquitetura, módulos Rust/IPC, scrapers, cadeia de suprimentos e ADRs
+
+---
+
 ## ✨ Funcionalidades Principais
 
 - **Feed Acadêmico Centralizado (SIGAA, Aprender 3 & Teams)**
@@ -48,7 +58,9 @@ Documentação complementar do projeto:
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — princípios de Clean Architecture e regras de fronteira checadas pelo linter
 - [DESIGN.md](DESIGN.md) — identidade visual neobrutalista com tema de material escolar e adesivos, tipografia **Plus Jakarta Sans**
+- [PRODUCT.md](PRODUCT.md) — visão de produto, escopo e princípios
 - [PRIVACY.md](PRIVACY.md) — política de privacidade
+- [SECURITY.md](SECURITY.md) — reporte responsável de vulnerabilidades
 
 ---
 

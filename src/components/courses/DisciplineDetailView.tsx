@@ -34,6 +34,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
   calculateAbsenceRisk,
   DEFAULT_GRADE_FORMULA,
+  getDefaultAcademicSemester,
   getDisciplineGradeData,
 } from "@/core";
 import type {
@@ -804,6 +805,7 @@ export const DisciplineDetailView: React.FC<DisciplineDetailViewProps> = ({
                 <FeedList
                   items={drillPageItems}
                   disciplines={disciplines}
+                  currentSemester={getDefaultAcademicSemester().semester}
                   showDiscipline={false}
                   onToggleComplete={toggleTaskCompleted}
                   onArchive={handleArchive}

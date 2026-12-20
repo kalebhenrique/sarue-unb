@@ -18,7 +18,10 @@ export function extractDisciplineCodes(discipline: Pick<Discipline, 'code' | 'na
   const codes = new Set<string>();
   const add = (val?: string | null) => {
     const clean = (val || '').trim().toUpperCase();
-    if (clean) codes.add(clean);
+    if (!clean) return;
+    codes.add(clean);
+    const codeMatch = clean.match(CODE_REGEX);
+    if (codeMatch?.[1]) codes.add(codeMatch[1]);
   };
 
   add(discipline.code);
@@ -38,6 +41,8 @@ function normalizeDisciplineTitle(raw?: string | null): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
     .replace(/^[A-Z]{2,5}\d{3,4}\s*[-–—]\s*/, '')
+    .replace(/\s*\(\s*\d{4}\s*[.\-/]\s*[124]\s*\)\s*$/g, '')
+    .replace(/\s*[-–—]\s*(?:TURMA\s+\w+|T\d+[A-Z]?|\d{4}\s*[.\-/]\s*[124])\s*$/g, '')
     .replace(/[^A-Z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -227,12 +232,12 @@ export function resolveFeedItemSemester(
   disciplines: Pick<Discipline, 'code' | 'name' | 'semester' | 'sigaaCourse' | 'aprenderCourses' | 'teamsCourses'>[] = [],
 ): string | undefined {
   const explicit = normalizeSemesterCode(item.semester);
-  if (explicit && /^\d{4}\.[12]$/.test(explicit)) return explicit;
+  if (explicit && /^\d{4}\.[124]$/.test(explicit)) return explicit;
 
   for (const d of disciplines) {
     if (doesFeedItemBelongToDiscipline(item, d)) {
       const dSem = normalizeSemesterCode(d.semester);
-      if (dSem && /^\d{4}\.[12]$/.test(dSem)) return dSem;
+      if (dSem && /^\d{4}\.[124]$/.test(dSem)) return dSem;
     }
   }
 

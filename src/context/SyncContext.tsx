@@ -430,6 +430,9 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
     [updateStep, useCases.syncPlatforms],
   );
 
+  const autoArchiveGradedItemsRef = useRef<
+    (profileOverride?: StudentAcademicProfile | null) => Promise<void>
+  >(async () => {});
   const autoArchiveGradedItems = useCallback(
     async (profileOverride?: StudentAcademicProfile | null) => {
       try {
@@ -1072,6 +1075,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   syncAllRef.current = syncAll;
+  autoArchiveGradedItemsRef.current = autoArchiveGradedItems;
 
   const finalizeOnboardingSync = useCallback(
     (expectedMainGen: number) => {
@@ -1448,6 +1452,10 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
     void loadNotificationSettings().then(() => {
       void runRuNotificationSync();
     });
+
+    if (!isDemoModeActive()) {
+      void autoArchiveGradedItemsRef.current();
+    }
 
     const unsubscribeOnboardingGate = subscribeOnboardingNotificationsGate(
       (blocked) => {

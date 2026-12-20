@@ -34,6 +34,61 @@ import {
   sanitizeBackupCategoryData,
   type BackupServiceDeps,
 } from './user-backup.service';
+import { getDatabase } from './sqlite-feed.repo';
+
+const VAULT_CONFIG_SQLITE_KEY = 'vault_config';
+const VAULT_SYNC_STATE_SQLITE_KEY = 'vault_sync_state';
+
+function persistVaultSettingInSqlite(key: string, value: string | null): void {
+  void (async () => {
+    try {
+      const db = await getDatabase();
+      if (!db) return;
+      if (value === null) {
+        await db.execute('DELETE FROM app_settings WHERE key = $1;', [key]);
+      } else {
+        await db.execute(
+          'INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES ($1, $2, $3);',
+          [key, value, new Date().toISOString()],
+        );
+      }
+    } catch {
+      // ignora falha secundária de persistência no SQLite
+    }
+  })();
+}
+
+export async function hydrateVaultStateFromDb(): Promise<void> {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  let restored = false;
+  try {
+    const db = await getDatabase();
+    if (!db) return;
+    const rows = await db.select<Array<{ key: string; value: string }>>(
+      'SELECT key, value FROM app_settings WHERE key IN ($1, $2);',
+      [VAULT_CONFIG_SQLITE_KEY, VAULT_SYNC_STATE_SQLITE_KEY],
+    );
+    for (const row of rows ?? []) {
+      if (!row?.value) continue;
+      if (
+        row.key === VAULT_CONFIG_SQLITE_KEY &&
+        !window.localStorage.getItem(STORAGE_KEYS.VAULT_CONFIG)
+      ) {
+        window.localStorage.setItem(STORAGE_KEYS.VAULT_CONFIG, row.value);
+        restored = true;
+      } else if (
+        row.key === VAULT_SYNC_STATE_SQLITE_KEY &&
+        !window.localStorage.getItem(STORAGE_KEYS.VAULT_SYNC_STATE)
+      ) {
+        window.localStorage.setItem(STORAGE_KEYS.VAULT_SYNC_STATE, row.value);
+        restored = true;
+      }
+    }
+  } catch {
+    // ignora falha ao hidratar do SQLite
+  }
+  if (restored) emitStateChanged();
+}
 
 export interface VaultSyncDeps extends BackupServiceDeps {
   vaultStorage: IVaultStoragePort;
@@ -175,12 +230,15 @@ export function getVaultConfig(): VaultConfig | null {
 }
 
 export function saveVaultConfig(config: VaultConfig): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_KEYS.VAULT_CONFIG, JSON.stringify(config));
-  } catch {
-    // ignora erro de quota/storage
+  const serialized = JSON.stringify(config);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.VAULT_CONFIG, serialized);
+    } catch {
+      // ignora erro de quota/storage
+    }
   }
+  persistVaultSettingInSqlite(VAULT_CONFIG_SQLITE_KEY, serialized);
   emitStateChanged();
 }
 
@@ -217,15 +275,18 @@ export function getVaultSyncState(): VaultSyncState {
 }
 
 export function saveVaultSyncState(state: VaultSyncState): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(
-      STORAGE_KEYS.VAULT_SYNC_STATE,
-      JSON.stringify(state),
-    );
-  } catch {
-    // ignora erro de quota/storage
+  const serialized = JSON.stringify(state);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.VAULT_SYNC_STATE,
+        serialized,
+      );
+    } catch {
+      // ignora erro de quota/storage
+    }
   }
+  persistVaultSettingInSqlite(VAULT_SYNC_STATE_SQLITE_KEY, serialized);
   emitStateChanged();
 }
 
@@ -239,6 +300,8 @@ export function disconnectVault(): void {
       // ignora erro de storage
     }
   }
+  persistVaultSettingInSqlite(VAULT_CONFIG_SQLITE_KEY, null);
+  persistVaultSettingInSqlite(VAULT_SYNC_STATE_SQLITE_KEY, null);
   emitStateChanged();
 }
 

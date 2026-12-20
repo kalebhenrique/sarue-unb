@@ -4,6 +4,7 @@ import { resetGradeCache } from '@/hooks/useGrade';
 import { resetMyCourseCache } from '@/hooks/useMyCourse';
 import {
   getVaultConfig,
+  hydrateVaultStateFromDb,
   isDemoModeActive,
   subscribeVaultDirty,
   subscribeVaultRemoteApplied,
@@ -67,8 +68,13 @@ export function useVaultSync(enabled: boolean): void {
       }
     };
 
-    // Pull/push inicial após o boot
-    void runSync(true);
+    let cancelled = false;
+    void (async () => {
+      await hydrateVaultStateFromDb();
+      if (!cancelled) {
+        await runSync(true);
+      }
+    })();
 
     // Debounce para mutações locais
     let dirtyTimer: number | null = null;
@@ -103,6 +109,7 @@ export function useVaultSync(enabled: boolean): void {
     }, PERIODIC_SYNC_MS);
 
     return () => {
+      cancelled = true;
       unsubscribeDirty();
       if (dirtyTimer !== null) {
         window.clearTimeout(dirtyTimer);
