@@ -1,5 +1,5 @@
 {
-  "scraped_at": "2026-12-19T11:03:10.531Z",
+  "scraped_at": "2026-12-20T11:13:37.885Z",
   "year": "2026",
   "period": "2",
   "semesters": [
@@ -34,23 +34,23 @@
   ],
   "semesters_summary": {
     "2026-1": {
-      "total_disciplines": 154,
-      "total_classes": 289
+      "total_disciplines": 158,
+      "total_classes": 306
     },
     "2026-2": {
-      "total_disciplines": 752,
-      "total_classes": 1298
+      "total_disciplines": 538,
+      "total_classes": 993
     },
     "2026-4": {
-      "total_disciplines": 245,
-      "total_classes": 302
+      "total_disciplines": 249,
+      "total_classes": 304
     },
     "2027-1": {
-      "total_disciplines": 3592,
-      "total_classes": 6481
+      "total_disciplines": 3430,
+      "total_classes": 6266
     }
   },
   "total_departments": 211,
-  "total_disciplines": 752,
-  "total_classes": 1298
+  "total_disciplines": 538,
+  "total_classes": 993
 }
