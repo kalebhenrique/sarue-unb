@@ -1089,6 +1089,38 @@ export const FALLBACK_DEPARTMENTS: Department[] = [
   { id: "379", name: "FACULDADE DE MEDICINA - FM" },
 ];
 
+export function assertPublishableGradeScrape(params: {
+  isFullRun: boolean;
+  usedFallbackDepartments: boolean;
+  primarySemesterValue: string;
+  primaryDisciplinesCount: number;
+  semestersSummary: Record<string, { total_disciplines: number; total_classes: number }>;
+}): void {
+  if (!params.isFullRun) return;
+
+  if (params.usedFallbackDepartments) {
+    throw new Error(
+      "Coleta completa abortada: falha ao obter departamentos ao vivo do SIGAA (fallback bloqueado para não sobrescrever o CDN).",
+    );
+  }
+
+  if (params.primaryDisciplinesCount === 0) {
+    throw new Error(
+      `Coleta completa abortada: 0 disciplinas coletadas no semestre principal (${params.primarySemesterValue}).`,
+    );
+  }
+
+  const totalAcrossSemesters = Object.values(params.semestersSummary).reduce(
+    (acc, s) => acc + s.total_disciplines,
+    0,
+  );
+  if (totalAcrossSemesters === 0) {
+    throw new Error(
+      "Coleta completa abortada: 0 disciplinas coletadas em todos os semestres.",
+    );
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const getArg = (flag: string, def: string) => {
@@ -1111,6 +1143,7 @@ async function main() {
   const targetDept = getArg("--dept", "");
   const limitStr = getArg("--limit", "");
   const limit = limitStr ? parseInt(limitStr, 10) : undefined;
+  const isFullRun = !targetDept && !(limit && limit > 0);
 
   console.log(
     scrapeAllSemesters
@@ -1124,6 +1157,7 @@ async function main() {
   const scraper = new GradeScraper();
   let departments: Department[] = [];
   let semesters: SemesterOption[] = [];
+  let usedFallbackDepartments = false;
 
   try {
     const initialHtml = await scraper.initSession();
@@ -1133,9 +1167,15 @@ async function main() {
       `[GradeScraper] ${departments.length} departamentos e ${semesters.length} opções de semestres obtidos do SIGAA.`,
     );
   } catch (err) {
+    if (isFullRun) {
+      throw new Error(
+        `Falha ao coletar lista ao vivo de departamentos/semestres do SIGAA: ${err}. Abortando para não sobrescrever o CDN.`,
+      );
+    }
     console.warn(
       `[GradeScraper] Falha ao coletar lista ao vivo de departamentos/semestres: ${err}. Usando fallback.`,
     );
+    usedFallbackDepartments = true;
     departments = FALLBACK_DEPARTMENTS;
     semesters = [
       {
@@ -1162,22 +1202,14 @@ async function main() {
   }
 
   if (departments.length === 0) {
+    if (isFullRun) {
+      throw new Error(
+        "SIGAA retornou 0 departamentos em coleta completa. Abortando para não sobrescrever o CDN.",
+      );
+    }
+    usedFallbackDepartments = true;
     departments = FALLBACK_DEPARTMENTS;
   }
-
-  // Salva departamentos
-  const deptPath = path.join(outDir, "departments.json");
-  await fs.writeFile(deptPath, JSON.stringify(departments, null, 2), "utf-8");
-  console.log(
-    `[GradeScraper] Salvo: ${deptPath} (${departments.length} registros)`,
-  );
-
-  // Salva semestres
-  const semPath = path.join(outDir, "semesters.json");
-  await fs.writeFile(semPath, JSON.stringify(semesters, null, 2), "utf-8");
-  console.log(
-    `[GradeScraper] Salvo: ${semPath} (${semesters.length} semestres)`,
-  );
 
   let deptsToScrape = targetDept
     ? departments.filter((d) => d.id === targetDept)
@@ -1209,6 +1241,7 @@ async function main() {
     targetSemesters.find((s) => s.is_current) ?? targetSemesters[0];
   let primaryDisciplines: ScrapedDiscipline[] = [];
   let wroteLegacyClasses = false;
+  const collectedBySemester = new Map<string, ScrapedDiscipline[]>();
   const semestersSummary: Record<
     string,
     { total_disciplines: number; total_classes: number }
@@ -1246,16 +1279,7 @@ async function main() {
       await new Promise((r) => setTimeout(r, 200));
     }
 
-    const semClassesPath = path.join(outDir, `classes-${sem.value}.json`);
-    await fs.writeFile(
-      semClassesPath,
-      JSON.stringify(semDisciplines),
-      "utf-8",
-    );
-    console.log(
-      `[GradeScraper] Salvo: ${semClassesPath} (${semDisciplines.length} disciplinas coletadas)`,
-    );
-
+    collectedBySemester.set(sem.value, semDisciplines);
     semestersSummary[sem.value] = {
       total_disciplines: semDisciplines.length,
       total_classes: semDisciplines.reduce(
@@ -1266,18 +1290,53 @@ async function main() {
 
     if (sem.value === primarySemester.value) {
       primaryDisciplines = semDisciplines;
-      if (primarySemester.is_current) {
-        const legacyClassesPath = path.join(outDir, "classes.json");
-        await fs.writeFile(
-          legacyClassesPath,
-          JSON.stringify(semDisciplines),
-          "utf-8",
-        );
-        wroteLegacyClasses = true;
-        console.log(
-          `[GradeScraper] Salvo alias retrocompatível: ${legacyClassesPath} (${semDisciplines.length} disciplinas)`,
-        );
-      }
+    }
+  }
+
+  assertPublishableGradeScrape({
+    isFullRun,
+    usedFallbackDepartments,
+    primarySemesterValue: primarySemester.value,
+    primaryDisciplinesCount: primaryDisciplines.length,
+    semestersSummary,
+  });
+
+  // Salva apenas depois de validar que a coleta não está vazia nem em fallback
+  const deptPath = path.join(outDir, "departments.json");
+  await fs.writeFile(deptPath, JSON.stringify(departments, null, 2), "utf-8");
+  console.log(
+    `[GradeScraper] Salvo: ${deptPath} (${departments.length} registros)`,
+  );
+
+  const semPath = path.join(outDir, "semesters.json");
+  await fs.writeFile(semPath, JSON.stringify(semesters, null, 2), "utf-8");
+  console.log(
+    `[GradeScraper] Salvo: ${semPath} (${semesters.length} semestres)`,
+  );
+
+  for (const sem of targetSemesters) {
+    const semDisciplines = collectedBySemester.get(sem.value) ?? [];
+    const semClassesPath = path.join(outDir, `classes-${sem.value}.json`);
+    await fs.writeFile(
+      semClassesPath,
+      JSON.stringify(semDisciplines),
+      "utf-8",
+    );
+    console.log(
+      `[GradeScraper] Salvo: ${semClassesPath} (${semDisciplines.length} disciplinas coletadas)`,
+    );
+
+    if (sem.value === primarySemester.value && primarySemester.is_current) {
+      const legacyClassesPath = path.join(outDir, "classes.json");
+      await fs.writeFile(
+        legacyClassesPath,
+        JSON.stringify(semDisciplines),
+        "utf-8",
+      );
+      wroteLegacyClasses = true;
+      console.log(
+        `[GradeScraper] Salvo alias retrocompatível: ${legacyClassesPath} (${semDisciplines.length} disciplinas)`,
+      );
     }
   }
 
