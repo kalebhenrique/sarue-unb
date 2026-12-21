@@ -1,5 +1,12 @@
 [
   {
+    "value": "2026-1",
+    "year": "2026",
+    "period": "1",
+    "label": "2026 • 1º semestre",
+    "is_current": false
+  },
+  {
     "value": "2026-2",
     "year": "2026",
     "period": "2",
@@ -10,18 +17,14 @@
     "value": "2026-4",
     "year": "2026",
     "period": "4",
-    "label": "2026 - Sem 4"
-  },
-  {
-    "value": "2026-1",
-    "year": "2026",
-    "period": "1",
-    "label": "2026 • 1º semestre"
+    "label": "2026 • 4º semestre",
+    "is_current": false
   },
   {
     "value": "2027-1",
     "year": "2027",
     "period": "1",
-    "label": "2027 • 1º semestre"
+    "label": "2027 • 1º semestre",
+    "is_current": false
   }
 ]
