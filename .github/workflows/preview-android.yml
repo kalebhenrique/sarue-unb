@@ -140,7 +140,7 @@ jobs:
           fi
 
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
