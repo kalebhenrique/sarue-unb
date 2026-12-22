@@ -13,6 +13,7 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
+  Badge,
   BottomSheet,
   Button,
   Card,
@@ -35,7 +36,7 @@ import {
   type StudentAcademicProfile,
 } from "@/core";
 import {
-  MENTION_TEXT_CLASSES,
+  MENTION_BADGE_CLASSES,
   MentionsDonutChart,
 } from "./MentionsDonutChart";
 import { SemesterPerformanceChart } from "./SemesterPerformanceChart";
@@ -594,11 +595,12 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
                               {situationLabel}
                             </span>
                             {d.mention ? (
-                              <span
-                                className={`text-xs font-black ${MENTION_TEXT_CLASSES[d.mention]}`}
+                              <Badge
+                                size="sm"
+                                className={`w-9 shrink-0 justify-center font-black ${MENTION_BADGE_CLASSES[d.mention]}`}
                               >
                                 {d.mention}
-                              </span>
+                              </Badge>
                             ) : null}
                           </div>
                         </div>

@@ -25,13 +25,13 @@ const MENTION_COLORS: Record<IraMention, string> = {
   SR: "var(--color-neo-danger)",
 };
 
-export const MENTION_TEXT_CLASSES: Record<IraMention, string> = {
-  SS: "text-ink-disc-green",
-  MS: "text-ink-disc-blue",
-  MM: "text-ink-disc-yellow",
-  MI: "text-ink-disc-orange",
-  II: "text-neo-danger dark:text-neo-coral",
-  SR: "text-ink-error dark:text-red-400",
+export const MENTION_BADGE_CLASSES: Record<IraMention, string> = {
+  SS: "bg-neo-green text-ink dark:bg-neo-green dark:text-ink",
+  MS: "bg-sticker-blue text-ink dark:bg-sticker-blue dark:text-ink",
+  MM: "bg-neo-yellow text-ink dark:bg-neo-yellow dark:text-ink",
+  MI: "bg-[#fb923c] text-ink dark:bg-[#fb923c] dark:text-ink",
+  II: "bg-neo-coral text-ink dark:bg-neo-coral dark:text-ink",
+  SR: "bg-neo-danger text-white dark:bg-neo-danger dark:text-white",
 };
 
 const CX = 110;
