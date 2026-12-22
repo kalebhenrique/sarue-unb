@@ -101,6 +101,8 @@ describe('buildAcademicHistoryReport', () => {
     expect(s1.failedCount).toBe(1);
     expect(s1.approvalRate).toBe(50);
     expect(s1.approvedCredits).toBe(6);
+    expect(s1.attemptedHours).toBe(180);
+    expect(s1.iraDelta).toBeNull();
 
     const s2 = report.chronologicalSemesters[1];
     // 2022.2: SS(5)*6 + MS(4)*4 = 46 / 10 = 4.6
@@ -114,6 +116,8 @@ describe('buildAcademicHistoryReport', () => {
     expect(s2.withdrawnCount).toBe(1);
     expect(s2.approvalRate).toBe(100);
     expect(s2.approvedCredits).toBe(10);
+    expect(s2.attemptedHours).toBe(150);
+    expect(s2.iraDelta).toBe(1.6);
 
     expect(report.totals.officialIra).toBe(4.15);
     expect(report.totals.computedIra).toBe(4);
@@ -125,6 +129,14 @@ describe('buildAcademicHistoryReport', () => {
       period: '2022.2',
       cumulativeIra: 4,
     });
+    expect(report.totals.avgApprovedHoursPerSemester).toBe(120);
+    expect(report.totals.heaviestSemester).toEqual({
+      period: '2022.1',
+      attemptedHours: 180,
+      disciplinesCount: 2,
+    });
+    expect(report.totals.maxPerfectStreak).toBe(1);
+    expect(report.totals.overcomeCount).toBe(1);
     expect(report.totals.mentionDistribution.SS).toBe(1);
     expect(report.totals.mentionDistribution.MS).toBe(2);
     expect(report.totals.mentionDistribution.MI).toBe(1);

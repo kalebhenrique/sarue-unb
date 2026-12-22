@@ -13,6 +13,7 @@ export interface MentionsDonutChartProps {
   distribution: Record<IraMention, number>;
   selectedMention: IraMention | "all";
   onSelectMention: (mention: IraMention | "all") => void;
+  overcomeCount?: number;
 }
 
 const MENTION_COLORS: Record<IraMention, string> = {
@@ -22,6 +23,15 @@ const MENTION_COLORS: Record<IraMention, string> = {
   MI: "#fb923c",
   II: "var(--color-neo-coral)",
   SR: "var(--color-neo-danger)",
+};
+
+export const MENTION_TEXT_CLASSES: Record<IraMention, string> = {
+  SS: "text-ink-disc-green",
+  MS: "text-ink-disc-blue",
+  MM: "text-ink-disc-yellow",
+  MI: "text-ink-disc-orange",
+  II: "text-neo-danger dark:text-neo-coral",
+  SR: "text-ink-error dark:text-red-400",
 };
 
 const CX = 110;
@@ -60,6 +70,7 @@ export const MentionsDonutChart: React.FC<MentionsDonutChartProps> = ({
   distribution,
   selectedMention,
   onSelectMention,
+  overcomeCount = 0,
 }) => {
   const [hoveredMention, setHoveredMention] = useState<IraMention | null>(null);
 
@@ -274,6 +285,14 @@ export const MentionsDonutChart: React.FC<MentionsDonutChartProps> = ({
             </>
           )}
         </div>
+        {overcomeCount > 0 ? (
+          <p className="mt-1 text-xs font-medium text-neutral-600 leading-snug tabular-nums truncate">
+            <strong className="text-black font-bold">{overcomeCount}</strong>{" "}
+            {overcomeCount === 1
+              ? "superada após reprov. ou tranc."
+              : "superadas após reprov. ou tranc."}
+          </p>
+        ) : null}
         {selectedMention !== "all" ? (
           <span className="text-[11px] font-semibold text-neutral-600">
             Filtrando por {selectedMention}
