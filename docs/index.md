@@ -1,28 +1,70 @@
 ---
-layout: home
-
-hero:
-  name: Saruê UnB
-  text: Transparência total para seus dados acadêmicos
-  tagline: Cliente open-source e local-first para estudantes da UnB. Sem servidor próprio, sem telemetria e com cada afirmação verificável no código-fonte.
-  actions:
-    - theme: brand
-      text: Como tratamos seus dados
-      link: /privacidade/
-    - theme: alt
-      text: Instalação e atualizações
-      link: /usuario/instalacao-e-atualizacoes
-    - theme: alt
-      text: Documentação Dev
-      link: /dev/
-
-features:
-  - title: Zero backend próprio
-    details: O app conversa direto da sua máquina com SIGAA, Aprender 3, Microsoft Teams e (opcionalmente) Google Calendar. Não existe servidor intermediário do Saruê.
-  - title: Cofre local criptografado
-    details: Credenciais e tokens ficam salvos exclusivamente no seu dispositivo via Stronghold com chave gerenciada pelo chaveiro do sistema operacional (OS Keyring).
-  - title: Rede e permissões auditáveis
-    details: Lista fechada de domínios externos, CSP restrita no WebView e permissões explícitas do Tauri v2 — tudo conferível com um único comando no repositório.
-  - title: Builds públicos e assinados
-    details: Instaladores gerados por workflows públicos no GitHub Actions. Atualizações fora da Microsoft Store são verificadas criptograficamente via Minisign.
+layout: doc
+sidebar: false
+aside: false
+prev: false
+next: false
+editLink: false
+lastUpdated: false
 ---
+
+<div class="docs-home">
+
+# Documentação do Saruê UnB
+
+Aqui estão os detalhes de como o app funciona no seu computador ou celular: onde suas senhas e notas ficam guardadas, com quais endereços o app conversa, como instalar com segurança e como o código é organizado.
+
+Tudo aqui aponta para o repositório público. [`kalebhenrique/sarue-unb`](https://github.com/kalebhenrique/sarue-unb).
+
+<div class="docs-grid">
+
+<section class="docs-card">
+
+## Privacidade
+
+O app roda direto no seu aparelho, sem servidor próprio e sem rastreamento.
+
+- [Para onde seus dados vão](/privacidade/)
+- [Mapa de dados](/privacidade/mapa-de-dados)
+- [Endereços de rede](/privacidade/auditoria-de-rede)
+- [O que o app protege](/privacidade/modelo-de-ameaca)
+- [Perguntas frequentes](/privacidade/faq-confianca)
+
+</section>
+
+<section class="docs-card">
+
+## Guia de uso
+
+Canais oficiais de download, atualizações assinadas, backup e exclusão de dados.
+
+- [Instalação e atualizações](/usuario/instalacao-e-atualizacoes)
+- [Backup e exclusão de dados](/usuario/backup-e-exclusao)
+
+</section>
+
+<section class="docs-card">
+
+## Desenvolvedores
+
+Arquitetura, camada Rust, rotinas públicas e decisões técnicas do projeto.
+
+- [Por onde começar](/dev/)
+- [Arquitetura](/dev/arquitetura)
+- [Módulos Rust e IPC](/dev/modulos-rust-e-ipc)
+- [Scrapers e dados públicos](/dev/scrapers-e-cdn)
+- [Builds e integridade](/dev/cadeia-de-suprimentos)
+- [Como contribuir](/dev/contribuindo)
+
+</section>
+
+</div>
+
+## Links externos úteis
+
+- [Site oficial](https://www.sarue.app.br) — downloads para Windows, macOS, Linux e Android
+- [Repositório no GitHub](https://github.com/kalebhenrique/sarue-unb) — código-fonte completo sob licença Apache-2.0
+- [Versões (Releases)](https://github.com/kalebhenrique/sarue-unb/releases) — histórico de lançamentos e notas
+- [Política de segurança](https://github.com/kalebhenrique/sarue-unb/blob/main/SECURITY.md) — como reportar falhas em canal privado
+
+</div>

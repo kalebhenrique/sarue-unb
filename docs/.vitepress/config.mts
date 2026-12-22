@@ -4,30 +4,63 @@ const REPO_URL = 'https://github.com/kalebhenrique/sarue-unb';
 
 export default withMermaid({
   lang: 'pt-BR',
-  title: 'Saruê UnB',
+  title: 'Saruê Docs',
   description:
-    'Documentação de transparência, privacidade e engenharia do assistente acadêmico open-source da UnB.',
+    'Como o Saruê UnB funciona por dentro: privacidade, instalação e documentação técnica.',
   base: '/sarue-unb/',
   lastUpdated: true,
   cleanUrls: true,
+  appearance: true,
 
   head: [
-    ['meta', { name: 'theme-color', content: '#1d4ed8' }],
+    ['link', { rel: 'icon', type: 'image/png', href: '/sarue-unb/favicon.png' }],
+    ['meta', { name: 'theme-color', content: '#2563EB' }],
   ],
 
+  mermaid: {
+    theme: 'base',
+    flowchart: {
+      useMaxWidth: true,
+      htmlLabels: true,
+      curve: 'linear',
+      padding: 16,
+      nodeSpacing: 32,
+      rankSpacing: 44,
+    },
+    themeVariables: {
+      fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+      fontSize: '14px',
+      lineColor: '#000000',
+      primaryColor: '#EBF3FF',
+      primaryBorderColor: '#000000',
+      primaryTextColor: '#000000',
+      secondaryColor: '#E6F8EE',
+      secondaryBorderColor: '#000000',
+      secondaryTextColor: '#000000',
+      tertiaryColor: '#FFF9D2',
+      tertiaryBorderColor: '#000000',
+      tertiaryTextColor: '#000000',
+      clusterBkg: '#FFFFFF',
+      clusterBorder: '#000000',
+      edgeLabelBackground: '#FFFFFF',
+    },
+  },
+
   themeConfig: {
-    siteTitle: 'Saruê UnB',
+    logo: { src: '/sarue-logo-sm.webp', alt: 'Logo Saruê UnB' },
+    siteTitle: 'Saruê Docs',
 
     nav: [
-      { text: 'Privacidade & Confiança', link: '/privacidade/' },
-      { text: 'Guia do Usuário', link: '/usuario/instalacao-e-atualizacoes' },
+      { text: 'Privacidade', link: '/privacidade/' },
+      { text: 'Guia de uso', link: '/usuario/instalacao-e-atualizacoes' },
       { text: 'Desenvolvedores', link: '/dev/' },
       {
         text: 'Projeto',
         items: [
-          { text: 'Repositório', link: REPO_URL },
-          { text: 'Releases', link: `${REPO_URL}/releases` },
-          { text: 'Política de Segurança', link: `${REPO_URL}/blob/main/SECURITY.md` },
+          { text: 'Site oficial', link: 'https://www.sarue.app.br' },
+          { text: 'Código no GitHub', link: REPO_URL },
+          { text: 'Versões (Releases)', link: `${REPO_URL}/releases` },
+          { text: 'Segurança', link: `${REPO_URL}/blob/main/SECURITY.md` },
         ],
       },
     ],
@@ -35,29 +68,29 @@ export default withMermaid({
     sidebar: {
       '/privacidade/': [
         {
-          text: 'Privacidade & Transparência',
+          text: 'Privacidade e confiança',
           items: [
-            { text: 'Visão Geral e Fluxo de Dados', link: '/privacidade/' },
-            { text: 'Mapa Auditável de Dados', link: '/privacidade/mapa-de-dados' },
-            { text: 'Auditoria de Rede', link: '/privacidade/auditoria-de-rede' },
-            { text: 'Modelo de Ameaça', link: '/privacidade/modelo-de-ameaca' },
-            { text: 'FAQ de Confiança', link: '/privacidade/faq-confianca' },
+            { text: 'Para onde seus dados vão', link: '/privacidade/' },
+            { text: 'Mapa de dados', link: '/privacidade/mapa-de-dados' },
+            { text: 'Endereços de rede', link: '/privacidade/auditoria-de-rede' },
+            { text: 'O que o app protege', link: '/privacidade/modelo-de-ameaca' },
+            { text: 'Perguntas frequentes', link: '/privacidade/faq-confianca' },
           ],
         },
       ],
       '/usuario/': [
         {
-          text: 'Guia do Usuário',
+          text: 'Guia de uso',
           items: [
-            { text: 'Instalação e Atualizações', link: '/usuario/instalacao-e-atualizacoes' },
-            { text: 'Backup e Exclusão de Dados', link: '/usuario/backup-e-exclusao' },
+            { text: 'Instalação e atualizações', link: '/usuario/instalacao-e-atualizacoes' },
+            { text: 'Backup e exclusão de dados', link: '/usuario/backup-e-exclusao' },
           ],
         },
         {
-          text: 'Transparência',
+          text: 'Privacidade',
           items: [
-            { text: 'Como seus dados são tratados', link: '/privacidade/' },
-            { text: 'Mapa Auditável de Dados', link: '/privacidade/mapa-de-dados' },
+            { text: 'Para onde seus dados vão', link: '/privacidade/' },
+            { text: 'Mapa de dados', link: '/privacidade/mapa-de-dados' },
           ],
         },
       ],
@@ -65,27 +98,27 @@ export default withMermaid({
         {
           text: 'Engenharia',
           items: [
-            { text: 'Começando', link: '/dev/' },
+            { text: 'Por onde começar', link: '/dev/' },
             { text: 'Arquitetura', link: '/dev/arquitetura' },
             { text: 'Módulos Rust e IPC', link: '/dev/modulos-rust-e-ipc' },
-            { text: 'Scrapers e CDN', link: '/dev/scrapers-e-cdn' },
-            { text: 'Cadeia de Suprimentos', link: '/dev/cadeia-de-suprimentos' },
+            { text: 'Scrapers e dados públicos', link: '/dev/scrapers-e-cdn' },
+            { text: 'Builds e integridade', link: '/dev/cadeia-de-suprimentos' },
           ],
         },
         {
-          text: 'Produto & Contribuição',
+          text: 'Produto e contribuição',
           items: [
             { text: 'Produto', link: '/dev/produto' },
             { text: 'Design', link: '/dev/design' },
-            { text: 'Contribuindo', link: '/dev/contribuindo' },
+            { text: 'Como contribuir', link: '/dev/contribuindo' },
           ],
         },
         {
-          text: 'ADRs',
+          text: 'Decisões de arquitetura',
           items: [
-            { text: '001 — Local-first sem backend', link: '/dev/adrs/001-local-first-sem-backend' },
-            { text: '002 — Escopo mínimo Google Calendar', link: '/dev/adrs/002-escopo-minimo-google-calendar' },
-            { text: '003 — Dados estáticos em gh-pages', link: '/dev/adrs/003-dados-estaticos-em-gh-pages' },
+            { text: '001 — App local, sem servidor próprio', link: '/dev/adrs/001-local-first-sem-backend' },
+            { text: '002 — Acesso mínimo ao Google Calendar', link: '/dev/adrs/002-escopo-minimo-google-calendar' },
+            { text: '003 — Dados públicos em gh-pages', link: '/dev/adrs/003-dados-estaticos-em-gh-pages' },
             { text: '004 — Feedback anônimo sem telemetria', link: '/dev/adrs/004-feedback-anonimo-sem-telemetria' },
           ],
         },
@@ -127,17 +160,24 @@ export default withMermaid({
     },
 
     docFooter: {
-      prev: 'Página anterior',
-      next: 'Próxima página',
+      prev: 'Anterior',
+      next: 'Próxima',
     },
 
     outline: {
       label: 'Nesta página',
     },
 
+    darkModeSwitchLabel: 'Tema',
+    lightModeSwitchTitle: 'Mudar para o modo claro',
+    darkModeSwitchTitle: 'Mudar para o modo escuro',
+    sidebarMenuLabel: 'Menu',
+    returnToTopLabel: 'Voltar ao topo',
+    langMenuLabel: 'Idioma',
+
     footer: {
-      message: 'Distribuído sob licença Apache-2.0. Sem telemetria e sem backend próprio.',
-      copyright: 'Copyright © 2026 Saruê UnB',
+      message: 'O Saruê é independente e não tem vínculo oficial com a UnB, o STI, o Cebraspe ou o SIGAA. Código aberto sob licença Apache-2.0.',
+      copyright: '© 2026 Equipe Saruê',
     },
   },
 });

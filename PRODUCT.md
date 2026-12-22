@@ -41,7 +41,7 @@ Confirmado e funcional hoje:
 - Disciplinas: notas e faltas gerenciáveis, desempenho geral e por semestre, plano de ensino e documentos da turma virtual (com notificação de novos arquivos).
 - Monte sua Grade: departamentos, turmas com busca textual, solver de horários com turmas fixas e bloqueios, grades salvas por semestre.
 - Meu Curso: fluxograma interativo (pré-requisitos, equivalências, tela cheia), integralização com projeção de horas em curso, editor de currículo e downloads (histórico, carteirinha, diploma, atestado).
-- Calendário acadêmico com eventos próprios e sincronização opcional com Google Calendar (escopo mínimo `calendar.app.created`).
+- Calendário acadêmico com eventos próprios e sincronização OPCIONAL com Google Calendar (escopo mínimo `calendar.app.created`).
 - RU: cardápio diário com saldo e extrato.
 - Catálogo de Docentes com avaliações da comunidade (perfis SIGAA e Lattes).
 - Avaliação Institucional do SIGAA respondida dentro do app.

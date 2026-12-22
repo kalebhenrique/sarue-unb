@@ -18,7 +18,7 @@ O **Saruê UnB** é um agregador acadêmico multiplataforma (desktop e Android) 
 
 ### 2.1 Credenciais de Acesso (SIGAA, Aprender 3 e Microsoft Teams)
 
-- Para viabilizar a sincronização de turmas, notas, tarefas e calendários, o usuário pode opcionalmente fornecer suas credenciais acadêmicas (matrícula, CPF e senhas institucionais).
+- Para viabilizar a sincronização de turmas, notas, tarefas e calendários, o usuário pode OPCIONALMENTE fornecer suas credenciais acadêmicas (matrícula, CPF e senhas institucionais).
 - **Armazenamento Seguro:** Todas as senhas e tokens são salvos exclusivamente no dispositivo local do usuário dentro de um cofre criptográfico forte (**Stronghold/OS Keyring**), utilizando padrões modernos de criptografia autenticada (Argon2id, ChaCha20-Poly1305).
 - **Sem Intermediários:** As credenciais nunca trafegam por servidores externos, proxies ou APIs de terceiros.
 
@@ -34,10 +34,10 @@ O **Saruê UnB** é um agregador acadêmico multiplataforma (desktop e Android) 
 O aplicativo realiza requisições de rede **diretas** entre o dispositivo do usuário e os serviços abaixo (sem servidores intermediários do Saruê UnB):
 
 1. **UnB (SIGAA e Aprender 3):** `sigaa.unb.br`, `sig.unb.br`, `autenticacao.unb.br` e `aprender3.unb.br`
-2. **Microsoft Teams / Educação (Opcional):** `login.microsoftonline.com`, `teams.microsoft.com`, `teams.cloud.microsoft`, `amer.ng.msg.teams.microsoft.com`, `brazil.ng.msg.teams.microsoft.com`, `chatsvcagg.teams.microsoft.com`, `ic3.teams.office.com`, `api.spaces.skype.com`, `assignments.onenote.com`, `onenote.com` e `graph.microsoft.com`
-3. **Google Calendar API (Opcional):** `accounts.google.com`, `oauth2.googleapis.com` e `www.googleapis.com` (`/calendar/v3`) — utilizada **exclusivamente** caso o usuário opte por ativar a sincronização automática na tela de Calendário. A integração usa o escopo mínimo `calendar.app.created` (cria e gerencia apenas a agenda secundária **"Saruê UnB"**, sem ler ou alterar compromissos pessoais de outras agendas), com tokens salvos apenas no cofre criptografado local (Stronghold/OS Keyring).
+2. **Microsoft Teams / Educação (OPCIONAL):** `login.microsoftonline.com`, `teams.microsoft.com`, `teams.cloud.microsoft`, `amer.ng.msg.teams.microsoft.com`, `brazil.ng.msg.teams.microsoft.com`, `chatsvcagg.teams.microsoft.com`, `ic3.teams.office.com`, `api.spaces.skype.com`, `assignments.onenote.com`, `onenote.com` e `graph.microsoft.com`
+3. **Google Calendar API (OPCIONAL):** `accounts.google.com`, `oauth2.googleapis.com` e `www.googleapis.com` (`/calendar/v3`) — utilizada **exclusivamente** caso o usuário opte por ativar a sincronização automática na tela de Calendário. A integração usa o escopo mínimo `calendar.app.created` (cria e gerencia apenas a agenda secundária **"Saruê UnB"**, sem ler ou alterar compromissos pessoais de outras agendas), com tokens salvos apenas no cofre criptografado local (Stronghold/OS Keyring).
 4. **Dados públicos estáticos e atualizações:** `kalebhenrique.github.io`, `raw.githubusercontent.com` (catálogos públicos em `/data/*.json`), `docs.google.com` (planilha pública de avaliações de docentes e formulário externo aberto no navegador), `github.com` e `api.github.com` (verificação e download de versões no GitHub Releases).
-5. **Envio de Feedback (Opcional e manual):** `www.sarue.app.br/api/feedback` (hospedado em `sarue-unb-site.vercel.app`). Acionado **exclusivamente** quando você preenche e envia o formulário de feedback no app. O endpoint cria uma **issue pública no GitHub** com o tipo (`feedback` ou `bug`), a descrição digitada e — somente se você marcar a opção correspondente — sistema operacional, versão do app e nome da tela atual. Nenhum dado acadêmico, senha ou CPF é enviado.
+5. **Envio de Feedback (OPCIONAL e manual):** `www.sarue.app.br/api/feedback` (hospedado em `sarue-unb-site.vercel.app`). Acionado **exclusivamente** quando você preenche e envia o formulário de feedback no app. O endpoint cria uma **issue pública no GitHub** com o tipo (`feedback` ou `bug`), a descrição digitada e — somente se você marcar a opção correspondente — sistema operacional, versão do app e nome da tela atual. Nenhum dado acadêmico, senha ou CPF é enviado.
 
 Nenhuma outra conexão de rede é realizada para coleta de telemetria ou analytics. A lista auditável e o comando para conferi-la no código estão disponíveis em [https://kalebhenrique.github.io/sarue-unb/privacidade/auditoria-de-rede](https://kalebhenrique.github.io/sarue-unb/privacidade/auditoria-de-rede).
 
@@ -54,7 +54,7 @@ Nenhuma outra conexão de rede é realizada para coleta de telemetria ou analyti
 ## 5. Distribuição e Atualizações
 
 - **Microsoft Store:** Na versão distribuída através da Microsoft Store, as atualizações de versão e verificação de integridade dos pacotes são gerenciadas exclusivamente pela infraestrutura oficial da Microsoft Store.
-- **GitHub Releases:** Na versão avulsa para desktop, o aplicativo consulta os lançamentos públicos do GitHub para sinalizar atualizações opcionais assinadas criptograficamente.
+- **GitHub Releases:** Na versão avulsa para desktop, o aplicativo consulta os lançamentos públicos do GitHub para sinalizar atualizações OPCIONAIS assinadas criptograficamente.
 
 ---
 
