@@ -4,9 +4,13 @@ import {
   Card,
   Button,
   Badge,
+  BottomSheet,
   SegmentedControl,
   Skeleton,
   Switch,
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
 } from "@/components/ui";
 import {
   ChevronDown,
@@ -21,7 +25,9 @@ import {
   Lock,
   AlertTriangle,
   SlidersHorizontal,
+  HelpCircle,
 } from "lucide-react";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type {
   Department,
   ScrapedDiscipline,
@@ -66,6 +72,62 @@ export interface DisciplineCatalogProps {
 }
 
 type ScheduleFilterInputMode = "matrix" | "code";
+
+const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
+
+const SCHEDULE_CODE_SHIFTS = [
+  { code: "M", label: "Manhã", detail: "aulas 1 a 5 (08:00–12:55)" },
+  { code: "T", label: "Tarde", detail: "aulas 1 a 6 (12:55–18:55)" },
+  { code: "N", label: "Noite", detail: "aulas 1 a 4 (19:00–22:30)" },
+];
+
+const SCHEDULE_CODE_EXAMPLES = [
+  { code: "2M12", description: "Seg, manhã, 08:00–09:50" },
+  { code: "35T23", description: "Ter e Qui, tarde, 14:00–15:50" },
+  { code: "6M1234", description: "Sex, manhã, 08:00–11:50" },
+];
+
+const ScheduleCodeHelpContent: React.FC = () => (
+  <div className="space-y-2.5 text-xs leading-snug text-neutral-700">
+    <p>
+      Junte <strong className="text-black">dias + turno + aulas</strong>.
+    </p>
+
+    <div className="space-y-1">
+      <p>
+        <strong className="text-black">Dias:</strong> 2 Seg, 3 Ter, 4 Qua, 5
+        Qui, 6 Sex, 7 Sáb.
+      </p>
+      <ul className="space-y-0.5">
+        {SCHEDULE_CODE_SHIFTS.map((shift) => (
+          <li key={shift.code}>
+            <strong className="text-black">
+              {shift.code} ({shift.label}):
+            </strong>{" "}
+            {shift.detail}
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <div className="space-y-1 pt-2 border-t border-black/10">
+      <p className="font-bold text-black">Exemplos</p>
+      <ul className="space-y-0.5">
+        {SCHEDULE_CODE_EXAMPLES.map((example) => (
+          <li key={example.code}>
+            <strong className="text-black">{example.code}</strong> —{" "}
+            {example.description}
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <p className="text-[11px] text-neutral-600">
+      Separe vários códigos com espaço (ex.:{" "}
+      <strong className="text-black">2M12 4M12</strong>).
+    </p>
+  </div>
+);
 
 const getDeptLabel = (name?: string) => {
   if (!name) return "";
@@ -426,8 +488,10 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const shouldReduceMotion = useReducedMotion();
+  const isMobile = useMediaQuery(MOBILE_MEDIA_QUERY);
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [scheduleHelpOpen, setScheduleHelpOpen] = useState(false);
   const [onlyEligible, setOnlyEligible] = useState(false);
   const [onlyNoConflict, setOnlyNoConflict] = useState(false);
   const [scheduleInputMode, setScheduleInputMode] =
@@ -745,9 +809,40 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
                 </div>
 
                 <div className="pt-2.5 border-t border-black/10 space-y-2.5">
-                  <span className="block text-[11px] font-black uppercase tracking-wide text-neutral-600">
-                    Buscar por horário
-                  </span>
+                  <div className="flex items-center gap-0.5 md:gap-1 -my-2 md:my-0">
+                    <span className="text-[11px] font-black uppercase tracking-wide text-neutral-600">
+                      Buscar por horário
+                    </span>
+                    {isMobile ? (
+                      <button
+                        type="button"
+                        onClick={() => setScheduleHelpOpen(true)}
+                        aria-label="Como funciona o código de horário SIGAA"
+                        className="cursor-pointer h-12 w-12 shrink-0 flex items-center justify-start pl-1.5 rounded-lg text-neutral-500 hover:text-black transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
+                      >
+                        <HelpCircle className="w-4 h-4 stroke-[2.25]" />
+                      </button>
+                    ) : (
+                      <Tooltip>
+                        <TooltipTrigger
+                          aria-label="Como funciona o código de horário SIGAA"
+                          className="cursor-help h-6 w-6 shrink-0 flex items-center justify-center rounded-full text-neutral-500 hover:text-black transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
+                        >
+                          <HelpCircle className="w-3.5 h-3.5 stroke-[2.5]" />
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="top"
+                          align="start"
+                          className="max-w-[290px] p-3 text-left"
+                        >
+                          <p className="text-xs font-extrabold text-black mb-1.5">
+                            Código de horário SIGAA
+                          </p>
+                          <ScheduleCodeHelpContent />
+                        </TooltipContent>
+                      </Tooltip>
+                    )}
+                  </div>
 
                   <SegmentedControl<ScheduleFilterInputMode>
                     size="sm"
@@ -789,12 +884,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
                         <p className="text-[11px] font-semibold text-neutral-600">
                           {scheduleSummary}
                         </p>
-                      ) : (
-                        <p className="text-[11px] font-semibold text-neutral-500">
-                          Dias 2 (Seg) a 7 (Sáb), turno M/T/N e aulas. Separe
-                          com espaço.
-                        </p>
-                      )}
+                      ) : null}
                     </div>
                   )}
 
@@ -971,6 +1061,22 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
           })}
         </div>
       )}
+      <BottomSheet
+        open={isMobile && scheduleHelpOpen}
+        onClose={() => setScheduleHelpOpen(false)}
+        aria-label="Como funciona o código de horário SIGAA"
+      >
+        <div className="px-4 max-h-[calc(85dvh-2rem)] overflow-y-auto overflow-x-hidden pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-black/10">
+            <h2 className="text-base font-extrabold tracking-tight text-black">
+              Código de horário SIGAA
+            </h2>
+          </div>
+          <div className="pt-3 pb-1">
+            <ScheduleCodeHelpContent />
+          </div>
+        </div>
+      </BottomSheet>
     </Card>
   );
 };
