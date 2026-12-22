@@ -920,7 +920,7 @@ fn shared_cdn_http_client() -> Result<reqwest::Client, String> {
     }
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("Sarue-UnB/0.7.4 (Tauri)")
+        .user_agent("Sarue-UnB/0.7.5 (Tauri)")
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
     let _ = SHARED_CDN_HTTP_CLIENT.set(client.clone());

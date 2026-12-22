@@ -8,7 +8,7 @@ use tokio::sync::{Mutex, RwLock};
 const CDN_BASE_URL: &str =
     "https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data";
 const GITHUB_PAGES_BASE_URL: &str = "https://kalebhenrique.github.io/sarue-unb/data";
-const USER_AGENT: &str = "Sarue-UnB/0.7.4 (Desktop App; Tauri)";
+const USER_AGENT: &str = "Sarue-UnB/0.7.5 (Desktop App; Tauri)";
 const DISK_CACHE_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 
 struct DisciplineSearchKey {
