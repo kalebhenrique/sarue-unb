@@ -41,6 +41,7 @@ import {
   Coffee,
   Utensils,
   Moon,
+  ExternalLink,
 } from "lucide-react";
 import { useAppVersion } from "../hooks/useAppUpdater";
 import { useAutostart } from "../hooks/useAutostart";
@@ -829,9 +830,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               className="w-48 md:w-60 h-auto object-contain select-none pointer-events-none mb-4"
             />
 
-            <span className="text-[11px] font-extrabold text-neutral-500">
-              v{appVersion}
-            </span>
             <Button
               type="button"
               variant="ghost"
@@ -843,29 +841,42 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <span>Registros de Alterações</span>
             </Button>
 
-            <p className="text-xs text-neutral-600 font-medium leading-relaxed max-w-md mt-4">
-              Software livre sob a licença Apache 2.0, feito para e pela
-              comunidade acadêmica da UnB. Código auditável publicamente no
-              GitHub.
-            </p>
-
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => setIsCreditsDialogOpen(true)}
               title="Quem faz o Saruê"
-              className="mt-3"
+              className="mt-2"
             >
               <Heart className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Contribuidores</span>
             </Button>
 
             <span className="text-xs font-bold text-neutral-600 mt-4">
-              © {new Date().getFullYear()} Kaleb Henrique
+              © {new Date().getFullYear()} Equipe Saruê · Software livre sob a
+              licença Apache 2.0 · v{appVersion}
             </span>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 mt-1.5 text-[11px] font-bold text-neutral-500">
+            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 mt-4 text-xs font-bold text-neutral-500">
+              <button
+                type="button"
+                onClick={() =>
+                  void openExternalUrl(
+                    "https://kalebhenrique.github.io/sarue-unb/",
+                  )
+                }
+                title="Abre no navegador"
+                aria-label="Documentação (abre no navegador)"
+                className="cursor-pointer inline-flex items-center gap-1 hover:text-black underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs transition-colors"
+              >
+                <span>Documentação</span>
+                <ExternalLink
+                  className="w-2.5 h-2.5 stroke-[2.5] opacity-75 shrink-0"
+                  aria-hidden="true"
+                />
+              </button>
+              <span aria-hidden="true">·</span>
               <button
                 type="button"
                 onClick={() =>
@@ -873,9 +884,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     "https://kalebhenrique.github.io/sarue-unb/privacidade/",
                   )
                 }
-                className="cursor-pointer hover:text-black underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs transition-colors"
+                title="Abre no navegador"
+                aria-label="Privacidade e Auditoria de Rede (abre no navegador)"
+                className="cursor-pointer inline-flex items-center gap-1 hover:text-black underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs transition-colors"
               >
-                Privacidade e Auditoria de Rede
+                <span>Privacidade e Auditoria de Rede</span>
+                <ExternalLink
+                  className="w-2.5 h-2.5 stroke-[2.5] opacity-75 shrink-0"
+                  aria-hidden="true"
+                />
               </button>
               <span aria-hidden="true">·</span>
               <button
@@ -885,9 +902,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     "https://github.com/kalebhenrique/sarue-unb/blob/main/SECURITY.md",
                   )
                 }
-                className="cursor-pointer hover:text-black underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs transition-colors"
+                title="Abre no navegador"
+                aria-label="Segurança (abre no navegador)"
+                className="cursor-pointer inline-flex items-center gap-1 hover:text-black underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs transition-colors"
               >
-                Segurança
+                <span>Segurança</span>
+                <ExternalLink
+                  className="w-2.5 h-2.5 stroke-[2.5] opacity-75 shrink-0"
+                  aria-hidden="true"
+                />
               </button>
             </div>
           </div>
