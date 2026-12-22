@@ -1,5 +1,10 @@
 import React, { useMemo, useState } from "react";
-import { ArrowDownRight, Minus, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  ArrowDownRight,
+  Minus,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import {
   Card,
   CardContent,
@@ -15,6 +20,8 @@ export interface SemesterPerformanceChartProps {
   semesters: SemesterPerformanceSummary[];
   /** Callback ao clicar em um período no desktop para navegar e abrir o accordion do semestre. */
   onSelectSemester?: (semesterId: string) => void;
+  avgApprovedHoursPerSemester?: number | null;
+  heaviestSemester?: { period: string; attemptedHours: number } | null;
 }
 
 function formatIndex(value: number | null): string {
@@ -62,7 +69,12 @@ function buildAreaPath(pts: PlotPoint[]): string {
 
 export const SemesterPerformanceChart: React.FC<
   SemesterPerformanceChartProps
-> = ({ semesters, onSelectSemester }) => {
+> = ({
+  semesters,
+  onSelectSemester,
+  avgApprovedHoursPerSemester,
+  heaviestSemester,
+}) => {
   const isMobile = useMediaQuery("(max-width: 767px)");
   const points = useMemo(
     () =>
@@ -390,6 +402,18 @@ export const SemesterPerformanceChart: React.FC<
             </>
           )}
         </div>
+        {avgApprovedHoursPerSemester != null ? (
+          <p className="mt-1 text-xs font-medium text-neutral-600 leading-snug tabular-nums truncate">
+            Média de{" "}
+            <strong className="text-black font-bold">
+              {Math.round(avgApprovedHoursPerSemester).toLocaleString("pt-BR")}
+              h/sem
+            </strong>
+            {semesters.length > 1 && heaviestSemester
+              ? ` • Pico: ${heaviestSemester.period} (${Math.round(heaviestSemester.attemptedHours).toLocaleString("pt-BR")}h)`
+              : ""}
+          </p>
+        ) : null}
       </CardFooter>
     </Card>
   );

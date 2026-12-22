@@ -61,31 +61,6 @@ export class GetFlowchartUseCase {
       effectiveCompletedCodes.delete(code);
     }
 
-    // 2. Mapeamento de equivalências
-    // Mapeamento canônico de disciplinas comuns e equivalências do currículo
-    const canonicalEquivalences: Record<string, string[]> = {
-      MAT0025: ["MAT0137"],
-      MAT0137: ["MAT0025"],
-      EST0023: ["EST0022"],
-      EST0022: ["EST0023"],
-      CIC0099: ["CIC0098"],
-      CIC0098: ["CIC0099"],
-      ENE0304: ["ENE0037"],
-      ENE0037: ["ENE0304"],
-      ENE0282: ["ENE0038"],
-      ENE0038: ["ENE0282"],
-      CIC0265: ["CIC0246"],
-      CIC0246: ["CIC0265"],
-      CIC0266: ["CIC0243"],
-      CIC0243: ["CIC0266"],
-      CIC0267: ["CIC0353"],
-      CIC0353: ["CIC0267"],
-      CIC0268: ["CIC0356"],
-      CIC0356: ["CIC0268"],
-      ENE0067: ["CIC0242"],
-      CIC0242: ["ENE0067"],
-    };
-
     const isCompletedOrEquivalent = (
       targetCode: string,
       equivalences: string[] = [],
@@ -101,18 +76,10 @@ export class GetFlowchartUseCase {
         const evalEquiv = evaluatePrerequisiteExpression(cleanRaw, [], (c) =>
           effectiveCompletedCodes.has(c),
         );
-        if (evalEquiv.isSatisfied) return true;
-        for (const eq of canonicalEquivalences[targetCode] || []) {
-          if (effectiveCompletedCodes.has(eq)) return true;
-        }
-        return false;
+        return evalEquiv.isSatisfied;
       }
 
-      const allEqs = new Set([
-        ...equivalences,
-        ...(canonicalEquivalences[targetCode] || []),
-      ]);
-      for (const eq of allEqs) {
+      for (const eq of equivalences) {
         if (effectiveCompletedCodes.has(eq)) return true;
       }
       return false;
@@ -135,11 +102,7 @@ export class GetFlowchartUseCase {
       if (!isCompletedOrEquivalent(targetCode, equivalences, equivalencesRaw)) {
         return direct;
       }
-      const allEqs = new Set([
-        ...equivalences,
-        ...(canonicalEquivalences[targetCode] || []),
-      ]);
-      for (const eq of allEqs) {
+      for (const eq of equivalences) {
         if (effectiveCompletedCodes.has(eq)) {
           const eqDetails = disciplineDetailsMap.get(eq);
           if (eqDetails) return eqDetails;

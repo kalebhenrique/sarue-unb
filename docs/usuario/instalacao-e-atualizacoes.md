@@ -1,18 +1,18 @@
-# Instalação e Atualizações
+# Instalação e atualizações
 
-O Saruê UnB é distribuído por canais oficiais distintos, todos gerados a partir do repositório público [`kalebhenrique/sarue-unb`](https://github.com/kalebhenrique/sarue-unb).
+O Saruê UnB tem poucos canais oficiais de download, todos gerados a partir do repositório público [`kalebhenrique/sarue-unb`](https://github.com/kalebhenrique/sarue-unb).
 
-## Canais disponíveis
+## Onde baixar
 
-| Canal | Plataforma | Como atualiza |
+| Canal | Sistema | Como atualiza |
 | :--- | :--- | :--- |
-| **Microsoft Store** | Windows | Atualização e verificação gerenciadas pela própria Microsoft Store (pacote MSIX gerado em `build-msix.yml`). |
-| **GitHub Releases** | Windows (NSIS), Linux (AppImage / `.deb`), macOS (`.dmg` / `.app`) | Checa `releases/latest/download/latest.json` e valida o pacote com assinatura **Minisign**. |
-| **Previews** | Android (`.apk`) / macOS | Builds gerados manualmente ou por workflow em `preview-android.yml` e `preview-macos.yml`. |
+| **Microsoft Store** | Windows | A própria Microsoft Store baixa e confere as atualizações (pacote MSIX gerado em `build-msix.yml`). |
+| **GitHub Releases** | Windows (NSIS), Linux (AppImage / `.deb`), macOS (`.dmg` / `.app`) | Consulta `releases/latest/download/latest.json` e confere a assinatura **Minisign** antes de instalar. |
+| **Versões preview** | Android (`.apk`) / macOS | Geradas manualmente ou pelas rotinas `preview-android.yml` e `preview-macos.yml`. |
 
-## Verificação de assinatura (GitHub Releases)
+## Assinatura das atualizações (GitHub Releases)
 
-As atualizações desktop distribuídas fora da Microsoft Store usam o updater nativo do Tauri com a chave pública Minisign declarada em [`src-tauri/tauri.conf.json`](https://github.com/kalebhenrique/sarue-unb/blob/main/src-tauri/tauri.conf.json):
+Nas versões desktop fora da Microsoft Store, o atualizador nativo do Tauri valida cada arquivo usando a chave pública Minisign guardada em [`src-tauri/tauri.conf.json`](https://github.com/kalebhenrique/sarue-unb/blob/main/src-tauri/tauri.conf.json):
 
 ```json
 "endpoints": [
@@ -20,4 +20,4 @@ As atualizações desktop distribuídas fora da Microsoft Store usam o updater n
 ]
 ```
 
-Se um pacote não corresponder à assinatura gerada no build oficial, a atualização é rejeitada automaticamente.
+Se a assinatura não bater com a do build oficial, o app recusa a atualização na hora.

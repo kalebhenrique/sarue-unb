@@ -1,16 +1,16 @@
-# ADR 003 — Dados públicos estáticos em `gh-pages/data/`
+# ADR 003 — Dados públicos em `gh-pages/data/`
 
 **Status:** Aceito
 
 ## Contexto
 
-Catálogos públicos (cursos, matrizes curriculares, grade horária, docentes, cardápio do RU e calendários acadêmicos) são idênticos para todos os estudantes. Raspar esses dados em cada dispositivo multiplicaria carga sobre o SIGAA e pioraria a experiência de uso.
+Catálogos públicos (cursos, matrizes curriculares, grade horária, docentes, cardápio do RU e calendários acadêmicos) são iguais para todos os estudantes. Coletar tudo isso no aparelho de cada aluno pesaria sobre o SIGAA e deixaria o app lento.
 
 ## Decisão
 
-Executar scrapers públicos via GitHub Actions (`.github/workflows/scrape-*.yml`) e publicar os JSONs estáticos na branch `gh-pages` dentro do diretório `data/` com `keep_files: true`.
+Rodar scrapers públicos via GitHub Actions (`.github/workflows/scrape-*.yml`) e publicar os JSONs estáticos na branch `gh-pages`, dentro da pasta `data/`, usando `keep_files: true`.
 
 ## Consequências
 
-- **Positivas:** CDN gratuito e transparente (qualquer pessoa pode inspecionar o histórico dos JSONs), fallback trivial via `raw.githubusercontent.com`, zero servidor próprio.
-- **Trade-offs:** qualquer deploy na raiz da branch `gh-pages` (como esta documentação) precisa manter `keep_files: true` para nunca apagar `data/`.
+- **O que ganhamos:** distribuição gratuita e transparente (qualquer pessoa pode ver o histórico dos JSONs), alternativa simples via `raw.githubusercontent.com` e nenhum servidor próprio.
+- **Contrapartidas:** todo deploy na raiz da branch `gh-pages` (como esta documentação) precisa manter `keep_files: true` para não apagar a pasta `data/`.

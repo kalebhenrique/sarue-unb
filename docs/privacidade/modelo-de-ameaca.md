@@ -1,32 +1,32 @@
-# Modelo de Ameaça (*Threat Model*)
+# O que o app protege (e o que não protege)
 
-Ser transparente sobre **limites** gera mais confiança do que prometer "segurança absoluta". Abaixo está o que o Saruê UnB protege e o que está fora do alcance do aplicativo.
+Falar abertamente sobre **limites** ajuda muito mais do que prometer "segurança absoluta". Abaixo está o que o Saruê UnB cobre de verdade e o que não depende dele.
 
 ## O que o Saruê UnB protege
 
-- **Ausência de banco central para vazar:** como não existe servidor próprio armazenando credenciais ou históricos de alunos, não há alvo centralizado para vazamento em massa.
-- **Credenciais cifradas em repouso:** senhas e tokens ficam no **Stronghold** com chave obtida do chaveiro do sistema operacional (OS Keyring). Se a chave do SO estiver indisponível em algum ambiente restrito, há fallback interno documentado em [`stronghold-credentials.repo.ts`](https://github.com/kalebhenrique/sarue-unb/blob/main/src/core/infrastructure/stronghold-credentials.repo.ts).
-- **Conexão direta sem proxies:** tráfego HTTPS direto entre o dispositivo do usuário e os servidores oficiais da UnB, Microsoft e Google.
-- **Menor privilégio no Google Calendar:** apenas `calendar.app.created` (agenda secundária do próprio app).
-- **Proteção contra *path traversal* no Vault de backup:** `src-tauri/src/vault.rs` aceita apenas o arquivo `sarue-vault.json` e limita o tamanho a 10 MB.
-- **WebView com CSP restrita:** impede injeção arbitrária de scripts remotos e conexões não declaradas no frontend.
-- **Atualizações verificadas por assinatura:** fora da Microsoft Store, o updater Tauri valida pacotes usando chave pública Minisign fixada em [`tauri.conf.json`](https://github.com/kalebhenrique/sarue-unb/blob/main/src-tauri/tauri.conf.json).
+- **Sem banco central para vazar:** não existe servidor próprio guardando senhas ou históricos dos alunos, então não há alvo único para um vazamento em massa.
+- **Senhas cifradas no aparelho:** credenciais e tokens ficam no **Stronghold**, com chave vinda do cofre de senhas do próprio sistema operacional. Se esse cofre não estiver disponível em algum ambiente restrito, existe um plano B documentado em [`stronghold-credentials.repo.ts`](https://github.com/kalebhenrique/sarue-unb/blob/main/src/core/infrastructure/stronghold-credentials.repo.ts).
+- **Conexão direta, sem proxy:** o tráfego HTTPS vai direto do seu dispositivo para os servidores oficiais da UnB, Microsoft e Google.
+- **Acesso mínimo no Google Calendar:** só o escopo `calendar.app.created` (agenda secundária do próprio app).
+- **Backup travado num único arquivo:** `src-tauri/src/vault.rs` só lê e grava `sarue-vault.json` (máx. 10 MB), bloqueando tentativas de mexer em outros arquivos da pasta.
+- **WebView restrita (CSP):** barra scripts externos arbitrários e conexões que não estejam liberadas.
+- **Atualizações assinadas:** fora da Microsoft Store, o updater confere a assinatura do pacote usando a chave pública Minisign fixada em [`tauri.conf.json`](https://github.com/kalebhenrique/sarue-unb/blob/main/src-tauri/tauri.conf.json).
 
 ## O que o Saruê UnB **não** protege
 
-- **Dispositivo já comprometido:** se o seu computador ou celular tiver malware, keylogger ou acesso físico não autorizado enquanto sua sessão do SO está aberta, nenhum aplicativo local consegue impedir a leitura de dados em memória ou da tela.
-- **Senhas fracas ou reutilizadas:** o app não substitui boas práticas na sua conta institucional da UnB, Microsoft ou Google.
-- **Exposição da pasta de backup (`Sarue Vault`):** se você escolher salvar o backup em uma pasta compartilhada com terceiros, o arquivo `sarue-vault.json` ficará acessível a quem tiver acesso àquela pasta.
-- **Disponibilidade dos portais externos:** mudanças de layout, instabilidades ou bloqueios no SIGAA, Aprender 3 ou Teams fogem ao controle do projeto.
+- **Aparelho já infectado:** se seu computador ou celular estiver com malware, keylogger ou nas mãos de alguém com a sessão desbloqueada, nenhum app local impede a leitura do que está na memória ou na tela.
+- **Senhas fracas ou repetidas:** o app não substitui uma boa senha na sua conta da UnB, Microsoft ou Google.
+- **Pasta de backup compartilhada (`Sarue Vault`):** se você salvar o backup numa pasta que outras pessoas acessam, o arquivo `sarue-vault.json` fica visível para elas.
+- **Quedas dos portais da UnB:** mudanças de layout, instabilidade ou bloqueios no SIGAA, Aprender 3 ou Teams fogem do nosso controle.
 
-## Permissões do Tauri v2
+## Permissões declaradas no Tauri v2
 
-As capacidades concedidas ao binário ficam declaradas explicitamente em JSON no repositório:
+Tudo o que o app pode acessar no sistema está listado em JSON no repositório:
 
 - **Geral** ([`capabilities/default.json`](https://github.com/kalebhenrique/sarue-unb/blob/main/src-tauri/capabilities/default.json)):
-  - `stronghold` (armazenamento criptográfico local)
+  - `stronghold` (cofre criptografado local)
   - `sql` (banco SQLite local)
   - `notification`, `opener`, `network-status`, `brightness`, `share`
-  - permissões básicas de janela (`core:window:allow-set-theme`, badge e overlay)
+  - ações básicas de janela (`core:window:allow-set-theme`, badge e overlay)
 - **Desktop** ([`capabilities/desktop.json`](https://github.com/kalebhenrique/sarue-unb/blob/main/src-tauri/capabilities/desktop.json)):
   - `window-state`, `updater`, `process`, `autostart`

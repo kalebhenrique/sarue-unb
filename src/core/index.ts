@@ -28,6 +28,8 @@ export * from './domain/utils/semester-history';
 export * from './domain/utils/discipline-mention';
 export * from './domain/utils/icalendar';
 export * from './domain/utils/institutional-evaluation';
+export * from './domain/utils/schedule-filter';
+export * from './domain/utils/schedule-suggester';
 
 // Interfaces / Ports
 export * from './domain/interfaces/credentials-repo.interface';

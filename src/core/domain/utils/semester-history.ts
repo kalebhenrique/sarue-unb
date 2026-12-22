@@ -36,7 +36,9 @@ export interface SemesterPerformanceSummary {
   approvedCredits: number;
   attemptedCredits: number;
   approvedHours: number;
+  attemptedHours: number;
   approvalRate: number | null;
+  iraDelta: number | null;
 }
 
 export interface AcademicHistoryTotals {
@@ -47,11 +49,19 @@ export interface AcademicHistoryTotals {
   withdrawnCount: number;
   approvedCredits: number;
   approvedHours: number;
+  avgApprovedHoursPerSemester: number | null;
   approvalRate: number | null;
   officialIra: number | null;
   computedIra: number | null;
   bestSemester: { period: string; semesterIra: number } | null;
   peakCumulativeIra: { period: string; cumulativeIra: number } | null;
+  heaviestSemester: {
+    period: string;
+    attemptedHours: number;
+    disciplinesCount: number;
+  } | null;
+  maxPerfectStreak: number;
+  overcomeCount: number;
   mentionDistribution: Record<IraMention, number>;
 }
 
@@ -168,11 +178,15 @@ export function buildAcademicHistoryReport(
         withdrawnCount: 0,
         approvedCredits: 0,
         approvedHours: 0,
+        avgApprovedHoursPerSemester: null,
         approvalRate: null,
         officialIra: null,
         computedIra: null,
         bestSemester: null,
         peakCumulativeIra: null,
+        heaviestSemester: null,
+        maxPerfectStreak: 0,
+        overcomeCount: 0,
         mentionDistribution: emptyDistribution,
       },
     };
@@ -308,6 +322,7 @@ export function buildAcademicHistoryReport(
 
   let cumulativeWeightedSum = 0;
   let cumulativeWeightedCredits = 0;
+  let prevSemesterIra: number | null = null;
 
   const chronologicalSemesters: SemesterPerformanceSummary[] =
     sortedPeriods.map((period, index) => {
@@ -325,6 +340,7 @@ export function buildAcademicHistoryReport(
       let approvedCredits = 0;
       let attemptedCredits = 0;
       let approvedHours = 0;
+      let attemptedHours = 0;
 
       for (const d of disciplines) {
         if (d.situationCategory === "approved") {
@@ -332,9 +348,11 @@ export function buildAcademicHistoryReport(
           approvedCredits += d.credits;
           attemptedCredits += d.credits;
           approvedHours += d.workloadHours;
+          attemptedHours += d.workloadHours;
         } else if (d.situationCategory === "failed") {
           failedCount += 1;
           attemptedCredits += d.credits;
+          attemptedHours += d.workloadHours;
         } else if (d.situationCategory === "withdrawn") {
           withdrawnCount += 1;
         }
@@ -350,6 +368,13 @@ export function buildAcademicHistoryReport(
 
       const semesterIra =
         semCredits > 0 ? Number((semWeighted / semCredits).toFixed(4)) : null;
+      const iraDelta =
+        semesterIra !== null && prevSemesterIra !== null
+          ? Number((semesterIra - prevSemesterIra).toFixed(2))
+          : null;
+      if (semesterIra !== null) {
+        prevSemesterIra = semesterIra;
+      }
       const cumulativeIra =
         cumulativeWeightedCredits > 0
           ? Number(
@@ -374,7 +399,9 @@ export function buildAcademicHistoryReport(
         approvedCredits: Math.round(approvedCredits * 100) / 100,
         attemptedCredits: Math.round(attemptedCredits * 100) / 100,
         approvedHours,
+        attemptedHours,
         approvalRate,
+        iraDelta,
       };
     });
 
@@ -394,6 +421,7 @@ export function buildAcademicHistoryReport(
     let approvedCredits = 0;
     let attemptedCredits = 0;
     let approvedHours = 0;
+    let attemptedHours = 0;
 
     for (const d of disciplines) {
       if (d.situationCategory === "approved") {
@@ -401,9 +429,11 @@ export function buildAcademicHistoryReport(
         approvedCredits += d.credits;
         attemptedCredits += d.credits;
         approvedHours += d.workloadHours;
+        attemptedHours += d.workloadHours;
       } else if (d.situationCategory === "failed") {
         failedCount += 1;
         attemptedCredits += d.credits;
+        attemptedHours += d.workloadHours;
       } else if (d.situationCategory === "withdrawn") {
         withdrawnCount += 1;
       }
@@ -428,8 +458,10 @@ export function buildAcademicHistoryReport(
       approvedCredits: Math.round(approvedCredits * 100) / 100,
       attemptedCredits: Math.round(attemptedCredits * 100) / 100,
       approvedHours,
+      attemptedHours,
       approvalRate:
         evaluated > 0 ? Math.round((approvedCount / evaluated) * 100) : null,
+      iraDelta: null,
     });
   }
 
@@ -446,6 +478,56 @@ export function buildAcademicHistoryReport(
   let bestSemester: { period: string; semesterIra: number } | null = null;
   let peakCumulativeIra: { period: string; cumulativeIra: number } | null =
     null;
+  let heaviestSemester: {
+    period: string;
+    attemptedHours: number;
+    disciplinesCount: number;
+  } | null = null;
+  let currentStreak = 0;
+  let maxPerfectStreak = 0;
+  const setbackCodes = new Set<string>();
+  const overcomeCodes = new Set<string>();
+
+  for (const sem of chronologicalSemesters) {
+    if (sem.failedCount === 0 && sem.approvedCount > 0) {
+      currentStreak += 1;
+      if (currentStreak > maxPerfectStreak) maxPerfectStreak = currentStreak;
+    } else if (sem.failedCount > 0) {
+      currentStreak = 0;
+    }
+
+    if (sem.period && sem.attemptedHours > 0) {
+      const disciplinesCount = sem.approvedCount + sem.failedCount;
+      if (
+        heaviestSemester === null ||
+        sem.attemptedHours > heaviestSemester.attemptedHours ||
+        (sem.attemptedHours === heaviestSemester.attemptedHours &&
+          disciplinesCount >= heaviestSemester.disciplinesCount)
+      ) {
+        heaviestSemester = {
+          period: sem.period,
+          attemptedHours: sem.attemptedHours,
+          disciplinesCount,
+        };
+      }
+    }
+
+    for (const d of sem.disciplines) {
+      if (!d.code) continue;
+      if (d.situationCategory === "approved" && setbackCodes.has(d.code)) {
+        overcomeCodes.add(d.code);
+      }
+    }
+    for (const d of sem.disciplines) {
+      if (!d.code) continue;
+      if (
+        d.situationCategory === "failed" ||
+        d.situationCategory === "withdrawn"
+      ) {
+        setbackCodes.add(d.code);
+      }
+    }
+  }
 
   for (const sem of semesters) {
     totalDisciplines += sem.disciplines.length;
@@ -487,6 +569,11 @@ export function buildAcademicHistoryReport(
     .reverse()
     .find((s) => s.cumulativeIra !== null);
 
+  const avgApprovedHoursPerSemester =
+    chronologicalSemesters.length > 0 && approvedHours > 0
+      ? Math.round(approvedHours / chronologicalSemesters.length)
+      : null;
+
   return {
     semesters,
     chronologicalSemesters,
@@ -498,6 +585,7 @@ export function buildAcademicHistoryReport(
       withdrawnCount,
       approvedCredits: Math.round(approvedCredits * 100) / 100,
       approvedHours,
+      avgApprovedHoursPerSemester,
       approvalRate:
         totalEvaluated > 0
           ? Math.round((approvedCount / totalEvaluated) * 100)
@@ -509,6 +597,9 @@ export function buildAcademicHistoryReport(
       computedIra: lastChronologicalWithIra?.cumulativeIra ?? null,
       bestSemester,
       peakCumulativeIra,
+      heaviestSemester,
+      maxPerfectStreak,
+      overcomeCount: overcomeCodes.size,
       mentionDistribution,
     },
   };

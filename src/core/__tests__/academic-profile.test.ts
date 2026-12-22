@@ -774,8 +774,8 @@ Componentes Curriculares Cursados/Cursando
       expect(ene?.name).toBe('SINAIS E SISTEMAS EM TEMPO CONTÍNUO');
     });
 
-    it('deve deixar a marca manual vencer a equivalência canônica e bloquear dependentes', () => {
-      // MAT0137 aprovada conclui MAT0025 via equivalência canônica (MAT0025 <-> MAT0137)
+    it('deve deixar a marca manual vencer a equivalência da matriz e bloquear dependentes', () => {
+      // MAT0137 aprovada conclui MAT0025 via equivalência declarada na matriz
       const baseProfile: StudentAcademicProfile = {
         matricula: '202000000',
         courseName: 'ENGENHARIA DE COMPUTAÇÃO',

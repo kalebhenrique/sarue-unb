@@ -1,6 +1,7 @@
 import React, { useImperativeHandle, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Lock } from 'lucide-react';
+import { openExternalUrl } from '@/lib/utils';
 import { PlatformAccountsAccordion } from './PlatformAccountsAccordion';
 
 export interface CredentialsStepProps {
@@ -41,7 +42,20 @@ export const CredentialsStep: React.FC<CredentialsStepProps> = ({
         <h2 className="text-2xl font-black tracking-tight text-black">Conecte suas plataformas</h2>
         <p className="text-xs sm:text-sm font-medium text-neutral-600 mt-1 flex items-start gap-1.5 leading-snug">
           <Lock className="w-3.5 h-3.5 stroke-[2.5] shrink-0 mt-0.5" aria-hidden="true" />
-          <span>Suas credenciais ficam criptografadas apenas neste dispositivo.</span>
+          <span>
+            Suas credenciais ficam criptografadas apenas neste dispositivo.{' '}
+            <button
+              type="button"
+              onClick={() =>
+                void openExternalUrl(
+                  'https://kalebhenrique.github.io/sarue-unb/privacidade/',
+                )
+              }
+              className="cursor-pointer font-bold underline underline-offset-2 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs"
+            >
+              Como protegemos seus dados
+            </button>
+          </span>
         </p>
       </motion.div>
 

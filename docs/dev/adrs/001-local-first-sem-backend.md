@@ -1,16 +1,16 @@
-# ADR 001 — Arquitetura local-first sem backend
+# ADR 001 — App local, sem servidor próprio
 
 **Status:** Aceito
 
 ## Contexto
 
-O Saruê UnB precisa lidar com credenciais institucionais (SIGAA, Aprender 3, Teams) e histórico acadêmico de estudantes da UnB. Manter um backend próprio exigiria armazenar ou trafegar senhas/sessões em servidores de terceiros, criando custo operacional e um alvo centralizado de ataque.
+O Saruê UnB lida com senhas institucionais (SIGAA, Aprender 3, Teams) e com o histórico acadêmico dos alunos da UnB. Manter um servidor próprio obrigaria a guardar ou trafegar senhas e sessões fora do aparelho do usuário, gerando custo de infraestrutura e um ponto único de ataque.
 
 ## Decisão
 
-Adotar arquitetura **local-first**: toda autenticação, scraping autenticado, cache SQLite e armazenamento de credenciais (Stronghold + OS Keyring) acontecem exclusivamente no dispositivo do usuário.
+Adotar uma arquitetura **local-first**: login, coleta de dados, cache em SQLite e cofre de credenciais (Stronghold com chave do sistema) ficam todos no dispositivo do usuário.
 
 ## Consequências
 
-- **Positivas:** zero risco de vazamento centralizado, custo zero de servidores, maior transparência e confiança para o usuário.
-- **Trade-offs:** o app precisa lidar com instabilidades de rede/layout direto no cliente e não oferece sincronização em nuvem própria (resolvida opcionalmente via pasta local `Sarue Vault`).
+- **O que ganhamos:** nenhum banco central para vazar, custo zero de servidor e mais transparência para quem usa.
+- **Contrapartidas:** o app precisa lidar direto no cliente com quedas ou mudanças de layout dos portais, e não oferece nuvem própria (o backup é feito OPCIONALMENTE em uma pasta local, o `Sarue Vault`).

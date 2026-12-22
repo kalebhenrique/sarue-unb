@@ -1,29 +1,35 @@
-# Scrapers e CDN (`gh-pages/data/`)
+# Scrapers e dados públicos (`gh-pages/data/`)
 
-Para evitar que cada aluno faça scraping pesado do SIGAA individualmente, dados **estritamente públicos** (grade, cursos, docentes, cardápio RU, calendários e avaliações) são coletados por workflows públicos no GitHub Actions e publicados como JSONs estáticos na branch `gh-pages`, dentro de `data/`.
+Para não fazer cada aluno consultar o SIGAA inteiro do próprio celular ou PC, dados **estritamente públicos** (grade, cursos, docentes, cardápio do RU, calendários e avaliações) são coletados pelo GitHub Actions e publicados como JSONs estáticos na branch `gh-pages`, dentro de `data/`.
 
-```mermaid
-flowchart LR
-    W["6 workflows\n.github/workflows/scrape-*.yml"] --> G["gh-pages/data/*.json\n(keep_files: true)"]
-    G --> A["App Saruê UnB\n(GET anônimo)"]
-    R["raw.githubusercontent.com\n(fallback)"] --> A
-```
+<figure class="flow-diagram" aria-label="Fluxo de coleta e distribuição dos dados públicos">
+<div class="flow-pipeline flow-pipeline--wide">
+<div class="flow-box"><strong>6 rotinas</strong><span><code>.github/workflows/scrape-*.yml</code></span></div>
+<span class="flow-inline-arrow" aria-hidden="true">→</span>
+<div class="flow-stack">
+<div class="flow-box"><strong><code>gh-pages/data/*.json</code></strong><span>Fonte principal (<code>keep_files: true</code>)</span></div>
+<div class="flow-box flow-box--dashed"><strong><code>raw.githubusercontent.com</code></strong><span>Alternativa caso a CDN falhe</span></div>
+</div>
+<span class="flow-inline-arrow" aria-hidden="true">→</span>
+<div class="flow-box"><strong>App Saruê UnB</strong><span>GET anônimo</span></div>
+</div>
+</figure>
 
-## Workflows agendados
+## Rotinas agendadas
 
-| Workflow | Frequência (UTC / BRT) | Publicação |
+| Workflow | Quando roda (UTC / BRT) | Arquivo gerado |
 | :--- | :--- | :--- |
-| [`scrape-ru.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-ru.yml) | Diário às `09:00` e `14:00` UTC (`06:00` e `11:00` BRT) | `data/ru-menus.json` |
-| [`scrape-grade.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-grade.yml) | Diário às `05:00` UTC (`02:00` BRT) | Grade de turmas e horários |
-| [`scrape-calendar.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-calendar.yml) | Semanal (segundas) às `07:00` UTC (`04:00` BRT) | `data/calendars.json` |
-| [`scrape-professor-evaluations.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-professor-evaluations.yml) | Semanal (domingos) às `06:00` UTC (`03:00` BRT) | `data/professor-evaluations.json` |
-| [`scrape-courses.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-courses.yml) | Mensal (dia 1) às `04:00` UTC (`01:00` BRT), em 2 shards | Catálogo de cursos e matrizes curriculares |
-| [`scrape-professors.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-professors.yml) | Trimestral (jan, abr, jul, out, dia 1) às `05:00` UTC (`02:00` BRT) | Catálogo de docentes |
+| [`scrape-ru.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-ru.yml) | Todo dia às `09:00` e `14:00` UTC (`06:00` e `11:00` BRT) | `data/ru-menus.json` |
+| [`scrape-grade.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-grade.yml) | Todo dia às `05:00` UTC (`02:00` BRT) | Grade de turmas e horários |
+| [`scrape-calendar.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-calendar.yml) | Toda segunda às `07:00` UTC (`04:00` BRT) | `data/calendars.json` |
+| [`scrape-professor-evaluations.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-professor-evaluations.yml) | Todo domingo às `06:00` UTC (`03:00` BRT) | `data/professor-evaluations.json` |
+| [`scrape-courses.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-courses.yml) | Todo dia 1 às `04:00` UTC (`01:00` BRT), em 2 partes | Cursos e matrizes curriculares |
+| [`scrape-professors.yml`](https://github.com/kalebhenrique/sarue-unb/blob/main/.github/workflows/scrape-professors.yml) | Jan, abr, jul e out (dia 1) às `05:00` UTC (`02:00` BRT) | Catálogo de docentes |
 
-## Regra crítica para deploy no `gh-pages`
+## Cuidado importante no deploy do `gh-pages`
 
-Todos os workflows (incluindo o de documentação `.github/workflows/docs.yml`) usam `peaceiris/actions-gh-pages@v4` com `keep_files: true`:
+Todos os workflows (incluindo o desta documentação, `.github/workflows/docs.yml`) usam `peaceiris/actions-gh-pages@v4` com `keep_files: true`:
 
 - Os scrapers publicam em `destination_dir: data`.
-- A documentação publica na raiz de `gh-pages`.
-- **Nunca** troque a fonte do GitHub Pages para *GitHub Actions* (`actions/deploy-pages`), pois isso substituiria a branch `gh-pages` e derrubaria todos os JSONs em `/data/`.
+- A documentação publica na raiz da branch `gh-pages`.
+- **Nunca** mude a fonte do GitHub Pages para *GitHub Actions* (`actions/deploy-pages`), porque isso substituiria a branch `gh-pages` inteira e apagaria os JSONs em `/data/`.

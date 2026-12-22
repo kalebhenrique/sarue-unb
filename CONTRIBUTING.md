@@ -49,7 +49,7 @@ Antes de começar, por favor leia nosso [Código de Conduta](CODE_OF_CONDUCT.md)
        sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget
        ```
 
-3. **Android SDK & NDK** _(opcional — necessário apenas para desenvolvimento e build Android)_:
+3. **Android SDK & NDK** _(OPCIONAL — necessário apenas para desenvolvimento e build Android)_:
    - **JDK 17+** (ex.: `brew install openjdk@17` ou o JBR incluso no Android Studio).
    - **Android SDK & NDK**: podem ser instalados via Android Studio (_SDK Manager → SDK Tools → NDK (Side by side) + Android SDK Platform-Tools_) ou via `sdkmanager`.
      - O wrapper `scripts/tauri-cli.mjs` detecta automaticamente o SDK em `~/Library/Android/sdk` (macOS) ou pelas variáveis `ANDROID_HOME` / `ANDROID_SDK_ROOT` e `NDK_HOME` / `ANDROID_NDK_HOME`, configurando os compiladores C/Clang e `llvm-ar` do NDK para compilar crates nativas como `libsodium-sys` (Stronghold).
@@ -87,7 +87,7 @@ Antes de começar, por favor leia nosso [Código de Conduta](CODE_OF_CONDUCT.md)
    pnpm install
    ```
 
-5. **Variáveis de Ambiente (`.env`)** _(opcional — necessário apenas para testar a sincronização automática com o Google Agenda)_:
+5. **Variáveis de Ambiente (`.env`)** _(OPCIONAL — necessário apenas para testar a sincronização automática com o Google Agenda)_:
    - O projeto compila e executa normalmente sem `.env` (a exportação de arquivo `.ics` funciona 100% offline).
    - Caso queira testar o login OAuth e a sincronização com o Google Agenda localmente, copie o modelo na raiz do projeto:
 
