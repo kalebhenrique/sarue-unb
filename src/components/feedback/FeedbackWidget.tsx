@@ -237,6 +237,11 @@ export const FeedbackWidget: React.FC<FeedbackWidgetProps> = ({
           </p>
         ) : null}
 
+        {/* Aviso de visibilidade pública */}
+        <p className="text-[11px] font-semibold text-neutral-600 leading-snug">
+          O envio cria uma issue pública no GitHub. Não inclua senhas ou CPF.
+        </p>
+
         {/* Envio */}
         <Button
           variant="primary"
