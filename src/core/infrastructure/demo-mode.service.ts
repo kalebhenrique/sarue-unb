@@ -4,6 +4,7 @@ import type { IIraScenarioRepository } from '../domain/interfaces/ira-scenario-r
 import type { IGradeRepository } from '../domain/interfaces/grade-repo.interface';
 import type { IDeadlineNotificationRepository } from '../domain/interfaces/deadline-notification-repo.interface';
 import { clearCachedStudentWallet } from './ru-wallet.service';
+import { clearCachedEnrollmentSnapshot } from './sigaa-enrollment.service';
 import { STORAGE_KEYS } from '../../lib/storage-keys';
 
 /**
@@ -82,6 +83,7 @@ export async function exitDemoMode(deps: ExitDemoModeDeps): Promise<void> {
     ['grade salva', () => deps.gradeRepo.clearSavedGrade()],
     ['notificações de prazo', () => deps.deadlineNotificationRepo.clear()],
     ['carteira do RU', () => clearCachedStudentWallet()],
+    ['status de matrícula', async () => clearCachedEnrollmentSnapshot()],
   ];
   for (const [label, step] of steps) {
     try {

@@ -7,6 +7,8 @@ import React, {
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useGrade } from "../hooks/useGrade";
+import { useCredentials } from "@/hooks/useCredentials";
+import { humanizeError } from "@/lib/error-messages";
 import type { NavTab } from "../components/Sidebar";
 import {
   Alert,
@@ -36,7 +38,16 @@ import {
 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { isMobileDevice } from "@/lib/platform";
-import type { ScrapedClass } from "@/core";
+import {
+  downloadAndSaveEnrollmentReceiptPdf,
+  loadCachedEnrollmentSnapshot,
+  parseScheduleCode,
+  subscribeToEnrollmentSnapshot,
+  type EnrollmentFlowKind,
+  type EnrollmentReceipt,
+  type ScrapedClass,
+  type SigaaEnrollmentSnapshot,
+} from "@/core";
 import { DisciplineCatalog } from "../components/grade/DisciplineCatalog";
 import { ScheduleTimetable } from "../components/grade/ScheduleTimetable";
 import { OptionNavigator } from "../components/grade/OptionNavigator";
@@ -147,8 +158,19 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
   >({});
 
   const [isExportingPng, setIsExportingPng] = useState(false);
+  const [downloadingReceiptKey, setDownloadingReceiptKey] = useState<string | null>(null);
+  const { allCredentials } = useCredentials();
   const scheduleGridRef = useRef<HTMLDivElement>(null);
   const currentScheduleGridRef = useRef<HTMLDivElement>(null);
+  const pendingScheduleGridRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [enrollmentSnapshot, setEnrollmentSnapshot] =
+    useState<SigaaEnrollmentSnapshot | null>(() => loadCachedEnrollmentSnapshot());
+
+  useEffect(() => {
+    return subscribeToEnrollmentSnapshot(() => {
+      setEnrollmentSnapshot(loadCachedEnrollmentSnapshot());
+    });
+  }, []);
 
   // Beco sem saída do solver: guarda a assinatura dos inputs que retornaram 0 opções
   const [emptySolverSignature, setEmptySolverSignature] = useState<string | null>(null);
@@ -303,16 +325,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
   const slotOccupancy = useMemo(
     () => buildSlotOccupancy(selectedClasses),
     [selectedClasses],
-  );
-
-  // Cores e ocupação da grade atual (Grade Atual)
-  const enrolledColorMap = useMemo(
-    () => buildDisciplineColorMap(currentEnrolledClasses),
-    [currentEnrolledClasses],
-  );
-  const enrolledSlotOccupancy = useMemo(
-    () => buildSlotOccupancy(currentEnrolledClasses),
-    [currentEnrolledClasses],
   );
 
   // Exportar grade horária para imagem PNG em alta resolução (2x retina)
@@ -785,7 +797,182 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       ? currentEnrolledClasses.length
       : selectedClasses.length;
 
+  const handleDownloadEnrollmentReceipt = useCallback(
+    async (
+      kind: EnrollmentFlowKind,
+      targetYear: string,
+      targetPeriod: string,
+      key: string,
+    ) => {
+      const sigaaCreds = allCredentials.sigaa;
+      if (!sigaaCreds?.matricula || !sigaaCreds?.senha) {
+        toast.add({
+          title: "SIGAA não conectado",
+          description: "Conecte sua conta do SIGAA para baixar o comprovante.",
+          type: "error",
+        });
+        return;
+      }
+      setDownloadingReceiptKey(key);
+      try {
+        const { filename, outcome } = await downloadAndSaveEnrollmentReceiptPdf({
+          matricula: sigaaCreds.matricula,
+          senha: sigaaCreds.senha,
+          kind,
+          year: targetYear,
+          period: targetPeriod,
+        });
+        if (outcome === "cancelled") return;
+        toast.add({
+          title: outcome === "shared" ? "Comprovante pronto" : "Comprovante salvo",
+          description: isMobileDevice()
+            ? `Arquivo ${filename} salvo na pasta Downloads.`
+            : `Arquivo ${filename} salvo com sucesso.`,
+          type: "success",
+        });
+      } catch (err) {
+        toast.add({
+          title: "Erro ao baixar comprovante",
+          description: humanizeError(
+            err,
+            "Não foi possível emitir o comprovante no SIGAA agora.",
+          ),
+          type: "error",
+        });
+      } finally {
+        setDownloadingReceiptKey(null);
+      }
+    },
+    [allCredentials.sigaa],
+  );
+
   const currentSemLabel = `${currentSemesterInfo.year}.${currentSemesterInfo.period}`;
+
+  // Converte itens pendentes do comprovante do SIGAA em ScrapedClass (só cruza com o catálogo se for do mesmo semestre)
+  const resolvePendingReceipt = useCallback(
+    (receipt: EnrollmentReceipt | null) => {
+      if (!receipt) return { semester: null as string | null, classes: [] as ScrapedClass[] };
+      const pendingItems = receipt.items.filter((i) => i.isPending);
+      if (pendingItems.length === 0) {
+        return { semester: receipt.semester, classes: [] as ScrapedClass[] };
+      }
+      const catalogMatchesSemester =
+        Boolean(receipt.semester) && receipt.semester === `${year}.${period}`;
+      const classes: ScrapedClass[] = pendingItems.map((item) => {
+        const matched = catalogMatchesSemester
+          ? (() => {
+              const disc = allDisciplines.find(
+                (d) => d.code.toUpperCase() === item.disciplineCode.toUpperCase(),
+              );
+              const normTurma = item.classCode.replace(/^0+/, "");
+              return disc?.classes.find(
+                (c) =>
+                  c.classCode === item.classCode ||
+                  c.classCode.replace(/^0+/, "") === normTurma,
+              );
+            })()
+          : undefined;
+        const receiptSchedule = item.scheduleCode || "";
+        if (
+          matched &&
+          (!receiptSchedule || matched.scheduleCode === receiptSchedule)
+        ) {
+          return {
+            ...matched,
+            id: `pending-${receipt.kind}-${matched.id}`,
+          };
+        }
+        return {
+          id: `pending-${receipt.kind}-${item.disciplineCode}-${item.classCode}`,
+          disciplineCode: item.disciplineCode,
+          disciplineName: item.disciplineName,
+          classCode: item.classCode,
+          teachers: [],
+          classroom: item.classroom || "A definir",
+          scheduleCode: receiptSchedule || "A definir",
+          scheduleSlots: receiptSchedule
+            ? parseScheduleCode(receiptSchedule)
+            : [],
+        };
+      });
+      return { semester: receipt.semester, classes };
+    },
+    [allDisciplines, year, period],
+  );
+
+  const pendingReceipts = useMemo(() => {
+    const regular = resolvePendingReceipt(enrollmentSnapshot?.regularReceipt ?? null);
+    const summer = resolvePendingReceipt(enrollmentSnapshot?.summerReceipt ?? null);
+    const sameSemesterPending: ScrapedClass[] = [];
+    const separateSections: Array<{
+      key: string;
+      year: string;
+      period: string;
+      classes: ScrapedClass[];
+      pendingIds: Set<string>;
+      colorMap: ReturnType<typeof buildDisciplineColorMap>;
+      slotOccupancy: ReturnType<typeof buildSlotOccupancy>;
+    }> = [];
+
+    const existingKeys = new Set(
+      currentEnrolledClasses.map(
+        (c) => `${c.disciplineCode.toUpperCase()}-${c.classCode.replace(/^0+/, "")}`,
+      ),
+    );
+
+    for (const entry of [
+      { key: "regular", ...regular },
+      { key: "summer", ...summer },
+    ]) {
+      if (entry.classes.length === 0) continue;
+      if (entry.semester === currentSemLabel) {
+        for (const cls of entry.classes) {
+          const dedupeKey = `${cls.disciplineCode.toUpperCase()}-${cls.classCode.replace(/^0+/, "")}`;
+          if (!existingKeys.has(dedupeKey)) {
+            existingKeys.add(dedupeKey);
+            sameSemesterPending.push(cls);
+          }
+        }
+      } else {
+        const [semYear, semPeriod] = (entry.semester || "").split(".");
+        separateSections.push({
+          key: entry.key,
+          year: semYear || currentSemesterInfo.year,
+          period: semPeriod || (entry.key === "summer" ? "4" : currentSemesterInfo.period),
+          classes: entry.classes,
+          pendingIds: new Set(entry.classes.map((c) => c.id)),
+          colorMap: buildDisciplineColorMap(entry.classes),
+          slotOccupancy: buildSlotOccupancy(entry.classes),
+        });
+      }
+    }
+
+    return {
+      sameSemesterPending,
+      sameSemesterPendingIds: new Set(sameSemesterPending.map((c) => c.id)),
+      separateSections,
+    };
+  }, [
+    enrollmentSnapshot,
+    resolvePendingReceipt,
+    currentSemLabel,
+    currentEnrolledClasses,
+    currentSemesterInfo.year,
+    currentSemesterInfo.period,
+  ]);
+
+  const mergedCurrentClasses = useMemo(
+    () => [...currentEnrolledClasses, ...pendingReceipts.sameSemesterPending],
+    [currentEnrolledClasses, pendingReceipts.sameSemesterPending],
+  );
+  const mergedCurrentColorMap = useMemo(
+    () => buildDisciplineColorMap(mergedCurrentClasses),
+    [mergedCurrentClasses],
+  );
+  const mergedCurrentSlotOccupancy = useMemo(
+    () => buildSlotOccupancy(mergedCurrentClasses),
+    [mergedCurrentClasses],
+  );
 
   return (
     <PageContainer>
@@ -832,7 +1019,9 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
                 ))}
               </div>
             </Card>
-          ) : !hasEnrolledDisciplines && currentEnrolledClasses.length === 0 ? (
+          ) : !hasEnrolledDisciplines &&
+            mergedCurrentClasses.length === 0 &&
+            pendingReceipts.separateSections.length === 0 ? (
             <EmptyState
               title="Nenhuma turma matriculada no semestre atual"
               description="Conecte seu SIGAA ou importe seu histórico para visualizar sua grade atual aqui. Você também pode montar um planejamento na aba Montar Grade."
@@ -849,24 +1038,80 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
               }
             />
           ) : (
-            <ScheduleTimetable
-              ref={currentScheduleGridRef}
-              selectedClasses={currentEnrolledClasses}
-              slotOccupancy={enrolledSlotOccupancy}
-              disciplineColorMap={enrolledColorMap}
-              year={currentSemesterInfo.year}
-              period={currentSemesterInfo.period}
-              conflicts={enrolledConflicts}
-              onDownloadPng={() =>
-                handleDownloadPng(
-                  currentScheduleGridRef.current,
-                  currentSemesterInfo.year,
-                  currentSemesterInfo.period,
-                )
-              }
-              isExportingPng={isExportingPng}
-              editable={false}
-            />
+            <div className="space-y-4">
+              {mergedCurrentClasses.length > 0 ? (
+                <ScheduleTimetable
+                  ref={currentScheduleGridRef}
+                  selectedClasses={mergedCurrentClasses}
+                  slotOccupancy={mergedCurrentSlotOccupancy}
+                  disciplineColorMap={mergedCurrentColorMap}
+                  year={currentSemesterInfo.year}
+                  period={currentSemesterInfo.period}
+                  conflicts={enrolledConflicts}
+                  pendingClassIds={pendingReceipts.sameSemesterPendingIds}
+                  onDownloadPng={() =>
+                    handleDownloadPng(
+                      currentScheduleGridRef.current,
+                      currentSemesterInfo.year,
+                      currentSemesterInfo.period,
+                    )
+                  }
+                  isExportingPng={isExportingPng}
+                  onDownloadReceipt={
+                    pendingReceipts.sameSemesterPending.length > 0
+                      ? () =>
+                          void handleDownloadEnrollmentReceipt(
+                            "regular",
+                            currentSemesterInfo.year,
+                            currentSemesterInfo.period,
+                            "current",
+                          )
+                      : undefined
+                  }
+                  isDownloadingReceipt={downloadingReceiptKey === "current"}
+                  editable={false}
+                />
+              ) : null}
+
+              {pendingReceipts.separateSections.map((section) => {
+                const sectionKind: EnrollmentFlowKind =
+                  section.key === "summer" ? "summer" : "regular";
+                return (
+                  <ScheduleTimetable
+                    key={section.key}
+                    ref={(el) => {
+                      pendingScheduleGridRefs.current[section.key] = el;
+                    }}
+                    selectedClasses={section.classes}
+                    slotOccupancy={section.slotOccupancy}
+                    disciplineColorMap={section.colorMap}
+                    year={section.year}
+                    period={section.period}
+                    titleOverride="Em processamento"
+                    pendingClassIds={section.pendingIds}
+                    conflicts={[]}
+                    onDownloadPng={() =>
+                      handleDownloadPng(
+                        pendingScheduleGridRefs.current[section.key] ?? null,
+                        section.year,
+                        section.period,
+                      )
+                    }
+                    isExportingPng={isExportingPng}
+                    onDownloadReceipt={() =>
+                      void handleDownloadEnrollmentReceipt(
+                        sectionKind,
+                        section.year,
+                        section.period,
+                        section.key,
+                      )
+                    }
+                    isDownloadingReceipt={downloadingReceiptKey === section.key}
+                    editable={false}
+                  />
+                );
+              })}
+            </div>
           )}
         </div>
       ) : (

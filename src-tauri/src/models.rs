@@ -286,3 +286,50 @@ pub struct InstitutionalQuestionnaire {
 pub struct InstitutionalEvaluationSubmitResult {
     pub confirmation: String,
 }
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, specta::Type)]
+#[serde(rename_all = "lowercase")]
+pub enum EnrollmentFlowKind {
+    Summer,
+    Regular,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct EnrollmentPeriodStatus {
+    pub kind: EnrollmentFlowKind,
+    pub is_open: bool,
+    pub semester: Option<String>,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct EnrollmentReceiptItem {
+    pub discipline_code: String,
+    pub discipline_name: String,
+    pub class_code: String,
+    pub classroom: Option<String>,
+    pub schedule_code: Option<String>,
+    pub status: String,
+    pub is_pending: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct EnrollmentReceipt {
+    pub kind: EnrollmentFlowKind,
+    pub semester: Option<String>,
+    pub receipt_number: Option<String>,
+    pub items: Vec<EnrollmentReceiptItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SigaaEnrollmentSnapshot {
+    pub regular_period: EnrollmentPeriodStatus,
+    pub summer_period: EnrollmentPeriodStatus,
+    pub regular_receipt: Option<EnrollmentReceipt>,
+    pub summer_receipt: Option<EnrollmentReceipt>,
+    pub fetched_at: String,
+}
