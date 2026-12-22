@@ -1,10 +1,12 @@
-import React, { useRef } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Card,
   Button,
   Badge,
   SegmentedControl,
   Skeleton,
+  Switch,
 } from "@/components/ui";
 import {
   ChevronDown,
@@ -18,11 +20,27 @@ import {
   X,
   Lock,
   AlertTriangle,
+  SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
-import type { Department, ScrapedDiscipline, ScrapedClass } from "@/core";
-import { classHitsBlockedSlots } from "@/core";
-import type { CatalogTab } from "@/hooks/useGrade";
+import type {
+  Department,
+  ScrapedDiscipline,
+  ScrapedClass,
+  DayShiftSelection,
+} from "@/core";
+import {
+  buildOccupiedSlotKeys,
+  classFitsCurrentGrade,
+  classHitsBlockedSlots,
+  classMatchesSlotFilter,
+  formatSlotKeysSummary,
+  parseScheduleFilterSlots,
+  slotKeysFromDayShifts,
+} from "@/core";
+import type { CatalogTab, CurriculumDisciplineMeta } from "@/hooks/useGrade";
 import { DepartmentSelect } from "./DepartmentSelect";
+import { DayShiftMatrix } from "./DayShiftMatrix";
 
 export interface DisciplineCatalogProps {
   filteredDisciplines: ScrapedDiscipline[];
@@ -35,6 +53,7 @@ export interface DisciplineCatalogProps {
   mandatoryCount: number;
   electiveCount: number;
   hasCourseProfile: boolean;
+  curriculumMetaByCode?: Map<string, CurriculumDisciplineMeta>;
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   departments: Department[];
@@ -45,7 +64,10 @@ export interface DisciplineCatalogProps {
   isScraping?: boolean;
   catalogError?: string | null;
   onRetryCatalog?: () => void;
+  onOpenSuggest?: () => void;
 }
+
+type ScheduleFilterInputMode = "matrix" | "code";
 
 const getDeptLabel = (name?: string) => {
   if (!name) return "";
@@ -88,6 +110,11 @@ const CatalogSkeleton = () => (
 
 interface DisciplineRowProps {
   discipline: ScrapedDiscipline;
+  meta?: CurriculumDisciplineMeta;
+  visibleClasses: ScrapedClass[];
+  hiddenClassesCount: number;
+  showAllClasses: boolean;
+  onToggleShowAllClasses: (code: string) => void;
   isExpanded: boolean;
   isDisciplineSelected: boolean;
   selectedClassIds: Set<string>;
@@ -100,6 +127,11 @@ interface DisciplineRowProps {
 
 const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
   discipline,
+  meta,
+  visibleClasses,
+  hiddenClassesCount,
+  showAllClasses,
+  onToggleShowAllClasses,
   isExpanded,
   isDisciplineSelected,
   selectedClassIds,
@@ -110,6 +142,24 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
   onToggleClass,
 }) {
   const deptShort = getDeptLabel(deptName);
+  const isLocked = meta?.status === "locked";
+  const isInProgress = meta?.status === "in_progress";
+  const hasPrereqWarning = isLocked && (meta?.missingPrerequisites.length ?? 0) > 0;
+
+  const metaParts: string[] = [];
+  if (meta && !meta.isElective && meta.semester < 99) {
+    metaParts.push(`${meta.semester}º sem`);
+  }
+  if (meta?.workloadHours && meta.workloadHours > 0) {
+    metaParts.push(`${meta.workloadHours}h`);
+  }
+  metaParts.push(
+    `${discipline.classes.length} ${discipline.classes.length === 1 ? "turma" : "turmas"}`,
+  );
+  if (deptShort) {
+    metaParts.push(deptShort);
+  }
+
   return (
     <div className="transition-colors">
       <button
@@ -119,22 +169,31 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
         className="cursor-pointer w-full text-left p-3.5 flex items-start justify-between gap-3 hover:bg-neutral-50 transition-colors"
       >
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="text-[11px] font-bold text-neutral-600">
-              {discipline.classes.length}{" "}
-              {discipline.classes.length === 1 ? "turma" : "turmas"}
+          <div className="flex items-center gap-x-2 gap-y-1 mb-1 flex-wrap">
+            <span className="text-[11px] font-bold text-neutral-600 tabular-nums">
+              {metaParts.join(" • ")}
             </span>
             {isDisciplineSelected ? (
               <Badge variant="success" size="sm">
                 Na Grade
               </Badge>
             ) : null}
-            {deptShort ? (
+            {isInProgress ? (
+              <span className="text-[11px] font-bold text-blue-ink">
+                • Cursando
+              </span>
+            ) : null}
+            {isLocked ? (
               <span
-                className="text-[11px] font-bold text-neutral-600 uppercase tracking-wider truncate max-w-[200px]"
-                title={deptName}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-600"
+                title={
+                  hasPrereqWarning
+                    ? `Pré-requisito pendente: ${meta?.missingPrerequisites.join(", ")}`
+                    : "Pré-requisito pendente"
+                }
               >
-                • {deptShort}
+                <Lock className="w-3 h-3 stroke-[2.5] shrink-0" />
+                <span>Falta pré-req.</span>
               </span>
             ) : null}
           </div>
@@ -154,7 +213,26 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
 
       {isExpanded ? (
         <div className="p-3 bg-neutral-50 border-t-2 border-black/10 space-y-2.5">
-          {discipline.classes.map((cls) => {
+          {hasPrereqWarning ? (
+            <div className="flex items-start gap-2.5 p-3 rounded-lg border-2 border-ink bg-pastel-yellow text-black dark:bg-paper dark:border-l-[6px] dark:border-l-neo-yellow">
+              <div className="p-1.5 border-2 border-ink rounded-lg bg-paper text-black dark:bg-neo-yellow dark:text-ink shrink-0">
+                <Lock className="w-3.5 h-3.5 stroke-[2.5]" />
+              </div>
+              <div className="min-w-0 text-[11px] leading-snug">
+                <p className="font-extrabold text-black">
+                  Pré-requisito pendente
+                </p>
+                <p className="font-bold text-neutral-800 mt-0.5">
+                  {meta!.missingPrerequisites.join(", ")}
+                </p>
+                <p className="font-medium text-neutral-700 mt-0.5">
+                  Você ainda pode adicionar se tiver quebra ou equivalência.
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          {visibleClasses.map((cls) => {
             const isSelected = selectedClassIds.has(cls.id);
             const isBlocked =
               !isSelected &&
@@ -189,6 +267,18 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
               />
             );
           })}
+
+          {hiddenClassesCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => onToggleShowAllClasses(discipline.code)}
+              className="cursor-pointer w-full py-1.5 text-[11px] font-bold text-blue-ink hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-lg"
+            >
+              {showAllClasses
+                ? "Ocultar turmas fora do filtro"
+                : `Mostrar ${hiddenClassesCount} ${hiddenClassesCount === 1 ? "turma fora do filtro" : "turmas fora do filtro"}`}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -324,6 +414,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   mandatoryCount,
   electiveCount,
   hasCourseProfile,
+  curriculumMetaByCode,
   searchQuery,
   onSearchQueryChange,
   departments,
@@ -334,15 +425,28 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   isScraping = false,
   catalogError = null,
   onRetryCatalog,
+  onOpenSuggest,
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const shouldReduceMotion = useReducedMotion();
 
-  const selectedClassIds = React.useMemo(
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [onlyEligible, setOnlyEligible] = useState(false);
+  const [onlyNoConflict, setOnlyNoConflict] = useState(false);
+  const [scheduleInputMode, setScheduleInputMode] =
+    useState<ScheduleFilterInputMode>("matrix");
+  const [dayShiftFilter, setDayShiftFilter] = useState<DayShiftSelection>({});
+  const [scheduleCodeInput, setScheduleCodeInput] = useState("");
+  const [showAllClassesMap, setShowAllClassesMap] = useState<
+    Record<string, boolean>
+  >({});
+
+  const selectedClassIds = useMemo(
     () => new Set(selectedClasses.map((c) => c.id)),
     [selectedClasses],
   );
 
-  const selectedSlotOwners = React.useMemo(() => {
+  const selectedSlotOwners = useMemo(() => {
     const map = new Map<string, Set<string>>();
     for (const cls of selectedClasses) {
       for (const slot of cls.scheduleSlots) {
@@ -358,6 +462,125 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
     return map;
   }, [selectedClasses]);
 
+  const occupiedSlotKeys = useMemo(
+    () => buildOccupiedSlotKeys(selectedClasses),
+    [selectedClasses],
+  );
+
+  const parsedCodeFilter = useMemo(
+    () => parseScheduleFilterSlots(scheduleCodeInput),
+    [scheduleCodeInput],
+  );
+
+  const matrixSlotKeys = useMemo(
+    () => slotKeysFromDayShifts(dayShiftFilter),
+    [dayShiftFilter],
+  );
+
+  const activeSlotKeys =
+    scheduleInputMode === "matrix" ? matrixSlotKeys : parsedCodeFilter.slotKeys;
+  const hasScheduleFilter = activeSlotKeys.size > 0;
+  const hasCodeFilter = scheduleCodeInput.trim().length > 0;
+  const hasClassLevelFilter = onlyNoConflict || hasScheduleFilter;
+
+  const activeFilterCount =
+    (hasCourseProfile && onlyEligible ? 1 : 0) +
+    (onlyNoConflict ? 1 : 0) +
+    (hasScheduleFilter ? 1 : 0);
+
+  const hasAnyCatalogFilter = activeFilterCount > 0;
+
+  const clearAllFilters = () => {
+    setOnlyEligible(false);
+    setOnlyNoConflict(false);
+    setDayShiftFilter({});
+    setScheduleCodeInput("");
+    setShowAllClassesMap({});
+  };
+
+  const toggleShowAllClasses = (code: string) => {
+    setShowAllClassesMap((prev) => ({ ...prev, [code]: !prev[code] }));
+  };
+
+  const displayItems = useMemo(() => {
+    const items: {
+      discipline: ScrapedDiscipline;
+      meta?: CurriculumDisciplineMeta;
+      matchingClasses: ScrapedClass[];
+      hiddenCount: number;
+    }[] = [];
+
+    for (const disc of filteredDisciplines) {
+      const meta = curriculumMetaByCode?.get(disc.code.toUpperCase());
+
+      if (hasCourseProfile && onlyEligible) {
+        if (catalogTab === "all") {
+          if (meta && (meta.status === "locked" || meta.status === "completed")) {
+            continue;
+          }
+        } else if (!meta || meta.status !== "available") {
+          continue;
+        }
+      }
+
+      if (!hasClassLevelFilter) {
+        items.push({
+          discipline: disc,
+          meta,
+          matchingClasses: disc.classes,
+          hiddenCount: 0,
+        });
+        continue;
+      }
+
+      const matching = disc.classes.filter((cls) => {
+        if (selectedClassIds.has(cls.id)) return true;
+        if (
+          hasScheduleFilter &&
+          !classMatchesSlotFilter(cls, activeSlotKeys, "all")
+        ) {
+          return false;
+        }
+        if (
+          onlyNoConflict &&
+          !classFitsCurrentGrade(cls, occupiedSlotKeys, blockedSlots)
+        ) {
+          return false;
+        }
+        return true;
+      });
+
+      if (matching.length === 0) continue;
+
+      items.push({
+        discipline: disc,
+        meta,
+        matchingClasses: matching,
+        hiddenCount: Math.max(0, disc.classes.length - matching.length),
+      });
+    }
+
+    return items;
+  }, [
+    filteredDisciplines,
+    curriculumMetaByCode,
+    hasCourseProfile,
+    onlyEligible,
+    catalogTab,
+    hasClassLevelFilter,
+    hasScheduleFilter,
+    activeSlotKeys,
+    onlyNoConflict,
+    occupiedSlotKeys,
+    blockedSlots,
+    selectedClassIds,
+  ]);
+
+  const scheduleSummary = useMemo(
+    () => formatSlotKeysSummary(parsedCodeFilter.slotKeys),
+    [parsedCodeFilter.slotKeys],
+  );
+
   const searchPlaceholder =
     "Filtrar disciplinas por código, nome ou sigla...";
 
@@ -367,19 +590,35 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
 
   return (
     <Card className="overflow-hidden p-0">
-      {/* Cabeçalho + Segmented Control (Obrigatórias | Optativas | Toda a UnB) + Busca */}
+      {/* Cabeçalho + Segmented Control (Obrigatórias | Optativas | Toda a UnB) + Busca + Filtros */}
       <div className="p-3.5 sm:p-4 border-b-2 border-black/10 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-extrabold tracking-tight text-black">
-            Catálogo de disciplinas
-          </h3>
-          <span
-            className="text-xs font-bold text-neutral-600 tabular-nums shrink-0"
-            aria-live="polite"
-          >
-            {filteredDisciplines.length}{" "}
-            {filteredDisciplines.length === 1 ? "disciplina" : "disciplinas"}
-          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-extrabold tracking-tight text-black leading-tight">
+              Catálogo de disciplinas
+            </h3>
+            <span
+              className="block text-[11px] font-bold text-neutral-600 tabular-nums mt-0.5"
+              aria-live="polite"
+            >
+              {hasAnyCatalogFilter && filteredDisciplines.length > 0
+                ? `${displayItems.length} de ${filteredDisciplines.length} disciplinas`
+                : `${displayItems.length} ${displayItems.length === 1 ? "disciplina" : "disciplinas"}`}
+            </span>
+          </div>
+
+          {onOpenSuggest ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onOpenSuggest}
+              className="h-8 px-2.5 text-xs shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Sugerir</span>
+            </Button>
+          ) : null}
         </div>
 
         <SegmentedControl
@@ -417,41 +656,189 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
             },
             {
               value: "all",
-              label: (
-                <span className="whitespace-nowrap">Toda a UnB</span>
-              ),
+              label: <span className="whitespace-nowrap">Toda a UnB</span>,
             },
           ]}
         />
 
-        {/* Campo de busca compacto */}
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 stroke-[2.5] pointer-events-none" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchQueryChange(e.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label="Buscar disciplina por código, nome ou sigla"
-            className={`w-full h-10 md:h-11 md:py-2.5 pl-9 text-sm font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[background-color,border-color] placeholder:text-neutral-500 ${
-              searchQuery.trim() ? "bg-pastel-blue pr-9" : "bg-paper pr-3"
+        {/* Campo de busca + gatilho de filtros avançados */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 stroke-[2.5] pointer-events-none" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchQueryChange(e.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label="Buscar disciplina por código, nome ou sigla"
+              className={`w-full h-10 md:h-11 md:py-2.5 pl-9 text-sm font-semibold text-black rounded-xl border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[background-color,border-color] placeholder:text-neutral-500 ${
+                searchQuery.trim() ? "bg-pastel-blue pr-9" : "bg-paper pr-3"
+              }`}
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onSearchQueryChange("");
+                  searchInputRef.current?.focus();
+                }}
+                aria-label="Limpar busca"
+                className="cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
+              >
+                <X className="w-3.5 h-3.5 stroke-[2.5]" />
+              </button>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((prev) => !prev)}
+            aria-expanded={filtersOpen}
+            aria-label={
+              activeFilterCount > 0
+                ? `Filtros do catálogo (${activeFilterCount} ${activeFilterCount === 1 ? "ativo" : "ativos"})`
+                : "Filtros do catálogo"
+            }
+            className={`relative cursor-pointer shrink-0 h-10 w-10 md:h-11 md:w-11 rounded-xl border-2 border-ink flex items-center justify-center transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue ${
+              filtersOpen || activeFilterCount > 0
+                ? "bg-neo-blue text-white"
+                : "bg-paper text-black hover:bg-neutral-100"
             }`}
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              onClick={() => {
-                onSearchQueryChange("");
-                searchInputRef.current?.focus();
-              }}
-              aria-label="Limpar busca"
-              className="cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
-            >
-              <X className="w-3.5 h-3.5 stroke-[2.5]" />
-            </button>
-          ) : null}
+          >
+            <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
+            {activeFilterCount > 0 ? (
+              <span
+                aria-hidden="true"
+                className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-neo-yellow text-ink border-2 border-ink text-[10px] font-black flex items-center justify-center tabular-nums leading-none"
+              >
+                {activeFilterCount}
+              </span>
+            ) : null}
+          </button>
         </div>
+
+        {/* Painel expansível de filtros (progressive disclosure) */}
+        <AnimatePresence initial={false}>
+          {filtersOpen ? (
+            <motion.div
+              key="catalog-filters"
+              initial={
+                shouldReduceMotion
+                  ? { opacity: 0 }
+                  : { height: 0, opacity: 0 }
+              }
+              animate={
+                shouldReduceMotion
+                  ? { opacity: 1 }
+                  : { height: "auto", opacity: 1 }
+              }
+              exit={
+                shouldReduceMotion
+                  ? { opacity: 0 }
+                  : { height: 0, opacity: 0 }
+              }
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden"
+            >
+              <div className="p-3 rounded-xl border-2 border-ink bg-neutral-50 space-y-3 mt-1">
+                <div className="space-y-2.5">
+                  {hasCourseProfile ? (
+                    <label className="cursor-pointer flex items-center justify-between gap-3 text-xs font-bold text-black select-none min-h-[28px]">
+                      <span>Pré-requisitos cumpridos</span>
+                      <Switch
+                        checked={onlyEligible}
+                        onCheckedChange={setOnlyEligible}
+                      />
+                    </label>
+                  ) : null}
+
+                  <label className="cursor-pointer flex items-center justify-between gap-3 text-xs font-bold text-black select-none min-h-[28px]">
+                    <span>Sem choque na grade</span>
+                    <Switch
+                      checked={onlyNoConflict}
+                      onCheckedChange={setOnlyNoConflict}
+                    />
+                  </label>
+                </div>
+
+                <div className="pt-2.5 border-t border-black/10 space-y-2.5">
+                  <span className="block text-[11px] font-black uppercase tracking-wide text-neutral-600">
+                    Buscar por horário
+                  </span>
+
+                  <SegmentedControl<ScheduleFilterInputMode>
+                    size="sm"
+                    ariaLabel="Forma de filtrar por horário"
+                    value={scheduleInputMode}
+                    onValueChange={setScheduleInputMode}
+                    options={[
+                      { value: "matrix", label: "Dia e turno" },
+                      { value: "code", label: "Código SIGAA" },
+                    ]}
+                  />
+
+                  {scheduleInputMode === "matrix" ? (
+                    <DayShiftMatrix
+                      compact
+                      showClearAction={false}
+                      value={dayShiftFilter}
+                      onChange={setDayShiftFilter}
+                      label="Dias e turnos"
+                    />
+                  ) : (
+                    <div className="space-y-1.5">
+                      <input
+                        type="text"
+                        value={scheduleCodeInput}
+                        onChange={(e) => setScheduleCodeInput(e.target.value)}
+                        placeholder="Ex.: 2M12 35T23 6M1234"
+                        aria-label="Códigos de horário SIGAA"
+                        className={`w-full h-9 px-3 text-xs font-mono font-bold uppercase text-black rounded-lg border-2 border-ink focus:outline-hidden focus:ring-2 focus:ring-neo-blue placeholder:font-sans placeholder:normal-case placeholder:font-semibold placeholder:text-neutral-500 ${
+                          hasCodeFilter ? "bg-pastel-blue" : "bg-paper"
+                        }`}
+                      />
+                      {parsedCodeFilter.invalidTokens.length > 0 ? (
+                        <p className="text-[11px] font-bold text-ink-error">
+                          Código inválido:{" "}
+                          {parsedCodeFilter.invalidTokens.join(", ")}
+                        </p>
+                      ) : scheduleSummary ? (
+                        <p className="text-[11px] font-semibold text-neutral-600">
+                          {scheduleSummary}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] font-semibold text-neutral-500">
+                          Dias 2 (Seg) a 7 (Sáb), turno M/T/N e aulas. Separe
+                          com espaço.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {hasScheduleFilter ? (
+                    <p className="text-[11px] font-medium text-neutral-600 leading-snug">
+                      Mostrando apenas turmas que cabem inteiras nos horários
+                      marcados.
+                    </p>
+                  ) : null}
+                </div>
+
+                {hasAnyCatalogFilter ? (
+                  <div className="pt-2 border-t border-black/10 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={clearAllFilters}
+                      className="cursor-pointer text-[11px] font-bold text-blue-ink hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded px-1"
+                    >
+                      Limpar filtros
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
 
         {/* Select de departamento exibido exclusivamente na aba "Toda a UnB" */}
         {catalogTab === "all" ? (
@@ -463,14 +850,15 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
         ) : null}
       </div>
 
-      {/* Dica discreta na aba Toda a UnB sem termo e sem departamento */}
+      {/* Dica discreta na aba Toda a UnB sem termo, sem filtro e sem departamento */}
       {catalogTab === "all" &&
       selectedDeptId === "ALL" &&
       !searchQuery.trim() &&
-      filteredDisciplines.length > 0 ? (
+      !hasAnyCatalogFilter &&
+      displayItems.length > 0 ? (
         <div className="px-4 py-2 bg-pastel-blue border-b-2 border-black/10 text-[11px] font-semibold text-neutral-700">
-          Mostrando as primeiras {filteredDisciplines.length} disciplinas da UnB.
-          Use a busca ou o departamento acima para filtrar.
+          Mostrando as primeiras {displayItems.length} disciplinas da UnB. Use a
+          busca, os filtros ou o departamento acima para refinar.
         </div>
       ) : null}
 
@@ -486,7 +874,8 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
             </p>
             <p className="text-[11px] font-semibold text-neutral-600 max-w-xs mx-auto">
               Importe seu histórico ou selecione seu curso em Meu Curso para
-              listar suas {catalogTab === "mandatory" ? "obrigatórias" : "optativas"}{" "}
+              listar suas{" "}
+              {catalogTab === "mandatory" ? "obrigatórias" : "optativas"}{" "}
               automaticamente.
             </p>
           </div>
@@ -501,9 +890,9 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
             </Button>
           </div>
         </div>
-      ) : filteredDisciplines.length === 0 && isScraping ? (
+      ) : displayItems.length === 0 && isScraping ? (
         <CatalogSkeleton />
-      ) : filteredDisciplines.length === 0 && catalogError ? (
+      ) : displayItems.length === 0 && catalogError ? (
         <div className="p-8 text-center bg-paper space-y-2">
           <img
             src="/sarue-doubt.png"
@@ -530,7 +919,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
             </Button>
           </div>
         </div>
-      ) : filteredDisciplines.length === 0 ? (
+      ) : displayItems.length === 0 ? (
         <div className="p-8 text-center bg-paper space-y-2">
           <div className="w-10 h-10 mx-auto bg-pastel-blue border-2 border-ink rounded-xl flex items-center justify-center">
             <Search className="w-4 h-4 stroke-[2.5] text-blue-ink" />
@@ -539,16 +928,28 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
             Nenhuma disciplina encontrada
           </p>
           <p className="text-[11px] font-semibold text-neutral-600 max-w-xs mx-auto">
-            {searchQuery.trim()
-              ? `Nenhuma disciplina corresponde a "${searchQuery}". Tente outro nome, código ou busque em Toda a UnB.`
-              : catalogTab === "mandatory"
-                ? "Nenhuma obrigatória pendente ofertada neste semestre."
-                : catalogTab === "elective"
-                  ? "Nenhuma optativa pendente da sua matriz ofertada neste semestre."
-                  : "Nenhuma turma encontrada para os filtros selecionados."}
+            {hasAnyCatalogFilter
+              ? "Nenhuma disciplina atende aos filtros selecionados. Ajuste os horários ou limpe os filtros."
+              : searchQuery.trim()
+                ? `Nenhuma disciplina corresponde a "${searchQuery}". Tente outro nome, código ou busque em Toda a UnB.`
+                : catalogTab === "mandatory"
+                  ? "Nenhuma obrigatória pendente ofertada neste semestre."
+                  : catalogTab === "elective"
+                    ? "Nenhuma optativa pendente da sua matriz ofertada neste semestre."
+                    : "Nenhuma turma encontrada para os filtros selecionados."}
           </p>
-          {catalogTab !== "all" ? (
-            <div className="pt-1 flex justify-center">
+          <div className="pt-1 flex flex-wrap justify-center gap-2">
+            {hasAnyCatalogFilter ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={clearAllFilters}
+              >
+                Limpar filtros
+              </Button>
+            ) : null}
+            {catalogTab !== "all" ? (
               <Button
                 type="button"
                 variant="outline"
@@ -557,27 +958,35 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
               >
                 Buscar em Toda a UnB
               </Button>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
       ) : (
         <div className="max-h-[640px] lg:max-h-[70vh] overflow-y-auto divide-y-2 divide-black/10 bg-paper">
-          {filteredDisciplines.map((discipline) => (
-            <DisciplineRow
-              key={discipline.code}
-              discipline={discipline}
-              isExpanded={expandedDisciplines[discipline.code] ?? false}
-              isDisciplineSelected={selectedClasses.some(
-                (c) => c.disciplineCode === discipline.code,
-              )}
-              selectedClassIds={selectedClassIds}
-              selectedSlotOwners={selectedSlotOwners}
-              blockedSlots={blockedSlots}
-              deptName={departmentsMap?.get(discipline.departmentId)}
-              onToggleExpand={onToggleExpand}
-              onToggleClass={onToggleClass}
-            />
-          ))}
+          {displayItems.map(({ discipline, meta, matchingClasses, hiddenCount }) => {
+            const showAll = Boolean(showAllClassesMap[discipline.code]);
+            return (
+              <DisciplineRow
+                key={discipline.code}
+                discipline={discipline}
+                meta={meta}
+                visibleClasses={showAll ? discipline.classes : matchingClasses}
+                hiddenClassesCount={hiddenCount}
+                showAllClasses={showAll}
+                onToggleShowAllClasses={toggleShowAllClasses}
+                isExpanded={expandedDisciplines[discipline.code] ?? false}
+                isDisciplineSelected={selectedClasses.some(
+                  (c) => c.disciplineCode === discipline.code,
+                )}
+                selectedClassIds={selectedClassIds}
+                selectedSlotOwners={selectedSlotOwners}
+                blockedSlots={blockedSlots}
+                deptName={departmentsMap?.get(discipline.departmentId)}
+                onToggleExpand={onToggleExpand}
+                onToggleClass={onToggleClass}
+              />
+            );
+          })}
         </div>
       )}
     </Card>

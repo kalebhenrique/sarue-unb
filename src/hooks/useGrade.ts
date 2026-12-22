@@ -17,6 +17,7 @@ import type {
 import {
   classMatchesAllowedShifts,
   deriveDefaultSemesters,
+  evaluatePrerequisiteExpression,
   findBlockedDisciplines,
   findShiftBlockedDisciplines,
   generateAcronyms,
@@ -64,6 +65,8 @@ export interface CurriculumDisciplineMeta {
   status: 'completed' | 'in_progress' | 'available' | 'locked';
   semester: number;
   isElective: boolean;
+  workloadHours?: number;
+  missingPrerequisites: string[];
 }
 
 function readSemesterStringMap(storageKey: string): Record<string, string[]> {
@@ -945,19 +948,78 @@ export function useGrade() {
   const curriculumMetaByCode = useMemo(() => {
     const map = new Map<string, CurriculumDisciplineMeta>();
 
+    const manualCompleted = new Set((profile?.manualCompletedCodes ?? []).map((c) => c.toUpperCase()));
+    const manualUncompleted = new Set((profile?.manualUncompletedCodes ?? []).map((c) => c.toUpperCase()));
     const completedSet = new Set<string>();
     const inProgressSet = new Set<string>();
     for (const d of profile?.completedDisciplines ?? []) {
       const code = d.code.toUpperCase();
-      if (d.situation === 'APR' || d.situation === 'APRN' || d.situation === 'DISP') {
+      if (d.isCompleted && !manualUncompleted.has(code)) {
         completedSet.add(code);
-      } else if (d.situation === 'MATR') {
+      } else if (d.situation === 'MATR' || d.situation === 'MATRICULADO') {
         inProgressSet.add(code);
       }
     }
-    for (const d of flowchartData?.electiveCompletedDisciplines ?? []) {
-      completedSet.add(d.code.toUpperCase());
+    for (const code of manualCompleted) {
+      completedSet.add(code);
+      inProgressSet.delete(code);
     }
+    for (const d of flowchartData?.electiveCompletedDisciplines ?? []) {
+      const code = d.code.toUpperCase();
+      if (!manualUncompleted.has(code)) {
+        completedSet.add(code);
+      }
+    }
+
+    const disciplineByCode = new Map<
+      string,
+      { name: string; equivalences: string[]; equivalencesRaw?: string }
+    >();
+    if (curriculum) {
+      for (const d of [
+        ...(curriculum.mandatoryDisciplines ?? []),
+        ...(curriculum.electiveDisciplines ?? []),
+        ...(curriculum.complementaryDisciplines ?? []),
+      ]) {
+        const upper = d.code.toUpperCase();
+        if (!disciplineByCode.has(upper)) {
+          disciplineByCode.set(upper, {
+            name: d.name,
+            equivalences: (d.equivalences ?? []).map((eq) => eq.toUpperCase()),
+            equivalencesRaw: d.equivalencesRaw,
+          });
+        }
+      }
+    }
+
+    const isCompletedOrEquivalent = (
+      targetCode: string,
+      equivalences: string[] = [],
+      equivalencesRaw?: string,
+    ): boolean => {
+      const upper = targetCode.toUpperCase();
+      if (manualUncompleted.has(upper)) return false;
+      if (completedSet.has(upper)) return true;
+
+      const cleanRaw = (equivalencesRaw ?? '').trim();
+      if (cleanRaw && cleanRaw !== '-' && /\b[A-Z]{3}\d{4}\b/i.test(cleanRaw)) {
+        const evalEquiv = evaluatePrerequisiteExpression(cleanRaw, [], (c) =>
+          completedSet.has(c.toUpperCase()),
+        );
+        return evalEquiv.isSatisfied;
+      }
+
+      for (const eq of equivalences) {
+        if (completedSet.has(eq.toUpperCase())) return true;
+      }
+      return false;
+    };
+
+    const getPrereqLabel = (prereqCode: string): string => {
+      const upper = prereqCode.toUpperCase();
+      const found = disciplineByCode.get(upper);
+      return found?.name ? `${upper} (${found.name})` : upper;
+    };
 
     if (flowchartData) {
       for (const sem of flowchartData.semesters) {
@@ -966,45 +1028,63 @@ export function useGrade() {
             status: d.status,
             semester: d.level ?? sem.level ?? 99,
             isElective: d.nature === 'Optativa' || d.nature === 'Complementar',
+            workloadHours: d.workloadHours,
+            missingPrerequisites: d.missingPrerequisites ?? [],
           });
         }
       }
     }
 
     if (curriculum) {
-      for (const d of curriculum.mandatoryDisciplines ?? []) {
-        const upper = d.code.toUpperCase();
-        if (!map.has(upper)) {
-          const status: CurriculumDisciplineMeta['status'] = completedSet.has(upper)
+      const registerFromCurriculum = (
+        list: typeof curriculum.mandatoryDisciplines,
+        isElective: boolean,
+      ) => {
+        for (const d of list ?? []) {
+          const upper = d.code.toUpperCase();
+          if (map.has(upper)) continue;
+
+          const isCompleted = isCompletedOrEquivalent(
+            upper,
+            d.equivalences,
+            d.equivalencesRaw,
+          );
+          const isInProgress = inProgressSet.has(upper);
+          const evalPrereqs = evaluatePrerequisiteExpression(
+            d.prerequisitesRaw,
+            d.prerequisites ?? [],
+            (code) => {
+              const prereqObj = disciplineByCode.get(code.toUpperCase());
+              return isCompletedOrEquivalent(
+                code,
+                prereqObj?.equivalences,
+                prereqObj?.equivalencesRaw,
+              );
+            },
+            getPrereqLabel,
+          );
+
+          const status: CurriculumDisciplineMeta['status'] = isCompleted
             ? 'completed'
-            : inProgressSet.has(upper)
+            : isInProgress
               ? 'in_progress'
-              : 'available';
+              : evalPrereqs.isSatisfied
+                ? 'available'
+                : 'locked';
+
           map.set(upper, {
             status,
             semester: d.level ?? 99,
-            isElective: false,
+            isElective,
+            workloadHours: d.workloadHours,
+            missingPrerequisites: status === 'locked' ? evalPrereqs.missing : [],
           });
         }
-      }
-      for (const d of [
-        ...(curriculum.electiveDisciplines ?? []),
-        ...(curriculum.complementaryDisciplines ?? []),
-      ]) {
-        const upper = d.code.toUpperCase();
-        if (!map.has(upper)) {
-          const status: CurriculumDisciplineMeta['status'] = completedSet.has(upper)
-            ? 'completed'
-            : inProgressSet.has(upper)
-              ? 'in_progress'
-              : 'available';
-          map.set(upper, {
-            status,
-            semester: d.level ?? 99,
-            isElective: true,
-          });
-        }
-      }
+      };
+
+      registerFromCurriculum(curriculum.mandatoryDisciplines, false);
+      registerFromCurriculum(curriculum.electiveDisciplines, true);
+      registerFromCurriculum(curriculum.complementaryDisciplines, true);
     }
     return map;
   }, [flowchartData, curriculum, profile]);

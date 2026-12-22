@@ -120,6 +120,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     hasCourseProfile,
     catalogTab,
     setCatalogTab,
+    curriculumMetaByCode,
     isUsingReferenceCatalog,
     referenceSemesterLabel,
     blockedSlots,
@@ -892,6 +893,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
                 mandatoryCount={mandatoryCount}
                 electiveCount={electiveCount}
                 hasCourseProfile={hasCourseProfile}
+                curriculumMetaByCode={curriculumMetaByCode}
                 searchQuery={searchQuery}
                 onSearchQueryChange={setSearchQuery}
                 departments={departments}
