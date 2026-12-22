@@ -147,7 +147,7 @@ export const WelcomeSyncDialog: React.FC<WelcomeSyncDialogProps> = ({
             onClick={() => onOpenChange(false)}
             className="w-full sm:w-auto sm:min-w-32"
           >
-            <span>Okay</span>
+            <span>Começar</span>
           </Button>
         </DialogFooter>
       </DialogContent>

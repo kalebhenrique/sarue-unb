@@ -55,6 +55,8 @@ export interface DisciplineCatalogProps {
   onToggleClass: (cls: ScrapedClass) => void;
   catalogTab: CatalogTab;
   onCatalogTabChange: (tab: CatalogTab) => void;
+  showCompleted: boolean;
+  onShowCompletedChange: (value: boolean) => void;
   mandatoryCount: number;
   electiveCount: number;
   hasCourseProfile: boolean;
@@ -206,6 +208,7 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
   const deptShort = getDeptLabel(deptName);
   const isLocked = meta?.status === "locked";
   const isInProgress = meta?.status === "in_progress";
+  const isCompleted = meta?.status === "completed";
   const hasPrereqWarning = isLocked && (meta?.missingPrerequisites.length ?? 0) > 0;
 
   const metaParts: string[] = [];
@@ -243,6 +246,11 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
             {isInProgress ? (
               <span className="text-[11px] font-bold text-blue-ink">
                 • Cursando
+              </span>
+            ) : null}
+            {isCompleted ? (
+              <span className="text-[11px] font-bold text-ink-success">
+                • Cursada
               </span>
             ) : null}
             {isLocked ? (
@@ -473,6 +481,8 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   onToggleClass,
   catalogTab,
   onCatalogTabChange,
+  showCompleted,
+  onShowCompletedChange,
   mandatoryCount,
   electiveCount,
   hasCourseProfile,
@@ -496,7 +506,6 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   const [scheduleHelpOpen, setScheduleHelpOpen] = useState(false);
   const [onlyEligible, setOnlyEligible] = useState(false);
   const [onlyNoConflict, setOnlyNoConflict] = useState(false);
-  const [showCompleted, setShowCompleted] = useState(false);
   const [scheduleInputMode, setScheduleInputMode] =
     useState<ScheduleFilterInputMode>("matrix");
   const [dayShiftFilter, setDayShiftFilter] = useState<DayShiftSelection>({});
@@ -562,7 +571,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   const clearAllFilters = () => {
     setOnlyEligible(false);
     setOnlyNoConflict(false);
-    setShowCompleted(false);
+    onShowCompletedChange(false);
     setDayShiftFilter({});
     setScheduleCodeInput("");
     setShowAllClassesMap({});
@@ -848,7 +857,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
                       <span>Mostrar disciplinas cursadas</span>
                       <Switch
                         checked={showCompleted}
-                        onCheckedChange={setShowCompleted}
+                        onCheckedChange={onShowCompletedChange}
                       />
                     </label>
                   ) : null}

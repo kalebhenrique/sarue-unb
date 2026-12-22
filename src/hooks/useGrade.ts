@@ -222,6 +222,7 @@ export function useGrade() {
   const [selectedDeptId, setSelectedDeptIdState] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const deferredSearchQuery = useDeferredValue(searchQuery);
+  const [showCompleted, setShowCompleted] = useState<boolean>(false);
 
   const [year, setYearState] = useState<string>(
     () => cachedSemestersList?.[0]?.year ?? getDefaultPlanningPeriod().year,
@@ -1100,14 +1101,14 @@ export function useGrade() {
     if (hasCourseProfile) {
       for (const d of rawPool) {
         const meta = curriculumMetaByCode.get(d.code.toUpperCase());
-        if (!meta || meta.status === 'completed') continue;
+        if (!meta || (!showCompleted && meta.status === 'completed')) continue;
         if (meta.isElective) totalElectiveCount++;
         else totalMandatoryCount++;
       }
 
       for (const d of nextPool) {
         const meta = curriculumMetaByCode.get(d.code.toUpperCase());
-        if (!meta || meta.status === 'completed') continue;
+        if (!meta || (!showCompleted && meta.status === 'completed')) continue;
         if (meta.isElective) {
           nextElectiveList.push(d);
         } else {
@@ -1123,7 +1124,14 @@ export function useGrade() {
       electiveCount: totalElectiveCount,
       pool: nextPool,
     };
-  }, [allDisciplines, disciplines, hasCourseProfile, curriculumMetaByCode, selectedShifts]);
+  }, [
+    allDisciplines,
+    disciplines,
+    hasCourseProfile,
+    curriculumMetaByCode,
+    selectedShifts,
+    showCompleted,
+  ]);
 
   // Aba derivada automaticamente quando o usuário ainda não escolheu uma manualmente
   // (evita abrir "Obrigatórias (0)" em semestres de férias como 2026.4)
@@ -1566,6 +1574,8 @@ export function useGrade() {
     hasCourseProfile,
     catalogTab,
     setCatalogTab,
+    showCompleted,
+    setShowCompleted,
     curriculumMetaByCode,
     isUsingReferenceCatalog,
     referenceSemesterLabel,

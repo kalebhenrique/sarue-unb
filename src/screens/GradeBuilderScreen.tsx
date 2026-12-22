@@ -134,6 +134,8 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     hasCourseProfile,
     catalogTab,
     setCatalogTab,
+    showCompleted,
+    setShowCompleted,
     curriculumMetaByCode,
     isUsingReferenceCatalog,
     referenceSemesterLabel,
@@ -1138,6 +1140,8 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
                 onToggleClass={toggleClass}
                 catalogTab={catalogTab}
                 onCatalogTabChange={setCatalogTab}
+                showCompleted={showCompleted}
+                onShowCompletedChange={setShowCompleted}
                 mandatoryCount={mandatoryCount}
                 electiveCount={electiveCount}
                 hasCourseProfile={hasCourseProfile}
