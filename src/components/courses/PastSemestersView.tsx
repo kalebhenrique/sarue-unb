@@ -13,15 +13,14 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-  Badge,
   BottomSheet,
   Button,
   Card,
   EmptyState,
   FilterSelect,
   HeaderIconButton,
+  Input,
   Skeleton,
-  type BadgeTypeVariant,
 } from "@/components/ui";
 import {
   IRA_MENTIONS,
@@ -35,7 +34,10 @@ import {
   type SemesterPerformanceSummary,
   type StudentAcademicProfile,
 } from "@/core";
-import { MentionsDonutChart } from "./MentionsDonutChart";
+import {
+  MENTION_TEXT_CLASSES,
+  MentionsDonutChart,
+} from "./MentionsDonutChart";
 import { SemesterPerformanceChart } from "./SemesterPerformanceChart";
 
 export interface PastSemestersViewProps {
@@ -52,40 +54,12 @@ function formatIndex(value: number | null): string {
   return value.toFixed(2).replace(".", ",");
 }
 
-function getMentionBadgeVariant(mention: IraMention | null): BadgeTypeVariant {
-  switch (mention) {
-    case "SS":
-      return "success";
-    case "MS":
-      return "primary";
-    case "MM":
-      return "yellow";
-    case "MI":
-    case "II":
-    case "SR":
-      return "urgent";
-    default:
-      return "neutral";
-  }
-}
-
-function getSituationLabel(d: SemesterHistoryDiscipline): {
-  text: string;
-  variant: BadgeTypeVariant;
-} {
-  if (d.situationCategory === "withdrawn") {
-    return { text: "Trancada", variant: "neutral" };
-  }
-  if (d.situationCategory === "failed") {
-    return { text: d.situation || "REP", variant: "urgent" };
-  }
-  if (d.situation === "DISP" || d.situation === "CUMP") {
-    return { text: d.situation, variant: "purple" };
-  }
-  if (d.situationCategory === "approved") {
-    return { text: "APR", variant: "success" };
-  }
-  return { text: d.situation || "-", variant: "neutral" };
+function getSituationLabel(d: SemesterHistoryDiscipline): string {
+  if (d.situationCategory === "withdrawn") return "Trancado";
+  if (d.situationCategory === "failed") return d.situation || "REP";
+  if (d.situation === "DISP" || d.situation === "CUMP") return d.situation;
+  if (d.situationCategory === "approved") return "APR";
+  return d.situation || "-";
 }
 
 function formatHours(hours: number): string {
@@ -131,7 +105,6 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [openSemesters, setOpenSemesters] = useState<string[] | null>(null);
 
-  const desktopSearchRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
 
   const computedReport = useMemo(
@@ -243,8 +216,7 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* KPIs no padrão de Meu Curso (FlowchartStats) com badge quadrada neo-brutalista */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         <div className="bg-paper border-2 border-ink rounded-xl p-3 md:p-3.5 shadow-neo-sm md:shadow-neo flex flex-col justify-between gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-black uppercase tracking-wider text-neutral-600">
@@ -260,10 +232,10 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
           <p className="text-xs font-semibold text-neutral-600 truncate tabular-nums">
             {totals.peakCumulativeIra ? (
               <>
-                <span className="sm:hidden">
+                <span className="md:hidden">
                   Maior: {formatIndex(totals.peakCumulativeIra.cumulativeIra)}
                 </span>
-                <span className="hidden sm:inline">
+                <span className="hidden md:inline">
                   Pico de IRA: {totals.peakCumulativeIra.period} (
                   {formatIndex(totals.peakCumulativeIra.cumulativeIra)})
                 </span>
@@ -290,8 +262,8 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
             {totals.approvalRate !== null ? `${totals.approvalRate}%` : "—"}
           </div>
           <p className="text-xs font-semibold text-neutral-600 truncate tabular-nums">
-            <span className="sm:hidden">{totals.approvedCount} aprov.</span>
-            <span className="hidden sm:inline">
+            <span className="md:hidden">{totals.approvedCount} aprov.</span>
+            <span className="hidden md:inline">
               {totals.approvedCount} aprov.
               {totals.failedCount > 0 ? ` • ${totals.failedCount} reprov.` : ""}
               {totals.withdrawnCount > 0
@@ -301,7 +273,7 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
           </p>
         </div>
 
-        <div className="col-span-2 sm:col-span-1 bg-paper border-2 border-ink rounded-xl p-3 md:p-3.5 shadow-neo-sm md:shadow-neo flex flex-col justify-between gap-1.5">
+        <div className="col-span-2 md:col-span-1 bg-paper border-2 border-ink rounded-xl p-3 md:p-3.5 shadow-neo-sm md:shadow-neo flex flex-col justify-between gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-black uppercase tracking-wider text-neutral-600">
               Horas Aprovadas
@@ -323,12 +295,13 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
         </div>
       </div>
 
-      {/* Gráficos lado a lado: Evolução (Linhas) + Menções (Donut) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div className="lg:col-span-7 flex flex-col [&>*]:flex-1">
           <SemesterPerformanceChart
             semesters={report.chronologicalSemesters}
             onSelectSemester={handleJumpToSemester}
+            avgApprovedHoursPerSemester={totals.avgApprovedHoursPerSemester}
+            heaviestSemester={totals.heaviestSemester}
           />
         </div>
         <div className="lg:col-span-5 flex flex-col [&>*]:flex-1">
@@ -336,6 +309,7 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
             distribution={totals.mentionDistribution}
             selectedMention={mentionFilter}
             onSelectMention={setMentionFilter}
+            overcomeCount={totals.overcomeCount}
           />
         </div>
       </div>
@@ -484,94 +458,82 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
         </div>
       </BottomSheet>
 
-      {/* Desktop: input padrão do projeto + selects Menção e Situação na mesma linha */}
-      <div className="hidden md:block bg-paper border-2 border-ink rounded-lg shadow-(--neo-card-shadow) p-4 space-y-2.5">
-        <div className="flex items-center gap-2.5">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500 stroke-[2.5]" />
-            <input
-              ref={desktopSearchRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por matéria, código ou semestre (ex.: 2024.1)..."
-              aria-label="Buscar disciplinas de semestres anteriores"
-              className={`w-full pl-10 py-2 text-sm font-medium text-black border-2 border-ink rounded-xl focus:outline-hidden focus:ring-2 focus:ring-neo-blue transition-[transform,box-shadow,background-color,border-color] placeholder:text-neutral-500 shadow-none ${
-                searchQuery.trim() ? "bg-pastel-blue pr-10" : "bg-paper pr-4"
-              }`}
+      <section
+        className="bg-paper border-2 border-ink rounded-lg shadow-neo-sm md:shadow-neo overflow-hidden"
+        aria-label="Histórico de disciplinas por semestre"
+      >
+        <div className="hidden md:block p-4 border-b-2 border-ink space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none text-neutral-500 stroke-[2.5]" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar por matéria, código ou semestre (ex.: 2024.1)..."
+                aria-label="Buscar disciplinas de semestres anteriores"
+                className={`pl-10 w-full transition-[background-color] ${
+                  searchQuery.trim() ? "bg-pastel-blue" : "bg-paper"
+                }`}
+              />
+            </div>
+
+            <FilterSelect
+              label="Menção"
+              value={mentionFilter}
+              options={mentionOptions}
+              onChange={(val) => setMentionFilter(val as IraMention | "all")}
+              active={mentionFilter !== "all"}
             />
-            {searchQuery.trim() ? (
+
+            <FilterSelect
+              label="Situação"
+              value={situationFilter}
+              options={SITUATION_OPTIONS_DESKTOP}
+              onChange={(val) =>
+                setSituationFilter(val as HistorySituationCategory | "all")
+              }
+              active={situationFilter !== "all"}
+            />
+          </div>
+
+          {hasActiveFilters ? (
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <p className="text-xs font-bold text-neutral-600 tabular-nums">
+                Exibindo {matchedCount} de {totals.totalDisciplines}{" "}
+                {matchedCount === 1 ? "disciplina" : "disciplinas"} em{" "}
+                {visibleSemesters.length}{" "}
+                {visibleSemesters.length === 1 ? "semestre" : "semestres"}
+              </p>
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  desktopSearchRef.current?.focus();
-                }}
-                aria-label="Limpar busca"
-                className="cursor-pointer absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-500 hover:text-black hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue transition-colors duration-150"
+                onClick={clearAllFilters}
+                className="cursor-pointer shrink-0 rounded-xs px-1 text-xs font-bold text-neutral-500 hover:text-black underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
               >
-                <X className="w-4 h-4 stroke-[2.5]" />
+                Limpar filtros
               </button>
-            ) : null}
-          </div>
-
-          <FilterSelect
-            label="Menção:"
-            value={mentionFilter}
-            options={mentionOptions}
-            onChange={(val) => setMentionFilter(val as IraMention | "all")}
-            active={mentionFilter !== "all"}
-          />
-
-          <FilterSelect
-            label="Situação:"
-            value={situationFilter}
-            options={SITUATION_OPTIONS_DESKTOP}
-            onChange={(val) =>
-              setSituationFilter(val as HistorySituationCategory | "all")
-            }
-            active={situationFilter !== "all"}
-          />
+            </div>
+          ) : null}
         </div>
 
-        {hasActiveFilters ? (
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <p className="text-xs font-bold text-neutral-600 tabular-nums">
-              Exibindo {matchedCount} de {totals.totalDisciplines}{" "}
-              {matchedCount === 1 ? "disciplina" : "disciplinas"} em{" "}
-              {visibleSemesters.length}{" "}
-              {visibleSemesters.length === 1 ? "semestre" : "semestres"}
-            </p>
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="cursor-pointer shrink-0 rounded-xs px-1 text-xs font-bold text-neutral-500 hover:text-black underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
-            >
-              Limpar filtros
-            </button>
+        {visibleSemesters.length === 0 ? (
+          <div className="p-4">
+            <EmptyState
+              title="Nenhuma disciplina corresponde aos filtros"
+              description="Tente ajustar a busca, a menção ou a situação selecionada."
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={clearAllFilters}
+                >
+                  <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
+                  Limpar filtros
+                </Button>
+              }
+            />
           </div>
-        ) : null}
-      </div>
-
-      {/* Lista de semestres unificada em um único card container (padrão FlowchartList) */}
-      {visibleSemesters.length === 0 ? (
-        <EmptyState
-          title="Nenhuma disciplina corresponde aos filtros"
-          description="Tente ajustar a busca, a menção ou a situação selecionada."
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={clearAllFilters}
-            >
-              <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
-              Limpar filtros
-            </Button>
-          }
-        />
-      ) : (
-        <div className="bg-paper border-2 border-ink rounded-lg shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow) overflow-hidden">
+        ) : (
           <Accordion
             multiple
             value={accordionValue}
@@ -584,9 +546,9 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
                 value={semester.id}
                 className="border-0 border-t-2 border-ink first:border-t-0 scroll-mt-4"
               >
-                <AccordionTrigger className="px-4 py-2.5 hover:bg-neutral-50 rounded-none">
+                <AccordionTrigger className="px-4 py-2.5 bg-paper hover:bg-neutral-50 rounded-none font-black text-[11px] uppercase tracking-wider text-black">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-3 flex-1 min-w-0 mr-2 text-left">
-                    <span className="text-[11px] font-black uppercase tracking-wider text-black tabular-nums truncate">
+                    <span className="tabular-nums truncate">
                       {semester.semesterOrder
                         ? `${semester.semesterOrder}º Semestre • ${semester.label}`
                         : semester.label}
@@ -600,7 +562,7 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
                 <AccordionContent className="p-0 bg-paper border-t-2 border-ink">
                   <div className="divide-y divide-black/10">
                     {semester.disciplines.map((d) => {
-                      const sitInfo = getSituationLabel(d);
+                      const situationLabel = getSituationLabel(d);
                       const subtitleParts = [
                         d.code || null,
                         d.workloadHours > 0 ? `${d.workloadHours}h` : null,
@@ -611,9 +573,9 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
                       return (
                         <div
                           key={d.id}
-                          className="flex items-center justify-between gap-3 px-4 py-2.5 bg-paper hover:bg-neutral-50 transition-colors duration-150"
+                          className="cv-row flex items-center justify-between gap-3 px-4 py-2.5 bg-paper hover:bg-neutral-50 transition-colors duration-150"
                         >
-                          <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex-1 min-w-0 space-y-0.5">
                             <p
                               className="text-sm font-semibold leading-snug text-black line-clamp-2"
                               title={d.code ? `${d.code} - ${d.name}` : d.name}
@@ -627,22 +589,16 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
                             ) : null}
                           </div>
 
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <Badge
-                              variant={sitInfo.variant}
-                              size="sm"
-                              className="font-extrabold"
-                            >
-                              {sitInfo.text}
-                            </Badge>
+                          <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                            <span className="text-xs font-bold text-neutral-600">
+                              {situationLabel}
+                            </span>
                             {d.mention ? (
-                              <Badge
-                                variant={getMentionBadgeVariant(d.mention)}
-                                size="sm"
-                                className="min-w-[36px] justify-center font-black tabular-nums"
+                              <span
+                                className={`text-xs font-black ${MENTION_TEXT_CLASSES[d.mention]}`}
                               >
                                 {d.mention}
-                              </Badge>
+                              </span>
                             ) : null}
                           </div>
                         </div>
@@ -653,8 +609,8 @@ export const PastSemestersView: React.FC<PastSemestersViewProps> = ({
               </AccordionItem>
             ))}
           </Accordion>
-        </div>
-      )}
+        )}
+      </section>
     </div>
   );
 };
