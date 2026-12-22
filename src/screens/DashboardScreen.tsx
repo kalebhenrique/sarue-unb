@@ -30,12 +30,9 @@ import {
 import {
   Archive,
   CheckSquare,
-  Download,
   Home,
   MoreVertical,
 } from "lucide-react";
-import { useAppUpdater } from "../hooks/useAppUpdater";
-import { AppUpdateDialog } from "../components/settings/AppUpdaterCard";
 import { ScrollToTopFab } from "@/components/evaluations";
 
 export const DashboardScreen: React.FC = () => {
@@ -68,8 +65,6 @@ export const DashboardScreen: React.FC = () => {
   const isDecemberRecess = useIsDecemberRecess();
 
   const PAGE_SIZE = 25;
-  const { hasUpdateAvailable, updateInfo } = useAppUpdater();
-  const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const filterKey = `${selectedPlatform}|${selectedType}|${searchQuery}|${showArchived}`;
   const [page, setPage] = useState(1);
   const [lastFilterKey, setLastFilterKey] = useState(filterKey);
@@ -266,53 +261,34 @@ export const DashboardScreen: React.FC = () => {
         count={hasLoadedOnce ? totalItems : null}
         subtitle={hasLoadedOnce ? `(${resultLabel})` : null}
         mobileActions={
-          <>
-            {hasUpdateAvailable ? (
-              <HeaderIconButton
-                aria-label={
-                  updateInfo?.version
-                    ? `Nova atualização ${updateInfo.version} disponível`
-                    : "Nova atualização disponível"
-                }
-                title={
-                  updateInfo?.version
-                    ? `Nova atualização ${updateInfo.version} disponível`
-                    : "Nova atualização disponível"
-                }
-                onClick={() => setUpdateDialogOpen(true)}
-              >
-                <Download className="w-4 h-4 stroke-[2.5]" />
-              </HeaderIconButton>
-            ) : null}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <HeaderIconButton
-                    aria-label="Mais ações"
-                    hasActiveIndicator={showArchived || isSelecting}
-                  >
-                    <MoreVertical className="w-4 h-4 stroke-[2.5]" />
-                  </HeaderIconButton>
-                }
-              />
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onClick={() => setShowArchived(!showArchived)}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <HeaderIconButton
+                  aria-label="Mais ações"
+                  hasActiveIndicator={showArchived || isSelecting}
                 >
-                  <Archive className="w-4 h-4 stroke-[2.5]" />
-                  {showArchived ? "Ver itens ativos" : "Arquivados"}
+                  <MoreVertical className="w-4 h-4 stroke-[2.5]" />
+                </HeaderIconButton>
+              }
+            />
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={() => setShowArchived(!showArchived)}
+              >
+                <Archive className="w-4 h-4 stroke-[2.5]" />
+                {showArchived ? "Ver itens ativos" : "Arquivados"}
+              </DropdownMenuItem>
+              {items.length > 0 ? (
+                <DropdownMenuItem
+                  onClick={isSelecting ? selection.exit : selection.enter}
+                >
+                  <CheckSquare className="w-4 h-4 stroke-[2.5]" />
+                  {isSelecting ? "Sair da seleção" : "Selecionar itens"}
                 </DropdownMenuItem>
-                {items.length > 0 ? (
-                  <DropdownMenuItem
-                    onClick={isSelecting ? selection.exit : selection.enter}
-                  >
-                    <CheckSquare className="w-4 h-4 stroke-[2.5]" />
-                    {isSelecting ? "Sair da seleção" : "Selecionar itens"}
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         }
       />
 
@@ -369,11 +345,6 @@ export const DashboardScreen: React.FC = () => {
         itemTitle={pendingDeleteTitle}
         onConfirm={handleConfirmDelete}
         isDeleting={isDeletingItems}
-      />
-
-      <AppUpdateDialog
-        open={updateDialogOpen}
-        onOpenChange={setUpdateDialogOpen}
       />
 
       {/* Lista do Feed Cronológico */}

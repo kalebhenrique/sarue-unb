@@ -83,6 +83,8 @@ export const commands = {
 	fetchSigaaInstitutionalQuestionnaire: (matricula: string, senha: string, evaluationId: number) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("fetch_sigaa_institutional_questionnaire", { matricula, senha, evaluationId })),
 	saveSigaaInstitutionalEvaluationDraft: (matricula: string, senha: string, evaluationId: number, answers: { [key in string]: string | null }) => typedError<InstitutionalQuestionnaire, string>(__TAURI_INVOKE("save_sigaa_institutional_evaluation_draft", { matricula, senha, evaluationId, answers })),
 	submitSigaaInstitutionalEvaluation: (matricula: string, senha: string, evaluationId: number, answers: { [key in string]: string | null }) => typedError<InstitutionalEvaluationSubmitResult, string>(__TAURI_INVOKE("submit_sigaa_institutional_evaluation", { matricula, senha, evaluationId, answers })),
+	fetchSigaaEnrollmentSnapshot: (matricula: string, senha: string) => typedError<SigaaEnrollmentSnapshot, string>(__TAURI_INVOKE("fetch_sigaa_enrollment_snapshot", { matricula, senha })),
+	fetchSigaaEnrollmentReceiptPdf: (matricula: string, senha: string, kind: EnrollmentFlowKind) => typedError<string, string>(__TAURI_INVOKE("fetch_sigaa_enrollment_receipt_pdf", { matricula, senha, kind })),
 	setMaxBrightness: (enable: boolean) => typedError<null, string>(__TAURI_INVOKE("set_max_brightness", { enable })),
 	shareImage: (base64Png: string, filename: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_image", { base64Png, filename, title })),
 	shareTextFile: (content: string, filename: string, mimeType: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_text_file", { content, filename, mimeType, title })),
@@ -281,6 +283,32 @@ export type DisciplineSummaryDto_Serialize = {
 	departments: string[],
 	professors: string[],
 	evaluations: ProfessorEvaluationDto_Serialize[],
+};
+
+export type EnrollmentFlowKind = "summer" | "regular";
+
+export type EnrollmentPeriodStatus = {
+	kind: EnrollmentFlowKind,
+	isOpen: boolean,
+	semester: string | null,
+	message: string | null,
+};
+
+export type EnrollmentReceipt = {
+	kind: EnrollmentFlowKind,
+	semester: string | null,
+	receiptNumber: string | null,
+	items: EnrollmentReceiptItem[],
+};
+
+export type EnrollmentReceiptItem = {
+	disciplineCode: string,
+	disciplineName: string,
+	classCode: string,
+	classroom: string | null,
+	scheduleCode: string | null,
+	status: string,
+	isPending: boolean,
 };
 
 export type FeedAttachment = {
@@ -692,6 +720,14 @@ export type SemesterOption = {
 export type SigaaCreds = {
 	matricula: string,
 	password: string,
+};
+
+export type SigaaEnrollmentSnapshot = {
+	regularPeriod: EnrollmentPeriodStatus,
+	summerPeriod: EnrollmentPeriodStatus,
+	regularReceipt: EnrollmentReceipt | null,
+	summerReceipt: EnrollmentReceipt | null,
+	fetchedAt: string,
 };
 
 export type StudentProfile = {

@@ -55,6 +55,8 @@ export interface DisciplineCatalogProps {
   onToggleClass: (cls: ScrapedClass) => void;
   catalogTab: CatalogTab;
   onCatalogTabChange: (tab: CatalogTab) => void;
+  showCompleted: boolean;
+  onShowCompletedChange: (value: boolean) => void;
   mandatoryCount: number;
   electiveCount: number;
   hasCourseProfile: boolean;
@@ -142,6 +144,8 @@ const getDeptLabel = (name?: string) => {
     .replace(/^INSTITUTO DE\s+/i, "");
 };
 
+const CATALOG_PAGE_SIZE = 20;
+
 const CATALOG_SKELETON_ROWS = [
   { pill: "w-14", name: "w-3/4", meta: "w-1/3" },
   { pill: "w-16", name: "w-2/3", meta: "w-1/4" },
@@ -204,6 +208,7 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
   const deptShort = getDeptLabel(deptName);
   const isLocked = meta?.status === "locked";
   const isInProgress = meta?.status === "in_progress";
+  const isCompleted = meta?.status === "completed";
   const hasPrereqWarning = isLocked && (meta?.missingPrerequisites.length ?? 0) > 0;
 
   const metaParts: string[] = [];
@@ -241,6 +246,11 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
             {isInProgress ? (
               <span className="text-[11px] font-bold text-blue-ink">
                 • Cursando
+              </span>
+            ) : null}
+            {isCompleted ? (
+              <span className="text-[11px] font-bold text-ink-success">
+                • Cursada
               </span>
             ) : null}
             {isLocked ? (
@@ -471,6 +481,8 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   onToggleClass,
   catalogTab,
   onCatalogTabChange,
+  showCompleted,
+  onShowCompletedChange,
   mandatoryCount,
   electiveCount,
   hasCourseProfile,
@@ -501,6 +513,10 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   const [showAllClassesMap, setShowAllClassesMap] = useState<
     Record<string, boolean>
   >({});
+  const [pagination, setPagination] = useState<{
+    key: string;
+    count: number;
+  }>({ key: "", count: CATALOG_PAGE_SIZE });
 
   const selectedClassIds = useMemo(
     () => new Set(selectedClasses.map((c) => c.id)),
@@ -546,6 +562,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
 
   const activeFilterCount =
     (hasCourseProfile && onlyEligible ? 1 : 0) +
+    (hasCourseProfile && showCompleted ? 1 : 0) +
     (onlyNoConflict ? 1 : 0) +
     (hasScheduleFilter ? 1 : 0);
 
@@ -554,6 +571,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   const clearAllFilters = () => {
     setOnlyEligible(false);
     setOnlyNoConflict(false);
+    onShowCompletedChange(false);
     setDayShiftFilter({});
     setScheduleCodeInput("");
     setShowAllClassesMap({});
@@ -573,6 +591,10 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
 
     for (const disc of filteredDisciplines) {
       const meta = curriculumMetaByCode?.get(disc.code.toUpperCase());
+
+      if (hasCourseProfile && !showCompleted && meta?.status === "completed") {
+        continue;
+      }
 
       if (hasCourseProfile && onlyEligible) {
         if (catalogTab === "all") {
@@ -626,6 +648,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
     filteredDisciplines,
     curriculumMetaByCode,
     hasCourseProfile,
+    showCompleted,
     onlyEligible,
     catalogTab,
     hasClassLevelFilter,
@@ -636,6 +659,28 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
     blockedSlots,
     selectedClassIds,
   ]);
+
+  const filterKey = useMemo(() => {
+    const codes = filteredDisciplines.map((d) => d.code).join(",");
+    const matrixSlots = Array.from(matrixSlotKeys).sort().join(",");
+    return `${catalogTab}|${selectedDeptId}|${onlyEligible}|${onlyNoConflict}|${showCompleted}|${scheduleInputMode}|${scheduleCodeInput}|${matrixSlots}|${codes}`;
+  }, [
+    catalogTab,
+    selectedDeptId,
+    onlyEligible,
+    onlyNoConflict,
+    showCompleted,
+    scheduleInputMode,
+    scheduleCodeInput,
+    matrixSlotKeys,
+    filteredDisciplines,
+  ]);
+
+  const visibleCount =
+    pagination.key === filterKey ? pagination.count : CATALOG_PAGE_SIZE;
+  const visibleItems = displayItems.slice(0, visibleCount);
+  const remainingCount = Math.max(0, displayItems.length - visibleItems.length);
+  const nextBatchCount = Math.min(CATALOG_PAGE_SIZE, remainingCount);
 
   const scheduleSummary = useMemo(
     () => formatSlotKeysSummary(parsedCodeFilter.slotKeys),
@@ -806,6 +851,16 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
                       onCheckedChange={setOnlyNoConflict}
                     />
                   </label>
+
+                  {hasCourseProfile ? (
+                    <label className="cursor-pointer flex items-center justify-between gap-3 text-xs font-bold text-black select-none min-h-[28px]">
+                      <span>Mostrar disciplinas cursadas</span>
+                      <Switch
+                        checked={showCompleted}
+                        onCheckedChange={onShowCompletedChange}
+                      />
+                    </label>
+                  ) : null}
                 </div>
 
                 <div className="pt-2.5 border-t border-black/10 space-y-2.5">
@@ -1034,8 +1089,8 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
           </div>
         </div>
       ) : (
-        <div className="max-h-[640px] lg:max-h-[70vh] overflow-y-auto divide-y-2 divide-black/10 bg-paper">
-          {displayItems.map(({ discipline, meta, matchingClasses, hiddenCount }) => {
+        <div className="lg:max-h-[70vh] lg:overflow-y-auto divide-y-2 divide-black/10 bg-paper">
+          {visibleItems.map(({ discipline, meta, matchingClasses, hiddenCount }) => {
             const showAll = Boolean(showAllClassesMap[discipline.code]);
             return (
               <DisciplineRow
@@ -1059,6 +1114,29 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
               />
             );
           })}
+
+          {remainingCount > 0 ? (
+            <div className="p-3.5 bg-neutral-50 flex flex-col items-center gap-2">
+              <p className="text-[11px] font-semibold text-neutral-600 tabular-nums">
+                Mostrando {visibleItems.length} de {displayItems.length}{" "}
+                disciplinas
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={() =>
+                  setPagination({
+                    key: filterKey,
+                    count: visibleCount + CATALOG_PAGE_SIZE,
+                  })
+                }
+                className="w-full sm:w-auto"
+              >
+                Mostrar mais {nextBatchCount}
+              </Button>
+            </div>
+          ) : null}
         </div>
       )}
       <BottomSheet

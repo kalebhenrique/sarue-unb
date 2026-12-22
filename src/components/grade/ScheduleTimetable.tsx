@@ -1,5 +1,6 @@
 import { forwardRef, memo, useEffect, useMemo, useState } from "react";
 import {
+  Badge,
   Card,
   Button,
   Tooltip,
@@ -9,6 +10,7 @@ import {
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
   Download,
+  FileText,
   Share2,
   AlertTriangle,
   Lock,
@@ -35,8 +37,12 @@ export interface ScheduleTimetableProps {
   disciplineColorMap: Map<string, DisciplineColor>;
   year: string;
   period: string;
+  titleOverride?: string;
+  pendingClassIds?: ReadonlySet<string>;
   onDownloadPng: () => void;
   isExportingPng: boolean;
+  onDownloadReceipt?: () => void;
+  isDownloadingReceipt?: boolean;
   /** Quando renderizado dentro de um BottomSheet mobile, suprime sombras de elevação. */
   inSheet?: boolean;
   /** Habilita edição direta (bloqueio de células, remoção na legenda e ações mobile no BottomSheet). */
@@ -80,8 +86,12 @@ export const ScheduleTimetable = memo(
         disciplineColorMap,
         year,
         period,
+        titleOverride,
+        pendingClassIds,
         onDownloadPng,
         isExportingPng,
+        onDownloadReceipt,
+        isDownloadingReceipt = false,
         inSheet = false,
         editable = false,
         blockedSlots,
@@ -252,7 +262,7 @@ export const ScheduleTimetable = memo(
                     Universidade de Brasília
                   </h3>
                   <p className="text-[11px] font-bold text-black mt-0.5 truncate">
-                    {editable ? "Planejamento" : "Grade Atual"} •{" "}
+                    {titleOverride ?? (editable ? "Planejamento" : "Grade Atual")} •{" "}
                     {semesterLabel(year, period)}
                     {selectedClasses.length > 0
                       ? ` • ${selectedClasses.length} ${
@@ -267,6 +277,31 @@ export const ScheduleTimetable = memo(
 
               <div className="no-export flex items-center gap-2 shrink-0">
                 {conflictIndicator}
+
+                {onDownloadReceipt ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onDownloadReceipt}
+                    disabled={isDownloadingReceipt}
+                    isLoading={isDownloadingReceipt}
+                    title={
+                      disableTooltips
+                        ? undefined
+                        : "Baixar comprovante de matrícula em PDF"
+                    }
+                    aria-label="Baixar comprovante de matrícula em PDF"
+                    className={`h-8 px-3 text-xs rounded-xl ${
+                      inSheet ? "shadow-none!" : ""
+                    }`}
+                  >
+                    {!isDownloadingReceipt ? (
+                      <FileText className="w-3.5 h-3.5 stroke-[2.5]" />
+                    ) : null}
+                    <span>Comprovante</span>
+                  </Button>
+                ) : null}
 
                 <Button
                   type="button"
@@ -300,7 +335,7 @@ export const ScheduleTimetable = memo(
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
                 <h3 className="text-sm font-black text-black leading-none whitespace-nowrap">
-                  {editable ? "Planejamento" : "Grade Atual"}
+                  {titleOverride ?? (editable ? "Planejamento" : "Grade Atual")}
                 </h3>
                 <span
                   aria-hidden="true"
@@ -315,6 +350,28 @@ export const ScheduleTimetable = memo(
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                {onDownloadReceipt ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={onDownloadReceipt}
+                    disabled={isDownloadingReceipt}
+                    isLoading={isDownloadingReceipt}
+                    aria-label="Baixar comprovante de matrícula em PDF"
+                    title={
+                      disableTooltips
+                        ? undefined
+                        : "Baixar comprovante de matrícula em PDF"
+                    }
+                    className="h-8 w-8 p-0 rounded-xl"
+                  >
+                    {!isDownloadingReceipt ? (
+                      <FileText className="w-3.5 h-3.5 stroke-[2.5]" />
+                    ) : null}
+                  </Button>
+                ) : null}
+
                 <Button
                   type="button"
                   variant="outline"
@@ -631,17 +688,21 @@ export const ScheduleTimetable = memo(
                           );
                         }
 
+                        const isPendingClass = Boolean(pendingClassIds?.has(c.id));
+
                         return (
                           <div
                             key={day.id}
-                            className={`relative min-h-[46px] p-1 sm:p-1.5 rounded-lg border-2 ${color.border} ${color.bg} flex flex-col justify-between overflow-hidden focus:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue`}
+                            className={`relative min-h-[46px] p-1 sm:p-1.5 rounded-lg border-2 ${color.border} ${color.bg} flex flex-col justify-between overflow-hidden focus:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue ${
+                              isPendingClass ? "border-dashed opacity-85" : ""
+                            }`}
                             tabIndex={0}
                             role="img"
-                            aria-label={`${c.disciplineCode}, Turma ${c.classCode}, ${c.disciplineName}, Sala ${c.classroom}`}
+                            aria-label={`${c.disciplineCode}, Turma ${c.classCode}, ${c.disciplineName}, Sala ${c.classroom}${isPendingClass ? " • Em processamento" : ""}`}
                             title={
                               disableTooltips
                                 ? undefined
-                                : `${c.disciplineCode} - ${c.disciplineName} (Turma ${c.classCode}) - Sala: ${c.classroom}`
+                                : `${c.disciplineCode} - ${c.disciplineName} (Turma ${c.classCode}) - Sala: ${c.classroom}${isPendingClass ? " • Em processamento" : ""}`
                             }
                           >
                             <div className="flex items-center justify-between gap-1 text-[11px] font-black leading-none">
@@ -653,7 +714,7 @@ export const ScheduleTimetable = memo(
                               </span>
                             </div>
                             <span className="text-[10px] sm:text-[11px] font-semibold text-neutral-800 truncate">
-                              {c.classroom}
+                              {isPendingClass ? "Em processamento" : c.classroom}
                             </span>
                           </div>
                         );
@@ -693,6 +754,11 @@ export const ScheduleTimetable = memo(
                           {cls.disciplineCode} – {cls.disciplineName} (T
                           {cls.classCode})
                         </span>
+                        {pendingClassIds?.has(cls.id) ? (
+                          <Badge variant="yellow" size="sm" className="ml-1.5 align-middle">
+                            Em processamento
+                          </Badge>
+                        ) : null}
                         {cls.teachers.length > 0 || cls.classroom ? (
                           <span className="text-neutral-600 font-semibold">
                             {cls.teachers.length > 0

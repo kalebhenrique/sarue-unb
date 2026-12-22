@@ -127,13 +127,14 @@ export const DisciplineDrillDown: React.FC<DisciplineDrillDownProps> = ({
           )}
         </div>
 
-        {/* Painel de indicadores: faixa única, colunas com divisores finos */}
-        <div className="grid grid-cols-3 divide-x-2 divide-black/10">
-          <div className="px-2 text-center">
-            <span className="block text-[11px] font-black uppercase tracking-wider text-neutral-600">
+        {/* Painel de indicadores: faixa única, colunas com divisores finos.
+            Mobile estreito: 2 colunas, igual ao drill-down de docente. */}
+        <div className="grid grid-cols-2 sm:grid-cols-3">
+          <div className="min-w-0 px-2 text-center flex flex-col items-center justify-center">
+            <span className="block text-[11px] font-semibold uppercase tracking-normal text-neutral-600">
               Didática Média
             </span>
-            <span className="flex items-center justify-center gap-1 text-2xl font-black text-black">
+            <span className="flex items-center justify-center gap-1 text-2xl font-black text-black tabular-nums">
               {mediaStr}
               {mediaDidatica !== null && (
                 <span className="text-sm font-bold text-neutral-600">/10</span>
@@ -144,11 +145,11 @@ export const DisciplineDrillDown: React.FC<DisciplineDrillDownProps> = ({
             </span>
           </div>
 
-          <div className="px-2 text-center">
-            <span className="block text-[11px] font-black uppercase tracking-wider text-neutral-600">
+          <div className="min-w-0 px-2 border-l-2 border-black/10 text-center flex flex-col items-center justify-center">
+            <span className="block text-[11px] font-semibold uppercase tracking-normal text-neutral-600">
               Recomendação
             </span>
-            <span className="flex items-center justify-center gap-1 text-2xl font-black text-black">
+            <span className="flex items-center justify-center gap-1 text-2xl font-black text-black tabular-nums">
               <ThumbsUp className="w-4 h-4 stroke-[2.5] text-ink-success shrink-0" />
               {mediaRecomendacao}%
             </span>
@@ -157,11 +158,11 @@ export const DisciplineDrillDown: React.FC<DisciplineDrillDownProps> = ({
             </span>
           </div>
 
-          <div className="px-2 text-center">
-            <span className="block text-[11px] font-black uppercase tracking-wider text-neutral-600">
+          <div className="hidden sm:flex min-w-0 px-2 border-l-2 border-black/10 text-center flex-col items-center justify-center">
+            <span className="block text-[11px] font-semibold uppercase tracking-normal text-neutral-600">
               Relatos
             </span>
-            <span className="text-2xl font-black text-black">
+            <span className="text-2xl font-black text-black tabular-nums">
               {summary.evaluationsCount}
             </span>
             <span className="block text-[11px] font-bold text-neutral-600">

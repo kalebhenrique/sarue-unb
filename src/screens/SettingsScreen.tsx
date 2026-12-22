@@ -56,6 +56,7 @@ import {
   WEEKDAY_OPTIONS,
   clearAllLocalUserData,
   clearCachedStudentWallet,
+  clearCachedEnrollmentSnapshot,
   getSavedRuCampus,
   hasImportedTranscriptProfile,
   syncRuMenuNotifications,
@@ -266,6 +267,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       resetMyCourseCache();
       resetStudentWalletCache();
       await clearCachedStudentWallet();
+      clearCachedEnrollmentSnapshot();
       await useCases.getProfessorEvaluations.clearCache();
       // 6. Apaga notas/faltas manuais, eventos pessoais do calendário e app_settings (SQLite + localStorage + memória)
       await clearAllLocalUserData(repos);

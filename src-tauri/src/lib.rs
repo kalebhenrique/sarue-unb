@@ -12,6 +12,7 @@ pub mod scraper;
 pub mod settings;
 pub mod sigaa;
 pub mod sigaa_documents;
+pub mod sigaa_enrollment;
 #[cfg(desktop)]
 pub mod tray;
 pub mod vault;
@@ -106,6 +107,8 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::fetch_sigaa_institutional_questionnaire,
         commands::save_sigaa_institutional_evaluation_draft,
         commands::submit_sigaa_institutional_evaluation,
+        commands::fetch_sigaa_enrollment_snapshot,
+        commands::fetch_sigaa_enrollment_receipt_pdf,
         commands::set_max_brightness,
         commands::share_image,
         commands::share_text_file,

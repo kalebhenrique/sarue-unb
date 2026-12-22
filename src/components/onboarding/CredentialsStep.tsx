@@ -1,6 +1,6 @@
 import React, { useImperativeHandle, useRef } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Lock } from 'lucide-react';
+import { ExternalLink, Lock } from 'lucide-react';
 import { openExternalUrl } from '@/lib/utils';
 import { PlatformAccountsAccordion } from './PlatformAccountsAccordion';
 
@@ -54,6 +54,7 @@ export const CredentialsStep: React.FC<CredentialsStepProps> = ({
               className="cursor-pointer font-bold underline underline-offset-2 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs"
             >
               Como protegemos seus dados
+              <ExternalLink className="inline w-3 h-3 stroke-[2.5] ml-1 -mt-0.5" aria-hidden="true" />
             </button>
           </span>
         </p>

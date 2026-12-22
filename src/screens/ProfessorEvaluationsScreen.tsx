@@ -106,6 +106,7 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
   const [aboutDialogOverride, setAboutDialogOverride] = useState<boolean | null>(
     null,
   );
+  const [formConfirmOpen, setFormConfirmOpen] = useState(false);
   const [initiallyMobile] = useState(() => isMobile);
   const [hasSeenAbout] = useState(() => {
     try {
@@ -758,9 +759,54 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
         icon={MessageSquarePlus}
         aria-label="Enviar relato"
         title="Enviar relato"
-        onClick={() => openExternalUrl(PROFESSOR_EVALUATIONS_FORM_URL)}
+        onClick={() => setFormConfirmOpen(true)}
         className="md:hidden"
       />
+
+      <Dialog open={formConfirmOpen} onOpenChange={setFormConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-2.5 mb-1">
+              <div
+                className="w-9 h-9 rounded-lg bg-neo-yellow text-ink border-2 border-ink flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <ExternalLink className="w-5 h-5 stroke-[2.5]" />
+              </div>
+              <DialogTitle>Abrir formulário externo</DialogTitle>
+            </div>
+            <DialogDescription className="text-xs font-medium leading-relaxed text-neutral-700 pt-1">
+              Você será redirecionado para uma fonte externa: um Google Forms
+              mantido pela comunidade acadêmica, fora do Saruê UnB.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="pt-0 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={() => setFormConfirmOpen(false)}
+              className="w-full sm:w-auto"
+            >
+              <span>Cancelar</span>
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={() => {
+                setFormConfirmOpen(false);
+                void openExternalUrl(PROFESSOR_EVALUATIONS_FORM_URL);
+              }}
+              className="w-full sm:w-auto"
+            >
+              <span>Abrir formulário</span>
+              <ExternalLink className="w-4 h-4 stroke-[2.5]" />
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageContainer>
   );
 };

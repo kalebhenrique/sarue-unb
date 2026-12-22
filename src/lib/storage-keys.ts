@@ -39,4 +39,5 @@ export const STORAGE_KEYS = {
   INSTITUTIONAL_EVALUATIONS_CACHE: 'sarue_institutional_evaluations_cache_v1',
   INSTITUTIONAL_QUESTIONNAIRE_CACHE: 'sarue_institutional_questionnaire_cache_v1',
   INSTITUTIONAL_EVALUATION_REMINDER: 'sarue_institutional_evaluation_reminder_v1',
+  ENROLLMENT_SNAPSHOT: 'sarue_enrollment_snapshot_v1',
 } as const;

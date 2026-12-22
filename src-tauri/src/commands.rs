@@ -1023,6 +1023,29 @@ pub async fn fetch_student_wallet(
 
 #[command]
 #[specta::specta]
+pub async fn fetch_sigaa_enrollment_snapshot(
+    matricula: String,
+    senha: String,
+) -> Result<crate::models::SigaaEnrollmentSnapshot, String> {
+    crate::sigaa_enrollment::fetch_enrollment_snapshot(matricula.trim(), &senha).await
+}
+
+#[command]
+#[specta::specta]
+pub async fn fetch_sigaa_enrollment_receipt_pdf(
+    app: AppHandle,
+    matricula: String,
+    senha: String,
+    kind: crate::models::EnrollmentFlowKind,
+) -> Result<String, String> {
+    let html =
+        crate::sigaa_enrollment::fetch_enrollment_receipt_html(matricula.trim(), &senha, kind)
+            .await?;
+    crate::html_pdf::render_html_to_pdf(&app, html).await
+}
+
+#[command]
+#[specta::specta]
 pub async fn connect_teams(
     app: AppHandle,
     email: Option<String>,

@@ -20,6 +20,7 @@ import {
   checkIsAutoSyncAllowed,
   fetchAndCacheRuMenus,
   fetchAndCacheStudentWallet,
+  fetchAndCacheEnrollmentSnapshot,
   findGradedFeedItemIds,
   getGoogleCalendarSyncPrefs,
   getNotificationSettings,
@@ -594,6 +595,20 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         console.warn(
           "[SyncContext] Falha ao sincronizar carteirinha/extrato do RU:",
           walletErr,
+        );
+      }
+
+      if (isCancelled()) return;
+
+      try {
+        await fetchAndCacheEnrollmentSnapshot(
+          sigaaCreds.matricula,
+          sigaaCreds.senha,
+        );
+      } catch (enrollErr) {
+        console.warn(
+          "[SyncContext] Falha ao sincronizar status e comprovantes de matrícula:",
+          enrollErr,
         );
       }
 
