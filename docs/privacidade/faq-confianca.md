@@ -18,7 +18,7 @@ Não. Não existe servidor backend do Saruê recebendo seus dados. Você pode co
 
 ## Como apago todos os meus dados?
 
-1. Abra **Configurações** no aplicativo e use a opção **"Zerar dados locais"** (remove banco SQLite e credenciais locais).
+1. Abra **Configurações** no aplicativo e use a opção **"Apagar Dados e Credenciais"** (remove banco SQLite e credenciais locais).
 2. Se você conectou o **Google Calendar**, desconecte no app e, se preferir, revogue o acesso em [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 3. Se ativou a pasta de backup **Sarue Vault**, apague a subpasta `Sarue Vault` do local escolhido.
 

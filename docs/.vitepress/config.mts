@@ -86,6 +86,7 @@ export default withMermaid({
             { text: '001 — Local-first sem backend', link: '/dev/adrs/001-local-first-sem-backend' },
             { text: '002 — Escopo mínimo Google Calendar', link: '/dev/adrs/002-escopo-minimo-google-calendar' },
             { text: '003 — Dados estáticos em gh-pages', link: '/dev/adrs/003-dados-estaticos-em-gh-pages' },
+            { text: '004 — Feedback anônimo sem telemetria', link: '/dev/adrs/004-feedback-anonimo-sem-telemetria' },
           ],
         },
       ],

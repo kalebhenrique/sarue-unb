@@ -14,6 +14,6 @@ Por segurança, o driver Rust em [`src-tauri/src/vault.rs`](https://github.com/k
 
 Você tem controle total para apagar seus dados a qualquer momento:
 
-1. No app, acesse **Configurações → Zerar dados locais**.
+1. No app, acesse **Configurações → Apagar Dados e Credenciais**.
 2. Caso tenha ativado a integração com **Google Calendar**, remova a permissão também em [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 3. Caso tenha usado o backup **Sarue Vault**, apague a subpasta correspondente no seu dispositivo.

@@ -53,6 +53,7 @@ Toda afirmação desta seção aponta diretamente para o arquivo responsável no
         <li><strong>UnB:</strong> <code>sigaa.unb.br</code>, <code>autenticacao.unb.br</code>, <code>aprender3.unb.br</code></li>
         <li><strong>Microsoft Teams (opcional):</strong> APIs oficiais Microsoft / Graph</li>
         <li><strong>Google Calendar (opcional):</strong> apenas agenda <em>"Saruê UnB"</em> (<code>calendar.app.created</code>)</li>
+        <li><strong>Feedback (opcional e manual):</strong> <code>www.sarue.app.br/api/feedback</code> (cria issue pública no GitHub)</li>
       </ul>
     </div>
     <div class="df-zone">

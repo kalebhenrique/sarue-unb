@@ -44,10 +44,19 @@ Usados somente se você ativar a sincronização automática da agenda:
 | :--- | :--- |
 | `kalebhenrique.github.io` | Leitura anônima dos JSONs públicos em `/sarue-unb/data/*.json` (cardápio RU, calendários, avaliações de docentes) |
 | `raw.githubusercontent.com` | Fallback de leitura dos mesmos JSONs públicos da branch `gh-pages` |
-| `docs.google.com` | Exportação CSV da planilha pública de avaliações de docentes (usada como fonte/scraper) |
+| `docs.google.com` | Exportação CSV da planilha pública de avaliações de docentes e link externo para o formulário (aberto no navegador) |
 | `github.com` / `api.github.com` | Verificação e download de versões no GitHub Releases (fora da Microsoft Store) |
 
-## 5. CSP do WebView (`tauri.conf.json`)
+## 5. Envio de feedback (opcional e manual)
+
+Acionado somente quando você envia uma mensagem pelo widget de feedback no app (`src/lib/feedback.ts`):
+
+| Domínio | Finalidade |
+| :--- | :--- |
+| `www.sarue.app.br` / `sarue.app.br` | Endpoint `POST /api/feedback` que cria uma **issue pública no GitHub** com o texto digitado (e, se marcado o checkbox opt-in, sistema operacional, versão do app e tela atual) |
+| `sarue-unb-site.vercel.app` | Origem de hospedagem/fallback do mesmo endpoint serverless na Vercel |
+
+## 6. CSP do WebView (`tauri.conf.json`)
 
 O frontend React roda dentro de uma política restrita que bloqueia carregamento arbitrário de scripts e requisições externas:
 
@@ -59,7 +68,7 @@ img-src 'self' asset: http://asset.localhost data:;
 font-src 'self'
 ```
 
-## Como auditar sozinho
+## 7. Como auditar sozinho
 
 No repositório clonado, você pode listar todos os domínios referenciados no código Rust com:
 
