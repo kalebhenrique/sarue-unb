@@ -1454,6 +1454,24 @@ export function useGrade() {
     [scheduleOptions]
   );
 
+  const applySuggestedClasses = useCallback(
+    (nextClasses: ScrapedClass[], count: number, suggestionNumber: number) => {
+      hasEditedGradeRef.current = true;
+      setHasUserEdited(true);
+      clearLockedClasses();
+      setEditedClasses(nextClasses);
+      setScheduleOptions([]);
+      setCurrentOptionIndex(0);
+      toast.add({
+        title: `Sugestão ${suggestionNumber} aplicada`,
+        description: `${count} ${count === 1 ? 'disciplina definida' : 'disciplinas definidas'} na grade.`,
+        type: 'success',
+        timeout: 4500,
+      });
+    },
+    [clearLockedClasses],
+  );
+
   // Indicador "Não salva": só acende após ação explícita do usuário E diferença real do snapshot salvo
   const isDirty = useMemo(() => {
     if (!hasUserEdited || savedSignature === null) return false;
@@ -1547,6 +1565,7 @@ export function useGrade() {
     clearGrade,
     generateCombinations,
     applyOption,
+    applySuggestedClasses,
     saveGrade,
     discardChanges,
     calendar,

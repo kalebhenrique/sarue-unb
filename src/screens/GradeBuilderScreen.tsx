@@ -41,6 +41,7 @@ import { DisciplineCatalog } from "../components/grade/DisciplineCatalog";
 import { ScheduleTimetable } from "../components/grade/ScheduleTimetable";
 import { OptionNavigator } from "../components/grade/OptionNavigator";
 import { GradeToolbar } from "../components/grade/GradeToolbar";
+import { ScheduleSuggestDialog } from "../components/grade/ScheduleSuggestDialog";
 import { DISCIPLINE_COLORS, type ShiftCode } from "../components/grade/types";
 
 export interface GradeBuilderScreenProps {
@@ -88,6 +89,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     year,
     period,
     setSemester,
+    allDisciplines,
     filteredDisciplines,
     mandatoryCount,
     electiveCount,
@@ -108,6 +110,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     clearGrade,
     generateCombinations,
     applyOption,
+    applySuggestedClasses,
     saveGrade,
     discardChanges,
     currentSemesterInfo,
@@ -163,6 +166,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
   const isMobile = useMediaQuery("(max-width: 767px)");
   // Bottom sheet mobile: Grade Horária montada
   const [scheduleSheetOpen, setScheduleSheetOpen] = useState(false);
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const [fabExpanded, setFabExpanded] = useState(false);
   const shownFabHintSemestersRef = useRef<Set<string>>(new Set());
   const shouldReduceMotion = useReducedMotion();
@@ -904,6 +908,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
                 isScraping={isScraping}
                 catalogError={catalogError}
                 onRetryCatalog={() => fetchClasses()}
+                onOpenSuggest={() => setSuggestOpen(true)}
               />
             </div>
 
@@ -917,6 +922,18 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       )}
 
       {/* Confirmação ao sair sem salvar alterações do planejamento */}
+      <ScheduleSuggestDialog
+        open={suggestOpen}
+        onOpenChange={setSuggestOpen}
+        allDisciplines={allDisciplines}
+        selectedClasses={selectedClasses}
+        blockedSlots={blockedSlots}
+        selectedShifts={selectedShifts}
+        curriculumMetaByCode={curriculumMetaByCode}
+        hasCourseProfile={hasCourseProfile}
+        onApplySuggestion={applySuggestedClasses}
+      />
+
       <Dialog
         open={Boolean(pendingLeave)}
         onOpenChange={(open) => {
