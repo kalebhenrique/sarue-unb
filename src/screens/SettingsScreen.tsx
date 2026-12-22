@@ -67,6 +67,7 @@ import { PatchNotesView } from "@/components/settings/PatchNotesView";
 import { ContributorsDialog } from "@/components/settings/ContributorsDialog";
 import { FeedbackWidget } from "@/components/feedback/FeedbackWidget";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
+import { openExternalUrl } from "@/lib/utils";
 import {
   isSoundEffectsEnabled,
   setSoundEffectsEnabled,
@@ -863,6 +864,32 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <span className="text-xs font-bold text-neutral-600 mt-4">
               © {new Date().getFullYear()} Kaleb Henrique
             </span>
+
+            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 mt-1.5 text-[11px] font-bold text-neutral-500">
+              <button
+                type="button"
+                onClick={() =>
+                  void openExternalUrl(
+                    "https://kalebhenrique.github.io/sarue-unb/privacidade/",
+                  )
+                }
+                className="cursor-pointer hover:text-black underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs transition-colors"
+              >
+                Privacidade e Auditoria de Rede
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() =>
+                  void openExternalUrl(
+                    "https://github.com/kalebhenrique/sarue-unb/blob/main/SECURITY.md",
+                  )
+                }
+                className="cursor-pointer hover:text-black underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue rounded-xs transition-colors"
+              >
+                Segurança
+              </button>
+            </div>
           </div>
         </section>
       </div>
