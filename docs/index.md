@@ -14,7 +14,7 @@ lastUpdated: false
 
 Aqui estão os detalhes de como o app funciona no seu computador ou celular: onde suas senhas e notas ficam guardadas, com quais endereços o app conversa, como instalar com segurança e como o código é organizado.
 
-Tudo aqui aponta para o repositório público. [`kalebhenrique/sarue-unb`](https://github.com/kalebhenrique/sarue-unb).
+Tudo aqui aponta para o repositório público [`kalebhenrique/sarue-unb`](https://github.com/kalebhenrique/sarue-unb).
 
 <div class="docs-grid">
 
