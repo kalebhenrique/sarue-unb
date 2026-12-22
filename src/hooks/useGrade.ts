@@ -181,26 +181,6 @@ export function getActiveGradePeriod(): { year: string; period: string } {
   }
 }
 
-function readStoredShifts(): ShiftCode[] {
-  try {
-    const storedMulti = localStorage.getItem('sarue_grade_shifts');
-    if (storedMulti) {
-      const parsed = JSON.parse(storedMulti) as unknown;
-      if (Array.isArray(parsed)) {
-        const valid = parsed.filter(
-          (s): s is ShiftCode => s === 'M' || s === 'T' || s === 'N',
-        );
-        if (valid.length > 0) return valid;
-      }
-    }
-    const legacy = localStorage.getItem('sarue_grade_shift');
-    if (legacy === 'M' || legacy === 'T' || legacy === 'N') {
-      return [legacy];
-    }
-  } catch {}
-  return ['M', 'T', 'N'];
-}
-
 export function useGrade() {
   const container = useContainer();
 
@@ -211,8 +191,8 @@ export function useGrade() {
       normalizeAndSortSemestersDesc(deriveDefaultSemesters()),
   );
 
-  // Preferência de turnos multi-select persiste entre visitas e filtra catálogo + solver
-  const [selectedShifts, setSelectedShiftsState] = useState<ShiftCode[]>(readStoredShifts);
+  // Sempre libera os 3 turnos após remover os checkboxes globais da toolbar
+  const [selectedShifts, setSelectedShiftsState] = useState<ShiftCode[]>(['M', 'T', 'N']);
 
   const setSelectedShifts = useCallback((shifts: ShiftCode[]) => {
     const order: ShiftCode[] = ['M', 'T', 'N'];
@@ -803,7 +783,7 @@ export function useGrade() {
       setBlockedSlots(new Set(blockedMap[targetSemKey] ?? []));
       const lockedMap = readSemesterStringMap(STORAGE_KEYS.GRADE_LOCKED_CLASSES);
       setLockedClassIds(new Set(lockedMap[targetSemKey] ?? []));
-      setSelectedShiftsState(readStoredShifts());
+      setSelectedShiftsState(['M', 'T', 'N']);
       hasEditedGradeRef.current = false;
       setHasUserEdited(false);
       loadSemesterGrade();

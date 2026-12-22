@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Save, Shuffle, Trash2 } from "lucide-react";
-import { Badge, Button, Checkbox, SegmentedControl } from "@/components/ui";
+import { Save, Shuffle, Sparkles, Trash2 } from "lucide-react";
+import { Badge, Button, SegmentedControl } from "@/components/ui";
 import { FilterSelect } from "@/components/ui/filter-select";
 import type { SemesterOption } from "@/core";
 import type { GradeViewMode } from "@/hooks/useGrade";
-import { SHIFT_OPTIONS, type ShiftCode } from "./types";
 
 export interface GradeToolbarProps {
   activeMode: GradeViewMode;
@@ -16,12 +15,11 @@ export interface GradeToolbarProps {
   year: string;
   period: string;
   onSelectSemester: (year: string, period: string) => void;
-  selectedShifts: readonly ShiftCode[];
-  onToggleShift: (shift: ShiftCode) => void;
   selectedCount: number;
   isDirty: boolean;
   isSolving: boolean;
   isSaving: boolean;
+  onOpenSuggest: () => void;
   onGenerateCombinations: () => void;
   onSaveGrade: () => void;
   onClearGrade: () => void;
@@ -37,12 +35,11 @@ export const GradeToolbar: React.FC<GradeToolbarProps> = ({
   year,
   period,
   onSelectSemester,
-  selectedShifts,
-  onToggleShift,
   selectedCount,
   isDirty,
   isSolving,
   isSaving,
+  onOpenSuggest,
   onGenerateCombinations,
   onSaveGrade,
   onClearGrade,
@@ -74,11 +71,6 @@ export const GradeToolbar: React.FC<GradeToolbarProps> = ({
         label: `${s.year}.${s.period}`,
       })),
     [semesters],
-  );
-
-  const activeShiftSet = useMemo(
-    () => new Set<ShiftCode>(selectedShifts),
-    [selectedShifts],
   );
 
   return (
@@ -165,36 +157,24 @@ export const GradeToolbar: React.FC<GradeToolbarProps> = ({
         />
       </div>
 
-      {/* Linha 2 (Montar Grade): Turnos visíveis no mobile e desktop; ações completas no desktop (no mobile ficam no Bottom Sheet da grade) */}
+      {/* Linha 2 (Montar Grade): Sugerir Grade no lugar dos turnos; ações completas no desktop (Salvar e Limpar apenas com ícones) */}
       {activeMode === "plan" ? (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-3 pt-1">
-          <div
-            role="group"
-            aria-label="Turnos exibidos na grade"
-            className="flex items-center gap-4 flex-wrap min-h-[32px] md:min-h-[36px]"
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={onOpenSuggest}
+            className="h-9 px-3.5 text-xs w-full md:w-auto shrink-0"
           >
-            {SHIFT_OPTIONS.map((opt) => {
-              const checked = activeShiftSet.has(opt.value);
-              return (
-                <label
-                  key={opt.value}
-                  className="cursor-pointer inline-flex items-center gap-2 text-xs font-bold text-black select-none"
-                >
-                  <Checkbox
-                    checked={checked}
-                    onCheckedChange={() => onToggleShift(opt.value)}
-                    className="data-checked:bg-neo-blue data-checked:text-white hover:bg-neutral-100"
-                  />
-                  <span>{opt.label}</span>
-                </label>
-              );
-            })}
-          </div>
+            <Sparkles className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>Sugerir Grade</span>
+          </Button>
 
           <div className="hidden md:flex flex-wrap items-center gap-2 shrink-0">
             <Button
               type="button"
-              variant="primary"
+              variant="outline"
               size="sm"
               onClick={onGenerateCombinations}
               disabled={selectedCount === 0 || isSolving}
@@ -209,21 +189,22 @@ export const GradeToolbar: React.FC<GradeToolbarProps> = ({
 
             <Button
               type="button"
-              variant="accent"
-              size="sm"
+              variant="outline"
+              size="icon"
               onClick={onSaveGrade}
-              disabled={isSaving}
+              disabled={isSaving || !isDirty}
               isLoading={isSaving}
-              className="h-9 px-3.5 text-xs"
+              aria-label={isDirty ? "Salvar grade" : "Sem alterações para salvar"}
+              title={isDirty ? "Salvar grade" : "Sem alterações para salvar"}
+              className="h-9 w-9 p-0"
             >
-              {!isSaving ? <Save className="w-3.5 h-3.5 stroke-[2.5]" /> : null}
-              <span>Salvar</span>
+              {!isSaving ? <Save className="w-4 h-4 stroke-[2.5]" /> : null}
             </Button>
 
             <Button
               type="button"
               variant={effectiveConfirmingClear ? "destructive" : "outline"}
-              size="sm"
+              size="icon"
               onClick={handleClearClick}
               disabled={selectedCount === 0}
               aria-label={
@@ -231,10 +212,14 @@ export const GradeToolbar: React.FC<GradeToolbarProps> = ({
                   ? "Confirmar limpeza da grade"
                   : "Limpar turmas da grade"
               }
-              className="h-9 px-3 text-xs"
+              title={
+                effectiveConfirmingClear
+                  ? "Clique novamente para limpar"
+                  : "Limpar turmas da grade"
+              }
+              className="h-9 w-9 p-0"
             >
-              <Trash2 className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Limpar</span>
+              <Trash2 className="w-4 h-4 stroke-[2.5]" />
             </Button>
           </div>
         </div>

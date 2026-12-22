@@ -52,6 +52,7 @@ export interface ScheduleTimetableProps {
   isSolving?: boolean;
   onSaveGrade?: () => void;
   isSaving?: boolean;
+  isDirty?: boolean;
   onClearGrade?: () => void;
   onRemoveClass?: (classId: string) => void;
 }
@@ -94,6 +95,7 @@ export const ScheduleTimetable = memo(
         isSolving = false,
         onSaveGrade,
         isSaving = false,
+        isDirty = false,
         onClearGrade,
         onRemoveClass,
       },
@@ -380,7 +382,7 @@ export const ScheduleTimetable = memo(
                     type="button"
                     variant="accent"
                     onClick={onSaveGrade}
-                    disabled={isSaving}
+                    disabled={isSaving || !isDirty}
                     isLoading={isSaving}
                     className="h-9 flex-1 min-w-0 px-2.5 text-xs rounded-xl"
                   >

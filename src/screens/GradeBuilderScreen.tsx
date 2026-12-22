@@ -136,7 +136,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     clearLockedClasses,
     selectedShifts,
     setSelectedShifts,
-    toggleShift,
     blockedDisciplineCodes,
     shiftBlockedDisciplineCodes,
     currentEnrolledClasses,
@@ -773,6 +772,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
           isSolving={isSolving}
           onSaveGrade={saveGrade}
           isSaving={isSaving}
+          isDirty={isDirty}
           onClearGrade={clearGrade}
           onRemoveClass={removeClass}
         />
@@ -807,12 +807,11 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
         year={year}
         period={period}
         onSelectSemester={handleSemesterChange}
-        selectedShifts={selectedShifts}
-        onToggleShift={toggleShift}
         selectedCount={selectedClasses.length}
         isDirty={isDirty}
         isSolving={isSolving}
         isSaving={isSaving}
+        onOpenSuggest={() => setSuggestOpen(true)}
         onGenerateCombinations={() => runSolver(selectedShifts)}
         onSaveGrade={saveGrade}
         onClearGrade={clearGrade}
@@ -908,7 +907,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
                 isScraping={isScraping}
                 catalogError={catalogError}
                 onRetryCatalog={() => fetchClasses()}
-                onOpenSuggest={() => setSuggestOpen(true)}
               />
             </div>
 

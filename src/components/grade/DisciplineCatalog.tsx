@@ -21,7 +21,6 @@ import {
   Lock,
   AlertTriangle,
   SlidersHorizontal,
-  Sparkles,
 } from "lucide-react";
 import type {
   Department,
@@ -64,7 +63,6 @@ export interface DisciplineCatalogProps {
   isScraping?: boolean;
   catalogError?: string | null;
   onRetryCatalog?: () => void;
-  onOpenSuggest?: () => void;
 }
 
 type ScheduleFilterInputMode = "matrix" | "code";
@@ -425,7 +423,6 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
   isScraping = false,
   catalogError = null,
   onRetryCatalog,
-  onOpenSuggest,
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const shouldReduceMotion = useReducedMotion();
@@ -593,32 +590,17 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
       {/* Cabeçalho + Segmented Control (Obrigatórias | Optativas | Toda a UnB) + Busca + Filtros */}
       <div className="p-3.5 sm:p-4 border-b-2 border-black/10 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="text-sm font-extrabold tracking-tight text-black leading-tight">
-              Catálogo de disciplinas
-            </h3>
-            <span
-              className="block text-[11px] font-bold text-neutral-600 tabular-nums mt-0.5"
-              aria-live="polite"
-            >
-              {hasAnyCatalogFilter && filteredDisciplines.length > 0
-                ? `${displayItems.length} de ${filteredDisciplines.length} disciplinas`
-                : `${displayItems.length} ${displayItems.length === 1 ? "disciplina" : "disciplinas"}`}
-            </span>
-          </div>
-
-          {onOpenSuggest ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onOpenSuggest}
-              className="h-8 px-2.5 text-xs shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Sugerir</span>
-            </Button>
-          ) : null}
+          <h3 className="text-sm font-extrabold tracking-tight text-black">
+            Catálogo de disciplinas
+          </h3>
+          <span
+            className="text-xs font-bold text-neutral-600 tabular-nums shrink-0"
+            aria-live="polite"
+          >
+            {hasAnyCatalogFilter && filteredDisciplines.length > 0
+              ? `${displayItems.length} de ${filteredDisciplines.length}`
+              : `${displayItems.length} ${displayItems.length === 1 ? "disciplina" : "disciplinas"}`}
+          </span>
         </div>
 
         <SegmentedControl
