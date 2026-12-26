@@ -96,6 +96,24 @@ export const CoursesScreen: React.FC = () => {
     [disciplines, academicProfile],
   );
 
+  const visibleUnmatchedCourses = useMemo(
+    () =>
+      unmatchedCourses.filter(
+        (c) =>
+          !isDisciplineGradedInProfile(
+            {
+              code: c.code,
+              name: c.name,
+              semester: c.semester,
+              aprenderCourses: [],
+              teamsCourses: [],
+            },
+            academicProfile,
+          ),
+      ),
+    [unmatchedCourses, academicProfile],
+  );
+
   const currentSemesterTotalHours = useMemo(() => {
     const workloadByCode = new Map<string, number>();
     for (const d of academicProfile?.completedDisciplines ?? []) {
@@ -194,12 +212,11 @@ export const CoursesScreen: React.FC = () => {
 
   const activeResolvingCourse =
     resolvingCourse ??
-    (!dismissedAutoUnmatched ? (unmatchedCourses[0] ?? null) : null);
+    (!dismissedAutoUnmatched ? (visibleUnmatchedCourses[0] ?? null) : null);
 
   if (
     coursesView === "current" &&
-    isLoading &&
-    !hasLoadedOnce &&
+    ((isLoading && !hasLoadedOnce) || isLoadingAcademicProfile) &&
     !selectedDiscipline
   ) {
     return <CoursesSkeleton />;
@@ -287,20 +304,20 @@ export const CoursesScreen: React.FC = () => {
         />
       ) : (
         <>
-          {unmatchedCourses.length > 0 ? (
+          {visibleUnmatchedCourses.length > 0 ? (
             <>
               <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 bg-pastel-yellow dark:bg-paper shadow-(--neo-card-shadow-sm) border-2 border-ink dark:border-l-[6px] dark:border-l-neo-yellow rounded-lg text-xs font-extrabold text-black">
                 <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
                   <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 stroke-[2.5]" />
                   <span className="truncate">
-                    {unmatchedCourses.length === 1
+                    {visibleUnmatchedCourses.length === 1
                       ? "1 turma externa aguarda associação"
-                      : `${unmatchedCourses.length} turmas externas aguardam associação`}
+                      : `${visibleUnmatchedCourses.length} turmas externas aguardam associação`}
                   </span>
                 </span>
                 <button
                   type="button"
-                  onClick={() => setResolvingCourse(unmatchedCourses[0])}
+                  onClick={() => setResolvingCourse(visibleUnmatchedCourses[0])}
                   className="cursor-pointer shrink-0 px-2.5 py-1 rounded-md border-2 border-ink bg-neo-blue text-white font-black text-[11px]"
                 >
                   Associar
@@ -312,9 +329,9 @@ export const CoursesScreen: React.FC = () => {
                 variant="yellow"
                 icon={AlertCircle}
                 title={
-                  unmatchedCourses.length === 1
+                  visibleUnmatchedCourses.length === 1
                     ? "1 turma externa aguarda associação"
-                    : `${unmatchedCourses.length} turmas externas aguardam associação`
+                    : `${visibleUnmatchedCourses.length} turmas externas aguardam associação`
                 }
                 description="Associe para exibir os comunicados e tarefas na matéria oficial do SIGAA ou direcione para a seção Outros."
                 aside={
@@ -322,7 +339,7 @@ export const CoursesScreen: React.FC = () => {
                     type="button"
                     variant="default"
                     size="sm"
-                    onClick={() => setResolvingCourse(unmatchedCourses[0])}
+                    onClick={() => setResolvingCourse(visibleUnmatchedCourses[0])}
                     className="cursor-pointer shrink-0 flex items-center gap-1.5 text-xs bg-neo-blue text-white hover:bg-neo-blueHover"
                   >
                     <Link2 className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -391,17 +408,17 @@ export const CoursesScreen: React.FC = () => {
             course={activeResolvingCourse}
             disciplines={disciplines}
             isOpen={Boolean(activeResolvingCourse)}
-            pendingTotal={unmatchedCourses.length}
+            pendingTotal={visibleUnmatchedCourses.length}
             onAssociate={async (aprenderId, sigaaId) => {
               await associateCourse(aprenderId, sigaaId, false);
-              const remaining = unmatchedCourses.filter(
+              const remaining = visibleUnmatchedCourses.filter(
                 (c) => c.id !== aprenderId,
               );
               setResolvingCourse(remaining[0] ?? null);
             }}
             onIgnore={async (aprenderId) => {
               await associateCourse(aprenderId, null, true);
-              const remaining = unmatchedCourses.filter(
+              const remaining = visibleUnmatchedCourses.filter(
                 (c) => c.id !== aprenderId,
               );
               setResolvingCourse(remaining[0] ?? null);
