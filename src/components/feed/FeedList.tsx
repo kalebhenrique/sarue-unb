@@ -392,7 +392,7 @@ export const FeedList: React.FC<FeedListProps> = ({
                       ? !(isPastSemester && !hasSigaaCourse)
                       : !isTeams && Boolean(att.url);
                     const chipClass =
-                      "relative inline-flex items-center gap-2 max-w-full sm:max-w-[360px] rounded-xl border-2 border-ink bg-paper px-3.5 py-1.5 shadow-neo-sm overflow-hidden transition-all";
+                      "relative inline-flex items-center gap-2 max-w-full sm:max-w-[360px] rounded-xl border-2 border-ink bg-paper px-3.5 py-1.5 shadow-neo-sm overflow-hidden transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out";
 
                     if (!canAction) {
                       return (

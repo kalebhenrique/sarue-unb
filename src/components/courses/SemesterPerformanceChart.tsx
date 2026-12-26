@@ -303,7 +303,7 @@ export const SemesterPerformanceChart: React.FC<
 
               const interactiveProps = !isMobile
                 ? {
-                    className: "cursor-pointer focus:outline-none",
+                    className: "cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-neo-blue focus-visible:outline-offset-2",
                     tabIndex: 0,
                     role: "button" as const,
                     "aria-label": `Ir para o semestre ${sem.label}: média ${formatIndex(sem.semesterIra)}, IRA acumulado ${formatIndex(sem.cumulativeIra)}`,

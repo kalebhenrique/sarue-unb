@@ -34,7 +34,7 @@ export const FeedDeleteDialog: React.FC<FeedDeleteDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-correction-red-strong">
+          <DialogTitle className="text-ink-error">
             {isSingle
               ? "Apagar item permanentemente"
               : `Apagar ${count} itens permanentemente`}

@@ -8,7 +8,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Unlink,
-  X,
 } from 'lucide-react';
 import {
   Alert,
@@ -377,14 +376,6 @@ export const CalendarSyncDialog: React.FC<CalendarSyncDialogProps> = ({
               <CalendarSync className="w-5 h-5 stroke-[2.5] text-blue-ink shrink-0" />
               Sincronizar agenda
             </h2>
-            <button
-              type="button"
-              aria-label="Fechar"
-              onClick={() => handleClose(false)}
-              className="cursor-pointer flex h-8 w-8 items-center justify-center rounded-lg text-black transition-colors duration-150 hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
-            >
-              <X className="w-4 h-4 stroke-[2.5]" />
-            </button>
           </div>
           {bodyContent}
         </div>

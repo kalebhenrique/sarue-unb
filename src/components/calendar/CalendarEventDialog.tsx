@@ -166,7 +166,7 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
           className="text-xs font-black uppercase tracking-wider text-black block"
         >
           Título do Evento{" "}
-          {!isReadOnly && <span className="text-correction-red-strong">*</span>}
+          {!isReadOnly && <span className="text-ink-error">*</span>}
         </label>
         <textarea
           id="event-title-input"
@@ -267,7 +267,7 @@ const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
       <div className="space-y-1.5 min-w-0">
         <label className="text-xs font-black uppercase tracking-wider text-black block">
           Período do Evento{" "}
-          {!isReadOnly && <span className="text-correction-red-strong">*</span>}
+          {!isReadOnly && <span className="text-ink-error">*</span>}
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center min-w-0">
           <div className="space-y-1 min-w-0">

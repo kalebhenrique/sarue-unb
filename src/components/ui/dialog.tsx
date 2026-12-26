@@ -117,7 +117,7 @@ function DialogContent({
               <DialogPrimitive.Close
                 data-slot="dialog-close"
                 className={cn(
-                  "cursor-pointer absolute right-4 top-4 p-1 rounded-xl border-2 border-ink bg-paper hover:bg-neutral-100 text-black shadow-[2px_2px_0px_0px_var(--neo-shadow)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_0px_var(--neo-shadow)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out",
+                  "cursor-pointer absolute right-4 top-4 p-2 md:p-1.5 rounded-xl border-2 border-ink bg-paper hover:bg-neutral-100 text-black shadow-[2px_2px_0px_0px_var(--neo-shadow)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_0px_var(--neo-shadow)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out",
                   mobileFullscreen && "hidden md:inline-flex",
                 )}
               >

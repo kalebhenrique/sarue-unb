@@ -376,7 +376,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       aria-label="Status da sincronização"
       onMouseEnter={clearCloseTimer}
       onMouseLeave={scheduleSyncPanelClose}
-      className="w-80 rounded-lg border-2 border-ink bg-canvas overflow-hidden outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 ease-out data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0"
+      className="w-80 rounded-lg border-2 border-ink bg-canvas overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-neo-blue origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 ease-out data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0"
     >
       {syncSteps ? (
         <SyncStatusTooltip
@@ -507,10 +507,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onClick={() => onSelectTab(item.id)}
                       title={item.label}
                       aria-current={isActive ? "page" : undefined}
-                      className={`cursor-pointer w-full flex items-center select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper transition-colors duration-150 py-3.5 px-4 overflow-hidden ${
+                      className={`relative cursor-pointer w-full flex items-center select-none focus-visible:z-10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset transition-colors duration-150 py-3.5 px-4 overflow-hidden ${
                         isActive
-                          ? "bg-neo-blue text-white font-black"
-                          : "bg-paper text-neutral-800 hover:bg-neutral-100 font-bold"
+                          ? "bg-neo-blue text-white font-black focus-visible:ring-white"
+                          : "bg-paper text-neutral-800 hover:bg-neutral-100 font-bold focus-visible:ring-neo-blue"
                       }`}
                     >
                       <div className="w-[42px] h-6 shrink-0 flex items-center justify-center relative">

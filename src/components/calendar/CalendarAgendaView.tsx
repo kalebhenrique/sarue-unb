@@ -82,7 +82,7 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
     return (
       <div
         key={dateStr}
-        className="bg-paper border-2 border-ink rounded-xl p-4 sm:p-5 shadow-(--neo-card-shadow) transition-all"
+        className="bg-paper border-2 border-ink rounded-xl p-4 sm:p-5 shadow-(--neo-card-shadow) transition-[background-color,border-color,box-shadow] duration-150 ease-out"
       >
         {/* Header da Data */}
         <div className="flex items-center justify-between pb-3 border-b-2 border-black/10 mb-3">
@@ -167,7 +167,7 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
           <button
             type="button"
             onClick={() => setShowPast((prev) => !prev)}
-            className="w-full flex items-center justify-between p-3 rounded-xl border-2 border-ink bg-canvas hover:bg-neutral-200 dark:hover:bg-neutral-300 font-black text-xs text-black cursor-pointer shadow-[2px_2px_0px_0px_var(--neo-shadow)] transition-all"
+            className="w-full flex items-center justify-between p-3 rounded-xl border-2 border-ink bg-canvas hover:bg-neutral-200 dark:hover:bg-neutral-300 font-black text-xs text-black cursor-pointer shadow-[2px_2px_0px_0px_var(--neo-shadow)] transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out"
           >
             <span>
               {showPast ? "Ocultar" : "Ver"} eventos anteriores (

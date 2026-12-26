@@ -1180,7 +1180,7 @@ export const RuScreen: React.FC = () => {
 
             <p
               className={`text-3xl font-bold tracking-tight tabular-nums leading-none ${
-                wallet.ruBalance ? "text-black" : "text-neutral-400"
+                wallet.ruBalance ? "text-black" : "text-neutral-500"
               }`}
             >
               {wallet.ruBalance ?? "—"}

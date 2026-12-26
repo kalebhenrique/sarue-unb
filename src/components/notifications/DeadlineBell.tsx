@@ -258,7 +258,7 @@ export const DeadlineBell: React.FC<{
         >
           <PopoverPrimitive.Popup
             aria-label="Notificações"
-            className="w-[min(420px,calc(100vw-2rem))] max-h-[min(28rem,var(--available-height))] flex flex-col overflow-hidden rounded-lg border-2 border-ink bg-canvas outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 ease-out data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0"
+            className="w-[min(420px,calc(100vw-2rem))] max-h-[min(28rem,var(--available-height))] flex flex-col overflow-hidden rounded-lg border-2 border-ink bg-canvas outline-none focus-visible:ring-2 focus-visible:ring-neo-blue origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 ease-out data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0"
           >
             {/* Cabeçalho do painel */}
             <div className="flex items-center justify-between px-4 py-3 border-b-2 border-ink/15 shrink-0">

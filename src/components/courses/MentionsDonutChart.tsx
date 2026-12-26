@@ -136,7 +136,7 @@ export const MentionsDonutChart: React.FC<MentionsDonutChartProps> = ({
         >
           {slices.items.length === 1 ? (
             <g
-              className="cursor-pointer focus:outline-none"
+              className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-neo-blue focus-visible:outline-offset-2"
               tabIndex={0}
               role="button"
               aria-label={`Menção ${slices.items[0].mention}: ${slices.items[0].count} (100%)`}
@@ -192,7 +192,7 @@ export const MentionsDonutChart: React.FC<MentionsDonutChartProps> = ({
                       ? `translate(${dx.toFixed(1)}, ${dy.toFixed(1)})`
                       : undefined
                   }
-                  className="cursor-pointer transition-[transform,fill-opacity] duration-150 ease-out focus:outline-none"
+                  className="cursor-pointer transition-[transform,fill-opacity] duration-150 ease-out focus:outline-none focus-visible:outline-2 focus-visible:outline-neo-blue focus-visible:outline-offset-2"
                   tabIndex={0}
                   role="button"
                   aria-pressed={isSelected}

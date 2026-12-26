@@ -71,7 +71,13 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
   useEffect(() => {
     if (!isDragging) return;
 
-    const handleMouseUp = () => {
+    const resetDrag = () => {
+      setIsDragging(false);
+      setDragStart(null);
+      setDragHover(null);
+    };
+
+    const handlePointerUp = () => {
       const { dragStart: startCell, dragHover: hoverCell, onAddEventOnDate: addEvent, onSelectDate: selectDate } =
         dragRef.current;
       if (startCell && hoverCell) {
@@ -83,23 +89,23 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
           selectDate(startCell);
         }
       }
-      setIsDragging(false);
-      setDragStart(null);
-      setDragHover(null);
+      resetDrag();
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setIsDragging(false);
-        setDragStart(null);
-        setDragHover(null);
+        resetDrag();
       }
     };
 
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', resetDrag);
+    window.addEventListener('blur', resetDrag);
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', resetDrag);
+      window.removeEventListener('blur', resetDrag);
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isDragging]);
@@ -279,14 +285,14 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                           onSelectDate(cell.date);
                         }
                       }}
-                      onMouseDown={(e) => {
-                        if (e.button !== 0) return;
+                      onPointerDown={(e) => {
+                        if (e.pointerType !== 'mouse' || e.button !== 0) return;
                         setIsDragging(true);
                         setDragStart(cell.date);
                         setDragHover(cell.date);
                       }}
-                      onMouseEnter={() => {
-                        if (isDragging) {
+                      onPointerEnter={(e) => {
+                        if (isDragging && e.pointerType === 'mouse') {
                           setDragHover(cell.date);
                         }
                       }}
@@ -311,7 +317,7 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                         ) : (
                           <span
                             className={`font-black text-xs md:text-sm leading-none ${
-                              cell.isCurrentMonth ? 'text-black' : 'text-neutral-400'
+                              cell.isCurrentMonth ? 'text-black' : 'text-neutral-500'
                             }`}
                           >
                             {cell.dayNumber}
@@ -320,13 +326,14 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
 
                         <button
                           type="button"
-                          onMouseDown={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             onAddEventOnDate(cell.date, cell.date);
                           }}
                           title={`Adicionar evento em ${cell.date}`}
-                          className="hidden md:inline-flex cursor-pointer opacity-0 group-hover:opacity-100 p-0.5 rounded-md border-2 border-ink bg-chalk-green hover:bg-chalk-green-hover text-black shadow-[1px_1px_0px_0px_var(--neo-shadow)] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+                          aria-label={`Adicionar evento em ${cell.date}`}
+                          className="hidden md:inline-flex cursor-pointer opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 p-1 rounded-md border-2 border-ink bg-neo-green hover:bg-neo-greenHover text-ink shadow-[1px_1px_0px_0px_var(--neo-shadow)] transition-[transform,box-shadow,background-color,border-color,opacity] duration-150 ease-out hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
                         >
                           <Plus className="w-3 h-3 stroke-[3]" />
                         </button>
@@ -373,7 +380,7 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                           <span
                             aria-label="Contém prazo importante"
                             title="Contém prazo ou trancamento importante"
-                            className="w-2 h-2 rounded-full bg-correction-red border border-ink ml-auto shrink-0"
+                            className="w-2 h-2 rounded-full bg-neo-coral border border-ink ml-auto shrink-0"
                           />
                         )}
                       </div>

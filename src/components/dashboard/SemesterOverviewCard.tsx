@@ -486,7 +486,7 @@ export const SemesterOverviewCard: React.FC = () => {
                         key={evt.id}
                         type="button"
                         onClick={handleOpenCalendar}
-                        className={`cursor-pointer w-full text-left flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg border-2 ${color.border} ${color.bg} hover:brightness-[0.97] dark:hover:brightness-110 transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue`}
+                        className={`cursor-pointer w-full text-left flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg border-2 ${color.border} ${color.bg} hover:brightness-[0.97] dark:hover:brightness-110 transition-[filter,background-color,border-color] duration-150 ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue`}
                       >
                         <span
                           className={`text-xs font-black tabular-nums shrink-0 min-w-[48px] ${color.accentText}`}

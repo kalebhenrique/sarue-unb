@@ -172,7 +172,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 className={`cursor-pointer p-1 rounded-md transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue ${
                   resolvedTheme === "light"
                     ? "text-black"
-                    : "text-neutral-400 hover:text-neutral-600"
+                    : "text-neutral-500 hover:text-neutral-700"
                 }`}
               >
                 <Sun className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -194,7 +194,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
                 className={`cursor-pointer p-1 rounded-md transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue ${
                   resolvedTheme === "dark"
                     ? "text-black"
-                    : "text-neutral-400 hover:text-neutral-600"
+                    : "text-neutral-500 hover:text-neutral-700"
                 }`}
               >
                 <Moon className="w-3.5 h-3.5 stroke-[2.5]" />

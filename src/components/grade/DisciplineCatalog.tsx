@@ -775,7 +775,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Limpar busca"
-                className="cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
+                className="cursor-pointer absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-neutral-500 hover:text-black focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
               >
                 <X className="w-3.5 h-3.5 stroke-[2.5]" />
               </button>
