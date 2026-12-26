@@ -232,6 +232,11 @@ body {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
+::selection {
+  background-color: var(--color-neo-yellow);
+  color: var(--color-ink);
+}
+
 /* Grid sutil de fundo estilo neobrutalism.dev */
 .bg-grid {
   background-color: var(--color-canvas);

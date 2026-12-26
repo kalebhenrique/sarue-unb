@@ -625,7 +625,7 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
               mantida pela comunidade de estudantes. Antes de serem publicados
               no app,{" "}
               <strong className="font-bold bg-neo-green text-ink px-1 py-0.5 rounded-sm box-decoration-clone">
-                os relatos passam por REVISÃO
+                os relatos passam por revisão manual
               </strong>
               . Ainda assim, cada opinião reflete a visão de quem escreveu e
               pode estar desatualizada ou enviesada. Use as avaliações como
