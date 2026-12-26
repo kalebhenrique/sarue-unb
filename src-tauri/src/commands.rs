@@ -2503,11 +2503,22 @@ pub async fn google_calendar_revoke_token(token: String) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn google_calendar_ensure_calendar(
+    app: AppHandle,
     access_token: String,
     existing_calendar_id: Option<String>,
 ) -> Result<crate::google_calendar::GoogleCalendarInfo, String> {
-    crate::google_calendar::ensure_sarue_calendar(&access_token, existing_calendar_id.as_deref())
-        .await
+    let data_dir = app.path().app_local_data_dir().ok();
+    let summary = crate::google_calendar::calendar_summary_for_app_context(
+        &app.config().identifier,
+        data_dir.as_deref(),
+        cfg!(debug_assertions),
+    );
+    crate::google_calendar::ensure_sarue_calendar(
+        &access_token,
+        existing_calendar_id.as_deref(),
+        summary,
+    )
+    .await
 }
 
 #[tauri::command]

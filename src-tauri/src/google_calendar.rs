@@ -15,8 +15,42 @@ const GOOGLE_REVOKE_ENDPOINT: &str = "https://oauth2.googleapis.com/revoke";
 const GOOGLE_CALENDAR_API_BASE: &str = "https://www.googleapis.com/calendar/v3";
 const DEFAULT_TIMEZONE: &str = "America/Sao_Paulo";
 const SARUE_CALENDAR_SUMMARY: &str = "Saruê UnB";
+const SARUE_CALENDAR_SUMMARY_PREVIEW: &str = "Saruê UnB (Preview)";
+const SARUE_CALENDAR_SUMMARY_DEV: &str = "Saruê UnB (Dev)";
 const SARUE_CALENDAR_DESCRIPTION: &str =
     "Agenda acadêmica sincronizada automaticamente pelo Saruê UnB.";
+
+pub fn calendar_summary_for_app_context(
+    identifier: &str,
+    data_dir: Option<&std::path::Path>,
+    is_debug: bool,
+) -> &'static str {
+    if identifier.ends_with(".preview") {
+        return SARUE_CALENDAR_SUMMARY_PREVIEW;
+    }
+    if identifier.ends_with(".dev") {
+        return SARUE_CALENDAR_SUMMARY_DEV;
+    }
+    // No Android preview/dev, `scripts/tauri-cli.mjs` altera o applicationId no Gradle
+    // mantendo `tauri.conf.json` como `br.unb.sarue`; o caminho de dados revela o pacote real.
+    if let Some(dir) = data_dir {
+        for component in dir.components() {
+            if let Some(part) = component.as_os_str().to_str() {
+                if part == "br.unb.sarue.preview" {
+                    return SARUE_CALENDAR_SUMMARY_PREVIEW;
+                }
+                if part == "br.unb.sarue.dev" {
+                    return SARUE_CALENDAR_SUMMARY_DEV;
+                }
+            }
+        }
+    }
+    if is_debug {
+        SARUE_CALENDAR_SUMMARY_DEV
+    } else {
+        SARUE_CALENDAR_SUMMARY
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -164,15 +198,19 @@ fn url_decode(input: &str) -> String {
                 out.push(b' ');
                 i += 1;
             }
-            b'%' if i + 2 < bytes.len() => {
-                let hex = &input[i + 1..i + 3];
-                if let Ok(val) = u8::from_str_radix(hex, 16) {
-                    out.push(val);
-                    i += 3;
-                } else {
-                    out.push(b'%');
-                    i += 1;
+            b'%' if i + 2 < bytes.len()
+                && bytes[i + 1].is_ascii_hexdigit()
+                && bytes[i + 2].is_ascii_hexdigit() =>
+            {
+                if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                    if let Ok(val) = u8::from_str_radix(hex, 16) {
+                        out.push(val);
+                        i += 3;
+                        continue;
+                    }
                 }
+                out.push(b'%');
+                i += 1;
             }
             b => {
                 out.push(b);
@@ -611,6 +649,7 @@ struct GoogleCalendarResource {
 pub async fn ensure_sarue_calendar(
     access_token: &str,
     existing_calendar_id: Option<&str>,
+    calendar_summary: &str,
 ) -> Result<GoogleCalendarInfo, String> {
     let client = build_http_client()?;
 
@@ -634,21 +673,19 @@ pub async fn ensure_sarue_calendar(
                 .map_err(|e| format!("Resposta inválida ao verificar agenda: {e}"))?;
             return Ok(GoogleCalendarInfo {
                 calendar_id: cal.id,
-                summary: cal
-                    .summary
-                    .unwrap_or_else(|| SARUE_CALENDAR_SUMMARY.to_string()),
+                summary: cal.summary.unwrap_or_else(|| calendar_summary.to_string()),
             });
         }
 
         if resp.status() == StatusCode::UNAUTHORIZED {
             return Err("GOOGLE_UNAUTHORIZED: Token de acesso expirado.".to_string());
         }
-        // Se 404/410, cai para criação de uma nova agenda secundária "Saruê UnB"
+        // Se 404/410, cai para criação de uma nova agenda secundária do canal atual
     }
 
     let create_url = format!("{}/calendars", GOOGLE_CALENDAR_API_BASE);
     let payload = serde_json::json!({
-        "summary": SARUE_CALENDAR_SUMMARY,
+        "summary": calendar_summary,
         "description": SARUE_CALENDAR_DESCRIPTION,
         "timeZone": DEFAULT_TIMEZONE,
     });
@@ -659,7 +696,7 @@ pub async fn ensure_sarue_calendar(
         .json(&payload)
         .send()
         .await
-        .map_err(|e| format!("Falha ao criar agenda 'Saruê UnB' no Google: {e}"))?;
+        .map_err(|e| format!("Falha ao criar agenda '{calendar_summary}' no Google: {e}"))?;
 
     if !resp.status().is_success() {
         let status = resp.status();
@@ -678,9 +715,7 @@ pub async fn ensure_sarue_calendar(
 
     Ok(GoogleCalendarInfo {
         calendar_id: cal.id,
-        summary: cal
-            .summary
-            .unwrap_or_else(|| SARUE_CALENDAR_SUMMARY.to_string()),
+        summary: cal.summary.unwrap_or_else(|| calendar_summary.to_string()),
     })
 }
 
@@ -1060,6 +1095,13 @@ mod tests {
     }
 
     #[test]
+    fn url_decode_handles_invalid_utf8_after_percent_without_panic() {
+        let params = parse_oauth_callback_query("/callback?bad=%aé&ok=1");
+        assert_eq!(params.get("bad").map(String::as_str), Some("%aé"));
+        assert_eq!(params.get("ok").map(String::as_str), Some("1"));
+    }
+
+    #[test]
     fn extracts_oauth_code_and_rejects_bad_state_or_cancel() {
         let uri =
             "com.googleusercontent.apps.12345-abc:/oauth2redirect?state=st_ok&code=4%2F0CodeVal";
@@ -1093,6 +1135,44 @@ mod tests {
         assert_eq!(
             payload["extendedProperties"]["private"]["sarueEventId"],
             "acad_2026.2_aulas_ini"
+        );
+    }
+
+    #[test]
+    fn resolves_calendar_summary_by_channel() {
+        assert_eq!(
+            calendar_summary_for_app_context("br.unb.sarue", None, false),
+            "Saruê UnB"
+        );
+        assert_eq!(
+            calendar_summary_for_app_context("br.unb.sarue.preview", None, false),
+            "Saruê UnB (Preview)"
+        );
+        assert_eq!(
+            calendar_summary_for_app_context("br.unb.sarue.dev", None, false),
+            "Saruê UnB (Dev)"
+        );
+        assert_eq!(
+            calendar_summary_for_app_context("br.unb.sarue", None, true),
+            "Saruê UnB (Dev)"
+        );
+        assert_eq!(
+            calendar_summary_for_app_context(
+                "br.unb.sarue",
+                Some(std::path::Path::new(
+                    "/data/user/0/br.unb.sarue.preview/files"
+                )),
+                false
+            ),
+            "Saruê UnB (Preview)"
+        );
+        assert_eq!(
+            calendar_summary_for_app_context(
+                "br.unb.sarue",
+                Some(std::path::Path::new("/data/user/0/br.unb.sarue.dev/files")),
+                false
+            ),
+            "Saruê UnB (Dev)"
         );
     }
 
