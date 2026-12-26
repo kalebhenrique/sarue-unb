@@ -8,12 +8,11 @@ use std::collections::HashMap;
 use tauri::{command, AppHandle, Manager};
 
 fn is_valid_vault_filename(filename: &str) -> bool {
-    // Defesa em profundidade contra path traversal via argumentos do frontend
     if filename.contains('/') || filename.contains('\\') || filename.contains("..") {
         return false;
     }
 
-    matches!(
+    if matches!(
         filename,
         "unb_vault.hold"
             | "unb_vault_dev.hold"
@@ -21,8 +20,32 @@ fn is_valid_vault_filename(filename: &str) -> bool {
             | "unb_vault_dev.hold.bak"
             | "unb_vault.hold.corrupted.bak"
             | "unb_vault_dev.hold.corrupted.bak"
-    ) || ((filename.starts_with("unb_vault.hold.") || filename.starts_with("unb_vault_dev.hold."))
-        && filename.ends_with(".bak"))
+    ) {
+        return true;
+    }
+
+    for prefix in ["unb_vault.hold.", "unb_vault_dev.hold."] {
+        if let Some(rest) = filename
+            .strip_prefix(prefix)
+            .and_then(|s| s.strip_suffix(".bak"))
+        {
+            if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
+fn is_allowed_external_url(url: &str) -> bool {
+    let trimmed = url.trim();
+    trimmed
+        .get(..7)
+        .is_some_and(|p| p.eq_ignore_ascii_case("http://"))
+        || trimmed
+            .get(..8)
+            .is_some_and(|p| p.eq_ignore_ascii_case("https://"))
 }
 
 fn is_valid_hex_key(key: &str) -> bool {
@@ -174,8 +197,8 @@ fn get_or_create_vault_key_blocking(app: &AppHandle) -> Result<String, String> {
         return Ok(key);
     }
 
-    // 2.5 Guarda contra rotação acidental: se já existe um cofre ativo no disco e o chaveiro falhou
-    // com erro transitório (bloqueado/permissão, que NÃO seja NoEntry), não gere uma chave nova silenciosamente!
+    // 2.5 Guarda contra rotação acidental: se já existe um cofre ativo no disco,
+    // não gera uma chave nova silenciosamente mesmo se o chaveiro não tiver entrada ou não existir (ex.: Android).
     let vault_filename = if cfg!(debug_assertions) {
         "unb_vault_dev.hold"
     } else {
@@ -189,6 +212,10 @@ fn get_or_create_vault_key_blocking(app: &AppHandle) -> Result<String, String> {
                 err
             ));
         }
+        return Err(
+            "Já existe um cofre salvo, mas a chave local (vault.key) está ausente ou inválida. Restaure a chave antes de continuar para não perder acesso às credenciais."
+                .into(),
+        );
     }
 
     // 3. Se nenhuma chave válida existia (primeira execução), gera uma chave criptográfica forte (256-bit / 64 hex chars)
@@ -262,8 +289,15 @@ pub async fn backup_vault_file(app: AppHandle, filename: String) -> Result<Strin
 
 #[command]
 #[specta::specta]
-pub async fn restore_vault_file(app: AppHandle, filename: String) -> Result<(), String> {
-    if !is_valid_vault_filename(&filename) {
+pub async fn restore_vault_file(
+    app: AppHandle,
+    filename: String,
+    backup_filename: String,
+) -> Result<(), String> {
+    if !is_valid_vault_filename(&filename)
+        || !is_valid_vault_filename(&backup_filename)
+        || !backup_filename.starts_with(&format!("{}.", filename))
+    {
         return Err("Nome de arquivo de cofre inválido".into());
     }
     tokio::task::spawn_blocking(move || -> Result<(), String> {
@@ -271,7 +305,7 @@ pub async fn restore_vault_file(app: AppHandle, filename: String) -> Result<(), 
             .path()
             .app_local_data_dir()
             .map_err(|e| format!("Falha ao resolver diretório local de dados: {}", e))?;
-        let bak_path = data_dir.join(format!("{}.bak", filename));
+        let bak_path = data_dir.join(&backup_filename);
         let target_path = data_dir.join(&filename);
         if bak_path.exists() {
             std::fs::rename(&bak_path, &target_path)
@@ -2597,6 +2631,8 @@ mod tests {
         assert!(is_valid_vault_filename("unb_vault_dev.hold.corrupted.bak"));
         assert!(is_valid_vault_filename("unb_vault.hold.1730987654.bak"));
         assert!(is_valid_vault_filename("unb_vault_dev.hold.1730987654.bak"));
+        assert!(!is_valid_vault_filename("unb_vault.hold.anything.bak"));
+        assert!(!is_valid_vault_filename("unb_vault.hold..bak"));
 
         // Bloqueio de path traversal
         assert!(!is_valid_vault_filename(

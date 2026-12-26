@@ -75,17 +75,25 @@ export class StrongholdCredentialsRepository implements ICredentialsRepository {
         const { VAULT_FILE_NAME } = await import('./db-config');
         const { commands } = await import('./bindings');
 
-        // Recupera a chave criptográfica segura armazenada no Chaveiro do Sistema Operacional (OS Keyring)
-        let securePassword = this.vaultPassword;
+        let securePassword: string | null = null;
         let usedOsKey = false;
         try {
           const keyRes = await commands.getOrCreateVaultKey();
           if (keyRes.status === 'ok' && keyRes.data) {
             securePassword = keyRes.data;
             usedOsKey = true;
+          } else if (keyRes.status === 'error') {
+            console.warn('[Stronghold] Chave do SO indisponível:', keyRes.error);
           }
         } catch (keyErr) {
-          console.warn('[Stronghold] Chave do SO indisponível, usando fallback de segurança:', keyErr);
+          console.warn('[Stronghold] Chave do SO indisponível:', keyErr);
+        }
+
+        if (!securePassword) {
+          console.warn(
+            '[Stronghold] Chave segura ausente; recusando usar senha fixa para gravar ou criar cofre. Sessão mantida apenas em memória.'
+          );
+          return null;
         }
 
         const dataDir = await appLocalDataDir();
@@ -131,16 +139,16 @@ export class StrongholdCredentialsRepository implements ICredentialsRepository {
                 await legacyStronghold.unload();
               } catch {}
 
-              // 1. Faz backup seguro do arquivo legado antes de recriar
-              let backedUp = false;
+              let backupFilename: string | null = null;
               try {
                 const bakRes = await commands.backupVaultFile(VAULT_FILE_NAME);
-                backedUp = bakRes.status === 'ok';
+                if (bakRes.status === 'ok' && bakRes.data) {
+                  backupFilename = bakRes.data;
+                }
               } catch (bakErr) {
                 console.warn('[Stronghold] Falha ao criar backup do cofre legado:', bakErr);
               }
 
-              // 2. Inicializa o novo cofre com a chave segura do Chaveiro
               let migrationSuccess = false;
               try {
                 stronghold = await Stronghold.load(vaultPath, securePassword);
@@ -156,19 +164,17 @@ export class StrongholdCredentialsRepository implements ICredentialsRepository {
                 console.info('[Stronghold] Cofre migrado com sucesso para o Chaveiro do SO com', migratedData.length, 'credenciais salvas.');
               } catch (migrateErr) {
                 console.error('[Stronghold] Falha ao re-criptografar cofre sob chave do SO:', migrateErr);
-                // Em caso de falha, restaura o backup imediatamente
-                if (backedUp) {
+                if (backupFilename) {
                   try {
-                    await commands.restoreVaultFile(VAULT_FILE_NAME);
+                    await commands.restoreVaultFile(VAULT_FILE_NAME, backupFilename);
                     console.info('[Stronghold] Backup do cofre legado restaurado após falha na migração.');
                   } catch {}
                 }
               }
 
-              // 3. Remove o arquivo .bak apenas após confirmação de sucesso
-              if (migrationSuccess && backedUp) {
+              if (migrationSuccess && backupFilename) {
                 try {
-                  await commands.deleteVaultFile(`${VAULT_FILE_NAME}.bak`);
+                  await commands.deleteVaultFile(backupFilename);
                 } catch {}
               }
             } else if (options?.allowAutoHealing && usedOsKey) {

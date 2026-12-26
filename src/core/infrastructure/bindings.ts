@@ -51,7 +51,7 @@ export const commands = {
 	getOrCreateVaultKey: () => typedError<string, string>(__TAURI_INVOKE("get_or_create_vault_key")),
 	deleteVaultFile: (filename: string) => typedError<null, string>(__TAURI_INVOKE("delete_vault_file", { filename })),
 	backupVaultFile: (filename: string) => typedError<string, string>(__TAURI_INVOKE("backup_vault_file", { filename })),
-	restoreVaultFile: (filename: string) => typedError<null, string>(__TAURI_INVOKE("restore_vault_file", { filename })),
+	restoreVaultFile: (filename: string, backupFilename: string) => typedError<null, string>(__TAURI_INVOKE("restore_vault_file", { filename, backupFilename })),
 	fetchProfessorEvaluationsCsv: (forceRefresh: boolean) => typedError<string, string>(__TAURI_INVOKE("fetch_professor_evaluations_csv", { forceRefresh })),
 	fetchProfessorEvaluationsBundle: (forceRefresh: boolean) => typedError<string, string>(__TAURI_INVOKE("fetch_professor_evaluations_bundle", { forceRefresh })),
 	queryProfessorEvaluations: (filters: {

@@ -294,6 +294,12 @@ class VaultPlugin(private val activity: Activity) : Plugin(activity) {
         stream.use { out ->
           out.write(bytes)
           out.flush()
+          if (out is java.io.FileOutputStream) {
+            try {
+              out.fd.sync()
+            } catch (_: Exception) {
+            }
+          }
         }
 
         invoke.resolve()

@@ -136,4 +136,119 @@ describe('StrongholdCredentialsRepository & Vault Persistence', () => {
     const sigaa = await repo.getSigaa();
     expect(sigaa?.matricula).toBe('221020904');
   });
+
+  it('recusa usar senha fixa quando getOrCreateVaultKey falha', async () => {
+    vi.resetModules();
+    (globalThis.window as unknown as { __TAURI_INTERNALS__: Record<string, unknown> }).__TAURI_INTERNALS__ = {};
+
+    const mockLoad = vi.fn();
+    vi.doMock('@tauri-apps/plugin-stronghold', () => ({
+      Stronghold: {
+        load: mockLoad,
+      },
+    }));
+    vi.doMock('@tauri-apps/api/path', () => ({
+      appLocalDataDir: vi.fn(async () => '/mock/local/data'),
+    }));
+    vi.doMock('../infrastructure/bindings', () => ({
+      commands: {
+        getOrCreateVaultKey: vi.fn(async () => ({
+          status: 'error',
+          error: 'Keychain locked',
+        })),
+      },
+    }));
+
+    const { StrongholdCredentialsRepository: FreshRepo, __resetVaultCacheForTesting: resetFresh } =
+      await import('../infrastructure/stronghold-credentials.repo');
+    resetFresh();
+    const repo = new FreshRepo();
+    await repo.saveSigaa({ matricula: '221020904', senha: 'segredo-em-memoria' });
+
+    expect(mockLoad).not.toHaveBeenCalled();
+    expect(await repo.getSigaa()).toEqual({
+      matricula: '221020904',
+      senha: 'segredo-em-memoria',
+    });
+  });
+
+  it('migração legada passa o nome exato com timestamp para deleteVaultFile e restoreVaultFile', async () => {
+    const osKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    const timestampedBak = `${VAULT_FILE_NAME}.1730987654.bak`;
+
+    const runMigrationScenario = async (failNewVaultSave: boolean) => {
+      vi.resetModules();
+      (globalThis.window as unknown as { __TAURI_INTERNALS__: Record<string, unknown> }).__TAURI_INTERNALS__ = {};
+
+      const mockStore = {
+        get: vi.fn(async (k: string) =>
+          k === 'sigaa_matricula' ? Array.from(new TextEncoder().encode('221020904')) : null
+        ),
+        insert: vi.fn(async () => {}),
+        remove: vi.fn(async () => {}),
+      };
+      const mockClient = { getStore: vi.fn(() => mockStore) };
+      const mockLegacyStronghold = {
+        loadClient: vi.fn(async () => mockClient),
+        unload: vi.fn(async () => {}),
+      };
+      const mockNewStronghold = {
+        createClient: vi.fn(async () => mockClient),
+        loadClient: vi.fn(async () => mockClient),
+        save: vi.fn(async () => {
+          if (failNewVaultSave) {
+            throw new Error('disk full');
+          }
+        }),
+      };
+
+      let osKeyAttempt = 0;
+      const mockLoad = vi.fn(async (_path: string, password: string) => {
+        if (password === osKey) {
+          osKeyAttempt++;
+          if (osKeyAttempt === 1) throw new Error('legacy vault password mismatch');
+          return mockNewStronghold;
+        }
+        return mockLegacyStronghold;
+      });
+
+      const mockBackupVaultFile = vi.fn(async () => ({
+        status: 'ok',
+        data: timestampedBak,
+      }));
+      const mockRestoreVaultFile = vi.fn(async () => ({ status: 'ok', data: null }));
+      const mockDeleteVaultFile = vi.fn(async () => ({ status: 'ok', data: null }));
+
+      vi.doMock('@tauri-apps/plugin-stronghold', () => ({ Stronghold: { load: mockLoad } }));
+      vi.doMock('@tauri-apps/api/path', () => ({
+        appLocalDataDir: vi.fn(async () => '/mock/local/data'),
+      }));
+      vi.doMock('../infrastructure/bindings', () => ({
+        commands: {
+          getOrCreateVaultKey: vi.fn(async () => ({ status: 'ok', data: osKey })),
+          backupVaultFile: mockBackupVaultFile,
+          restoreVaultFile: mockRestoreVaultFile,
+          deleteVaultFile: mockDeleteVaultFile,
+        },
+      }));
+
+      const { StrongholdCredentialsRepository: FreshRepo, __resetVaultCacheForTesting: resetFresh } =
+        await import('../infrastructure/stronghold-credentials.repo');
+      resetFresh();
+      const repo = new FreshRepo();
+      await repo.getSigaa();
+
+      return { mockBackupVaultFile, mockRestoreVaultFile, mockDeleteVaultFile };
+    };
+
+    const okResult = await runMigrationScenario(false);
+    expect(okResult.mockBackupVaultFile).toHaveBeenCalledWith(VAULT_FILE_NAME);
+    expect(okResult.mockDeleteVaultFile).toHaveBeenCalledWith(timestampedBak);
+    expect(okResult.mockRestoreVaultFile).not.toHaveBeenCalled();
+
+    const failResult = await runMigrationScenario(true);
+    expect(failResult.mockBackupVaultFile).toHaveBeenCalledWith(VAULT_FILE_NAME);
+    expect(failResult.mockRestoreVaultFile).toHaveBeenCalledWith(VAULT_FILE_NAME, timestampedBak);
+    expect(failResult.mockDeleteVaultFile).not.toHaveBeenCalled();
+  });
 });
