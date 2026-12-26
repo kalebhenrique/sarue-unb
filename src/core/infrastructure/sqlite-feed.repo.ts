@@ -342,18 +342,6 @@ export class SqliteFeedRepository implements IFeedRepository {
     const db = await getDatabase();
     if (db && newItems.length > 0) {
       try {
-        if (teamsApiCourseKeys.size > 0) {
-          const keysArr = Array.from(teamsApiCourseKeys);
-          const placeholders = keysArr.map((_, idx) => `$${idx + 1}`).join(', ');
-          await db.execute(
-            `DELETE FROM feed_items
-             WHERE platform = 'teams'
-               AND id LIKE 'teams-dom-%'
-               AND (LOWER(course_name) IN (${placeholders}) OR LOWER(course_code) IN (${placeholders}));`,
-            keysArr
-          );
-        }
-
         for (let i = 0; i < newItems.length; i += SQLITE_BATCH_CHUNK_SIZE) {
           const chunk = newItems.slice(i, i + SQLITE_BATCH_CHUNK_SIZE);
           const params: (string | number | null)[] = [];
@@ -401,6 +389,18 @@ export class SqliteFeedRepository implements IFeedRepository {
               semester = COALESCE(excluded.semester, feed_items.semester),
               attachments = COALESCE(excluded.attachments, feed_items.attachments);`,
             params
+          );
+        }
+
+        if (teamsApiCourseKeys.size > 0) {
+          const keysArr = Array.from(teamsApiCourseKeys);
+          const placeholders = keysArr.map((_, idx) => `$${idx + 1}`).join(', ');
+          await db.execute(
+            `DELETE FROM feed_items
+             WHERE platform = 'teams'
+               AND id LIKE 'teams-dom-%'
+               AND (LOWER(course_name) IN (${placeholders}) OR LOWER(course_code) IN (${placeholders}));`,
+            keysArr
           );
         }
       } catch (e) {
@@ -748,9 +748,6 @@ export class SqliteFeedRepository implements IFeedRepository {
 
     if (db) {
       try {
-        if (hasTeamsCourses) {
-          await db.execute("DELETE FROM courses WHERE platform = 'teams';");
-        }
         for (let i = 0; i < newCourses.length; i += SQLITE_BATCH_CHUNK_SIZE) {
           const chunk = newCourses.slice(i, i + SQLITE_BATCH_CHUNK_SIZE);
           const params: (string | number | null)[] = [];
@@ -784,6 +781,17 @@ export class SqliteFeedRepository implements IFeedRepository {
               id, code, name, semester, platform, professor, classroom, schedule, turma, unread_count, pending_assignments_count, url, absences, max_absences, teaching_plan, documents
             ) VALUES ${valuesPlaceholders}`,
             params
+          );
+        }
+
+        if (hasTeamsCourses) {
+          const teamsIds = newCourses
+            .filter((c) => c.platform === 'teams')
+            .map((c) => c.id);
+          const placeholders = teamsIds.map((_, idx) => `$${idx + 1}`).join(', ');
+          await db.execute(
+            `DELETE FROM courses WHERE platform = 'teams' AND id NOT IN (${placeholders});`,
+            teamsIds
           );
         }
 
