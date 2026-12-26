@@ -62,6 +62,26 @@ describe('Compatibilidade Retroativa de Persistência (SQLite / localStorage)', 
       expect(dirtyProfile?.ira).toBeUndefined();
       expect((dirtyProfile as unknown as Record<string, unknown>).injectedPollutedKey).toBeUndefined();
     });
+
+    it('preserva perfil manual sem matrícula quando possui matriz curricular selecionada', () => {
+      const manualProfile = parseAcademicProfileJson(
+        JSON.stringify({
+          matricula: '',
+          courseName: 'CIÊNCIA DA COMPUTAÇÃO',
+          curriculumId: '1856-2',
+          curriculumCode: '1856/2',
+          userSelectedCurriculumCode: '1856/2',
+          manualCompletedCodes: ['CIC0004'],
+          percentualIntegralizado: 12.5,
+        }),
+      );
+
+      expect(manualProfile).not.toBeNull();
+      expect(manualProfile?.matricula).toBe('');
+      expect(manualProfile?.curriculumCode).toBe('1856/2');
+      expect(manualProfile?.manualCompletedCodes).toEqual(['CIC0004']);
+      expect(manualProfile?.percentualIntegralizado).toBe(12.5);
+    });
   });
 
   describe('parseSavedGradeClassesJson', () => {

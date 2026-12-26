@@ -97,11 +97,17 @@ export function parseAcademicProfileJson(json: string): StudentAcademicProfile |
     if (!raw || typeof raw !== 'object') return null;
     const p = raw as Record<string, unknown>;
     const matricula = asString(p.matricula).trim();
-    if (!matricula) return null;
-
     const customCurr = p.customCurriculum
       ? normalizeCurriculumStructure(p.customCurriculum) ?? undefined
       : undefined;
+    const hasManualCurriculum = Boolean(
+      asOptionalString(p.curriculumCode)?.trim() ||
+        asOptionalString(p.curriculumId)?.trim() ||
+        asOptionalString(p.userSelectedCurriculumCode)?.trim() ||
+        asOptionalString(p.userSelectedCurriculumId)?.trim() ||
+        customCurr,
+    );
+    if (!matricula && !hasManualCurriculum) return null;
 
     return {
       matricula,

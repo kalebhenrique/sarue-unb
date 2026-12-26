@@ -138,6 +138,11 @@ export function hasImportedTranscriptProfile(
     profile &&
     (profile.matricula ||
       profile.completedDisciplines.length > 0 ||
-      profile.nativeCurriculumCode),
+      profile.nativeCurriculumCode ||
+      profile.curriculumCode ||
+      profile.curriculumId ||
+      profile.userSelectedCurriculumCode ||
+      profile.userSelectedCurriculumId ||
+      profile.customCurriculum),
   );
 }

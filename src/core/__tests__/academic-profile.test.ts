@@ -3,6 +3,7 @@ import {
   ParseHistoricoUseCase,
   GetFlowchartUseCase,
   ManageAcademicProfileUseCase,
+  hasImportedTranscriptProfile,
   resolveCurriculumByAdmissionYear,
   type StudentAcademicProfile,
   type CurriculumStructure,
@@ -1307,6 +1308,53 @@ Componentes Curriculares Cursados/Cursando
       expect(simulatedFlow.metrics.isAlternativeCurriculum).toBe(true);
       // Confirma que a porcentagem recalculou para 7.5% e NÃO ficou travada nos 56.8% do SIGAA:
       expect(simulatedFlow.metrics.percentualIntegralizado).toBe(7.5);
+    });
+
+    it('deve carregar estado inicial vazio ao escolher curso manualmente sem login, marcar disciplinas sem subtrair CH em dobro e aceitar edição manual da integralização', async () => {
+      const manualCurriculum: CurriculumStructure = {
+        id: '1856-2',
+        courseId: '1856',
+        courseName: 'CIÊNCIA DA COMPUTAÇÃO',
+        code: '1856/2',
+        status: 'Ativa',
+        totalHours: 3200,
+        minElectiveHours: 480,
+        minComplementaryHours: 120,
+        mandatoryDisciplines: [
+          { code: 'CIC0004', name: 'APC', workloadHours: 90, level: 1, nature: 'Obrigatória', prerequisites: [], equivalences: [] },
+          { code: 'CIC0090', name: 'ED', workloadHours: 60, level: 2, nature: 'Obrigatória', prerequisites: ['CIC0004'], equivalences: [] },
+        ],
+        electiveDisciplines: [],
+        complementaryDisciplines: [],
+      };
+
+      const testRepo = new InMemoryAcademicProfileRepository();
+      const manageUseCase = new ManageAcademicProfileUseCase(testRepo);
+      const getFlowchart = new GetFlowchartUseCase();
+
+      const created = await manageUseCase.setCurriculum(manualCurriculum);
+      expect(created.matricula).toBe('');
+      expect(hasImportedTranscriptProfile(created)).toBe(true);
+
+      const initialFlow = getFlowchart.execute(manualCurriculum, created);
+      expect(initialFlow.metrics.isAlternativeCurriculum).toBe(false);
+      expect(initialFlow.metrics.percentualIntegralizado).toBe(0);
+      expect(initialFlow.metrics.completedMandatoryDisciplines).toBe(0);
+      expect(initialFlow.metrics.chObrigatoriaTotal).toBe(150);
+      expect(initialFlow.metrics.chObrigatoriaPendente).toBe(150);
+      expect(initialFlow.metrics.chOptativaPendente).toBe(480);
+      expect(initialFlow.metrics.chComplementarPendente).toBe(120);
+
+      const afterToggle = await manageUseCase.toggleDiscipline('CIC0004');
+      const toggledFlow = getFlowchart.execute(manualCurriculum, afterToggle);
+      expect(toggledFlow.metrics.completedMandatoryDisciplines).toBe(1);
+      expect(toggledFlow.metrics.chObrigatoriaPendente).toBe(60);
+      expect(toggledFlow.metrics.percentualIntegralizado).toBe(2.8);
+
+      const afterManualPct = await manageUseCase.updateIntegralizationPercentage(35.5);
+      const manualPctFlow = getFlowchart.execute(manualCurriculum, afterManualPct);
+      expect(manualPctFlow.metrics.percentualIntegralizado).toBe(35.5);
+      expect(manualPctFlow.metrics.isSimulated).toBe(false);
     });
   });
 });

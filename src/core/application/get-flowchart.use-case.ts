@@ -447,6 +447,15 @@ export class GetFlowchartUseCase {
       completedElectiveHours += hours;
     }
 
+    for (const code of manualCompleted) {
+      if (!gradeCodeSet.has(code) && !profileByCode.get(code)?.isCompleted) {
+        const matrixHours = electiveHoursByCode.get(code);
+        if (matrixHours != null) {
+          completedElectiveHours += matrixHours;
+        }
+      }
+    }
+
     // 8. Métricas de integralização (incluindo obrigatórias, optativas e complementares)
     const norm = (s?: string) =>
       (s || "")
@@ -566,26 +575,21 @@ export class GetFlowchartUseCase {
     const effectiveChObrigatoriaPendente =
       isNativeCurriculum && profile.chObrigatoriaPendente != null
         ? Math.max(0, profile.chObrigatoriaPendente - manualMandatoryDelta)
-        : Math.max(
-            0,
-            chObrigatoriaTotal - completedMandatoryHours - manualMandatoryDelta,
-          );
+        : Math.max(0, chObrigatoriaTotal - completedMandatoryHours);
 
     const effectiveChOptativaPendente =
       isNativeCurriculum && profile.chOptativaPendente != null
         ? Math.max(0, profile.chOptativaPendente - manualOptativaDelta)
-        : Math.max(
-            0,
-            chOptativaTotal - completedElectiveHours - manualOptativaDelta,
-          );
+        : Math.max(0, chOptativaTotal - completedElectiveHours);
 
     const totalCompletedHours =
       completedMandatoryHours + completedElectiveHours;
 
     // Totais exigidos por categoria (exibição do detalhamento de integralização)
-    const chComplementarPendenteValue = isNativeCurriculum
-      ? profile.chComplementarPendente
-      : curriculum.minComplementaryHours || 0;
+    const chComplementarPendenteValue =
+      isNativeCurriculum && profile.chComplementarPendente != null
+        ? profile.chComplementarPendente
+        : curriculum.minComplementaryHours || 0;
     const chComplementarTotal = Math.max(
       curriculum.minComplementaryHours ?? 0,
       chComplementarPendenteValue ?? 0,
@@ -631,12 +635,15 @@ export class GetFlowchartUseCase {
           )
         : 0;
 
-    if (
+    const isManualOnlyProfile =
+      !profile.matricula && (profile.completedDisciplines?.length || 0) === 0;
+    const usingExplicitPercentage =
       isNativeCurriculum &&
-      !hasManualOverrides &&
-      profile.percentualIntegralizado != null
-    ) {
-      effectiveProgressPercentage = profile.percentualIntegralizado;
+      (!hasManualOverrides || isManualOnlyProfile) &&
+      profile.percentualIntegralizado != null;
+
+    if (usingExplicitPercentage) {
+      effectiveProgressPercentage = profile.percentualIntegralizado!;
     }
 
     const completedForProjection = [
@@ -704,10 +711,7 @@ export class GetFlowchartUseCase {
       chOptativaCursando,
       chComplementarCursando,
       percentualIntegralizado: effectiveProgressPercentage,
-      isSimulated:
-        hasManualOverrides ||
-        isAlternativeCurriculum ||
-        profile.percentualIntegralizado == null,
+      isSimulated: isAlternativeCurriculum || !usingExplicitPercentage,
       isAlternativeCurriculum,
       nativeCourseName,
       nativeCurriculumCode,
