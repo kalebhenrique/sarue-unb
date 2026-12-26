@@ -40,6 +40,7 @@ Canais oficiais de download, atualizações assinadas, backup e exclusão de dad
 
 - [Instalação e atualizações](/usuario/instalacao-e-atualizacoes)
 - [Backup e exclusão de dados](/usuario/backup-e-exclusao)
+- [Remoção ou correção de relatos](/usuario/remocao-e-correcao)
 
 </section>
 
@@ -66,5 +67,6 @@ Arquitetura, camada Rust, rotinas públicas e decisões técnicas do projeto.
 - [Repositório no GitHub](https://github.com/kalebhenrique/sarue-unb) — código-fonte completo sob licença Apache-2.0
 - [Versões (Releases)](https://github.com/kalebhenrique/sarue-unb/releases) — histórico de lançamentos e notas
 - [Política de segurança](https://github.com/kalebhenrique/sarue-unb/blob/main/SECURITY.md) — como reportar falhas em canal privado
+- [Remoção ou correção de relatos](/usuario/remocao-e-correcao) — contato direto em [kalebunb@gmail.com](mailto:kalebunb@gmail.com?subject=Remo%C3%A7%C3%A3o%20ou%20corre%C3%A7%C3%A3o%20de%20relato)
 
 </div>

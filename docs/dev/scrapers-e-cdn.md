@@ -53,6 +53,8 @@ Todos os 5 arquivos ficam em `gh-pages/data/`, mantendo a branch `main` livre de
 3. Os hashes revisados são adicionados em `data/professor-evaluations-approved.json` ou `data/professor-evaluations-blocked.json` na branch `gh-pages` (arrays ordenados e sem duplicatas).
 4. Após o push em `gh-pages`, dispare manualmente o workflow `scrape-professor-evaluations.yml` (ou aguarde a execução semanal) para republicar `professor-evaluations.json`, `professor-evaluations-preview.json` e `professor-evaluations-pending.json`.
 
+Pedidos externos de retirada ou ajuste podem ser encaminhados conforme [Remoção ou correção de relatos](/usuario/remocao-e-correcao).
+
 ## Cuidado importante no deploy do `gh-pages`
 
 Todos os workflows (incluindo o desta documentação, `.github/workflows/docs.yml`) usam `peaceiris/actions-gh-pages@v4` com `keep_files: true`:

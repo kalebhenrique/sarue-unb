@@ -84,6 +84,7 @@ export default withMermaid({
           items: [
             { text: 'Instalação e atualizações', link: '/usuario/instalacao-e-atualizacoes' },
             { text: 'Backup e exclusão de dados', link: '/usuario/backup-e-exclusao' },
+            { text: 'Remoção ou correção de relatos', link: '/usuario/remocao-e-correcao' },
           ],
         },
         {
