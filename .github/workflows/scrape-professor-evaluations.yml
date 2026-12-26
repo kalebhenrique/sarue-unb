@@ -35,16 +35,21 @@ jobs:
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
 
-      - name: Baixar catálogos SIGAA já publicados no gh-pages
-        run: |
-          mkdir -p ./tmp-sigaa-data
-          for f in professors.json classes.json departments.json; do
-            curl -fsSL "https://kalebhenrique.github.io/sarue-unb/data/$f" -o "./tmp-sigaa-data/$f" \
-              || echo "Aviso: $f indisponível no gh-pages."
-          done
+      - name: Checkout dos catálogos SIGAA e listas de moderação (gh-pages/data)
+        uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: tmp-gh-pages
+          sparse-checkout: data
 
-      - name: Gerar bundle pré-enriquecido de avaliações de docentes
-        run: pnpm run scrape:evaluations -- --data-dir ./tmp-sigaa-data --out ./dist-data/professor-evaluations.json
+      - name: Gerar bundles de avaliações de docentes com moderação
+        run: >-
+          pnpm run scrape:evaluations --
+          --data-dir ./tmp-gh-pages/data
+          --moderation-dir ./tmp-gh-pages/data
+          --out ./dist-data/professor-evaluations.json
+          --preview-out ./dist-data/professor-evaluations-preview.json
+          --pending-out ./dist-data/professor-evaluations-pending.json
 
       - name: Publicar dados estáticos na branch órfã gh-pages
         uses: peaceiris/actions-gh-pages@v4
