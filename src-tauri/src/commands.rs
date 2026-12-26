@@ -891,9 +891,15 @@ pub async fn check_schedule_conflicts(
 #[command]
 #[specta::specta]
 pub fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
-    log::info!("Abrindo URL externa no navegador padrão: {}", url);
+    let trimmed = url.trim();
+    if !is_allowed_external_url(trimmed) {
+        return Err(
+            "URL externa inválida: apenas links http:// ou https:// são permitidos.".into(),
+        );
+    }
+    log::info!("Abrindo URL externa no navegador padrão: {}", trimmed);
     tauri_plugin_opener::OpenerExt::opener(&app)
-        .open_url(&url, None::<&str>)
+        .open_url(trimmed, None::<&str>)
         .map_err(|e| format!("Falha ao abrir URL externa: {}", e))
 }
 
@@ -2643,6 +2649,16 @@ mod tests {
         assert!(!is_valid_vault_filename("../unb_vault.hold"));
         assert!(!is_valid_vault_filename("random.hold"));
         assert!(!is_valid_vault_filename("unb_vault.key"));
+    }
+
+    #[test]
+    fn test_is_allowed_external_url() {
+        assert!(is_allowed_external_url("https://sigaa.unb.br"));
+        assert!(is_allowed_external_url("HTTP://example.com"));
+        assert!(!is_allowed_external_url("file:///etc/passwd"));
+        assert!(!is_allowed_external_url("javascript:alert(1)"));
+        assert!(!is_allowed_external_url("mailto:test@unb.br"));
+        assert!(!is_allowed_external_url(""));
     }
 
     #[test]
