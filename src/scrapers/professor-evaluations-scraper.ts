@@ -20,7 +20,7 @@ const CDN_BASES = [
   "https://raw.githubusercontent.com/kalebhenrique/sarue-unb/gh-pages/data",
 ];
 
-const USER_AGENT = "Sarue-UnB/0.7.5 (CI Scraper; GitHub Actions)";
+const USER_AGENT = "Sarue-UnB/0.8.0 (CI Scraper; GitHub Actions)";
 
 async function fetchText(url: string, label: string): Promise<string> {
   const res = await fetch(url, {

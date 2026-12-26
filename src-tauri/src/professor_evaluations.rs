@@ -248,7 +248,7 @@ fn http_client() -> Result<reqwest::Client, String> {
     }
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
-        .user_agent("Sarue-UnB/0.7.5 (App; Tauri)")
+        .user_agent("Sarue-UnB/0.8.0 (App; Tauri)")
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {}", e))?;
     let _ = HTTP_CLIENT.set(client.clone());

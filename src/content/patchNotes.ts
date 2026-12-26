@@ -7,6 +7,16 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.8.0",
+    date: "25/12/2026",
+    title: "Revisão de Relatos, Versão Google Play Store",
+    items: [
+      "Docentes: relatos agora passam por processo de revisão antes de entrar no catálogo, com documentação para pedir remoção ou correção de um relato.",
+      "Aplicativo revisado para garantir estabilidade na versão oficial da Play Store.",
+      "Correções de diversos bugs e melhorias visuais.",
+    ],
+  },
+  {
     version: "0.7.5",
     date: "22/12/2026",
     title: "Sugestão de Grade, Comprovante de Matrícula e Documentação",
