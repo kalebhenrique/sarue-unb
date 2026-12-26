@@ -84,6 +84,8 @@ function readValidCourseScopeCache(): CourseScopeSnapshot | null {
 // Formulário da comunidade para enviar um novo relato de professor.
 const PROFESSOR_EVALUATIONS_FORM_URL =
   "https://docs.google.com/forms/d/e/1FAIpQLSclOkCc4GtNf-wEKu0iIeLBFQ7rX34kR7C5bDI9O9mKhd_8gA/viewform";
+const PROFESSOR_EVALUATIONS_REMOVAL_URL =
+  "https://kalebhenrique.github.io/sarue-unb/usuario/remocao-e-correcao";
 
 export const ProfessorEvaluationsScreen: React.FC = () => {
   const {
@@ -554,6 +556,12 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
       >
         <ExternalLink className="w-4 h-4 stroke-[2.5]" />
         Abrir Formulário
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onClick={() => openExternalUrl(PROFESSOR_EVALUATIONS_REMOVAL_URL)}
+      >
+        <ExternalLink className="w-4 h-4 stroke-[2.5]" />
+        Pedir remoção ou correção
       </DropdownMenuItem>
     </>
   );
