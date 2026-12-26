@@ -93,6 +93,12 @@ fn clean_sigaa_html_to_text(raw_html: &str) -> String {
     clean_lines.join("\n")
 }
 
+pub fn fallback_current_semester() -> String {
+    let now = chrono::Utc::now();
+    let period = if now.month() <= 6 { 1 } else { 2 };
+    format!("{}.{}", now.year(), period)
+}
+
 fn parse_br_datetime_to_iso(raw: &str) -> Option<String> {
     static BR_DATETIME_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
     let re = BR_DATETIME_RE
@@ -4721,11 +4727,7 @@ impl SigaaClient {
             .captures(html)
             .and_then(|c| c.get(1))
             .map(|m| m.as_str().to_string())
-            .unwrap_or_else(|| {
-                let now = chrono::Utc::now();
-                let period = if now.month() <= 6 { 1 } else { 2 };
-                format!("{}.{}", now.year(), period)
-            });
+            .unwrap_or_else(fallback_current_semester);
 
         // 2. Extração das turmas matriculadas
         // A célula de horário do SIGAA contém markup extra (img "ajuda.gif" com popup
