@@ -31,7 +31,7 @@ export const CalendarDeleteDialog: React.FC<CalendarDeleteDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-correction-red-strong">
+          <DialogTitle className="text-ink-error">
             Excluir Evento
           </DialogTitle>
           <DialogDescription>

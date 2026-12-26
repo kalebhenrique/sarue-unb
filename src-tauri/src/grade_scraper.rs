@@ -504,6 +504,7 @@ impl SigaaGradeScraper {
         file_name: &str,
     ) -> Result<T, String> {
         // 1. Tenta disco local (dev/resources no Desktop) e cache persistente fresco (Desktop + Android)
+        #[cfg(not(target_os = "android"))]
         let fname_owned = file_name.to_string();
         let cache_path = disk_cache_path(file_name);
         let cache_path_for_read = cache_path.clone();

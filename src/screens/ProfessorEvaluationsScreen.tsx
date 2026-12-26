@@ -1,7 +1,12 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import { useProfessorEvaluations } from "../hooks/useProfessorEvaluations";
 import { useScrollRestore } from "../hooks/useScrollRestore";
-import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useContainer } from "../context/ContainerContext";
 import { subscribeToSyncComplete } from "../context/SyncContext";
 import {
@@ -14,7 +19,6 @@ import {
   PageHeader,
   Card,
   Button,
-  Alert,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -37,6 +41,7 @@ import {
   RefreshCw,
   ExternalLink,
   Info,
+  Menu,
   MoreVertical,
 } from "lucide-react";
 import { openExternalUrl } from "../lib/utils";
@@ -102,12 +107,10 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
     retry,
   } = useProfessorEvaluations();
   const { useCases, repos } = useContainer();
-  const isMobile = useMediaQuery("(max-width: 767px)");
-  const [aboutDialogOverride, setAboutDialogOverride] = useState<boolean | null>(
-    null,
-  );
+  const [aboutDialogOverride, setAboutDialogOverride] = useState<
+    boolean | null
+  >(null);
   const [formConfirmOpen, setFormConfirmOpen] = useState(false);
-  const [initiallyMobile] = useState(() => isMobile);
   const [hasSeenAbout] = useState(() => {
     try {
       return (
@@ -123,7 +126,10 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
     setAboutDialogOverride(open);
     if (!open) {
       try {
-        window.localStorage.setItem(STORAGE_KEYS.EVALUATIONS_ABOUT_SEEN, "true");
+        window.localStorage.setItem(
+          STORAGE_KEYS.EVALUATIONS_ABOUT_SEEN,
+          "true",
+        );
       } catch {}
     }
   }, []);
@@ -168,7 +174,7 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
   const aboutDialogOpen =
     aboutDialogOverride !== null
       ? aboutDialogOverride
-      : initiallyMobile && isCatalogReady && !hasSeenAbout;
+      : isCatalogReady && !hasSeenAbout;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -531,12 +537,35 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
     safePage * PAGE_SIZE,
   );
 
+  const renderEvaluationMenuItems = () => (
+    <>
+      <DropdownMenuItem onClick={() => setAboutDialogOverride(true)}>
+        <Info className="w-4 h-4 stroke-[2.5]" />
+        Sobre os relatos
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onClick={() => openExternalUrl(PROFESSOR_EVALUATIONS_SHEET_URL)}
+      >
+        <ExternalLink className="w-4 h-4 stroke-[2.5]" />
+        Abrir Planilha
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onClick={() => openExternalUrl(PROFESSOR_EVALUATIONS_FORM_URL)}
+      >
+        <ExternalLink className="w-4 h-4 stroke-[2.5]" />
+        Abrir Formulário
+      </DropdownMenuItem>
+    </>
+  );
+
   return (
     <PageContainer>
       <PageHeader
         icon={MessageSquareQuote}
         title="Docentes"
-        count={unfilteredSummaries.length > 0 ? unfilteredSummaries.length : null}
+        count={
+          unfilteredSummaries.length > 0 ? unfilteredSummaries.length : null
+        }
         subtitle={
           unfilteredSummaries.length > 0
             ? `(${unfilteredSummaries.length} ${unfilteredSummaries.length === 1 ? "docente" : "docentes"})`
@@ -552,75 +581,33 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
               }
             />
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setAboutDialogOverride(true)}>
-                <Info className="w-4 h-4 stroke-[2.5]" />
-                Sobre os relatos
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => openExternalUrl(PROFESSOR_EVALUATIONS_SHEET_URL)}
-              >
-                <ExternalLink className="w-4 h-4 stroke-[2.5]" />
-                Abrir Planilha
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => openExternalUrl(PROFESSOR_EVALUATIONS_FORM_URL)}
-              >
-                <ExternalLink className="w-4 h-4 stroke-[2.5]" />
-                Abrir Formulário
-              </DropdownMenuItem>
+              {renderEvaluationMenuItems()}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+        actions={
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label="Menu das avaliações"
+                  className="aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
+                >
+                  <Menu className="w-3.5 h-3.5 stroke-[2.5]" />
+                  Menu
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="end">
+              {renderEvaluationMenuItems()}
             </DropdownMenuContent>
           </DropdownMenu>
         }
       />
 
-      {/* Aviso permanente no desktop: origem e responsabilidade do conteúdo */}
-      <Alert
-        className="hidden md:flex"
-        variant="yellow"
-        title="Sobre os relatos"
-        description={
-          <>
-            Estes relatos vêm de uma fonte externa: uma planilha pública
-            mantida pela própria comunidade de estudantes, sem moderação
-            prévia:{" "}
-            <strong className="font-bold text-black">
-              palavrões e palavras de baixo calão são censurados
-              automaticamente pela plataforma
-            </strong>
-            . Cada opinião reflete a visão de quem escreveu — pode vir
-            enviesada, desatualizada ou até conter ofensas. Use as avaliações
-            como apoio na sua decisão, e não como verdade absoluta.
-          </>
-        }
-        aside={
-          <div className="flex flex-col items-stretch gap-3 shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => openExternalUrl(PROFESSOR_EVALUATIONS_SHEET_URL)}
-              title="Abrir planilha colaborativa no Google Sheets"
-              className="dark:bg-neo-yellow dark:text-ink dark:hover:bg-neo-yellowHover"
-            >
-              <span>Planilha</span>
-              <ExternalLink className="w-3.5 h-3.5 stroke-[2.5]" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => openExternalUrl(PROFESSOR_EVALUATIONS_FORM_URL)}
-              title="Abrir o formulário para enviar um novo relato"
-              className="dark:bg-neo-yellow dark:text-ink dark:hover:bg-neo-yellowHover"
-            >
-              <span>Formulário</span>
-              <ExternalLink className="w-3.5 h-3.5 stroke-[2.5]" />
-            </Button>
-          </div>
-        }
-      />
-
-      {/* Modal mobile: "Sobre os relatos" (abre automaticamente na 1ª visita e via menu) */}
+      {/* Abre automaticamente na 1ª visita (desktop e mobile) e via Menu */}
       <Dialog open={aboutDialogOpen} onOpenChange={handleAboutDialogOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -633,16 +620,16 @@ export const ProfessorEvaluationsScreen: React.FC = () => {
               </div>
               <DialogTitle>Sobre os relatos</DialogTitle>
             </div>
-            <DialogDescription className="text-xs font-medium leading-relaxed text-neutral-700 pt-1">
-              Estes relatos vêm de uma fonte externa: uma planilha pública mantida
-              pela própria comunidade de estudantes, sem moderação prévia:{" "}
-              <strong className="font-bold text-black">
-                palavrões e palavras de baixo calão são censurados
-                automaticamente pela plataforma
+            <DialogDescription className="text-sm font-medium leading-relaxed text-neutral-700 text-justify pt-1">
+              Estes relatos vêm de uma fonte externa: uma planilha pública
+              mantida pela comunidade de estudantes. Antes de serem publicados
+              no app,{" "}
+              <strong className="font-bold bg-neo-green text-ink px-1 py-0.5 rounded-sm box-decoration-clone">
+                os relatos passam por REVISÃO
               </strong>
-              . Cada opinião reflete a visão de quem escreveu — pode vir
-              enviesada, desatualizada ou até conter ofensas. Use as avaliações
-              como apoio na sua decisão, e não como verdade absoluta.
+              . Ainda assim, cada opinião reflete a visão de quem escreveu e
+              pode estar desatualizada ou enviesada. Use as avaliações como
+              apoio na sua decisão, e não como verdade absoluta.
             </DialogDescription>
           </DialogHeader>
 

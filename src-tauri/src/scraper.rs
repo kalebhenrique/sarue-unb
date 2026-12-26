@@ -1538,17 +1538,17 @@ pub fn parse_teams_bridge_payload(payload_str: &str) -> (Vec<FeedItem>, Vec<Cour
 
     let mut courses = Vec::new();
     if let Some(raw_courses) = parsed.courses {
+        static TEAMS_SEMESTER_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        let semester_re =
+            TEAMS_SEMESTER_RE.get_or_init(|| regex::Regex::new(r"(20\d{2}[./][12])").unwrap());
         for (i, c) in raw_courses.into_iter().enumerate() {
             if is_system_course_name(&c.name) {
                 continue;
             }
-            let semester = if c.name.contains("2026/2") || c.name.contains("2026.2") {
-                "2026.2".into()
-            } else if c.name.contains("2026/1") || c.name.contains("2026.1") {
-                "2026.1".into()
-            } else {
-                "2026.2".into()
-            };
+            let semester = semester_re
+                .captures(&c.name)
+                .map(|cap| cap[1].replace('/', "."))
+                .unwrap_or_else(crate::sigaa::fallback_current_semester);
 
             let course_code = c.code.unwrap_or_else(|| "TEAMS".into());
             let pending_assignments_count = items

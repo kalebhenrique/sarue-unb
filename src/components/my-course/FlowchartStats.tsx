@@ -599,7 +599,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
             </>
           ) : (
             <>
-              <span className="text-xl md:text-2xl font-black text-neutral-400">
+              <span className="text-xl md:text-2xl font-black text-neutral-500">
                 —
               </span>
               <p className="mt-auto pt-1.5 text-xs font-bold text-neutral-600">
@@ -635,7 +635,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
                   </span>
                 </div>
               ) : (
-                <span className="text-xl md:text-2xl font-black text-neutral-400">
+                <span className="text-xl md:text-2xl font-black text-neutral-500">
                   —
                 </span>
               )}
@@ -650,7 +650,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
             </div>
           ) : (
             <div className="mt-auto pt-1">
-              <span className="text-xl md:text-2xl font-black text-neutral-400">
+              <span className="text-xl md:text-2xl font-black text-neutral-500">
                 —
               </span>
             </div>
@@ -703,7 +703,7 @@ export const FlowchartStats: React.FC<FlowchartStatsProps> = ({
             </div>
           ) : (
             <div className="mt-auto pt-1 space-y-1">
-              <span className="text-xl md:text-2xl font-black text-neutral-400">
+              <span className="text-xl md:text-2xl font-black text-neutral-500">
                 —
               </span>
               <p className="text-xs font-semibold text-neutral-600 tabular-nums">

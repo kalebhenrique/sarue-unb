@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useContainer } from '@/context/ContainerContext';
 import {
+  isDisciplineGradedInProfile,
   type UnifiedCalendarEvent,
   type UserCalendarEvent,
   type AcademicCalendar,
@@ -102,7 +103,7 @@ export function useCalendar() {
   const loadData = useCallback(async () => {
     const requestId = ++requestIdRef.current;
     try {
-      const [allEvents, disciplinesResult, calendars] = await Promise.all([
+      const [allEvents, disciplinesResult, calendars, academicProfile] = await Promise.all([
         useCases.getUnifiedCalendarEvents.execute({
           includeAcademic: true,
           includeManual: true,
@@ -110,6 +111,7 @@ export function useCalendar() {
         }),
         useCases.getCourses.getDisciplines(),
         useCases.getAcademicCalendar.execute(),
+        useCases.manageAcademicProfile.getProfile().catch(() => null),
       ]);
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
@@ -142,8 +144,23 @@ export function useCalendar() {
         };
       });
 
+      const activeDisciplines = disciplinesResult.disciplines.filter(
+        (d) => !isDisciplineGradedInProfile(d, academicProfile),
+      );
+      const isCourseActive = (c: Course) =>
+        !isDisciplineGradedInProfile(
+          {
+            code: c.code,
+            name: c.name,
+            semester: c.semester,
+            aprenderCourses: [],
+            teamsCourses: [],
+          },
+          academicProfile,
+        );
+
       const unifiedCourses: Course[] = [
-        ...disciplinesResult.disciplines.map((d) => ({
+        ...activeDisciplines.map((d) => ({
           id: d.id,
           code: d.code,
           name: d.name,
@@ -157,12 +174,12 @@ export function useCalendar() {
           unreadCount: d.unreadCount,
           pendingAssignmentsCount: d.pendingAssignmentsCount,
         })),
-        ...disciplinesResult.unmatchedCourses,
-        ...disciplinesResult.otherCourses,
+        ...disciplinesResult.unmatchedCourses.filter(isCourseActive),
+        ...disciplinesResult.otherCourses.filter(isCourseActive),
       ];
 
       setEvents(normalizedEvents);
-      setDisciplines(disciplinesResult.disciplines);
+      setDisciplines(activeDisciplines);
       setCourses(unifiedCourses);
 
       let resolvedCalendar: AcademicCalendar | null = null;
@@ -175,7 +192,7 @@ export function useCalendar() {
       cachedCalendarSnapshot = {
         events: normalizedEvents,
         courses: unifiedCourses,
-        disciplines: disciplinesResult.disciplines,
+        disciplines: activeDisciplines,
         academicCalendar: resolvedCalendar,
         academicCalendars: calendars,
       };

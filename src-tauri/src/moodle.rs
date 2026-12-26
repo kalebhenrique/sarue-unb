@@ -452,20 +452,29 @@ pub fn extract_logintoken(html: &str) -> Option<String> {
         }
     }
     // 2. Regex fallback
-    let re = Regex::new(r#"name=["']logintoken["']\s+value=["']([^"']+)["']"#).ok()?;
+    let re = LOGINTOKEN_RE_1
+        .get_or_init(|| Regex::new(r#"name=["']logintoken["']\s+value=["']([^"']+)["']"#).unwrap());
     if let Some(cap) = re.captures(html) {
         return Some(cap[1].to_string());
     }
-    let re2 = Regex::new(r#"value=["']([^"']+)["']\s+name=["']logintoken["']"#).ok()?;
+    let re2 = LOGINTOKEN_RE_2
+        .get_or_init(|| Regex::new(r#"value=["']([^"']+)["']\s+name=["']logintoken["']"#).unwrap());
     if let Some(cap) = re2.captures(html) {
         return Some(cap[1].to_string());
     }
     None
 }
 
+static LOGINTOKEN_RE_1: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+static LOGINTOKEN_RE_2: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+static SESSKEY_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+static USERID_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+static MOODLE_ID_PARAM_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+static MOODLE_CODE_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+
 pub fn extract_session_info(html: &str) -> Option<(String, u64)> {
-    let sesskey_re = Regex::new(r#""sesskey"\s*:\s*"([^"]+)""#).ok()?;
-    let userid_re = Regex::new(r#""userId"\s*:\s*([0-9]+)"#).ok()?;
+    let sesskey_re = SESSKEY_RE.get_or_init(|| Regex::new(r#""sesskey"\s*:\s*"([^"]+)""#).unwrap());
+    let userid_re = USERID_RE.get_or_init(|| Regex::new(r#""userId"\s*:\s*([0-9]+)"#).unwrap());
 
     let sesskey = sesskey_re.captures(html).map(|c| c[1].to_string())?;
     let userid = userid_re
@@ -497,7 +506,7 @@ pub fn parse_course_code_and_name(fullname: &str, shortname: &str) -> (String, S
     } else if let Some(cap) = semester_re.captures(shortname) {
         cap[1].replace('/', ".")
     } else {
-        "2026.2".to_string()
+        crate::sigaa::fallback_current_semester()
     };
 
     let clean_name = fullname.trim().to_string();
@@ -575,7 +584,7 @@ pub fn scrape_courses_html(html: &str) -> Vec<Course> {
     let mut courses = Vec::new();
     let mut seen_ids = HashSet::new();
 
-    let id_re = Regex::new(r"[?&]id=(\d+)").unwrap();
+    let id_re = MOODLE_ID_PARAM_RE.get_or_init(|| Regex::new(r"[?&]id=(\d+)").unwrap());
     let document = Html::parse_document(html);
     let selector = match Selector::parse("a[href*='/course/view.php']") {
         Ok(s) => s,
@@ -651,7 +660,7 @@ pub fn parse_moodle_calendar_events_with_now(json_val: &Value, now_epoch: i64) -
     let mut seen_ids = HashSet::new();
     let mut seen_urls = HashSet::new();
 
-    let code_regex = Regex::new(r"\b([A-Z]{3}\d{4})\b").unwrap();
+    let code_regex = MOODLE_CODE_RE.get_or_init(|| Regex::new(r"\b([A-Z]{3}\d{4})\b").unwrap());
 
     // Normaliza json_val para um slice de respostas a processar
     let raw_slices: Vec<&Value> = if let Some(arr) = json_val.as_array() {
@@ -1542,6 +1551,10 @@ mod tests {
         );
         assert_eq!(code2, "IFD0177");
         assert_eq!(sem2, "2026.2");
+
+        let (code3, _, sem3) = parse_course_code_and_name("MAT0025 - CALCULO 1", "CALC1");
+        assert_eq!(code3, "MAT0025");
+        assert_eq!(sem3, crate::sigaa::fallback_current_semester());
     }
 
     #[test]

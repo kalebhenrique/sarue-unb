@@ -49,7 +49,7 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
           onEditEvent(event.rawPayload ? (event.rawPayload as UserCalendarEvent) : event);
         }
       }}
-      className={`p-3 rounded-lg border-2 ${color.border} ${color.bg} transition-all ${
+      className={`p-3 rounded-lg border-2 ${color.border} ${color.bg} transition-[transform,box-shadow,background-color,border-color,opacity] duration-150 ease-out ${
         canEdit ? 'cursor-pointer hover:border-black/50' : ''
       } ${hasShadow ? 'shadow-[2px_2px_0px_0px_var(--neo-shadow)]' : ''} ${
         isCompleted ? 'opacity-60 hover:opacity-90' : ''
@@ -104,7 +104,8 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
                   onEditEvent(event.rawPayload as UserCalendarEvent);
                 }}
                 title="Editar evento"
-                className="cursor-pointer p-1 rounded-md border-2 border-ink bg-paper hover:bg-neutral-100 text-black shadow-[1px_1px_0px_0px_var(--neo-shadow)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
+                aria-label={`Editar evento: ${event.title}`}
+                className="cursor-pointer p-2 md:p-1.5 rounded-md border-2 border-ink bg-paper hover:bg-neutral-100 text-black shadow-[1px_1px_0px_0px_var(--neo-shadow)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out"
               >
                 <Edit3 className="w-3.5 h-3.5 stroke-[2.5]" />
               </button>
@@ -117,7 +118,8 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
                   onDeleteEvent(event);
                 }}
                 title="Excluir evento"
-                className="cursor-pointer p-1 rounded-md border-2 border-ink bg-paper hover:bg-correction-red/20 text-neutral-800 hover:text-correction-red-strong shadow-[1px_1px_0px_0px_var(--neo-shadow)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
+                aria-label={`Excluir evento: ${event.title}`}
+                className="cursor-pointer p-2 md:p-1.5 rounded-md border-2 border-ink bg-paper hover:bg-neo-coral/20 text-neutral-800 hover:text-ink-error shadow-[1px_1px_0px_0px_var(--neo-shadow)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out"
               >
                 <Trash2 className="w-3.5 h-3.5 stroke-[2.5]" />
               </button>
@@ -173,7 +175,7 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
 
         {/* Descrição oficial (quando disponível) */}
         {event.description && (
-          <p className="text-xs text-neutral-800 leading-relaxed font-medium bg-paper/85 p-2 rounded-lg border border-ink/15">
+          <p className="text-xs text-neutral-800 leading-relaxed font-medium pt-2 mt-2 border-t border-black/10 break-words">
             {event.description}
           </p>
         )}

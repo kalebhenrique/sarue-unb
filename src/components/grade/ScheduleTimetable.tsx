@@ -785,7 +785,7 @@ export const ScheduleTimetable = memo(
                                 ? "Turma fixada (clique para destravar)"
                                 : "Fixar esta turma ao gerar combinações"
                           }
-                          className={`no-export cursor-pointer p-1 rounded-md transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue shrink-0 ${
+                          className={`no-export cursor-pointer p-1.5 rounded-md transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue shrink-0 ${
                             lockedClassIds?.has(cls.id)
                               ? "text-black bg-neutral-200 border border-black/25 hover:bg-neutral-300"
                               : "text-neutral-500 hover:text-black hover:bg-neutral-200/70"
@@ -808,7 +808,7 @@ export const ScheduleTimetable = memo(
                               ? undefined
                               : `Remover ${cls.disciplineCode}`
                           }
-                          className="no-export cursor-pointer p-1 -mr-0.5 rounded-md text-neutral-500 hover:text-ink-error hover:bg-pastel-red/70 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue shrink-0"
+                          className="no-export cursor-pointer p-1.5 -mr-0.5 rounded-md text-neutral-500 hover:text-ink-error hover:bg-pastel-red/70 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue shrink-0"
                         >
                           <X className="w-3.5 h-3.5 stroke-[2.5]" />
                         </button>

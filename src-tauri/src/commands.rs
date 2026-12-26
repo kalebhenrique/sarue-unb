@@ -8,12 +8,11 @@ use std::collections::HashMap;
 use tauri::{command, AppHandle, Manager};
 
 fn is_valid_vault_filename(filename: &str) -> bool {
-    // Defesa em profundidade contra path traversal via argumentos do frontend
     if filename.contains('/') || filename.contains('\\') || filename.contains("..") {
         return false;
     }
 
-    matches!(
+    if matches!(
         filename,
         "unb_vault.hold"
             | "unb_vault_dev.hold"
@@ -21,8 +20,32 @@ fn is_valid_vault_filename(filename: &str) -> bool {
             | "unb_vault_dev.hold.bak"
             | "unb_vault.hold.corrupted.bak"
             | "unb_vault_dev.hold.corrupted.bak"
-    ) || ((filename.starts_with("unb_vault.hold.") || filename.starts_with("unb_vault_dev.hold."))
-        && filename.ends_with(".bak"))
+    ) {
+        return true;
+    }
+
+    for prefix in ["unb_vault.hold.", "unb_vault_dev.hold."] {
+        if let Some(rest) = filename
+            .strip_prefix(prefix)
+            .and_then(|s| s.strip_suffix(".bak"))
+        {
+            if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
+fn is_allowed_external_url(url: &str) -> bool {
+    let trimmed = url.trim();
+    trimmed
+        .get(..7)
+        .is_some_and(|p| p.eq_ignore_ascii_case("http://"))
+        || trimmed
+            .get(..8)
+            .is_some_and(|p| p.eq_ignore_ascii_case("https://"))
 }
 
 fn is_valid_hex_key(key: &str) -> bool {
@@ -174,8 +197,8 @@ fn get_or_create_vault_key_blocking(app: &AppHandle) -> Result<String, String> {
         return Ok(key);
     }
 
-    // 2.5 Guarda contra rotação acidental: se já existe um cofre ativo no disco e o chaveiro falhou
-    // com erro transitório (bloqueado/permissão, que NÃO seja NoEntry), não gere uma chave nova silenciosamente!
+    // 2.5 Guarda contra rotação acidental: se já existe um cofre ativo no disco,
+    // não gera uma chave nova silenciosamente mesmo se o chaveiro não tiver entrada ou não existir (ex.: Android).
     let vault_filename = if cfg!(debug_assertions) {
         "unb_vault_dev.hold"
     } else {
@@ -189,6 +212,10 @@ fn get_or_create_vault_key_blocking(app: &AppHandle) -> Result<String, String> {
                 err
             ));
         }
+        return Err(
+            "Já existe um cofre salvo, mas a chave local (vault.key) está ausente ou inválida. Restaure a chave antes de continuar para não perder acesso às credenciais."
+                .into(),
+        );
     }
 
     // 3. Se nenhuma chave válida existia (primeira execução), gera uma chave criptográfica forte (256-bit / 64 hex chars)
@@ -262,8 +289,15 @@ pub async fn backup_vault_file(app: AppHandle, filename: String) -> Result<Strin
 
 #[command]
 #[specta::specta]
-pub async fn restore_vault_file(app: AppHandle, filename: String) -> Result<(), String> {
-    if !is_valid_vault_filename(&filename) {
+pub async fn restore_vault_file(
+    app: AppHandle,
+    filename: String,
+    backup_filename: String,
+) -> Result<(), String> {
+    if !is_valid_vault_filename(&filename)
+        || !is_valid_vault_filename(&backup_filename)
+        || !backup_filename.starts_with(&format!("{}.", filename))
+    {
         return Err("Nome de arquivo de cofre inválido".into());
     }
     tokio::task::spawn_blocking(move || -> Result<(), String> {
@@ -271,7 +305,7 @@ pub async fn restore_vault_file(app: AppHandle, filename: String) -> Result<(), 
             .path()
             .app_local_data_dir()
             .map_err(|e| format!("Falha ao resolver diretório local de dados: {}", e))?;
-        let bak_path = data_dir.join(format!("{}.bak", filename));
+        let bak_path = data_dir.join(&backup_filename);
         let target_path = data_dir.join(&filename);
         if bak_path.exists() {
             std::fs::rename(&bak_path, &target_path)
@@ -679,33 +713,31 @@ pub async fn download_sigaa_course_document(
         .await
 }
 
-#[command]
-#[specta::specta]
-pub async fn save_course_document_file(
+#[cfg_attr(not(desktop), allow(dead_code))]
+struct Base64DocumentExport<'a> {
+    mime_type: &'a str,
+    default_title: &'a str,
+    filter_name: &'a str,
+    filter_extensions: &'a [&'a str],
+    decode_error_label: &'a str,
+}
+
+async fn export_base64_document_file(
     app: AppHandle,
     base64_data: String,
     filename: String,
-    mime_type: String,
     title: Option<String>,
+    opts: Base64DocumentExport<'_>,
 ) -> Result<FileExportResult, String> {
-    let _ = &mime_type;
-
     #[cfg(desktop)]
     {
-        use base64::Engine as _;
-
-        let ext = std::path::Path::new(&filename)
-            .extension()
-            .and_then(|e| e.to_str())
-            .filter(|e| !e.is_empty())
-            .unwrap_or("pdf");
-
+        let _ = opts.mime_type;
         let Some(path) = pick_desktop_save_path(
             &app,
             &filename,
-            title.as_deref().or(Some("Salvar arquivo da disciplina")),
-            "Documento da disciplina",
-            &[ext],
+            title.as_deref().or(Some(opts.default_title)),
+            opts.filter_name,
+            opts.filter_extensions,
         )
         .await?
         else {
@@ -715,14 +747,8 @@ pub async fn save_course_document_file(
             });
         };
 
-        let clean_b64 = base64_data
-            .split_once("base64,")
-            .map(|(_, rest)| rest)
-            .unwrap_or(&base64_data)
-            .trim();
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(clean_b64)
-            .map_err(|e| format!("Arquivo inválido: {e}"))?;
+        let bytes =
+            decode_base64_bytes(&base64_data).map_err(|_| opts.decode_error_label.to_string())?;
 
         tokio::fs::write(&path, bytes)
             .await
@@ -741,13 +767,8 @@ pub async fn save_course_document_file(
     {
         #[cfg(target_os = "android")]
         {
-            let clean_b64 = base64_data
-                .split_once("base64,")
-                .map(|(_, rest)| rest)
-                .unwrap_or(&base64_data)
-                .trim()
-                .to_string();
-            if mime_type == "application/pdf" {
+            if opts.mime_type == "application/pdf" {
+                let clean_b64 = strip_data_url_prefix(&base64_data).to_string();
                 if let Ok(path) = app
                     .share()
                     .save_pdf_file_to_downloads(clean_b64, filename.clone())
@@ -769,6 +790,38 @@ pub async fn save_course_document_file(
             path: None,
         })
     }
+}
+
+#[command]
+#[specta::specta]
+pub async fn save_course_document_file(
+    app: AppHandle,
+    base64_data: String,
+    filename: String,
+    mime_type: String,
+    title: Option<String>,
+) -> Result<FileExportResult, String> {
+    let ext = std::path::Path::new(&filename)
+        .extension()
+        .and_then(|e| e.to_str())
+        .filter(|e| !e.is_empty())
+        .unwrap_or("pdf")
+        .to_string();
+
+    export_base64_document_file(
+        app,
+        base64_data,
+        filename,
+        title,
+        Base64DocumentExport {
+            mime_type: &mime_type,
+            default_title: "Salvar arquivo da disciplina",
+            filter_name: "Documento da disciplina",
+            filter_extensions: &[ext.as_str()],
+            decode_error_label: "Arquivo inválido",
+        },
+    )
+    .await
 }
 
 #[command]
@@ -857,9 +910,15 @@ pub async fn check_schedule_conflicts(
 #[command]
 #[specta::specta]
 pub fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
-    log::info!("Abrindo URL externa no navegador padrão: {}", url);
+    let trimmed = url.trim();
+    if !is_allowed_external_url(trimmed) {
+        return Err(
+            "URL externa inválida: apenas links http:// ou https:// são permitidos.".into(),
+        );
+    }
+    log::info!("Abrindo URL externa no navegador padrão: {}", trimmed);
     tauri_plugin_opener::OpenerExt::opener(&app)
-        .open_url(&url, None::<&str>)
+        .open_url(trimmed, None::<&str>)
         .map_err(|e| format!("Falha ao abrir URL externa: {}", e))
 }
 
@@ -1750,8 +1809,6 @@ pub async fn share_image(
 ) -> Result<FileExportResult, String> {
     #[cfg(desktop)]
     {
-        use base64::Engine as _;
-
         let Some(path) = pick_desktop_save_path(
             &app,
             &filename,
@@ -1767,14 +1824,8 @@ pub async fn share_image(
             });
         };
 
-        let clean_b64 = base64_png
-            .split_once("base64,")
-            .map(|(_, rest)| rest)
-            .unwrap_or(&base64_png)
-            .trim();
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(clean_b64)
-            .map_err(|e| format!("Imagem PNG inválida: {e}"))?;
+        let bytes =
+            decode_base64_bytes(&base64_png).map_err(|_| "Imagem PNG inválida.".to_string())?;
 
         tokio::fs::write(&path, bytes)
             .await
@@ -1869,77 +1920,20 @@ pub async fn save_pdf_file(
     filename: String,
     title: Option<String>,
 ) -> Result<FileExportResult, String> {
-    #[cfg(desktop)]
-    {
-        use base64::Engine as _;
-
-        let Some(path) = pick_desktop_save_path(
-            &app,
-            &filename,
-            title.as_deref().or(Some("Salvar documento PDF")),
-            "Documento PDF",
-            &["pdf"],
-        )
-        .await?
-        else {
-            return Ok(FileExportResult {
-                outcome: FileExportOutcome::Cancelled,
-                path: None,
-            });
-        };
-
-        let clean_b64 = base64_pdf
-            .split_once("base64,")
-            .map(|(_, rest)| rest)
-            .unwrap_or(&base64_pdf)
-            .trim();
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(clean_b64)
-            .map_err(|e| format!("PDF inválido: {e}"))?;
-
-        tokio::fs::write(&path, bytes)
-            .await
-            .map_err(|e| format!("Falha ao salvar arquivo: {e}"))?;
-
-        let _ = tauri_plugin_opener::OpenerExt::opener(&app)
-            .open_path(path.to_string_lossy().as_ref(), None::<&str>);
-
-        Ok(FileExportResult {
-            outcome: FileExportOutcome::Saved,
-            path: Some(path.to_string_lossy().into_owned()),
-        })
-    }
-
-    #[cfg(not(desktop))]
-    {
-        #[cfg(target_os = "android")]
-        {
-            let clean_b64 = base64_pdf
-                .split_once("base64,")
-                .map(|(_, rest)| rest)
-                .unwrap_or(&base64_pdf)
-                .trim()
-                .to_string();
-            if let Ok(path) = app
-                .share()
-                .save_pdf_file_to_downloads(clean_b64, filename.clone())
-            {
-                return Ok(FileExportResult {
-                    outcome: FileExportOutcome::Saved,
-                    path: Some(path),
-                });
-            }
-        }
-
-        use tauri_plugin_share::ShareExt;
-        app.share()
-            .share_pdf_file(base64_pdf, filename, title)
-            .map_err(|e| e.to_string())?;
-        Ok(FileExportResult {
-            outcome: FileExportOutcome::Shared,
-            path: None,
-        })
-    }
+    export_base64_document_file(
+        app,
+        base64_pdf,
+        filename,
+        title,
+        Base64DocumentExport {
+            mime_type: "application/pdf",
+            default_title: "Salvar documento PDF",
+            filter_name: "Documento PDF",
+            filter_extensions: &["pdf"],
+            decode_error_label: "PDF inválido.",
+        },
+    )
+    .await
 }
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -1974,9 +1968,17 @@ pub async fn is_play_store_install(app: AppHandle) -> Result<bool, String> {
         .map_err(|e| e.to_string())
 }
 
+fn strip_data_url_prefix(input: &str) -> &str {
+    input
+        .split_once("base64,")
+        .map(|(_, rest)| rest)
+        .unwrap_or(input)
+        .trim()
+}
+
 fn decode_base64_bytes(input: &str) -> Result<Vec<u8>, String> {
     use base64::Engine as _;
-    let trimmed = input.trim();
+    let trimmed = strip_data_url_prefix(input);
     if trimmed
         .bytes()
         .any(|b| matches!(b, b' ' | b'\n' | b'\r' | b'\t'))
@@ -2501,11 +2503,22 @@ pub async fn google_calendar_revoke_token(token: String) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn google_calendar_ensure_calendar(
+    app: AppHandle,
     access_token: String,
     existing_calendar_id: Option<String>,
 ) -> Result<crate::google_calendar::GoogleCalendarInfo, String> {
-    crate::google_calendar::ensure_sarue_calendar(&access_token, existing_calendar_id.as_deref())
-        .await
+    let data_dir = app.path().app_local_data_dir().ok();
+    let summary = crate::google_calendar::calendar_summary_for_app_context(
+        &app.config().identifier,
+        data_dir.as_deref(),
+        cfg!(debug_assertions),
+    );
+    crate::google_calendar::ensure_sarue_calendar(
+        &access_token,
+        existing_calendar_id.as_deref(),
+        summary,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -2597,6 +2610,8 @@ mod tests {
         assert!(is_valid_vault_filename("unb_vault_dev.hold.corrupted.bak"));
         assert!(is_valid_vault_filename("unb_vault.hold.1730987654.bak"));
         assert!(is_valid_vault_filename("unb_vault_dev.hold.1730987654.bak"));
+        assert!(!is_valid_vault_filename("unb_vault.hold.anything.bak"));
+        assert!(!is_valid_vault_filename("unb_vault.hold..bak"));
 
         // Bloqueio de path traversal
         assert!(!is_valid_vault_filename(
@@ -2607,6 +2622,16 @@ mod tests {
         assert!(!is_valid_vault_filename("../unb_vault.hold"));
         assert!(!is_valid_vault_filename("random.hold"));
         assert!(!is_valid_vault_filename("unb_vault.key"));
+    }
+
+    #[test]
+    fn test_is_allowed_external_url() {
+        assert!(is_allowed_external_url("https://sigaa.unb.br"));
+        assert!(is_allowed_external_url("HTTP://example.com"));
+        assert!(!is_allowed_external_url("file:///etc/passwd"));
+        assert!(!is_allowed_external_url("javascript:alert(1)"));
+        assert!(!is_allowed_external_url("mailto:test@unb.br"));
+        assert!(!is_allowed_external_url(""));
     }
 
     #[test]

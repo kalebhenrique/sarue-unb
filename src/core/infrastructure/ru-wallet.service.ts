@@ -598,7 +598,7 @@ export async function fetchAndCacheStudentWallet(
     }
   } else {
     merged = {
-      cpf: fallbackCpf ?? cached.payload?.cpf ?? '07213537107',
+      cpf: fallbackCpf ?? cached.payload?.cpf ?? '00000000000',
       ruToken: 'UNB-RU-2026-0001',
       ruValidUntil: '2027-03-01',
       ruCardPdfBase64: cached.payload?.ruCardPdfBase64 ?? null,

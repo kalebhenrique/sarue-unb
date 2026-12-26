@@ -158,14 +158,16 @@ export const FeedbackWidget: React.FC<FeedbackWidgetProps> = ({
           <h2 className="text-base font-extrabold tracking-tight">
             Enviar feedback
           </h2>
-          <button
-            type="button"
-            aria-label="Fechar feedback"
-            onClick={() => handleOpenChange(false)}
-            className="cursor-pointer flex h-7 w-7 items-center justify-center rounded-lg text-black transition-colors duration-150 hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
-          >
-            <X className="h-4 w-4 stroke-[2.5]" />
-          </button>
+          {!useMobileSheet && (
+            <button
+              type="button"
+              aria-label="Fechar feedback"
+              onClick={() => handleOpenChange(false)}
+              className="cursor-pointer flex h-9 w-9 md:h-7 md:w-7 items-center justify-center rounded-lg text-black transition-colors duration-150 hover:bg-black/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2"
+            >
+              <X className="h-4 w-4 stroke-[2.5]" />
+            </button>
+          )}
         </div>
 
         {/* Tipo: escolha obrigatória, sem default */}
@@ -333,7 +335,7 @@ export const FeedbackWidget: React.FC<FeedbackWidgetProps> = ({
           >
             <PopoverPrimitive.Popup
               aria-label="Formulário de feedback"
-              className="w-[min(360px,calc(100vw-2rem))] max-h-[min(600px,calc(100vh-96px))] overflow-y-auto rounded-lg border-2 border-ink bg-canvas text-black outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 ease-out data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0"
+              className="w-[min(360px,calc(100vw-2rem))] max-h-[min(600px,calc(100vh-96px))] overflow-y-auto rounded-lg border-2 border-ink bg-canvas text-black outline-none focus-visible:ring-2 focus-visible:ring-neo-blue origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 ease-out data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0"
             >
               {feedbackContent}
             </PopoverPrimitive.Popup>

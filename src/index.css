@@ -104,8 +104,6 @@ body {
   --color-dept-fuchsia: #e879f9;
   --color-dept-fuchsia-edge: #a21caf;
 
-  --color-canvas: #e8eff8;
-
   /* Adesivos e estados promovidos a token (audit P3): vivos usados por
      dark: nos componentes; valores fixos, não remapam. */
   --color-sticker-blue: #60a5fa;
@@ -136,7 +134,7 @@ body {
 
 /* ══ Dark Stickerbook / Cutting Mat ══
    Base de corte grafite-azulada (#111622) com placas de papel grafite
-   (#1B2232) ELEVADAS sobre ela — a sombra dura volta a ser PRETA PURA
+   (#1E2638) ELEVADAS sobre ela — a sombra dura volta a ser PRETA PURA
    (#000), recortando de verdade contra o papel mais claro: física de
    placa/cartolina, sem sombra brilhando. Texto primário continua giz
    quente. Tintas de ação ganham versões vivas de escuro (menta, ouro) e
@@ -186,6 +184,7 @@ body {
   --color-neo-greenHover: #6ee7b7;
   --color-neo-yellow: #fde047;
   --color-neo-yellowHover: #fde68a;
+  --color-neo-danger: #c81e1e;
   --color-neo-dangerHover: #ef4444;
 
   --color-ink-success: #4ade80;
@@ -235,17 +234,14 @@ body {
 
 /* Grid sutil de fundo estilo neobrutalism.dev */
 .bg-grid {
-  background-color: #E8EFF8;
+  background-color: var(--color-canvas);
   background-size: 32px 32px;
   background-image:
-    linear-gradient(to right, rgba(0, 0, 0, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 0, 0, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
 }
 .dark .bg-grid {
-  background-color: #111622;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-color: var(--color-canvas);
 }
 
 /* Scrollbar suave Neobrutalista Pop */
