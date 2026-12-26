@@ -713,33 +713,31 @@ pub async fn download_sigaa_course_document(
         .await
 }
 
-#[command]
-#[specta::specta]
-pub async fn save_course_document_file(
+#[cfg_attr(not(desktop), allow(dead_code))]
+struct Base64DocumentExport<'a> {
+    mime_type: &'a str,
+    default_title: &'a str,
+    filter_name: &'a str,
+    filter_extensions: &'a [&'a str],
+    decode_error_label: &'a str,
+}
+
+async fn export_base64_document_file(
     app: AppHandle,
     base64_data: String,
     filename: String,
-    mime_type: String,
     title: Option<String>,
+    opts: Base64DocumentExport<'_>,
 ) -> Result<FileExportResult, String> {
-    let _ = &mime_type;
-
     #[cfg(desktop)]
     {
-        use base64::Engine as _;
-
-        let ext = std::path::Path::new(&filename)
-            .extension()
-            .and_then(|e| e.to_str())
-            .filter(|e| !e.is_empty())
-            .unwrap_or("pdf");
-
+        let _ = opts.mime_type;
         let Some(path) = pick_desktop_save_path(
             &app,
             &filename,
-            title.as_deref().or(Some("Salvar arquivo da disciplina")),
-            "Documento da disciplina",
-            &[ext],
+            title.as_deref().or(Some(opts.default_title)),
+            opts.filter_name,
+            opts.filter_extensions,
         )
         .await?
         else {
@@ -749,14 +747,8 @@ pub async fn save_course_document_file(
             });
         };
 
-        let clean_b64 = base64_data
-            .split_once("base64,")
-            .map(|(_, rest)| rest)
-            .unwrap_or(&base64_data)
-            .trim();
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(clean_b64)
-            .map_err(|e| format!("Arquivo inválido: {e}"))?;
+        let bytes =
+            decode_base64_bytes(&base64_data).map_err(|_| opts.decode_error_label.to_string())?;
 
         tokio::fs::write(&path, bytes)
             .await
@@ -775,13 +767,8 @@ pub async fn save_course_document_file(
     {
         #[cfg(target_os = "android")]
         {
-            let clean_b64 = base64_data
-                .split_once("base64,")
-                .map(|(_, rest)| rest)
-                .unwrap_or(&base64_data)
-                .trim()
-                .to_string();
-            if mime_type == "application/pdf" {
+            if opts.mime_type == "application/pdf" {
+                let clean_b64 = strip_data_url_prefix(&base64_data).to_string();
                 if let Ok(path) = app
                     .share()
                     .save_pdf_file_to_downloads(clean_b64, filename.clone())
@@ -803,6 +790,38 @@ pub async fn save_course_document_file(
             path: None,
         })
     }
+}
+
+#[command]
+#[specta::specta]
+pub async fn save_course_document_file(
+    app: AppHandle,
+    base64_data: String,
+    filename: String,
+    mime_type: String,
+    title: Option<String>,
+) -> Result<FileExportResult, String> {
+    let ext = std::path::Path::new(&filename)
+        .extension()
+        .and_then(|e| e.to_str())
+        .filter(|e| !e.is_empty())
+        .unwrap_or("pdf")
+        .to_string();
+
+    export_base64_document_file(
+        app,
+        base64_data,
+        filename,
+        title,
+        Base64DocumentExport {
+            mime_type: &mime_type,
+            default_title: "Salvar arquivo da disciplina",
+            filter_name: "Documento da disciplina",
+            filter_extensions: &[ext.as_str()],
+            decode_error_label: "Arquivo inválido",
+        },
+    )
+    .await
 }
 
 #[command]
@@ -1790,8 +1809,6 @@ pub async fn share_image(
 ) -> Result<FileExportResult, String> {
     #[cfg(desktop)]
     {
-        use base64::Engine as _;
-
         let Some(path) = pick_desktop_save_path(
             &app,
             &filename,
@@ -1807,14 +1824,8 @@ pub async fn share_image(
             });
         };
 
-        let clean_b64 = base64_png
-            .split_once("base64,")
-            .map(|(_, rest)| rest)
-            .unwrap_or(&base64_png)
-            .trim();
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(clean_b64)
-            .map_err(|e| format!("Imagem PNG inválida: {e}"))?;
+        let bytes =
+            decode_base64_bytes(&base64_png).map_err(|_| "Imagem PNG inválida.".to_string())?;
 
         tokio::fs::write(&path, bytes)
             .await
@@ -1909,77 +1920,20 @@ pub async fn save_pdf_file(
     filename: String,
     title: Option<String>,
 ) -> Result<FileExportResult, String> {
-    #[cfg(desktop)]
-    {
-        use base64::Engine as _;
-
-        let Some(path) = pick_desktop_save_path(
-            &app,
-            &filename,
-            title.as_deref().or(Some("Salvar documento PDF")),
-            "Documento PDF",
-            &["pdf"],
-        )
-        .await?
-        else {
-            return Ok(FileExportResult {
-                outcome: FileExportOutcome::Cancelled,
-                path: None,
-            });
-        };
-
-        let clean_b64 = base64_pdf
-            .split_once("base64,")
-            .map(|(_, rest)| rest)
-            .unwrap_or(&base64_pdf)
-            .trim();
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(clean_b64)
-            .map_err(|e| format!("PDF inválido: {e}"))?;
-
-        tokio::fs::write(&path, bytes)
-            .await
-            .map_err(|e| format!("Falha ao salvar arquivo: {e}"))?;
-
-        let _ = tauri_plugin_opener::OpenerExt::opener(&app)
-            .open_path(path.to_string_lossy().as_ref(), None::<&str>);
-
-        Ok(FileExportResult {
-            outcome: FileExportOutcome::Saved,
-            path: Some(path.to_string_lossy().into_owned()),
-        })
-    }
-
-    #[cfg(not(desktop))]
-    {
-        #[cfg(target_os = "android")]
-        {
-            let clean_b64 = base64_pdf
-                .split_once("base64,")
-                .map(|(_, rest)| rest)
-                .unwrap_or(&base64_pdf)
-                .trim()
-                .to_string();
-            if let Ok(path) = app
-                .share()
-                .save_pdf_file_to_downloads(clean_b64, filename.clone())
-            {
-                return Ok(FileExportResult {
-                    outcome: FileExportOutcome::Saved,
-                    path: Some(path),
-                });
-            }
-        }
-
-        use tauri_plugin_share::ShareExt;
-        app.share()
-            .share_pdf_file(base64_pdf, filename, title)
-            .map_err(|e| e.to_string())?;
-        Ok(FileExportResult {
-            outcome: FileExportOutcome::Shared,
-            path: None,
-        })
-    }
+    export_base64_document_file(
+        app,
+        base64_pdf,
+        filename,
+        title,
+        Base64DocumentExport {
+            mime_type: "application/pdf",
+            default_title: "Salvar documento PDF",
+            filter_name: "Documento PDF",
+            filter_extensions: &["pdf"],
+            decode_error_label: "PDF inválido.",
+        },
+    )
+    .await
 }
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -2014,9 +1968,17 @@ pub async fn is_play_store_install(app: AppHandle) -> Result<bool, String> {
         .map_err(|e| e.to_string())
 }
 
+fn strip_data_url_prefix(input: &str) -> &str {
+    input
+        .split_once("base64,")
+        .map(|(_, rest)| rest)
+        .unwrap_or(input)
+        .trim()
+}
+
 fn decode_base64_bytes(input: &str) -> Result<Vec<u8>, String> {
     use base64::Engine as _;
-    let trimmed = input.trim();
+    let trimmed = strip_data_url_prefix(input);
     if trimmed
         .bytes()
         .any(|b| matches!(b, b' ' | b'\n' | b'\r' | b'\t'))
