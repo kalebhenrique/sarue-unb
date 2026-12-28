@@ -226,6 +226,23 @@ export const AppUpdaterCard: React.FC = () => {
     );
   }
 
+  if (updater.isFlatpakBuild) {
+    return (
+      <SettingsSection icon={Sparkles} label="Atualizações do aplicativo">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <p className="text-xs font-semibold text-neutral-600">
+            As atualizações deste aplicativo são gerenciadas automaticamente pelo Flatpak.
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+              Flathub
+            </span>
+          </div>
+        </div>
+      </SettingsSection>
+    );
+  }
+
   const showPrimaryAction =
     updater.status === "ready-to-restart" ||
     updater.status === "available" ||

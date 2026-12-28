@@ -117,6 +117,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::extract_pdf_text,
         commands::extract_pdf_text_from_path,
         commands::is_play_store_install,
+        commands::is_flatpak_install,
         commands::check_apk_release_update,
         commands::pick_vault_directory,
         commands::validate_vault_directory,

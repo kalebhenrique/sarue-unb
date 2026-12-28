@@ -1968,6 +1968,14 @@ pub async fn is_play_store_install(app: AppHandle) -> Result<bool, String> {
         .map_err(|e| e.to_string())
 }
 
+#[command]
+#[specta::specta]
+pub fn is_flatpak_install() -> bool {
+    cfg!(target_os = "linux")
+        && (std::env::var_os("FLATPAK_ID").is_some()
+            || std::path::Path::new("/.flatpak-info").exists())
+}
+
 fn strip_data_url_prefix(input: &str) -> &str {
     input
         .split_once("base64,")

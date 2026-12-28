@@ -96,6 +96,7 @@ export const commands = {
 	extractPdfText: (pdfBase64: string) => typedError<string, string>(__TAURI_INVOKE("extract_pdf_text", { pdfBase64 })),
 	extractPdfTextFromPath: (path: string) => typedError<string, string>(__TAURI_INVOKE("extract_pdf_text_from_path", { path })),
 	isPlayStoreInstall: () => typedError<boolean, string>(__TAURI_INVOKE("is_play_store_install")),
+	isFlatpakInstall: () => __TAURI_INVOKE<boolean>("is_flatpak_install"),
 	checkApkReleaseUpdate: () => typedError<{
 	version: string,
 	currentVersion: string,

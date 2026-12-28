@@ -41,6 +41,7 @@ interface UpdaterStore {
   currentVersion: string;
   whatsNewVersion: string | null;
   isPlayStoreBuild: boolean;
+  isFlatpakBuild: boolean;
 }
 
 const LAST_SEEN_VERSION_KEY = "sarue:last_seen_app_version";
@@ -57,6 +58,7 @@ let store: UpdaterStore = {
   currentVersion: "0.8.0",
   whatsNewVersion: null,
   isPlayStoreBuild: IS_PLAY_STORE_TARGET,
+  isFlatpakBuild: false,
 };
 
 let pendingUpdate: Update | null = null;
@@ -82,15 +84,51 @@ function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-export function isStoreManagedBuild(isPlayStoreBuild: boolean): boolean {
-  return isPlayStoreBuild || IS_MICROSOFT_STORE_TARGET || IS_PLAY_STORE_TARGET;
+export function isStoreManagedBuild(
+  isPlayStoreBuild: boolean,
+  isFlatpakBuild = false,
+): boolean {
+  return (
+    isPlayStoreBuild ||
+    isFlatpakBuild ||
+    IS_MICROSOFT_STORE_TARGET ||
+    IS_PLAY_STORE_TARGET
+  );
 }
 
 let versionLoading = false;
 let versionLoaded = false;
 let playStoreCheckLoaded = false;
 let playStoreCheckPromise: Promise<boolean> | null = null;
+let flatpakCheckLoaded = false;
+let flatpakCheckPromise: Promise<boolean> | null = null;
 let inFlightCheck: Promise<Update | null> | null = null;
+
+export async function detectFlatpakInstall(): Promise<boolean> {
+  if (isMobileDevice()) return false;
+  if (flatpakCheckLoaded) return store.isFlatpakBuild;
+  if (flatpakCheckPromise) return flatpakCheckPromise;
+
+  if (isTauriRuntime()) {
+    flatpakCheckPromise = (async () => {
+      try {
+        const { commands } = await import("../core/infrastructure/bindings");
+        if (typeof commands.isFlatpakInstall === "function") {
+          const isFlatpak = Boolean(await commands.isFlatpakInstall());
+          flatpakCheckLoaded = true;
+          setStore({ isFlatpakBuild: isFlatpak });
+          return isFlatpak;
+        }
+      } catch {
+      } finally {
+        flatpakCheckPromise = null;
+      }
+      return store.isFlatpakBuild;
+    })();
+    return flatpakCheckPromise;
+  }
+  return store.isFlatpakBuild;
+}
 
 export async function detectPlayStoreInstall(): Promise<boolean> {
   if (IS_PLAY_STORE_TARGET) {
@@ -181,6 +219,7 @@ export async function loadAppVersion(): Promise<string> {
 if (isTauriRuntime()) {
   void loadAppVersion();
   void detectPlayStoreInstall();
+  void detectFlatpakInstall();
 }
 
 export async function openApkDownload(): Promise<void> {
@@ -287,6 +326,11 @@ export async function checkForUpdates(silent = false): Promise<Update | null> {
       } catch (err) {
         handleCheckError(err, silent, "Updater APK");
       }
+      return null;
+    }
+
+    const isFlatpak = await detectFlatpakInstall();
+    if (isFlatpak) {
       return null;
     }
 
@@ -434,7 +478,7 @@ export async function relaunchApp(): Promise<void> {
 
 function hasPendingUpdateSnapshot(s: UpdaterStore): boolean {
   return (
-    !isStoreManagedBuild(s.isPlayStoreBuild) &&
+    !isStoreManagedBuild(s.isPlayStoreBuild, s.isFlatpakBuild) &&
     (s.status === "available" ||
       s.status === "downloading" ||
       s.status === "ready-to-restart" ||
@@ -456,7 +500,10 @@ export function useWhatsNewVersion(): string | null {
 
 export function useAppUpdater() {
   const state = useSyncExternalStore(subscribe, getSnapshot);
-  const isStoreBuild = isStoreManagedBuild(state.isPlayStoreBuild);
+  const isStoreBuild = isStoreManagedBuild(
+    state.isPlayStoreBuild,
+    state.isFlatpakBuild,
+  );
 
   return {
     ...state,
@@ -484,6 +531,7 @@ export function __setUpdaterStoreForTesting(
     pendingUpdate = mockPendingUpdate;
   }
   playStoreCheckLoaded = true;
+  flatpakCheckLoaded = true;
   setStore(patch);
 }
 
