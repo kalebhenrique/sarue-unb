@@ -89,6 +89,7 @@ export * from './infrastructure/user-backup.service';
 export * from './infrastructure/vault-sync.service';
 export * from './infrastructure/student-documents.service';
 export * from './infrastructure/sigaa-enrollment.service';
+export * from './infrastructure/sigaa-links.service';
 export * from './infrastructure/google-calendar-sync-settings.service';
 export * from './infrastructure/calendar-export.service';
 export * from './infrastructure/institutional-evaluation.service';

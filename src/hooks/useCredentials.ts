@@ -97,6 +97,13 @@ export function useCredentials() {
         notifyListeners();
         return { success: true, detail: res.detail };
       }
+      if (res.linkChoices && res.linkChoices.length > 0) {
+        return {
+          success: false,
+          error: res.error,
+          linkChoices: res.linkChoices,
+        };
+      }
       const err = humanizeError(res.error, 'Erro ao validar credenciais do SIGAA.');
       setError(err);
       return { success: false, error: err };

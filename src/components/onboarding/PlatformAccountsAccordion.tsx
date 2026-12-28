@@ -31,6 +31,8 @@ import { resetGradeCache } from "@/hooks/useGrade";
 import { resetMyCourseCache } from "@/hooks/useMyCourse";
 import { resetStudentWalletCache } from "@/hooks/useStudentWallet";
 import {
+  applySelectedSigaaLinkToBackend,
+  clearSelectedSigaaLinkFromBackend,
   DEMO_WALLET,
   exitDemoMode,
   isDemoModeActive,
@@ -40,6 +42,10 @@ import {
 } from "@/core";
 import { isMobileDevice } from "@/lib/platform";
 import { isTeamsReconnectableError } from "@/lib/error-messages";
+import {
+  SigaaLinkChooserDialog,
+  type SigaaLinkOption,
+} from "./SigaaLinkChooserDialog";
 
 export interface PlatformAccountsAccordionProps {
   /** Título opcional do bloco (o onboarding usa; a Settings tem PageHeader próprio) */
@@ -174,6 +180,10 @@ export const PlatformAccountsAccordion: React.FC<
   // Diálogo de aviso ao conectar SIGAA sobre um histórico escolar já importado via PDF
   const [isReplaceTranscriptDialogOpen, setIsReplaceTranscriptDialogOpen] =
     useState(false);
+  const [linkChoiceOptions, setLinkChoiceOptions] = useState<
+    SigaaLinkOption[] | null
+  >(null);
+  const pendingReplaceTranscriptRef = React.useRef(false);
 
   const allConnected =
     sigaaSaved && aprenderSaved && (showTeams ? teamsConnected : true);
@@ -268,11 +278,31 @@ export const PlatformAccountsAccordion: React.FC<
         updateSigaaSaved(false);
         setSigaaSuccessMsg(null);
         setIsReplaceTranscriptDialogOpen(false);
+        if (res.linkChoices && res.linkChoices.length > 0) {
+          pendingReplaceTranscriptRef.current = replaceImportedTranscript;
+          setLinkChoiceOptions(res.linkChoices);
+          return;
+        }
         setFormError(
           res.error ||
             "Falha ao autenticar no SIGAA. Verifique matrícula e senha.",
         );
       }
+    } finally {
+      updateVerifying(false);
+    }
+  };
+
+  const handleChooseLink = async (link: SigaaLinkOption) => {
+    const cleanMatricula = sigaaMatricula.trim();
+    updateVerifying(true);
+    try {
+      await applySelectedSigaaLinkToBackend(cleanMatricula, link);
+      setLinkChoiceOptions(null);
+      await executeConnectSigaa(pendingReplaceTranscriptRef.current);
+    } catch {
+      setFormError("Não foi possível selecionar o vínculo.");
+      setLinkChoiceOptions(null);
     } finally {
       updateVerifying(false);
     }
@@ -338,6 +368,9 @@ export const PlatformAccountsAccordion: React.FC<
       if (preSyncOnConnect) {
         syncContext?.cancelSync();
       }
+      await clearSelectedSigaaLinkFromBackend(
+        allCredentials.sigaa?.matricula || sigaaMatricula,
+      );
       await clearPlatform("sigaa");
       updateSigaaSaved(false);
     } catch {
@@ -358,6 +391,9 @@ export const PlatformAccountsAccordion: React.FC<
       }
       if (aprenderSaved) await clearPlatform("aprender3");
       if (teamsConnected) await clearPlatform("teams");
+      await clearSelectedSigaaLinkFromBackend(
+        allCredentials.sigaa?.matricula || sigaaMatricula,
+      );
       await clearPlatform("sigaa");
       setAprenderSaved(false);
       setSigaaSaved(false);
@@ -542,6 +578,11 @@ export const PlatformAccountsAccordion: React.FC<
           senha: sigaaSenha,
         });
         if (!res.success) {
+          if (res.linkChoices && res.linkChoices.length > 0) {
+            pendingReplaceTranscriptRef.current = false;
+            setLinkChoiceOptions(res.linkChoices);
+            return;
+          }
           setFormError(res.error || "Falha ao autenticar no SIGAA.");
           return;
         }
@@ -1143,6 +1184,13 @@ export const PlatformAccountsAccordion: React.FC<
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SigaaLinkChooserDialog
+        links={linkChoiceOptions}
+        pending={isVerifying}
+        onChoose={(link) => void handleChooseLink(link)}
+        onClose={() => setLinkChoiceOptions(null)}
+      />
     </div>
   );
 };

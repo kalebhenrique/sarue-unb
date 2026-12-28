@@ -109,6 +109,8 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::submit_sigaa_institutional_evaluation,
         commands::fetch_sigaa_enrollment_snapshot,
         commands::fetch_sigaa_enrollment_receipt_pdf,
+        commands::set_sigaa_selected_link,
+        commands::clear_sigaa_selected_link,
         commands::set_max_brightness,
         commands::share_image,
         commands::share_text_file,

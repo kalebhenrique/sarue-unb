@@ -3,6 +3,15 @@ export interface SigaaCredentials {
   senha: string;
 }
 
+export interface SigaaLinkOption {
+  id: string;
+  kind: string;
+  registration: string | null;
+  description: string;
+  active: boolean;
+  supported: boolean;
+}
+
 export interface Aprender3Credentials {
   cpf: string;
   senha: string;

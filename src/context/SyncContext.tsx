@@ -21,6 +21,7 @@ import {
   fetchAndCacheRuMenus,
   fetchAndCacheStudentWallet,
   fetchAndCacheEnrollmentSnapshot,
+  syncSelectedSigaaLinkToBackend,
   findGradedFeedItemIds,
   getGoogleCalendarSyncPrefs,
   getNotificationSettings,
@@ -386,6 +387,10 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         message: "Conectando ao SIGAA e extraindo turmas e avisos...",
       });
       try {
+        const sigaaCreds = await useCases.getCredentials.getSigaa();
+        if (sigaaCreds?.matricula) {
+          await syncSelectedSigaaLinkToBackend(sigaaCreds.matricula);
+        }
         let res = await useCases.syncPlatforms.execute(["sigaa"]);
         if (isCancelled()) return "cancelled";
 
@@ -428,7 +433,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         return isAuthErrorMessage(msg) ? "auth_error" : "error";
       }
     },
-    [updateStep, useCases.syncPlatforms],
+    [updateStep, useCases.getCredentials, useCases.syncPlatforms],
   );
 
   const autoArchiveGradedItemsRef = useRef<
