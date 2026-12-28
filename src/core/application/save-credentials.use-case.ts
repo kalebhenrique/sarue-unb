@@ -1,6 +1,7 @@
 import type {
   Credential,
   SigaaCredentials,
+  SigaaLinkOption,
   Aprender3Credentials,
   TeamsCredentials,
 } from '../domain/entities/credential';
@@ -16,6 +17,7 @@ export interface SaveResult {
   success: boolean;
   error?: string;
   detail?: string;
+  linkChoices?: SigaaLinkOption[];
 }
 
 function isTauriEnvironment(): boolean {
@@ -48,6 +50,15 @@ export class SaveCredentialsUseCase {
         const { commands } = await import('@/core/infrastructure/bindings');
         const res = await commands.validateSigaaCredentials(cleanMatricula, credentials.senha);
         if (res.status === 'error') {
+          const { parseLinkChoiceRequiredError } = await import('@/core/infrastructure/sigaa-links.service');
+          const linkChoices = parseLinkChoiceRequiredError(res.error || '');
+          if (linkChoices && linkChoices.length > 0) {
+            return {
+              success: false,
+              error: 'Escolha um vínculo para continuar.',
+              linkChoices,
+            };
+          }
           return {
             success: false,
             error: res.error || 'Falha ao autenticar no SIGAA. Verifique matrícula e senha.',

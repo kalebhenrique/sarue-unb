@@ -40,7 +40,7 @@
     "data:split-curricula": "node scripts/split-curricula.mjs"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-autostart": "^2.7.0",
     "@tauri-apps/plugin-notification": "^2.8.1",
@@ -52,7 +52,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "html-to-image": "^1.11.13",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
@@ -66,7 +66,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.4",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "tailwindcss": "^4.3.5",
@@ -74,7 +74,7 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
     "unpdf": "^3.0.0",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }

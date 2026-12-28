@@ -32,6 +32,7 @@ describe('App Updater & Sidebar Indicator', () => {
       errorMessage: null,
       currentVersion: '0.1.1',
       isPlayStoreBuild: false,
+      isFlatpakBuild: false,
     });
   });
 
@@ -181,9 +182,25 @@ describe('App Updater & Sidebar Indicator', () => {
     expect(__getUpdaterStoreForTesting().errorMessage).toBe('Signature mismatch');
   });
 
-  it('isStoreManagedBuild oculta notificações de atualização em builds da Play Store', () => {
+  it('isStoreManagedBuild oculta notificações de atualização em builds da Play Store e Flatpak', () => {
     expect(isStoreManagedBuild(true)).toBe(true);
-    expect(isStoreManagedBuild(false)).toBe(false);
+    expect(isStoreManagedBuild(false, true)).toBe(true);
+    expect(isStoreManagedBuild(false, false)).toBe(false);
+  });
+
+  it('retorna null sem consultar o Tauri quando rodando via Flatpak', async () => {
+    const originalWindow = globalThis.window;
+    // @ts-expect-error Mock window for Tauri environment
+    globalThis.window = { __TAURI_INTERNALS__: {} };
+    __setUpdaterStoreForTesting({ isFlatpakBuild: true });
+
+    try {
+      const result = await checkForUpdates(false);
+      expect(result).toBeNull();
+      expect(updaterPlugin.check).not.toHaveBeenCalled();
+    } finally {
+      globalThis.window = originalWindow;
+    }
   });
 
   it('evaluateWhatsNewVersion e dismissWhatsNewNotification detectam nova versão e persistem leitura', () => {

@@ -333,3 +333,14 @@ pub struct SigaaEnrollmentSnapshot {
     pub summer_receipt: Option<EnrollmentReceipt>,
     pub fetched_at: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SigaaAcademicLink {
+    pub id: String,
+    pub kind: String,
+    pub registration: Option<String>,
+    pub description: String,
+    pub active: bool,
+    pub supported: bool,
+}

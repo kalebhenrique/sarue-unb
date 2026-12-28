@@ -948,6 +948,24 @@ pub async fn validate_sigaa_credentials(
 
 #[command]
 #[specta::specta]
+pub async fn set_sigaa_selected_link(
+    matricula: String,
+    link_id: String,
+    expected_registration: Option<String>,
+) -> Result<(), String> {
+    crate::sigaa::set_selected_sigaa_link(&matricula, &link_id, expected_registration).await;
+    Ok(())
+}
+
+#[command]
+#[specta::specta]
+pub async fn clear_sigaa_selected_link(matricula: String) -> Result<(), String> {
+    crate::sigaa::clear_selected_sigaa_link(&matricula).await;
+    Ok(())
+}
+
+#[command]
+#[specta::specta]
 pub async fn validate_aprender3_credentials(cpf: String, senha: String) -> Result<String, String> {
     let clean_cpf = crate::moodle::clean_cpf(&cpf);
     if clean_cpf.is_empty() || senha.is_empty() {
@@ -1966,6 +1984,14 @@ pub async fn is_play_store_install(app: AppHandle) -> Result<bool, String> {
     app.share()
         .is_play_store_install()
         .map_err(|e| e.to_string())
+}
+
+#[command]
+#[specta::specta]
+pub fn is_flatpak_install() -> bool {
+    cfg!(target_os = "linux")
+        && (std::env::var_os("FLATPAK_ID").is_some()
+            || std::path::Path::new("/.flatpak-info").exists())
 }
 
 fn strip_data_url_prefix(input: &str) -> &str {

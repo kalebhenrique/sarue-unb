@@ -1,6 +1,6 @@
 use crate::models::{
     AcademicHistoryPayload, Course, CourseDocument, CourseDocumentDownloadDto, FeedAttachment,
-    FeedItem, FeedItemType, PlatformType, RuStatementEntry, StudentProfile,
+    FeedItem, FeedItemType, PlatformType, RuStatementEntry, SigaaAcademicLink, StudentProfile,
     StudentWalletSyncPayload, TeachingPlan, TeachingPlanAssessment, TeachingPlanReference,
     TeachingPlanScheduleEntry,
 };
@@ -15,7 +15,207 @@ const DISCENTE_URL: &str = "https://sigaa.unb.br/sigaa/portais/discente/discente
 const AVA_INDEX_URL: &str = "https://sigaa.unb.br/sigaa/ava/index.jsf";
 const MAPA_FREQUENCIA_URL: &str = "https://sigaa.unb.br/sigaa/ava/FrequenciaAluno/mapa.jsf";
 const NOTICIAS_TURMA_URL: &str = "https://sigaa.unb.br/sigaa/ava/NoticiaTurma/listar.jsf";
+const LINKS_MARKER: &str = "tabela-selecao-vinculo";
+const LINK_CHOICE_PATH: &str = "/sigaa/escolhaVinculo.do";
+pub const LINK_CHOICE_REQUIRED_PREFIX: &str = "LINK_CHOICE_REQUIRED:";
 const SESSION_TTL_SECS: u64 = 90;
+
+#[derive(Debug, Clone)]
+struct SelectedSigaaLink {
+    link_id: String,
+    expected_registration: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ParsedSigaaLink {
+    public: SigaaAcademicLink,
+    path: String,
+}
+
+static SELECTED_SIGAA_LINKS: std::sync::OnceLock<
+    tokio::sync::Mutex<HashMap<String, SelectedSigaaLink>>,
+> = std::sync::OnceLock::new();
+
+fn selected_sigaa_links() -> &'static tokio::sync::Mutex<HashMap<String, SelectedSigaaLink>> {
+    SELECTED_SIGAA_LINKS.get_or_init(|| tokio::sync::Mutex::new(HashMap::new()))
+}
+
+pub async fn set_selected_sigaa_link(
+    matricula: &str,
+    link_id: &str,
+    expected_registration: Option<String>,
+) {
+    let key = matricula.trim().to_string();
+    let id = link_id.trim().to_string();
+    if key.is_empty() || id.is_empty() {
+        return;
+    }
+    let expected = expected_registration
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    {
+        let mut links = selected_sigaa_links().lock().await;
+        links.insert(
+            key.clone(),
+            SelectedSigaaLink {
+                link_id: id,
+                expected_registration: expected,
+            },
+        );
+    }
+    let mut cache = sigaa_session_cache().lock().await;
+    if cache.as_ref().is_some_and(|c| c.matricula == key) {
+        *cache = None;
+    }
+}
+
+pub async fn clear_selected_sigaa_link(matricula: &str) {
+    let key = matricula.trim();
+    if key.is_empty() {
+        return;
+    }
+    {
+        let mut links = selected_sigaa_links().lock().await;
+        links.remove(key);
+    }
+    let mut cache = sigaa_session_cache().lock().await;
+    if cache.as_ref().is_some_and(|c| c.matricula == key) {
+        *cache = None;
+    }
+}
+
+fn format_link_choice_required(links: &[ParsedSigaaLink]) -> String {
+    let public_links: Vec<&SigaaAcademicLink> = links.iter().map(|l| &l.public).collect();
+    let payload = serde_json::to_string(&public_links).unwrap_or_else(|_| "[]".to_string());
+    format!("{LINK_CHOICE_REQUIRED_PREFIX}{payload}")
+}
+
+fn is_allowed_link_choice_url(base_url: &str, href: &str) -> Result<reqwest::Url, String> {
+    let base = reqwest::Url::parse(base_url)
+        .map_err(|_| "URL de retorno inválida na seleção de vínculo.".to_string())?;
+    let target = base
+        .join(href)
+        .map_err(|_| "Destino do vínculo inválido.".to_string())?;
+    let host_ok = target.host_str().is_some_and(|h| {
+        h.eq_ignore_ascii_case("sigaa.unb.br") || h.eq_ignore_ascii_case("sig.unb.br")
+    });
+    if !host_ok || !target.path().starts_with(LINK_CHOICE_PATH) {
+        return Err("Destino do vínculo não permitido.".to_string());
+    }
+    Ok(target)
+}
+
+fn parse_vinculos_html(html: &str) -> Result<Vec<ParsedSigaaLink>, String> {
+    let doc = scraper::Html::parse_document(html);
+    let table_sel = scraper::Selector::parse(&format!("table.{LINKS_MARKER} tr")).unwrap();
+    let anchor_sel = scraper::Selector::parse("a[href]").unwrap();
+    let cell_sel = scraper::Selector::parse("td").unwrap();
+    let mut links = Vec::new();
+
+    for row in doc.select(&table_sel) {
+        let Some(anchor) = row.select(&anchor_sel).find(|a| {
+            a.value()
+                .attr("href")
+                .is_some_and(|h| h.contains(LINK_CHOICE_PATH) && h.contains("vinculo="))
+        }) else {
+            continue;
+        };
+        let href = anchor.value().attr("href").unwrap_or("").to_string();
+        let number = href
+            .split_once("vinculo=")
+            .map(|(_, rest)| rest.split('&').next().unwrap_or(""))
+            .unwrap_or("")
+            .trim()
+            .to_string();
+
+        let texts: Vec<String> = row
+            .select(&cell_sel)
+            .map(|cell| {
+                cell.text()
+                    .collect::<String>()
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .filter(|t| !t.is_empty())
+            .collect();
+
+        let registration = texts
+            .iter()
+            .find(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()))
+            .cloned();
+        let rest: Vec<&str> = texts
+            .iter()
+            .filter(|t| registration.as_deref() != Some(t.as_str()))
+            .map(String::as_str)
+            .collect();
+        let kind = rest.first().copied().unwrap_or("Vínculo").to_string();
+        let description = if rest.len() > 1 {
+            let joined = rest[1..].join(" · ");
+            joined
+                .strip_prefix("Curso: ")
+                .unwrap_or(&joined)
+                .to_string()
+        } else {
+            String::new()
+        };
+        let active = !row
+            .value()
+            .classes()
+            .any(|cls| cls.eq_ignore_ascii_case("inativo"));
+        let supported = kind.to_lowercase().contains("discente");
+        let id = registration.clone().unwrap_or(number);
+
+        links.push(ParsedSigaaLink {
+            public: SigaaAcademicLink {
+                id,
+                kind,
+                registration,
+                description,
+                active,
+                supported,
+            },
+            path: href,
+        });
+    }
+
+    if links.is_empty() {
+        return Err("Tela de vínculos sem nenhum vínculo reconhecido.".to_string());
+    }
+    Ok(links)
+}
+
+fn choose_sigaa_link<'a>(
+    links: &'a [ParsedSigaaLink],
+    selected: Option<&SelectedSigaaLink>,
+) -> Result<&'a ParsedSigaaLink, String> {
+    let wanted_id = selected.map(|s| s.link_id.as_str());
+    let expected_reg = selected.and_then(|s| s.expected_registration.as_deref());
+
+    let chosen = if let Some(wanted) = wanted_id {
+        links.iter().find(|l| l.public.id == wanted)
+    } else {
+        let mut active: Vec<&ParsedSigaaLink> = links
+            .iter()
+            .filter(|l| l.public.supported && l.public.active)
+            .collect();
+        if let Some(exp) = expected_reg {
+            if active.len() > 1 {
+                active.retain(|l| l.public.registration.as_deref() == Some(exp));
+            }
+        }
+        if active.len() == 1 {
+            Some(active[0])
+        } else {
+            None
+        }
+    };
+
+    match chosen {
+        Some(link) if link.public.supported => Ok(link),
+        _ => Err(format_link_choice_required(links)),
+    }
+}
 
 #[derive(Clone)]
 struct CachedSigaaPortal {
@@ -207,7 +407,9 @@ impl SigaaClient {
             Ok(res) => res,
             Err(first_err) => {
                 let is_auth_rejection = first_err.contains("Credenciais inválidas")
-                    || first_err.contains("Matrícula ou senha");
+                    || first_err.contains("Matrícula ou senha")
+                    || first_err.contains(LINK_CHOICE_REQUIRED_PREFIX)
+                    || first_err.contains("vínculo selecionado mudou");
                 if is_auth_rejection {
                     return Err(first_err);
                 }
@@ -327,8 +529,37 @@ impl SigaaClient {
         }
 
         let mut aviso_item = None;
+        let selected_link = {
+            let links = selected_sigaa_links().lock().await;
+            links.get(clean_matricula).cloned()
+        };
+        let mut chosen_link: Option<SigaaAcademicLink> = None;
 
-        // 4. Verificar se caímos na tela de aviso institucional (telaAvisoLogon.jsf)
+        // 4. Se o usuário tem múltiplos vínculos, resolve a escolha antes de seguir para o portal
+        if landing_url.contains("vinculos.jsf") || page_html.contains(LINKS_MARKER) {
+            log::info!("[SigaaClient] Detectada tela de seleção de vínculo (vinculos.jsf).");
+            let links = parse_vinculos_html(&page_html)?;
+            let chosen = choose_sigaa_link(&links, selected_link.as_ref())?;
+            let target_url = is_allowed_link_choice_url(&landing_url, &chosen.path)?;
+            let res_link = active_client
+                .get(target_url)
+                .header(REFERER, &landing_url)
+                .send()
+                .await
+                .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
+            crate::http_error::check_http_status("SIGAA", res_link.status())?;
+            landing_url = res_link.url().to_string();
+            page_html = res_link
+                .text()
+                .await
+                .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
+            if page_html.contains(LINKS_MARKER) || landing_url.contains("vinculos.jsf") {
+                return Err("Falha ao selecionar vínculo no SIGAA.".into());
+            }
+            chosen_link = Some(chosen.public.clone());
+        }
+
+        // 5. Verificar se caímos na tela de aviso institucional (telaAvisoLogon.jsf)
         if landing_url.contains("telaAvisoLogon.jsf")
             || page_html.contains("telaAvisoLogon.jsf")
             || page_html.contains("Continuar >>")
@@ -361,7 +592,35 @@ impl SigaaClient {
             }
         }
 
-        // 5. Garantir que estamos no portal discente
+        // 5b. Alguns fluxos exibem a tela de vínculos somente após o aviso de logon
+        if chosen_link.is_none()
+            && (landing_url.contains("vinculos.jsf") || page_html.contains(LINKS_MARKER))
+        {
+            log::info!(
+                "[SigaaClient] Detectada tela de seleção de vínculo após aviso institucional."
+            );
+            let links = parse_vinculos_html(&page_html)?;
+            let chosen = choose_sigaa_link(&links, selected_link.as_ref())?;
+            let target_url = is_allowed_link_choice_url(&landing_url, &chosen.path)?;
+            let res_link = active_client
+                .get(target_url)
+                .header(REFERER, &landing_url)
+                .send()
+                .await
+                .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
+            crate::http_error::check_http_status("SIGAA", res_link.status())?;
+            landing_url = res_link.url().to_string();
+            page_html = res_link
+                .text()
+                .await
+                .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
+            if page_html.contains(LINKS_MARKER) || landing_url.contains("vinculos.jsf") {
+                return Err("Falha ao selecionar vínculo no SIGAA.".into());
+            }
+            chosen_link = Some(chosen.public.clone());
+        }
+
+        // 6. Garantir que estamos no portal discente
         if !landing_url.contains("discente.jsf") {
             log::info!(
                 "[SigaaClient] Navegando explicitamente para o portal discente: {}",
@@ -385,6 +644,20 @@ impl SigaaClient {
             && !page_html.contains("Turmas do Semestre")
         {
             return Err("Login SIGAA não concluído — portal discente não foi carregado.".into());
+        }
+
+        let expected_registration = selected_link
+            .as_ref()
+            .and_then(|s| s.expected_registration.as_deref())
+            .or_else(|| chosen_link.as_ref().and_then(|l| l.registration.as_deref()));
+        if let Some(expected) = expected_registration {
+            let portal_profile = Self::parse_discente_profile(&page_html, clean_matricula);
+            if portal_profile.matricula.trim() != expected {
+                return Err(
+                    "O vínculo selecionado mudou no SIGAA. Saia e entre novamente para escolher o vínculo."
+                        .into(),
+                );
+            }
         }
 
         Ok((page_html, aviso_item))
@@ -6475,5 +6748,67 @@ mod tests {
             Some("11/08/2026 - 15/08/2026")
         );
         assert_eq!(docs[0].turma_id, "1614531");
+    }
+
+    #[test]
+    fn parses_academic_links_with_registration_and_inactive_status() {
+        let html = r#"
+            <table class="tabela-selecao-vinculo">
+              <tr>
+                <td><a href="/sigaa/escolhaVinculo.do?dispatch=escolher&amp;vinculo=1">Discente</a></td>
+                <td><a href="/sigaa/escolhaVinculo.do?dispatch=escolher&amp;vinculo=1">241000001</a></td>
+                <td><a href="/sigaa/escolhaVinculo.do?dispatch=escolher&amp;vinculo=1">Curso: ENGENHARIA DE SOFTWARE</a></td>
+              </tr>
+              <tr class="inativo">
+                <td><a href="/sigaa/escolhaVinculo.do?dispatch=escolher&amp;vinculo=2">Discente</a></td>
+                <td><a href="/sigaa/escolhaVinculo.do?dispatch=escolher&amp;vinculo=2">251000002</a></td>
+                <td><a href="/sigaa/escolhaVinculo.do?dispatch=escolher&amp;vinculo=2">Curso: DIREITO</a></td>
+              </tr>
+              <tr>
+                <td><a href="/sigaa/escolhaVinculo.do?dispatch=escolher&amp;vinculo=3">Docente</a></td>
+                <td><a href="/sigaa/escolhaVinculo.do?dispatch=escolher&amp;vinculo=3">Departamento de Matemática</a></td>
+              </tr>
+            </table>
+        "#;
+
+        let links = parse_vinculos_html(html).unwrap();
+        assert_eq!(links.len(), 3);
+        assert_eq!(links[0].public.id, "241000001");
+        assert!(links[0].public.active);
+        assert!(links[0].public.supported);
+        assert_eq!(links[0].public.description, "ENGENHARIA DE SOFTWARE");
+
+        assert_eq!(links[1].public.id, "251000002");
+        assert!(!links[1].public.active);
+        assert!(links[1].public.supported);
+
+        assert_eq!(links[2].public.id, "3");
+        assert!(links[2].public.registration.is_none());
+        assert!(!links[2].public.supported);
+
+        let chosen = choose_sigaa_link(&links, None).unwrap();
+        assert_eq!(chosen.public.id, "241000001");
+
+        let missing = SelectedSigaaLink {
+            link_id: "999999999".to_string(),
+            expected_registration: None,
+        };
+        let err = choose_sigaa_link(&links, Some(&missing)).unwrap_err();
+        assert!(err.starts_with(LINK_CHOICE_REQUIRED_PREFIX));
+    }
+
+    #[test]
+    fn rejects_empty_links_table_and_disallowed_link_url() {
+        assert!(parse_vinculos_html(r#"<table class="tabela-selecao-vinculo"></table>"#).is_err());
+        assert!(is_allowed_link_choice_url(
+            "https://sigaa.unb.br/sigaa/vinculos.jsf",
+            "/sigaa/escolhaVinculo.do?dispatch=escolher&vinculo=1"
+        )
+        .is_ok());
+        assert!(is_allowed_link_choice_url(
+            "https://sigaa.unb.br/sigaa/vinculos.jsf",
+            "https://evil.example/sigaa/escolhaVinculo.do?vinculo=1"
+        )
+        .is_err());
     }
 }

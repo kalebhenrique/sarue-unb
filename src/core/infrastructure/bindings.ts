@@ -85,6 +85,8 @@ export const commands = {
 	submitSigaaInstitutionalEvaluation: (matricula: string, senha: string, evaluationId: number, answers: { [key in string]: string | null }) => typedError<InstitutionalEvaluationSubmitResult, string>(__TAURI_INVOKE("submit_sigaa_institutional_evaluation", { matricula, senha, evaluationId, answers })),
 	fetchSigaaEnrollmentSnapshot: (matricula: string, senha: string) => typedError<SigaaEnrollmentSnapshot, string>(__TAURI_INVOKE("fetch_sigaa_enrollment_snapshot", { matricula, senha })),
 	fetchSigaaEnrollmentReceiptPdf: (matricula: string, senha: string, kind: EnrollmentFlowKind) => typedError<string, string>(__TAURI_INVOKE("fetch_sigaa_enrollment_receipt_pdf", { matricula, senha, kind })),
+	setSigaaSelectedLink: (matricula: string, linkId: string, expectedRegistration: string | null) => typedError<null, string>(__TAURI_INVOKE("set_sigaa_selected_link", { matricula, linkId, expectedRegistration })),
+	clearSigaaSelectedLink: (matricula: string) => typedError<null, string>(__TAURI_INVOKE("clear_sigaa_selected_link", { matricula })),
 	setMaxBrightness: (enable: boolean) => typedError<null, string>(__TAURI_INVOKE("set_max_brightness", { enable })),
 	shareImage: (base64Png: string, filename: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_image", { base64Png, filename, title })),
 	shareTextFile: (content: string, filename: string, mimeType: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_text_file", { content, filename, mimeType, title })),
@@ -96,6 +98,7 @@ export const commands = {
 	extractPdfText: (pdfBase64: string) => typedError<string, string>(__TAURI_INVOKE("extract_pdf_text", { pdfBase64 })),
 	extractPdfTextFromPath: (path: string) => typedError<string, string>(__TAURI_INVOKE("extract_pdf_text_from_path", { path })),
 	isPlayStoreInstall: () => typedError<boolean, string>(__TAURI_INVOKE("is_play_store_install")),
+	isFlatpakInstall: () => __TAURI_INVOKE<boolean>("is_flatpak_install"),
 	checkApkReleaseUpdate: () => typedError<{
 	version: string,
 	currentVersion: string,
