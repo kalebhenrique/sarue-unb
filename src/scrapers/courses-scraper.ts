@@ -281,11 +281,17 @@ export class CoursesScraper {
         if (tdMatches.length >= 2) {
           const compText = tdMatches[0].replace(/<[^>]+>/g, '').trim();
 
-          const parts = compText.split(/\s*[-–—]\s*/);
+          const parts = compText.split(/\s+[-–—]\s+/);
           if (parts.length >= 2) {
             const discCode = parts[0].trim();
-            const discName = parts[1].trim();
-            const chMatch = (parts[2] || compText).match(/(\d+)\s*h/i);
+            const lastPart = parts[parts.length - 1];
+            const lastChMatch = lastPart.match(/(\d+)\s*h/i);
+            const discName = (
+              parts.length >= 3 && lastChMatch ? parts.slice(1, -1) : parts.slice(1)
+            )
+              .join(' - ')
+              .trim();
+            const chMatch = lastChMatch ?? compText.match(/(\d+)\s*h/i);
             const ch = chMatch ? parseInt(chMatch[1], 10) : 60;
 
             // Extrai parâmetros de ação da própria linha
@@ -346,8 +352,8 @@ export class CoursesScraper {
     const parseMetaHours = (key: string): number | undefined => {
       const val = metadata.get(key);
       if (!val) return undefined;
-      const m = val.match(/(\d+)\s*h/i) || val.match(/^(\d+)$/);
-      return m ? parseInt(m[1], 10) : undefined;
+      const m = val.match(/(\d+(?:\.\d{3})*)\s*h/i) || val.match(/^(\d+(?:\.\d{3})*)$/);
+      return m ? parseInt(m[1].replace(/\./g, ''), 10) : undefined;
     };
 
     const mandatoryHours = mandatory.reduce((acc, d) => acc + d.workload_hours, 0);
