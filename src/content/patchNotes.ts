@@ -7,6 +7,16 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.8.1",
+    date: "28/12/2026",
+    title: "Escolha de Vínculo no SIGAA, Suporte a Flatpak",
+    items: [
+      "SIGAA: matrículas com mais de um vínculo acadêmico agora pedem para escolher qual vínculo usar.",
+      "Linux: distribuição via Flatpak (Flathub), com atualizações gerenciadas automaticamente pelo Flatpak.",
+      "Corrige bug envolvendo carga horária do curso Medicina.",
+    ],
+  },
+  {
     version: "0.8.0",
     date: "25/12/2026",
     title: "Revisão de Relatos, Versão Google Play Store",
