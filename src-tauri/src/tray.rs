@@ -21,7 +21,22 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
     let icon = Image::from_bytes(IDLE_ICON_BYTES)?;
 
-    let _tray = TrayIconBuilder::with_id(TRAY_ID)
+    #[cfg(target_os = "linux")]
+    let builder = {
+        let mut b = TrayIconBuilder::with_id(TRAY_ID);
+        if let Ok(cache_dir) = app.path().app_cache_dir() {
+            let tray_dir = cache_dir.join("tray-icon");
+            if std::fs::create_dir_all(&tray_dir).is_ok() {
+                b = b.temp_dir_path(tray_dir);
+            }
+        }
+        b
+    };
+
+    #[cfg(not(target_os = "linux"))]
+    let builder = TrayIconBuilder::with_id(TRAY_ID);
+
+    let _tray = builder
         .icon(icon)
         .tooltip("Saruê UnB")
         .menu(&menu)

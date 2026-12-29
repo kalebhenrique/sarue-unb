@@ -203,44 +203,8 @@ export const AppUpdaterCard: React.FC = () => {
   const isChecking = updater.status === "checking";
   const isMobileApk = isMobileDevice();
 
-  // Em builds .aab (Google Play Store), o card não deve ser exibido
-  if (isMobileApk && !updater.isApkUpdaterSupported) {
+  if (updater.isStoreBuild) {
     return null;
-  }
-
-  // Na versão distribuída pela Microsoft Store, a entrega e atualização são gerenciadas pelo SO
-  if (updater.isMicrosoftStoreBuild) {
-    return (
-      <SettingsSection icon={Sparkles} label="Atualizações do aplicativo">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <p className="text-xs font-semibold text-neutral-600">
-            As atualizações deste aplicativo são gerenciadas automaticamente pela Microsoft Store.
-          </p>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-              Microsoft Store
-            </span>
-          </div>
-        </div>
-      </SettingsSection>
-    );
-  }
-
-  if (updater.isFlatpakBuild) {
-    return (
-      <SettingsSection icon={Sparkles} label="Atualizações do aplicativo">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <p className="text-xs font-semibold text-neutral-600">
-            As atualizações deste aplicativo são gerenciadas automaticamente pelo Flatpak.
-          </p>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-              Flathub
-            </span>
-          </div>
-        </div>
-      </SettingsSection>
-    );
   }
 
   const showPrimaryAction =
