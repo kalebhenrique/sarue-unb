@@ -22,6 +22,7 @@ export interface SemesterPerformanceChartProps {
   onSelectSemester?: (semesterId: string) => void;
   avgApprovedHoursPerSemester?: number | null;
   heaviestSemester?: { period: string; attemptedHours: number } | null;
+  forExport?: boolean;
 }
 
 function formatIndex(value: number | null): string {
@@ -74,8 +75,10 @@ export const SemesterPerformanceChart: React.FC<
   onSelectSemester,
   avgApprovedHoursPerSemester,
   heaviestSemester,
+  forExport = false,
 }) => {
-  const isMobile = useMediaQuery("(max-width: 767px)");
+  const matchesMobile = useMediaQuery("(max-width: 767px)");
+  const isMobile = forExport ? false : matchesMobile;
   const points = useMemo(
     () =>
       semesters.filter(
@@ -219,15 +222,18 @@ export const SemesterPerformanceChart: React.FC<
                     y1={y}
                     x2={chartWidth - PAD_RIGHT}
                     y2={y}
-                    stroke={tick === 0 ? "var(--color-ink)" : "currentColor"}
-                    strokeOpacity={tick === 0 ? 0.85 : 0.14}
+                    stroke={tick === 0 ? "var(--color-ink)" : "var(--color-neutral-500)"}
+                    strokeOpacity={tick === 0 ? 0.85 : 0.25}
                     strokeWidth={tick === 0 ? 1.75 : 1}
                   />
                   <text
                     x={PAD_LEFT - 8}
                     y={y + 3.5}
                     textAnchor="end"
-                    className="fill-neutral-500 text-[10px] font-bold tabular-nums"
+                    fill="var(--color-neutral-500)"
+                    fontSize="11"
+                    fontWeight="700"
+                    className="tabular-nums"
                   >
                     {tick}
                   </text>
@@ -299,7 +305,8 @@ export const SemesterPerformanceChart: React.FC<
               const showLabel =
                 idx === 0 ||
                 idx === points.length - 1 ||
-                idx % labelStep === 0;
+                (idx % labelStep === 0 &&
+                  (labelStep === 1 || idx !== points.length - 2));
 
               const interactiveProps = !isMobile
                 ? {
@@ -358,11 +365,14 @@ export const SemesterPerformanceChart: React.FC<
                       x={x}
                       y={CHART_HEIGHT - 8}
                       textAnchor="middle"
-                      className={`text-[10px] tabular-nums ${
+                      fill={
                         isSelected
-                          ? "fill-blue-ink font-black"
-                          : "fill-neutral-600 font-bold"
-                      }`}
+                          ? "var(--color-blue-ink)"
+                          : "var(--color-neutral-600)"
+                      }
+                      fontSize="10.5"
+                      fontWeight={isSelected ? "900" : "700"}
+                      className="tabular-nums"
                     >
                       {sem.label}
                     </text>

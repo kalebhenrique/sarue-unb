@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Saruê App
+Comment=Unofficial academic assistant for University of Brasília (UnB) students
+Comment[pt_BR]=Assistente acadêmico não oficial para estudantes da UnB
+Exec=sarue_unb
+Icon=io.github.kalebhenrique.SarueUnB
+Categories=Education;
+StartupWMClass=io.github.kalebhenrique.SarueUnB

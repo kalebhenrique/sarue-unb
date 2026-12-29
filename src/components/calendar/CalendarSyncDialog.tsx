@@ -23,6 +23,7 @@ import {
   Switch,
   type SegmentedOption,
 } from '@/components/ui';
+import { useAppUpdater } from '@/hooks/useAppUpdater';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { isMobileDevice } from '@/lib/platform';
 import type {
@@ -94,8 +95,11 @@ export const CalendarSyncDialog: React.FC<CalendarSyncDialogProps> = ({
   const [activeTab, setActiveTab] = useState<SyncTab>('google');
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [deleteRemoteCalendar, setDeleteRemoteCalendar] = useState(false);
+  const { isFlatpakBuild } = useAppUpdater();
   const isNarrowViewport = useMediaQuery('(max-width: 767px)');
   const useMobileSheet = isNarrowViewport || isMobileDevice();
+  const isFlatpakWithoutGoogle = isFlatpakBuild && !isOAuthConfigured;
+  const effectiveTab: SyncTab = isFlatpakWithoutGoogle ? 'ics' : activeTab;
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -159,16 +163,18 @@ export const CalendarSyncDialog: React.FC<CalendarSyncDialogProps> = ({
 
   const bodyContent = (
     <div className="space-y-4">
-      <SegmentedControl<SyncTab>
-        options={TAB_OPTIONS}
-        value={activeTab}
-        onValueChange={setActiveTab}
-        ariaLabel="Método de sincronização da agenda"
-        size="sm"
-        className="w-full"
-      />
+      {!isFlatpakWithoutGoogle ? (
+        <SegmentedControl<SyncTab>
+          options={TAB_OPTIONS}
+          value={effectiveTab}
+          onValueChange={setActiveTab}
+          ariaLabel="Método de sincronização da agenda"
+          size="sm"
+          className="w-full"
+        />
+      ) : null}
 
-          {activeTab === 'google' ? (
+          {effectiveTab === 'google' ? (
             <div className="space-y-4">
               {!isOAuthConfigured && !connectionState.isConnected ? (
                 <Alert
@@ -337,9 +343,21 @@ export const CalendarSyncDialog: React.FC<CalendarSyncDialogProps> = ({
             </div>
           ) : (
             <div className="space-y-4">
+              {isFlatpakWithoutGoogle ? (
+                <Alert
+                  variant="yellow"
+                  title="Google Agenda indisponível no Flatpak"
+                  icon={AlertTriangle}
+                >
+                  A versão do Flathub é compilada da fonte sem credenciais OAuth do Google. Exporte o
+                  arquivo <strong>.ics</strong> abaixo para importar sua agenda no Google Agenda ou
+                  em outro calendário.
+                </Alert>
+              ) : null}
               <div className="rounded-xl border-2 border-ink bg-paper divide-y divide-neutral-200">
                 <p className="p-4 text-xs font-medium text-neutral-600 leading-relaxed">
-                  Importe no <strong className="text-black">Apple Calendar</strong>,{' '}
+                  Importe no <strong className="text-black">Google Agenda</strong>,{' '}
+                  <strong className="text-black">Apple Calendar</strong>,{' '}
                   <strong className="text-black">Outlook</strong> ou{' '}
                   <strong className="text-black">Notion</strong>. Reimportar atualiza os eventos sem
                   duplicar.

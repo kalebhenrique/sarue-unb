@@ -214,19 +214,25 @@ export const MentionsDonutChart: React.FC<MentionsDonutChartProps> = ({
           {/* Texto central (estilo Donut with Text) */}
           <text
             x={CX}
-            y={CY - 4}
+            y={CY - 5}
             textAnchor="middle"
             dominantBaseline="middle"
-            className="fill-black text-3xl font-black tabular-nums pointer-events-none"
+            fill="var(--color-black)"
+            fontSize="36"
+            fontWeight="900"
+            className="tabular-nums pointer-events-none"
           >
             {focusedSlice ? focusedSlice.count : slices.total}
           </text>
           <text
             x={CX}
-            y={CY + 18}
+            y={CY + 20}
             textAnchor="middle"
             dominantBaseline="middle"
-            className="fill-neutral-600 text-[11px] font-extrabold pointer-events-none"
+            fill="var(--color-neutral-600)"
+            fontSize="12"
+            fontWeight="800"
+            className="pointer-events-none"
           >
             {focusedSlice
               ? `${focusedSlice.mention} · ${focusedSlice.percentage}%`

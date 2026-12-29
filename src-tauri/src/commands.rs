@@ -80,9 +80,81 @@ fn write_vault_key_file(path: &std::path::Path, key: &str) -> Result<(), String>
     Ok(())
 }
 
+#[cfg(any(target_os = "linux", test))]
+fn derive_vault_hex_key(secret_bytes: &[u8]) -> String {
+    use sha2::Digest as _;
+    let digest = sha2::Sha256::digest(secret_bytes);
+    digest.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+#[cfg(target_os = "linux")]
+async fn retrieve_flatpak_portal_key() -> Result<String, String> {
+    let bytes = ashpd::desktop::secret::retrieve()
+        .await
+        .map_err(|e| e.to_string())?;
+    if bytes.is_empty() {
+        return Err("Secrets portal retornou segredo vazio".into());
+    }
+    Ok(derive_vault_hex_key(&bytes))
+}
+
+#[cfg(target_os = "linux")]
+async fn get_or_create_flatpak_vault_key(app: &AppHandle) -> Result<String, String> {
+    let (key_file_name, vault_filename) = if cfg!(debug_assertions) {
+        ("vault_dev.key", "unb_vault_dev.hold")
+    } else {
+        ("vault.key", "unb_vault.hold")
+    };
+
+    let data_dir = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| format!("Falha ao resolver diretório local de dados: {}", e))?;
+    let _ = std::fs::create_dir_all(&data_dir);
+    let key_file = data_dir.join(key_file_name);
+
+    if key_file.exists() {
+        if let Ok(content) = std::fs::read_to_string(&key_file) {
+            let trimmed = content.trim().to_string();
+            if is_valid_hex_key(&trimmed) {
+                return Ok(trimmed);
+            }
+        }
+    }
+
+    match retrieve_flatpak_portal_key().await {
+        Ok(portal_key) => Ok(portal_key),
+        Err(portal_err) => {
+            log::warn!(
+                "[get_or_create_vault_key] Secrets portal indisponível no Flatpak: {}",
+                portal_err
+            );
+            if data_dir.join(vault_filename).exists() {
+                return Err(format!(
+                    "Falha ao acessar o portal de segredos do sistema ({}). Desbloqueie o chaveiro e tente novamente para não perder o acesso ao cofre.",
+                    portal_err
+                ));
+            }
+            let mut key_bytes = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut key_bytes);
+            let generated_key = key_bytes
+                .iter()
+                .map(|b| format!("{:02x}", b))
+                .collect::<String>();
+            write_vault_key_file(&key_file, &generated_key)?;
+            Ok(generated_key)
+        }
+    }
+}
+
 #[command]
 #[specta::specta]
 pub async fn get_or_create_vault_key(app: AppHandle) -> Result<String, String> {
+    #[cfg(target_os = "linux")]
+    if is_flatpak_install() {
+        return get_or_create_flatpak_vault_key(&app).await;
+    }
+
     tokio::task::spawn_blocking(move || get_or_create_vault_key_blocking(&app))
         .await
         .map_err(|e| format!("Falha interna ao obter chave do cofre: {}", e))?
@@ -2719,6 +2791,17 @@ mod tests {
         // Caractere não-hexadecimal
         let invalid = "g123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         assert!(!is_valid_hex_key(invalid));
+    }
+
+    #[test]
+    fn test_derive_vault_hex_key() {
+        let key_a = derive_vault_hex_key(b"portal-secret-bytes-1");
+        let key_b = derive_vault_hex_key(b"portal-secret-bytes-1");
+        let key_c = derive_vault_hex_key(b"portal-secret-bytes-2");
+
+        assert!(is_valid_hex_key(&key_a));
+        assert_eq!(key_a, key_b);
+        assert_ne!(key_a, key_c);
     }
 
     #[test]
