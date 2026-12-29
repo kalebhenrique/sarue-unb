@@ -32,6 +32,7 @@ import {
 } from '@/hooks/useAppUpdater';
 import { humanizeError } from '@/lib/error-messages';
 import {
+  buildOpenFileToastProps,
   downloadAndSaveCourseDocument,
   formatIsoDateBr,
   getEvaluationDaysLeft,
@@ -204,6 +205,7 @@ export const NotificationsScreen: React.FC<{
           title: 'Arquivo salvo',
           description: filename,
           type: 'success',
+          ...buildOpenFileToastProps(exportResult.uri),
         });
       }
     } catch (err) {

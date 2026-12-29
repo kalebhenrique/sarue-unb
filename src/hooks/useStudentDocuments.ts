@@ -1,5 +1,9 @@
 import { useCallback, useState } from "react";
-import { fetchSigaaDocumentPdf, saveStudentDocumentPdf } from "@/core";
+import {
+  buildOpenFileToastProps,
+  fetchSigaaDocumentPdf,
+  saveStudentDocumentPdf,
+} from "@/core";
 import { useCredentials } from "@/hooks/useCredentials";
 import { humanizeError } from "@/lib/error-messages";
 import { isMobileDevice } from "@/lib/platform";
@@ -64,6 +68,19 @@ export const STUDENT_DOCUMENT_OPTIONS: readonly StudentDocumentOption[] = [
     unavailableReason: "Indisponível no SIGAA",
   },
 ] as const;
+
+function formatDocumentTitle(label: string): string {
+  const withoutVerb = label.replace(/^Baixar\s+/i, "").trim();
+  const lowercaseWords = new Set(["de", "da", "do", "das", "dos", "e"]);
+  return withoutVerb
+    .split(/\s+/)
+    .map((word, idx) => {
+      const lower = word.toLowerCase();
+      if (idx > 0 && lowercaseWords.has(lower)) return lower;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(" ");
+}
 
 export function useStudentDocuments() {
   const { allCredentials, isLoading: isCheckingCredentials } = useCredentials();
@@ -146,18 +163,19 @@ export function useStudentDocuments() {
         }
         if (saveData.outcome === "shared") {
           toast.add({
-            title: `${option.label.replace(/^Baixar\s+/i, "")} pronto`,
+            title: `${formatDocumentTitle(option.label)} pronto`,
             description: `Documento ${option.filename} pronto para compartilhar ou salvar.`,
             type: "success",
           });
           return;
         }
         toast.add({
-          title: `${option.label.replace(/^Baixar\s+/i, "")} salvo`,
+          title: `${formatDocumentTitle(option.label)} salvo`,
           description: isMobileDevice()
             ? `Arquivo ${option.filename} salvo na pasta Downloads.`
             : `Arquivo ${option.filename} salvo e aberto.`,
           type: "success",
+          ...buildOpenFileToastProps(saveData.uri),
         });
       } catch (err: unknown) {
         const rawMessage = err instanceof Error ? err.message : String(err);

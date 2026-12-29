@@ -39,6 +39,7 @@ import {
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { isMobileDevice } from "@/lib/platform";
 import {
+  buildOpenFileToastProps,
   downloadAndSaveEnrollmentReceiptPdf,
   loadCachedEnrollmentSnapshot,
   parseScheduleCode,
@@ -817,7 +818,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       }
       setDownloadingReceiptKey(key);
       try {
-        const { filename, outcome } = await downloadAndSaveEnrollmentReceiptPdf({
+        const { filename, outcome, uri } = await downloadAndSaveEnrollmentReceiptPdf({
           matricula: sigaaCreds.matricula,
           senha: sigaaCreds.senha,
           kind,
@@ -831,6 +832,7 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
             ? `Arquivo ${filename} salvo na pasta Downloads.`
             : `Arquivo ${filename} salvo com sucesso.`,
           type: "success",
+          ...buildOpenFileToastProps(uri),
         });
       } catch (err) {
         toast.add({

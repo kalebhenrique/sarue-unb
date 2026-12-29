@@ -320,7 +320,7 @@ const DisciplineCard = React.memo(function DisciplineCard({
             )}
           </DropdownMenuItem>
 
-          {onSendToGrade && (
+          {onSendToGrade && !isCompleted && (
             <DropdownMenuItem
               onClick={(e) => {
                 e.stopPropagation();

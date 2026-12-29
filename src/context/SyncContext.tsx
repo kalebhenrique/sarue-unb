@@ -18,6 +18,7 @@ import {
   checkAndDisableRuNotificationsOnSemesterEnd,
   checkDueRuMenuNotification,
   checkIsAutoSyncAllowed,
+  isSyncOnAppOpenEnabled,
   fetchAndCacheRuMenus,
   fetchAndCacheStudentWallet,
   fetchAndCacheEnrollmentSnapshot,
@@ -1436,8 +1437,18 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       })();
     };
 
-    // Mantém a verificação periódica a cada 10 minutos enquanto o app estiver aberto,
-    // sem disparar sincronização automática na abertura (o usuário usa o botão Sincronizar).
+    if (isSyncOnAppOpenEnabled() && !isOnboardingNotificationsBlocked() && !isDemoModeActive()) {
+      void (async () => {
+        try {
+          const hasAccounts =
+            await useCasesRef.current.getCredentials.hasSavedCredentials();
+          if (!disposed && hasAccounts && !isOnboardingNotificationsBlocked()) {
+            void syncAllRef.current({ isAutoSync: true });
+          }
+        } catch {}
+      })();
+    }
+
     const intervalId = setInterval(checkPeriodicSync, 10 * 60 * 1000);
 
     // Carrega preferências de notificação, avalia fim do período de aulas e mantém a agenda de alertas do RU atualizada

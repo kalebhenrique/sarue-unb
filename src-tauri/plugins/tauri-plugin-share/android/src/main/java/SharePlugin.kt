@@ -69,6 +69,12 @@ class RenderHtmlToPdfArgs {
   lateinit var html: String
 }
 
+@InvokeArg
+class OpenContentUriArgs {
+  lateinit var uri: String
+  var mimeType: String? = null
+}
+
 @TauriPlugin
 class SharePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
@@ -376,12 +382,45 @@ class SharePlugin(private val activity: Activity) : Plugin(activity) {
         val ret = JSObject()
         ret.put("outcome", "saved")
         ret.put("path", "Download/$sanitizedName")
+        ret.put("uri", uri.toString())
         invoke.resolve(ret)
       } catch (ex: Exception) {
         try { uri?.let { activity.contentResolver.delete(it, null, null) } } catch (_: Exception) {}
         invoke.reject(ex.message ?: "Falha ao salvar PDF em Downloads")
       }
     }.start()
+  }
+
+  @Command
+  fun openContentUri(invoke: Invoke) {
+    val args = try {
+      invoke.parseArgs(OpenContentUriArgs::class.java)
+    } catch (ex: Exception) {
+      invoke.reject(ex.message ?: "Argumentos inválidos para openContentUri")
+      return
+    }
+
+    if (!args.uri.startsWith("content://")) {
+      invoke.reject("URI inválida para abertura de arquivo.")
+      return
+    }
+
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+      setDataAndType(android.net.Uri.parse(args.uri), args.mimeType ?: "application/pdf")
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    activity.runOnUiThread {
+      try {
+        activity.startActivity(intent)
+        invoke.resolve(JSObject())
+      } catch (_: android.content.ActivityNotFoundException) {
+        invoke.reject("Nenhum aplicativo encontrado para abrir este arquivo.")
+      } catch (ex: Exception) {
+        invoke.reject(ex.message ?: "Não foi possível abrir o arquivo.")
+      }
+    }
   }
 
   @Command

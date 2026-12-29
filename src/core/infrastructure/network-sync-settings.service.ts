@@ -1,5 +1,6 @@
 import type { ConnectionType, NetworkStatus } from './bindings';
 import { getDatabase } from './sqlite-feed.repo';
+import { STORAGE_KEYS } from '../../lib/storage-keys';
 
 export type { ConnectionType, NetworkStatus };
 
@@ -72,4 +73,20 @@ export async function checkIsAutoSyncAllowed(): Promise<boolean> {
     console.warn('[SyncContext] Falha ao verificar status de rede para sync automático:', err);
     return true;
   }
+}
+
+export function isSyncOnAppOpenEnabled(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return true;
+    return localStorage.getItem(STORAGE_KEYS.SYNC_ON_APP_OPEN) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function setSyncOnAppOpenEnabled(enabled: boolean): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(STORAGE_KEYS.SYNC_ON_APP_OPEN, String(enabled));
+  } catch {}
 }

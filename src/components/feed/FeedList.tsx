@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui";
 import {
+  buildOpenFileToastProps,
   downloadAndSaveFeedAttachment,
   getFeedItemAttachments,
   resolveFeedItemSemester,
@@ -197,6 +198,7 @@ export const FeedList: React.FC<FeedListProps> = ({
             title: "Arquivo salvo",
             description: filename,
             type: "success",
+            ...buildOpenFileToastProps(exportResult.uri),
           });
         }
       } catch (err) {

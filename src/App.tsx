@@ -506,6 +506,7 @@ const AppShell: React.FC = () => {
                   {effectiveTab === "my-course" && (
                     <MyCourseScreen
                       onOpenSettings={() => setCurrentTab("settings")}
+                      onOpenGrade={() => setCurrentTab("grade")}
                     />
                   )}
                   {effectiveTab === "evaluations" && (

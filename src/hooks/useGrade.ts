@@ -1606,7 +1606,8 @@ export function useGrade() {
 export async function sendDisciplineToGradeAction(
   container: ReturnType<typeof useContainer>,
   code: string,
-  name: string
+  name: string,
+  onOpenGrade?: () => void,
 ) {
   try {
     const [calendars, availableSems] = await Promise.all([
@@ -1663,16 +1664,17 @@ export async function sendDisciplineToGradeAction(
       }
     } catch {}
 
-    const selectedClass: ScrapedClass = foundClasses[0] || {
-      id: `plan-${code}-01`,
-      disciplineCode: code,
-      disciplineName: name,
-      classCode: '01',
-      teachers: [],
-      classroom: 'A definir',
-      scheduleCode: 'A definir',
-      scheduleSlots: [],
-    };
+    if (foundClasses.length === 0) {
+      toast.add({
+        title: 'Sem turmas ofertadas',
+        description: `${code} - ${name} não possui turmas ofertadas em ${targetSemester}.`,
+        type: 'warning',
+        timeout: 6000,
+      });
+      return;
+    }
+
+    const selectedClass: ScrapedClass = foundClasses[0];
 
     const existingGrade = await container.useCases.manageGrade.get(targetSemester);
     const existingClasses = existingGrade?.selectedClasses || [];
@@ -1697,7 +1699,17 @@ export async function sendDisciplineToGradeAction(
       title: 'Enviada para o Montar Grade!',
       description: `${code} - ${name} foi adicionada ao planejamento de ${targetSemester}.`,
       type: 'success',
-      timeout: 4500,
+      timeout: onOpenGrade ? 8000 : 4500,
+      ...(onOpenGrade
+        ? {
+            actionProps: {
+              children: 'Ver grade',
+              onClick: () => {
+                onOpenGrade();
+              },
+            },
+          }
+        : {}),
     });
   } catch (e) {
     console.error('Erro ao enviar disciplina para grade:', e);

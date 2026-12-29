@@ -10,6 +10,7 @@ import {
 import { Badge, Button, Card } from "@/components/ui";
 import { toast } from "@/components/ui/toast";
 import {
+  buildOpenFileToastProps,
   downloadAndSaveCourseDocument,
   downloadAndSaveFeedAttachment,
   getFeedItemAttachments,
@@ -130,6 +131,7 @@ export const CourseDocumentsSection: React.FC<CourseDocumentsSectionProps> = ({
           title: "Arquivo salvo",
           description: filename,
           type: "success",
+          ...buildOpenFileToastProps(exportResult.uri),
         });
       }
     } catch (err) {
@@ -183,6 +185,7 @@ export const CourseDocumentsSection: React.FC<CourseDocumentsSectionProps> = ({
             title: "Arquivo salvo",
             description: filename,
             type: "success",
+            ...buildOpenFileToastProps(exportResult.uri),
           });
         }
       } catch (err) {

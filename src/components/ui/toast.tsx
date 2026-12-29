@@ -155,7 +155,7 @@ function ToastDescription({
 
 function ToastAction({
   className,
-  render = <Button variant="outline" size="sm" />,
+  render = <Button variant="primary" size="sm" />,
   ...props
 }: ToastPrimitive.Action.Props) {
   return (

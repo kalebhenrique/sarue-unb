@@ -20,6 +20,11 @@ import { AnimatePresence, motion } from "motion/react";
 import { Progress } from "@/components/ui/progress";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   SyncStatusTooltip,
   SyncStatusSummaryDialog,
 } from "./SyncStatusTooltip";
@@ -191,7 +196,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   };
   const navItems = [
-    { id: "home" as NavTab, label: "Home", icon: Home },
+    { id: "home" as NavTab, label: "Início", icon: Home },
     { id: "courses" as NavTab, label: "Disciplinas", icon: BookOpen },
     { id: "grade" as NavTab, label: "Minha Grade", icon: SquareKanban },
     { id: "calendar" as NavTab, label: "Calendário", icon: CalendarDays },
@@ -411,8 +416,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   data-no-sound={isHomeActive ? "true" : undefined}
                   onClick={() => onSelectTab("home")}
-                  title="Ir para a Home"
-                  aria-label="Ir para a Home"
+                  title="Ir para o Início"
+                  aria-label="Ir para o Início"
                   className={`cursor-pointer w-[42px] h-[42px] border-2 border-ink rounded-xl overflow-hidden shadow-[2px_2px_0px_0px_var(--neo-shadow)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 flex items-center justify-center bg-paper transition-opacity duration-200 ${
                     isCollapsed ? "group-hover:opacity-0" : "opacity-100"
                   }`}
@@ -456,7 +461,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   data-no-sound={isHomeActive ? "true" : undefined}
                   onClick={() => onSelectTab("home")}
-                  title="Ir para a Home"
+                  title="Ir para o Início"
                   className="cursor-pointer text-left block focus-visible:outline-hidden"
                 >
                   <span className="font-extrabold text-base tracking-tight whitespace-nowrap text-black block truncate">
@@ -494,58 +499,76 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 const isSettingsWithUpdate =
                   item.id === "settings" && hasUpdate;
 
+                const buttonEl = (
+                  <button
+                    type="button"
+                    data-no-sound={isActive ? "true" : undefined}
+                    onPointerDown={() => onPreloadTab?.(item.id)}
+                    onMouseEnter={() => onPreloadTab?.(item.id)}
+                    onClick={() => onSelectTab(item.id)}
+                    aria-label={isCollapsed ? item.label : undefined}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`relative cursor-pointer w-full flex items-center select-none focus-visible:z-10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset transition-colors duration-150 py-3.5 px-4 overflow-hidden ${
+                      isActive
+                        ? "bg-neo-blue text-white font-black focus-visible:ring-white"
+                        : "bg-paper text-neutral-800 hover:bg-neutral-100 font-bold focus-visible:ring-neo-blue"
+                    }`}
+                  >
+                    <div className="w-[42px] h-6 shrink-0 flex items-center justify-center relative">
+                      <Icon className="w-5 h-5 stroke-[2.5]" />
+                      {isSettingsWithUpdate && isCollapsed && (
+                        <span
+                          aria-hidden="true"
+                          className={`absolute top-0.5 right-2 w-2 h-2 rounded-full ${
+                            isActive ? "bg-paper" : "bg-neo-blue"
+                          }`}
+                        />
+                      )}
+                    </div>
+                    <div
+                      className={`flex items-center min-w-0 transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+                        isCollapsed
+                          ? "max-w-0 opacity-0 ml-0 pointer-events-none"
+                          : "max-w-44 opacity-100 ml-3"
+                      }`}
+                    >
+                      <span className="text-sm font-extrabold tracking-tight whitespace-nowrap truncate">
+                        {item.label}
+                      </span>
+                      {isSettingsWithUpdate && (
+                        <span
+                          data-testid="sidebar-update-dot"
+                          aria-label="Atualização disponível"
+                          title="Atualização disponível"
+                          className={`w-2 h-2 rounded-full shrink-0 ml-2 ${
+                            isActive ? "bg-paper" : "bg-neo-blue"
+                          }`}
+                        />
+                      )}
+                    </div>
+                  </button>
+                );
+
                 return (
                   <li
                     key={item.id}
                     className="border-b-2 border-ink last:border-b-0"
                   >
-                    <button
-                      type="button"
-                      data-no-sound={isActive ? "true" : undefined}
-                      onPointerDown={() => onPreloadTab?.(item.id)}
-                      onMouseEnter={() => onPreloadTab?.(item.id)}
-                      onClick={() => onSelectTab(item.id)}
-                      title={item.label}
-                      aria-current={isActive ? "page" : undefined}
-                      className={`relative cursor-pointer w-full flex items-center select-none focus-visible:z-10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset transition-colors duration-150 py-3.5 px-4 overflow-hidden ${
-                        isActive
-                          ? "bg-neo-blue text-white font-black focus-visible:ring-white"
-                          : "bg-paper text-neutral-800 hover:bg-neutral-100 font-bold focus-visible:ring-neo-blue"
-                      }`}
-                    >
-                      <div className="w-[42px] h-6 shrink-0 flex items-center justify-center relative">
-                        <Icon className="w-5 h-5 stroke-[2.5]" />
-                        {isSettingsWithUpdate && isCollapsed && (
-                          <span
-                            aria-hidden="true"
-                            className={`absolute top-0.5 right-2 w-2 h-2 rounded-full ${
-                              isActive ? "bg-paper" : "bg-neo-blue"
-                            }`}
-                          />
-                        )}
-                      </div>
-                      <div
-                        className={`flex items-center min-w-0 transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-                          isCollapsed
-                            ? "max-w-0 opacity-0 ml-0 pointer-events-none"
-                            : "max-w-44 opacity-100 ml-3"
-                        }`}
-                      >
-                        <span className="text-sm font-extrabold tracking-tight whitespace-nowrap truncate">
+                    {isCollapsed ? (
+                      <Tooltip>
+                        <TooltipTrigger delay={0} render={buttonEl} />
+                        <TooltipContent
+                          side="right"
+                          sideOffset={12}
+                          showArrow
+                          className="font-extrabold"
+                        >
                           {item.label}
-                        </span>
-                        {isSettingsWithUpdate && (
-                          <span
-                            data-testid="sidebar-update-dot"
-                            aria-label="Atualização disponível"
-                            title="Atualização disponível"
-                            className={`w-2 h-2 rounded-full shrink-0 ml-2 ${
-                              isActive ? "bg-paper" : "bg-neo-blue"
-                            }`}
-                          />
-                        )}
-                      </div>
-                    </button>
+                        </TooltipContent>
+                      </Tooltip>
+                    ) : (
+                      buttonEl
+                    )}
                   </li>
                 );
               })}

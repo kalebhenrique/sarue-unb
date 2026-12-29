@@ -192,29 +192,33 @@ fn choose_sigaa_link<'a>(
     let wanted_id = selected.map(|s| s.link_id.as_str());
     let expected_reg = selected.and_then(|s| s.expected_registration.as_deref());
 
-    let chosen = if let Some(wanted) = wanted_id {
-        links.iter().find(|l| l.public.id == wanted)
+    let mut candidates: Vec<&ParsedSigaaLink> =
+        links.iter().filter(|l| l.public.supported).collect();
+
+    if let Some(wanted) = wanted_id {
+        candidates.retain(|l| l.public.id == wanted);
     } else {
-        let mut active: Vec<&ParsedSigaaLink> = links
-            .iter()
-            .filter(|l| l.public.supported && l.public.active)
-            .collect();
+        candidates.retain(|l| l.public.active);
         if let Some(exp) = expected_reg {
-            if active.len() > 1 {
-                active.retain(|l| l.public.registration.as_deref() == Some(exp));
+            if candidates.len() > 1 {
+                candidates.retain(|l| l.public.registration.as_deref() == Some(exp));
             }
         }
-        if active.len() == 1 {
-            Some(active[0])
-        } else {
-            None
-        }
-    };
-
-    match chosen {
-        Some(link) if link.public.supported => Ok(link),
-        _ => Err(format_link_choice_required(links)),
     }
+
+    if candidates.len() != 1 {
+        return Err(format_link_choice_required(links));
+    }
+
+    let chosen = candidates[0];
+    if let (Some(exp), Some(reg)) = (expected_reg, chosen.public.registration.as_deref()) {
+        if reg != exp {
+            return Err(
+                "O vínculo selecionado mudou no SIGAA. Saia e entre novamente.".to_string(),
+            );
+        }
+    }
+    Ok(chosen)
 }
 
 #[derive(Clone)]
@@ -6810,5 +6814,59 @@ mod tests {
             "https://evil.example/sigaa/escolhaVinculo.do?vinculo=1"
         )
         .is_err());
+    }
+
+    #[test]
+    fn choose_sigaa_link_enforces_unique_supported_and_expected_registration() {
+        let make_link =
+            |id: &str, kind: &str, reg: &str, active: bool, supported: bool| ParsedSigaaLink {
+                public: SigaaAcademicLink {
+                    id: id.to_string(),
+                    kind: kind.to_string(),
+                    registration: Some(reg.to_string()),
+                    description: format!("{kind} {reg}"),
+                    active,
+                    supported,
+                },
+                path: format!("/sigaa/escolhaVinculo.do?dispatch=escolher&vinculo={id}"),
+            };
+
+        let mixed = vec![
+            make_link("251000001", "Docente", "251000001", true, false),
+            make_link("251000001", "Discente", "251000001", true, true),
+        ];
+        let picked = choose_sigaa_link(
+            &mixed,
+            Some(&SelectedSigaaLink {
+                link_id: "251000001".to_string(),
+                expected_registration: Some("251000001".to_string()),
+            }),
+        )
+        .unwrap();
+        assert_eq!(picked.public.kind, "Discente");
+
+        let duplicated = vec![
+            make_link("251000001", "Discente", "251000001", true, true),
+            make_link("251000001", "Discente", "251000001", true, true),
+        ];
+        let err = choose_sigaa_link(
+            &duplicated,
+            Some(&SelectedSigaaLink {
+                link_id: "251000001".to_string(),
+                expected_registration: None,
+            }),
+        )
+        .unwrap_err();
+        assert!(err.starts_with(LINK_CHOICE_REQUIRED_PREFIX));
+
+        let mismatched = choose_sigaa_link(
+            &mixed[1..],
+            Some(&SelectedSigaaLink {
+                link_id: "251000001".to_string(),
+                expected_registration: Some("221000000".to_string()),
+            }),
+        )
+        .unwrap_err();
+        assert!(mismatched.contains("mudou no SIGAA"));
     }
 }

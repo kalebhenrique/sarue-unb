@@ -58,6 +58,8 @@ import {
   clearCachedStudentWallet,
   clearCachedEnrollmentSnapshot,
   getSavedRuCampus,
+  isSyncOnAppOpenEnabled,
+  setSyncOnAppOpenEnabled,
   hasImportedTranscriptProfile,
   syncRuMenuNotifications,
   type RuMealType,
@@ -116,6 +118,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     toggle: toggleSyncOnlyOnWifi,
     isLoading: isSyncOnlyOnWifiLoading,
   } = useSyncOnlyOnWifi();
+  const [syncOnAppOpen, setSyncOnAppOpen] = useState<boolean>(() =>
+    isSyncOnAppOpenEnabled(),
+  );
+  const handleToggleSyncOnAppOpen = (checked: boolean) => {
+    setSyncOnAppOpen(checked);
+    setSyncOnAppOpenEnabled(checked);
+  };
   const {
     settings: notificationSettings,
     toggleDeadlines: toggleDeadlineNotifications,
@@ -366,6 +375,24 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         {/* Preferências do aplicativo */}
         <SettingsSection icon={SlidersHorizontal} label="Preferências">
           <div className="space-y-4">
+            <div className="flex items-center justify-between gap-4 py-1">
+              <div className="max-w-md">
+                <span className="text-xs font-black text-black block">
+                  Sincronizar ao abrir o app
+                </span>
+                <p className="text-xs font-semibold text-neutral-600 leading-snug mt-0.5">
+                  Atualiza suas contas automaticamente toda vez que você abre o
+                  Saruê.
+                </p>
+              </div>
+              <Switch
+                checked={syncOnAppOpen}
+                onCheckedChange={handleToggleSyncOnAppOpen}
+                aria-label="Sincronizar ao abrir o app"
+                className="shrink-0"
+              />
+            </div>
+
             {/* Sincronização automática apenas no Wi-Fi (mobile) */}
             {isMobileDevice() && (
               <div className="flex items-center justify-between gap-4 py-1">

@@ -33,6 +33,27 @@ export function normalizeName(str: string): string {
     .trim();
 }
 
+export function isValidCourseName(name?: string): boolean {
+  const clean = (name || "").trim();
+  if (clean.length < 3 || clean.endsWith(":")) return false;
+  return !/^(curr[íi]culo|status|matr[íi]cula|curso|n[íi]vel|entrada|forma\s+de\s+ingresso|prazo|ano\s*\/?\s*per[íi]odo|curso\s+unb|gradua[çc][ãa]o\s+unb)\b/i.test(
+    clean,
+  );
+}
+
+function cleanExtractedCourseName(raw: string): string {
+  const singleLine = raw.replace(/\s+/g, " ").trim();
+  if (singleLine.includes("/")) {
+    return singleLine.split("/")[0].trim();
+  }
+  return singleLine
+    .replace(
+      /\s+-\s+(?:BACHARELADO|LICENCIATURA|TECN[ÓO]LOGO|DIURNO|NOTURNO|INTEGRAL|MATUTINO|VESPERTINO|[MVTNDI]{1,3})\b.*$/i,
+      "",
+    )
+    .trim();
+}
+
 /**
  * Extrai o nome da disciplina a partir das linhas que antecedem o registro
  * compactado no histórico escolar da UnB (ex.: linha com "2026.2 SINAIS E SISTEMAS EM TEMPO CONTÍNUO").
@@ -206,22 +227,22 @@ export class ParseHistoricoUseCase {
     const studentName =
       nomeMatch?.[1]?.trim() || input.defaultProfile?.studentName;
 
-    // Procura Curso: "ENGENHARIA DE COMPUTAÇÃO/CIC - BACHARELADO..."
+    // Procura Curso: suporta hífen no nome e quebra de linha antes de BACHARELADO/LICENCIATURA
     const cursoMatch =
       fullText.match(
-        /(?:Curso:\s*|\n)([A-ZÁÉÍÓÚÂÊÔÃÕÇ\s]+(?:\/[A-Z]+)?\s*-\s*BACHARELADO|\n[A-ZÁÉÍÓÚÂÊÔÃÕÇ\s]+(?:\/[A-Z]+)?\s*-\s*LICENCIATURA)/i,
-      ) || fullText.match(/Curso:\s*([^\n\r]+)/i);
-    let rawCurso =
-      cursoMatch?.[1]?.trim() ||
-      input.defaultProfile?.courseName ||
-      "Curso UnB";
-    // Remove sufixos após '/' ou '-'
-    if (rawCurso.includes("/")) {
-      rawCurso = rawCurso.split("/")[0].trim();
-    } else if (rawCurso.includes(" - ")) {
-      rawCurso = rawCurso.split(" - ")[0].trim();
-    }
-    const courseName = rawCurso;
+        /(?:Curso:[ \t]*|\n)([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ\s\-]*(?:\/[A-Z]+)?\s*-\s*(?:\r?\n\s*)?(?:BACHARELADO|LICENCIATURA|TECN[ÓO]LOGO))/i,
+      ) || fullText.match(/Curso:[ \t]*([^\n\r]+)/i);
+    const extractedCurso = cursoMatch?.[1]
+      ? cleanExtractedCourseName(cursoMatch[1])
+      : "";
+    const defaultCurso = input.defaultProfile?.courseName
+      ? cleanExtractedCourseName(input.defaultProfile.courseName)
+      : "";
+    const courseName = isValidCourseName(defaultCurso)
+      ? defaultCurso
+      : isValidCourseName(extractedCurso)
+        ? extractedCurso
+        : "Curso UnB";
 
     // Currículo / Matriz Ativa
     const headerPortion =

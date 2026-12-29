@@ -1310,6 +1310,85 @@ Componentes Curriculares Cursados/Cursando
       expect(simulatedFlow.metrics.percentualIntegralizado).toBe(7.5);
     });
 
+    it('deve extrair nome de curso com hífen e quebra de linha sem capturar "Currículo:"', async () => {
+      const parseUseCase = new ParseHistoricoUseCase();
+      const letrasText = `
+Dados do Vínculo do(a) Discente
+LETRAS - LÍNGUA ESPANHOLA E LITERATURA ESPANHOLA E HISPANO-AMERICANA/LET -
+LICENCIATURA - NOTURNO
+2026.1 / 2029.2
+-
+Curso:
+Currículo:
+Ano / Período Letivo Inicial:
+4154/1 - 2015.2
+Status: ATIVO
+Matrícula: 202100000
+Componentes Curriculares Cursados/Cursando
+`;
+      const { profile } = await parseUseCase.execute({ rawText: letrasText, curriculaCatalog: [] });
+      expect(profile.courseName).toBe(
+        'LETRAS - LÍNGUA ESPANHOLA E LITERATURA ESPANHOLA E HISPANO-AMERICANA',
+      );
+      expect(profile.curriculumCode).toBe('4154/1');
+      expect(profile.shift).toBe('NOTURNO');
+
+      const withDefault = await parseUseCase.execute({
+        rawText: 'Curso:\nCurrículo:\n4154/1 - 2015.2\nMatrícula: 202100000',
+        defaultProfile: {
+          courseName: 'LETRAS - LÍNGUA ESPANHOLA E LITERATURA ESPANHOLA E HISPANO-AMERICANA',
+        },
+        curriculaCatalog: [],
+      });
+      expect(withDefault.profile.courseName).toBe(
+        'LETRAS - LÍNGUA ESPANHOLA E LITERATURA ESPANHOLA E HISPANO-AMERICANA',
+      );
+    });
+
+    it('GetFlowchartUseCase não deve entrar em modo de simulação quando o código da matriz bate mesmo com nativeCourseName corrompido', () => {
+      const getFlowchart = new GetFlowchartUseCase();
+      const curriculum: CurriculumStructure = {
+        id: 'curr-4154',
+        courseId: '4154',
+        courseName: 'LETRAS - LÍNGUA ESPANHOLA E LITERATURA ESPANHOLA E HISPANO-AMERICANA',
+        code: '4154/1',
+        status: 'Ativa',
+        totalHours: 2730,
+        minElectiveHours: 450,
+        mandatoryDisciplines: [
+          { code: 'LET0031', name: 'TCC EM ESPANHOL', workloadHours: 60, level: 8, nature: 'Obrigatória', prerequisites: [], equivalences: [] },
+        ],
+        electiveDisciplines: [],
+        complementaryDisciplines: [],
+      };
+      const poisonedProfile: StudentAcademicProfile = {
+        matricula: '202100000',
+        courseName: 'Currículo:',
+        nativeCourseName: 'Currículo:',
+        curriculumCode: '4154/1',
+        nativeCurriculumCode: '4154/1',
+        level: 'Graduação',
+        admissionYear: '2021.1',
+        chTotalCurriculo: 2640,
+        chObrigatoriaPendente: 60,
+        chOptativaPendente: 120,
+        chComplementarPendente: 0,
+        percentualIntegralizado: 93.2,
+        completedDisciplines: [],
+        manualCompletedCodes: [],
+        manualUncompletedCodes: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      const flow = getFlowchart.execute(curriculum, poisonedProfile);
+      expect(flow.metrics.isAlternativeCurriculum).toBe(false);
+      expect(flow.metrics.isSimulated).toBe(false);
+      expect(flow.metrics.chTotalCurriculo).toBe(2640);
+      expect(flow.metrics.chObrigatoriaPendente).toBe(60);
+      expect(flow.metrics.chOptativaPendente).toBe(120);
+      expect(flow.metrics.percentualIntegralizado).toBe(93.2);
+    });
+
     it('deve carregar estado inicial vazio ao escolher curso manualmente sem login, marcar disciplinas sem subtrair CH em dobro e aceitar edição manual da integralização', async () => {
       const manualCurriculum: CurriculumStructure = {
         id: '1856-2',

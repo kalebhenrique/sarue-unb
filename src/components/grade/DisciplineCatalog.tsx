@@ -157,10 +157,7 @@ const CATALOG_SKELETON_ROWS = [
 const CatalogSkeleton = () => (
   <div className="p-3 space-y-1 bg-paper" aria-hidden="true">
     {CATALOG_SKELETON_ROWS.map((row, i) => (
-      <div
-        key={i}
-        className="p-3.5 border-b-2 border-black/10 last:border-b-0"
-      >
+      <div key={i} className="p-3.5 border-b-2 border-black/10 last:border-b-0">
         <div className="flex items-center gap-2 mb-2">
           <Skeleton className={`h-5 ${row.pill} rounded-full`} />
           <Skeleton className="h-3.5 w-16 rounded-full" />
@@ -209,7 +206,8 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
   const isLocked = meta?.status === "locked";
   const isInProgress = meta?.status === "in_progress";
   const isCompleted = meta?.status === "completed";
-  const hasPrereqWarning = isLocked && (meta?.missingPrerequisites.length ?? 0) > 0;
+  const hasPrereqWarning =
+    isLocked && (meta?.missingPrerequisites.length ?? 0) > 0;
 
   const metaParts: string[] = [];
   if (meta && !meta.isElective && meta.semester < 99) {
@@ -308,8 +306,8 @@ const DisciplineRow = React.memo<DisciplineRowProps>(function DisciplineRow({
               !isSelected &&
               Boolean(
                 blockedSlots &&
-                  blockedSlots.size > 0 &&
-                  classHitsBlockedSlots(cls, blockedSlots),
+                blockedSlots.size > 0 &&
+                classHitsBlockedSlots(cls, blockedSlots),
               );
             const conflictSet = new Set<string>();
             if (!isSelected) {
@@ -598,7 +596,10 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
 
       if (hasCourseProfile && onlyEligible) {
         if (catalogTab === "all") {
-          if (meta && (meta.status === "locked" || meta.status === "completed")) {
+          if (
+            meta &&
+            (meta.status === "locked" || meta.status === "completed")
+          ) {
             continue;
           }
         } else if (!meta || meta.status !== "available") {
@@ -687,8 +688,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
     [parsedCodeFilter.slotKeys],
   );
 
-  const searchPlaceholder =
-    "Filtrar disciplinas por código, nome ou sigla...";
+  const searchPlaceholder = "Filtrar disciplinas por código, nome ou sigla...";
 
   const showNoProfileState =
     !hasCourseProfile &&
@@ -815,9 +815,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
             <motion.div
               key="catalog-filters"
               initial={
-                shouldReduceMotion
-                  ? { opacity: 0 }
-                  : { height: 0, opacity: 0 }
+                shouldReduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }
               }
               animate={
                 shouldReduceMotion
@@ -825,9 +823,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
                   : { height: "auto", opacity: 1 }
               }
               exit={
-                shouldReduceMotion
-                  ? { opacity: 0 }
-                  : { height: 0, opacity: 0 }
+                shouldReduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }
               }
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden"
@@ -906,7 +902,7 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
                     onValueChange={setScheduleInputMode}
                     options={[
                       { value: "matrix", label: "Dia e turno" },
-                      { value: "code", label: "Código SIGAA" },
+                      { value: "code", label: "Código Horário" },
                     ]}
                   />
 
@@ -1090,30 +1086,34 @@ export const DisciplineCatalog: React.FC<DisciplineCatalogProps> = ({
         </div>
       ) : (
         <div className="lg:max-h-[70vh] lg:overflow-y-auto divide-y-2 divide-black/10 bg-paper">
-          {visibleItems.map(({ discipline, meta, matchingClasses, hiddenCount }) => {
-            const showAll = Boolean(showAllClassesMap[discipline.code]);
-            return (
-              <DisciplineRow
-                key={discipline.code}
-                discipline={discipline}
-                meta={meta}
-                visibleClasses={showAll ? discipline.classes : matchingClasses}
-                hiddenClassesCount={hiddenCount}
-                showAllClasses={showAll}
-                onToggleShowAllClasses={toggleShowAllClasses}
-                isExpanded={expandedDisciplines[discipline.code] ?? false}
-                isDisciplineSelected={selectedClasses.some(
-                  (c) => c.disciplineCode === discipline.code,
-                )}
-                selectedClassIds={selectedClassIds}
-                selectedSlotOwners={selectedSlotOwners}
-                blockedSlots={blockedSlots}
-                deptName={departmentsMap?.get(discipline.departmentId)}
-                onToggleExpand={onToggleExpand}
-                onToggleClass={onToggleClass}
-              />
-            );
-          })}
+          {visibleItems.map(
+            ({ discipline, meta, matchingClasses, hiddenCount }) => {
+              const showAll = Boolean(showAllClassesMap[discipline.code]);
+              return (
+                <DisciplineRow
+                  key={discipline.code}
+                  discipline={discipline}
+                  meta={meta}
+                  visibleClasses={
+                    showAll ? discipline.classes : matchingClasses
+                  }
+                  hiddenClassesCount={hiddenCount}
+                  showAllClasses={showAll}
+                  onToggleShowAllClasses={toggleShowAllClasses}
+                  isExpanded={expandedDisciplines[discipline.code] ?? false}
+                  isDisciplineSelected={selectedClasses.some(
+                    (c) => c.disciplineCode === discipline.code,
+                  )}
+                  selectedClassIds={selectedClassIds}
+                  selectedSlotOwners={selectedSlotOwners}
+                  blockedSlots={blockedSlots}
+                  deptName={departmentsMap?.get(discipline.departmentId)}
+                  onToggleExpand={onToggleExpand}
+                  onToggleClass={onToggleClass}
+                />
+              );
+            },
+          )}
 
           {remainingCount > 0 ? (
             <div className="p-3.5 bg-neutral-50 flex flex-col items-center gap-2">
