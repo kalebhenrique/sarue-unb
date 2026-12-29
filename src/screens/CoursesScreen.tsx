@@ -1,12 +1,28 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Folder, GraduationCap, Link2 } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertCircle,
+  Download,
+  Folder,
+  GraduationCap,
+  Link2,
+  Loader2,
+  Share2,
+} from "lucide-react";
 import {
   Alert,
   Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
   EmptyState,
+  HeaderIconButton,
   PageContainer,
   PageHeader,
   SegmentedControl,
+  toast,
 } from "@/components/ui";
 import { UnmatchedCourseDialog } from "../components/UnmatchedCourseDialog";
 import {
@@ -18,6 +34,13 @@ import {
   readAbsenceOverride,
   writeAbsenceOverride,
 } from "../components/courses";
+import {
+  PerformanceStoryCard,
+  getPerformanceExportRangeSemesters,
+  sliceAcademicHistoryReport,
+  type PerformanceExportRange,
+} from "../components/courses/PerformanceStoryCard";
+import { exportNodeToPngAndShare, loadLogoDataUrl } from "@/lib/export-png";
 import { notifyFeedListeners, useFeed } from "../hooks/useFeed";
 import { useMyCourse } from "../hooks/useMyCourse";
 import { useDeadlines } from "../context/DeadlineContext";
@@ -35,7 +58,7 @@ import type { Course, Discipline } from "@/core";
 let dismissedAutoUnmatchedSession = false;
 
 type CoursesViewMode = "current" | "history";
-let cachedCoursesView: CoursesViewMode = "current";
+let cachedCoursesView: CoursesViewMode | null = null;
 
 export const CoursesScreen: React.FC = () => {
   const {
@@ -54,9 +77,8 @@ export const CoursesScreen: React.FC = () => {
     [documentNotifications],
   );
 
-  const [coursesView, setCoursesViewState] = useState<CoursesViewMode>(
-    () => cachedCoursesView,
-  );
+  const [coursesViewState, setCoursesViewState] =
+    useState<CoursesViewMode | null>(() => cachedCoursesView);
   const setCoursesView = (next: CoursesViewMode) => {
     cachedCoursesView = next;
     setCoursesViewState(next);
@@ -95,6 +117,16 @@ export const CoursesScreen: React.FC = () => {
       ),
     [disciplines, academicProfile],
   );
+
+  const defaultCoursesView: CoursesViewMode =
+    hasLoadedOnce &&
+    !isLoading &&
+    !isLoadingAcademicProfile &&
+    visibleDisciplines.length === 0 &&
+    academicHistoryReport.totals.totalDisciplines > 0
+      ? "history"
+      : "current";
+  const coursesView = coursesViewState ?? defaultCoursesView;
 
   const visibleUnmatchedCourses = useMemo(
     () =>
@@ -181,6 +213,14 @@ export const CoursesScreen: React.FC = () => {
   const [absenceOverridesVersion, setAbsenceOverridesVersion] = useState(0);
   const [dismissedAutoUnmatched, setDismissedAutoUnmatched] = useState(
     () => dismissedAutoUnmatchedSession,
+  );
+  const [isExportingCharts, setIsExportingCharts] = useState(false);
+  const [exportRange, setExportRange] = useState<PerformanceExportRange>("all");
+  const [exportLogoSrc, setExportLogoSrc] = useState("/sarue-logo.png");
+  const chartsExportRef = useRef<HTMLDivElement>(null);
+  const exportSlice = useMemo(
+    () => sliceAcademicHistoryReport(academicHistoryReport, exportRange),
+    [academicHistoryReport, exportRange],
   );
 
   // Hidrata notas e ajustes de faltas do SQLite ao montar a tela de disciplinas
@@ -269,9 +309,192 @@ export const CoursesScreen: React.FC = () => {
     return `${range} • ${count} ${count === 1 ? "período" : "períodos"}`;
   })();
 
+  const hasPerformanceChart = academicHistoryReport.chronologicalSemesters.some(
+    (s) => s.semesterIra !== null || s.cumulativeIra !== null,
+  );
+  const hasMentionsChart = Object.values(
+    academicHistoryReport.totals.mentionDistribution,
+  ).some((count) => count > 0);
+  const hasExportableCharts = hasPerformanceChart || hasMentionsChart;
+
+  const exportRangeSubtitle = (range: PerformanceExportRange) => {
+    const sems = getPerformanceExportRangeSemesters(
+      academicHistoryReport,
+      range,
+    );
+    if (sems.length === 0) return "";
+    return sems.length > 1
+      ? `${sems[0].label}–${sems[sems.length - 1].label}`
+      : sems[0].label;
+  };
+
+  const handleExportCharts = async (range: PerformanceExportRange) => {
+    if (!hasExportableCharts || isExportingCharts) return;
+    setExportRange(range);
+    setIsExportingCharts(true);
+    try {
+      const logoDataUrl = await loadLogoDataUrl();
+      setExportLogoSrc(logoDataUrl);
+
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+
+      const node = chartsExportRef.current;
+      if (!node) {
+        throw new Error("Não foi possível preparar a imagem de desempenho.");
+      }
+
+      const slice = sliceAcademicHistoryReport(academicHistoryReport, range);
+
+      await exportNodeToPngAndShare({
+        node,
+        filename: `desempenho-${slice.filenameSuffix}.png`,
+        shareTitle: `Desempenho Acadêmico • ${slice.periodRangeLabel}`,
+        savedToastTitle: "Desempenho exportado",
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      toast.add({
+        title: "Erro ao exportar desempenho",
+        description:
+          err instanceof Error
+            ? err.message
+            : "Não foi possível gerar a imagem de desempenho.",
+        type: "error",
+      });
+    } finally {
+      setIsExportingCharts(false);
+    }
+  };
+
   return (
     <PageContainer>
-      <PageHeader icon={GraduationCap} title="Disciplinas" />
+      {coursesView === "history" && isExportingCharts && hasExportableCharts ? (
+        <div
+          aria-hidden="true"
+          className="fixed -left-[99999px] top-0 pointer-events-none -z-10"
+        >
+          <div ref={chartsExportRef}>
+            <PerformanceStoryCard
+              report={exportSlice.report}
+              logoSrc={exportLogoSrc}
+              periodRangeLabel={exportSlice.periodRangeLabel}
+              primaryLabel={exportSlice.primaryLabel}
+              primaryValue={exportSlice.primaryValue}
+              primarySublabel={exportSlice.primarySublabel}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      <PageHeader
+        icon={GraduationCap}
+        title="Disciplinas"
+        mobileActions={
+          coursesView === "history" ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <HeaderIconButton
+                    aria-label="Compartilhar desempenho"
+                    title="Compartilhar desempenho"
+                    disabled={!hasExportableCharts || isExportingCharts}
+                  >
+                    {isExportingCharts ? (
+                      <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                    ) : (
+                      <Share2 className="w-4 h-4 stroke-[2.5]" />
+                    )}
+                  </HeaderIconButton>
+                }
+              />
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    onClick={() => void handleExportCharts("lastSemester")}
+                  >
+                    <span>Último semestre</span>
+                    <span className="ml-auto text-[11px] opacity-70 tabular-nums">
+                      {exportRangeSubtitle("lastSemester")}
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => void handleExportCharts("lastYear")}
+                  >
+                    <span>Último ano</span>
+                    <span className="ml-auto text-[11px] opacity-70 tabular-nums">
+                      {exportRangeSubtitle("lastYear")}
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => void handleExportCharts("all")}
+                  >
+                    <span>Todos os semestres</span>
+                    <span className="ml-auto text-[11px] opacity-70 tabular-nums">
+                      {exportRangeSubtitle("all")}
+                    </span>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : undefined
+        }
+        actions={
+          coursesView === "history" ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!hasExportableCharts || isExportingCharts}
+                  >
+                    {isExportingCharts ? (
+                      <Loader2 className="w-4 h-4 animate-spin stroke-[2.5]" />
+                    ) : (
+                      <Download className="w-4 h-4 stroke-[2.5]" />
+                    )}
+                    <span>Baixar PNG</span>
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end" className="min-w-[240px]">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Período da imagem</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() => void handleExportCharts("lastSemester")}
+                  >
+                    <span>Último semestre</span>
+                    <span className="ml-auto text-[11px] opacity-70 tabular-nums">
+                      {exportRangeSubtitle("lastSemester")}
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => void handleExportCharts("lastYear")}
+                  >
+                    <span>Último ano</span>
+                    <span className="ml-auto text-[11px] opacity-70 tabular-nums">
+                      {exportRangeSubtitle("lastYear")}
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => void handleExportCharts("all")}
+                  >
+                    <span>Todos os semestres</span>
+                    <span className="ml-auto text-[11px] opacity-70 tabular-nums">
+                      {exportRangeSubtitle("all")}
+                    </span>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : undefined
+        }
+      />
 
       <div className="bg-paper border-2 border-ink rounded-xl p-2.5 md:p-4 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow)">
         <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
@@ -339,7 +562,9 @@ export const CoursesScreen: React.FC = () => {
                     type="button"
                     variant="default"
                     size="sm"
-                    onClick={() => setResolvingCourse(visibleUnmatchedCourses[0])}
+                    onClick={() =>
+                      setResolvingCourse(visibleUnmatchedCourses[0])
+                    }
                     className="cursor-pointer shrink-0 flex items-center gap-1.5 text-xs bg-neo-blue text-white hover:bg-neo-blueHover"
                   >
                     <Link2 className="w-3.5 h-3.5 stroke-[2.5]" />
