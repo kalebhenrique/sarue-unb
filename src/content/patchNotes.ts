@@ -32,7 +32,7 @@ export const PATCH_NOTES: PatchNotesEntry[] = [
     title: "Sugestão de Grade, Comprovante de Matrícula e Documentação",
     items: [
       'Matrícula: turmas pendentes aparecem como "Em processamento" na grade atual e o comprovante de solicitações de matrícula pode ser baixado em PDF.',
-      "Montar Grade: nova sugestão automática de grade baseada no progresso no curso.",
+      "Montar Grade: nova sugestão automática de grade baseada no progresso do curso.",
       "Montar Grade: novos filtros e formas de busca (disciplinas cursadas, horários e mais).",
       "Semestres anteriores: novas métricas e lista de semestres anteriores melhorada.",
       "Desempenho: estado do cofre e preferências do Google Agenda espelhados no SQLite para inicialização e sincronização mais rápidas.",
