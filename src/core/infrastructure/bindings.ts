@@ -91,6 +91,7 @@ export const commands = {
 	shareImage: (base64Png: string, filename: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_image", { base64Png, filename, title })),
 	shareTextFile: (content: string, filename: string, mimeType: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("share_text_file", { content, filename, mimeType, title })),
 	savePdfFile: (base64Pdf: string, filename: string, title: string | null) => typedError<FileExportResult, string>(__TAURI_INVOKE("save_pdf_file", { base64Pdf, filename, title })),
+	openSavedFile: (uri: string, mimeType: string | null) => typedError<null, string>(__TAURI_INVOKE("open_saved_file", { uri, mimeType })),
 	renderStudentCardPdf: (pdfBase64: string) => typedError<{
 	croppedDataUrl: string,
 	fullPageDataUrl: string,
@@ -343,6 +344,7 @@ export type FileExportResult = {
 	/**  `"saved"` (desktop), `"shared"` (mobile) ou `"cancelled"` (usuário fechou o diálogo). */
 	outcome: FileExportOutcome,
 	path: string | null,
+	uri: string | null,
 };
 
 export type GoogleCalendarEventInput = {

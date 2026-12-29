@@ -744,6 +744,7 @@ async fn export_base64_document_file(
             return Ok(FileExportResult {
                 outcome: FileExportOutcome::Cancelled,
                 path: None,
+                uri: None,
             });
         };
 
@@ -760,6 +761,7 @@ async fn export_base64_document_file(
         Ok(FileExportResult {
             outcome: FileExportOutcome::Saved,
             path: Some(path.to_string_lossy().into_owned()),
+            uri: None,
         })
     }
 
@@ -769,13 +771,14 @@ async fn export_base64_document_file(
         {
             if opts.mime_type == "application/pdf" {
                 let clean_b64 = strip_data_url_prefix(&base64_data).to_string();
-                if let Ok(path) = app
+                if let Ok((path, uri)) = app
                     .share()
                     .save_pdf_file_to_downloads(clean_b64, filename.clone())
                 {
                     return Ok(FileExportResult {
                         outcome: FileExportOutcome::Saved,
                         path: Some(path),
+                        uri,
                     });
                 }
             }
@@ -788,6 +791,7 @@ async fn export_base64_document_file(
         Ok(FileExportResult {
             outcome: FileExportOutcome::Shared,
             path: None,
+            uri: None,
         })
     }
 }
@@ -1778,6 +1782,7 @@ pub struct FileExportResult {
     /// `"saved"` (desktop), `"shared"` (mobile) ou `"cancelled"` (usuário fechou o diálogo).
     pub outcome: FileExportOutcome,
     pub path: Option<String>,
+    pub uri: Option<String>,
 }
 
 #[cfg(desktop)]
@@ -1839,6 +1844,7 @@ pub async fn share_image(
             return Ok(FileExportResult {
                 outcome: FileExportOutcome::Cancelled,
                 path: None,
+                uri: None,
             });
         };
 
@@ -1852,6 +1858,7 @@ pub async fn share_image(
         Ok(FileExportResult {
             outcome: FileExportOutcome::Saved,
             path: Some(path.to_string_lossy().into_owned()),
+            uri: None,
         })
     }
 
@@ -1864,6 +1871,7 @@ pub async fn share_image(
         Ok(FileExportResult {
             outcome: FileExportOutcome::Shared,
             path: None,
+            uri: None,
         })
     }
 }
@@ -1904,6 +1912,7 @@ pub async fn share_text_file(
             return Ok(FileExportResult {
                 outcome: FileExportOutcome::Cancelled,
                 path: None,
+                uri: None,
             });
         };
 
@@ -1914,6 +1923,7 @@ pub async fn share_text_file(
         Ok(FileExportResult {
             outcome: FileExportOutcome::Saved,
             path: Some(path.to_string_lossy().into_owned()),
+            uri: None,
         })
     }
 
@@ -1926,6 +1936,7 @@ pub async fn share_text_file(
         Ok(FileExportResult {
             outcome: FileExportOutcome::Shared,
             path: None,
+            uri: None,
         })
     }
 }
@@ -1952,6 +1963,28 @@ pub async fn save_pdf_file(
         },
     )
     .await
+}
+
+#[command]
+#[specta::specta]
+pub async fn open_saved_file(
+    app: AppHandle,
+    uri: String,
+    mime_type: Option<String>,
+) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_share::ShareExt;
+        return app
+            .share()
+            .open_content_uri(uri, mime_type)
+            .map_err(|e| e.to_string());
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, uri, mime_type);
+        Ok(())
+    }
 }
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]

@@ -1,3 +1,4 @@
+import { toast } from '@/components/ui';
 import type { CourseDocumentDownloadDto, FileExportResult } from './bindings';
 
 export type SigaaDocumentKind =
@@ -30,6 +31,48 @@ export async function saveStudentDocumentPdf(
     throw new Error(result.error);
   }
   return result.data;
+}
+
+export async function openSavedFile(
+  uri: string,
+  mimeType = 'application/pdf',
+): Promise<void> {
+  const { commands } = await import('./bindings');
+  const result = await commands.openSavedFile(uri, mimeType);
+  if (result.status === 'error') {
+    throw new Error(result.error);
+  }
+}
+
+export function buildOpenFileToastProps(
+  uri?: string | null,
+  mimeType = 'application/pdf',
+): {
+  timeout?: number;
+  actionProps?: {
+    children: string;
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  };
+} {
+  if (!uri) return {};
+  return {
+    timeout: 8000,
+    actionProps: {
+      children: 'Abrir',
+      onClick: () => {
+        void openSavedFile(uri, mimeType).catch((err) => {
+          toast.add({
+            title: 'Não foi possível abrir o arquivo',
+            description:
+              err instanceof Error
+                ? err.message
+                : 'Verifique se há um aplicativo leitor instalado.',
+            type: 'error',
+          });
+        });
+      },
+    },
+  };
 }
 
 export async function downloadAndSaveCourseDocument(params: {

@@ -115,6 +115,7 @@ pub fn builder() -> Builder<tauri::Wry> {
         commands::share_image,
         commands::share_text_file,
         commands::save_pdf_file,
+        commands::open_saved_file,
         commands::render_student_card_pdf,
         commands::extract_pdf_text,
         commands::extract_pdf_text_from_path,

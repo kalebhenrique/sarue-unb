@@ -41,6 +41,14 @@ struct RenderHtmlToPdfArgs {
 }
 
 #[cfg(target_os = "android")]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OpenContentUriArgs {
+    uri: String,
+    mime_type: Option<String>,
+}
+
+#[cfg(target_os = "android")]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RenderHtmlToPdfResponse {
@@ -211,7 +219,7 @@ impl<R: Runtime> Share<R> {
         &self,
         base64_pdf: String,
         filename: String,
-    ) -> Result<String> {
+    ) -> Result<(String, Option<String>)> {
         let _ = (base64_pdf, filename);
         Err(Error::Tauri(tauri::Error::Io(std::io::Error::new(
             std::io::ErrorKind::Unsupported,
@@ -224,11 +232,12 @@ impl<R: Runtime> Share<R> {
         &self,
         base64_pdf: String,
         filename: String,
-    ) -> Result<String> {
+    ) -> Result<(String, Option<String>)> {
         #[derive(serde::Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct SavePdfResponse {
             path: String,
+            uri: Option<String>,
         }
         self.mobile_plugin_handle
             .run_mobile_plugin::<SavePdfResponse>(
@@ -239,7 +248,27 @@ impl<R: Runtime> Share<R> {
                     title: None,
                 },
             )
-            .map(|r| r.path)
+            .map(|r| (r.path, r.uri))
+            .map_err(Into::into)
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn open_content_uri(&self, uri: String, mime_type: Option<String>) -> Result<()> {
+        let _ = (uri, mime_type);
+        Err(Error::Tauri(tauri::Error::Io(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "Abertura de URI de conteúdo suportada apenas no Android",
+        ))))
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn open_content_uri(&self, uri: String, mime_type: Option<String>) -> Result<()> {
+        self.mobile_plugin_handle
+            .run_mobile_plugin::<serde_json::Value>(
+                "openContentUri",
+                OpenContentUriArgs { uri, mime_type },
+            )
+            .map(|_| ())
             .map_err(Into::into)
     }
 

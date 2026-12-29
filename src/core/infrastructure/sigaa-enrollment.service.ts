@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '@/lib/storage-keys';
+import { saveStudentDocumentPdf } from './student-documents.service';
 import type {
   EnrollmentFlowKind,
   EnrollmentPeriodStatus,
@@ -101,8 +102,11 @@ export async function downloadAndSaveEnrollmentReceiptPdf(params: {
   kind: EnrollmentFlowKind;
   year: string;
   period: string;
-}): Promise<{ filename: string; outcome: 'saved' | 'shared' | 'cancelled' }> {
-  const { saveStudentDocumentPdf } = await import('./student-documents.service');
+}): Promise<{
+  filename: string;
+  outcome: 'saved' | 'shared' | 'cancelled';
+  uri: string | null;
+}> {
   const base64Pdf = await fetchSigaaEnrollmentReceiptPdf(
     params.matricula,
     params.senha,
@@ -117,5 +121,5 @@ export async function downloadAndSaveEnrollmentReceiptPdf(params: {
     filename,
     'Salvar comprovante de matrícula',
   );
-  return { filename, outcome: saveResult.outcome };
+  return { filename, outcome: saveResult.outcome, uri: saveResult.uri ?? null };
 }
