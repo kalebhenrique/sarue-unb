@@ -156,7 +156,9 @@ const DisciplineRow: React.FC<{
 
           <div
             className={`flex-1 min-w-0 space-y-1 ${
-              onSendToGrade && !isCompleted ? "cursor-pointer md:cursor-default" : ""
+              onSendToGrade && !isCompleted
+                ? "cursor-pointer md:cursor-default"
+                : ""
             }`}
             onClick={
               onSendToGrade && !isCompleted && onToggleMobileExpand
@@ -198,7 +200,6 @@ const DisciplineRow: React.FC<{
               </span>
 
               <div className="flex items-center gap-2 shrink-0 ml-auto">
-                {/* Botão rápido no hover (desktop): Enviar para o Montar Grade */}
                 {onSendToGrade && !isCompleted && (
                   <Tooltip>
                     <TooltipTrigger
@@ -208,7 +209,7 @@ const DisciplineRow: React.FC<{
                         onSendToGrade(d.code, d.name);
                       }}
                       aria-label={`Enviar ${d.name} para o Montar Grade`}
-                      className="hidden md:inline-flex cursor-pointer p-1 rounded-md border-2 border-ink bg-neo-green hover:bg-neo-greenHover text-ink shadow-[1px_1px_0px_0px_var(--neo-shadow)] transition-[transform,box-shadow,background-color,border-color,opacity] duration-150 ease-out hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue shrink-0"
+                      className="hidden md:inline-flex cursor-pointer p-1 rounded-md border-2 border-ink bg-neo-blue hover:bg-neo-blueHover text-white shadow-[1px_1px_0px_0px_var(--neo-shadow)] transition-[transform,box-shadow,background-color,border-color,opacity] duration-150 ease-out hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue shrink-0"
                     >
                       <CalendarPlus className="w-3.5 h-3.5 stroke-[2.5]" />
                     </TooltipTrigger>
@@ -216,10 +217,8 @@ const DisciplineRow: React.FC<{
                   </Tooltip>
                 )}
 
-                {/* Pré-requisitos: uma pill com tooltip, em vez de códigos soltos */}
                 <PrereqPill d={d} disciplineNames={disciplineNames} />
 
-                {/* Estado (ícone de cursando, bloqueado, etc.) */}
                 <StatusIcon d={d} />
               </div>
             </div>
@@ -230,7 +229,7 @@ const DisciplineRow: React.FC<{
           <div className="md:hidden mt-2.5 pl-8">
             <Button
               type="button"
-              variant="accent"
+              variant="primary"
               size="sm"
               className="w-full"
               onClick={() => {

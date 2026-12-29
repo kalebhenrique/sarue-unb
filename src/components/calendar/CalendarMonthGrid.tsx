@@ -1,8 +1,8 @@
-import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { Plus } from 'lucide-react';
-import type { CalendarDayCell } from '@/hooks/useCalendar';
-import type { UnifiedCalendarEvent } from '@/core';
-import { getCalendarEventColors } from './calendar-colors';
+import React, { useMemo, useState, useEffect, useRef } from "react";
+import { Plus } from "lucide-react";
+import type { CalendarDayCell } from "@/hooks/useCalendar";
+import type { UnifiedCalendarEvent } from "@/core";
+import { getCalendarEventColors } from "./calendar-colors";
 
 interface CalendarMonthGridProps {
   days: CalendarDayCell[];
@@ -12,10 +12,10 @@ interface CalendarMonthGridProps {
   onEventClick?: (event: UnifiedCalendarEvent) => void;
 }
 
-const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 const formatDateBR = (iso: string) => {
-  const parts = iso.split('-');
+  const parts = iso.split("-");
   if (parts.length === 3) return `${parts[2]}/${parts[1]}`;
   return iso;
 };
@@ -78,8 +78,12 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
     };
 
     const handlePointerUp = () => {
-      const { dragStart: startCell, dragHover: hoverCell, onAddEventOnDate: addEvent, onSelectDate: selectDate } =
-        dragRef.current;
+      const {
+        dragStart: startCell,
+        dragHover: hoverCell,
+        onAddEventOnDate: addEvent,
+        onSelectDate: selectDate,
+      } = dragRef.current;
       if (startCell && hoverCell) {
         if (startCell !== hoverCell) {
           const start = startCell <= hoverCell ? startCell : hoverCell;
@@ -93,20 +97,20 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         resetDrag();
       }
     };
 
-    window.addEventListener('pointerup', handlePointerUp);
-    window.addEventListener('pointercancel', resetDrag);
-    window.addEventListener('blur', resetDrag);
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", resetDrag);
+    window.addEventListener("blur", resetDrag);
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener('pointerup', handlePointerUp);
-      window.removeEventListener('pointercancel', resetDrag);
-      window.removeEventListener('blur', resetDrag);
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", resetDrag);
+      window.removeEventListener("blur", resetDrag);
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isDragging]);
 
@@ -129,7 +133,7 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
             <div
               key={day}
               className={`py-0.5 md:py-1 text-[11px] md:text-xs font-black uppercase tracking-wider ${
-                isWeekend ? 'text-neutral-500' : 'text-neutral-700'
+                isWeekend ? "text-neutral-500" : "text-neutral-700"
               }`}
             >
               {day}
@@ -170,7 +174,8 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
           const rawSegments: RawSegment[] = weekEvents
             .map((evt) => {
               const evtStart = evt.date;
-              const evtEnd = evt.endDate && evt.endDate >= evt.date ? evt.endDate : evt.date;
+              const evtEnd =
+                evt.endDate && evt.endDate >= evt.date ? evt.endDate : evt.date;
 
               const startsBeforeWeek = evtStart < weekStartDate;
               const endsAfterWeek = evtEnd > weekEndDate;
@@ -213,7 +218,10 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
               if (a.startCol !== b.startCol) {
                 return a.startCol - b.startCol;
               }
-              return Number(Boolean(a.event.isCompleted)) - Number(Boolean(b.event.isCompleted));
+              return (
+                Number(Boolean(a.event.isCompleted)) -
+                Number(Boolean(b.event.isCompleted))
+              );
             });
 
           // 3. Alocação de trilhas (tracks) horizontais para garantir blocos lineares contínuos
@@ -266,7 +274,8 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                   const isSelected = cell.date === selectedDate;
                   const hiddenCount = overflowByCol[colIdx];
                   const isInDrag = activeDragRange
-                    ? cell.date >= activeDragRange.start && cell.date <= activeDragRange.end
+                    ? cell.date >= activeDragRange.start &&
+                      cell.date <= activeDragRange.end
                     : false;
                   const mobileDots = cell.events.slice(0, 3);
                   const hasMoreDots = cell.events.length > 3;
@@ -278,34 +287,36 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                       tabIndex={0}
                       aria-label={`Dia ${cell.dayNumber}`}
                       onClick={() => onSelectDate(cell.date)}
-                      onDoubleClick={() => onAddEventOnDate(cell.date, cell.date)}
+                      onDoubleClick={() =>
+                        onAddEventOnDate(cell.date, cell.date)
+                      }
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
+                        if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
                           onSelectDate(cell.date);
                         }
                       }}
                       onPointerDown={(e) => {
-                        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+                        if (e.pointerType !== "mouse" || e.button !== 0) return;
                         setIsDragging(true);
                         setDragStart(cell.date);
                         setDragHover(cell.date);
                       }}
                       onPointerEnter={(e) => {
-                        if (isDragging && e.pointerType === 'mouse') {
+                        if (isDragging && e.pointerType === "mouse") {
                           setDragHover(cell.date);
                         }
                       }}
                       className={`group relative h-11 md:h-auto md:min-h-[104px] p-1 md:p-2 rounded-lg border-2 border-ink transition-colors cursor-pointer flex flex-col items-center justify-center gap-0.5 md:items-stretch md:justify-between md:gap-0 ${
                         !cell.isCurrentMonth
-                          ? 'bg-neutral-100 dark:bg-neutral-950 hover:bg-neutral-200/80 dark:hover:bg-neutral-100'
-                          : 'bg-paper hover:bg-neutral-100 dark:hover:bg-neutral-100'
+                          ? "bg-neutral-100 dark:bg-neutral-950 hover:bg-neutral-200/80 dark:hover:bg-neutral-100"
+                          : "bg-paper hover:bg-neutral-100 dark:hover:bg-neutral-100"
                       } ${
                         isInDrag
-                          ? 'ring-2 ring-neo-blue ring-offset-2 ring-offset-paper bg-pastel-blue/70 dark:bg-pastel-blue/40 shadow-[2px_2px_0px_0px_var(--neo-shadow)]'
+                          ? "ring-2 ring-neo-blue ring-offset-2 ring-offset-paper bg-pastel-blue/70 dark:bg-pastel-blue/40 shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
                           : isSelected
-                          ? 'ring-2 ring-neo-blue ring-offset-2 ring-offset-paper shadow-[2px_2px_0px_0px_var(--neo-shadow)]'
-                          : ''
+                            ? "ring-2 ring-neo-blue ring-offset-2 ring-offset-paper shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
+                            : ""
                       }`}
                     >
                       {/* Topo da Célula: Dia + Indicador de Hoje + Botão rápido "+" (desktop) */}
@@ -317,7 +328,9 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                         ) : (
                           <span
                             className={`font-black text-xs md:text-sm leading-none ${
-                              cell.isCurrentMonth ? 'text-black' : 'text-neutral-500'
+                              cell.isCurrentMonth
+                                ? "text-black"
+                                : "text-neutral-500"
                             }`}
                           >
                             {cell.dayNumber}
@@ -333,23 +346,26 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                           }}
                           title={`Adicionar evento em ${cell.date}`}
                           aria-label={`Adicionar evento em ${cell.date}`}
-                          className="hidden md:inline-flex cursor-pointer opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 p-1 rounded-md border-2 border-ink bg-neo-green hover:bg-neo-greenHover text-ink shadow-[1px_1px_0px_0px_var(--neo-shadow)] transition-[transform,box-shadow,background-color,border-color,opacity] duration-150 ease-out hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
+                          className="hidden md:inline-flex cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded-md border-2 border-ink bg-neo-green hover:bg-neo-greenHover text-ink shadow-[1px_1px_0px_0px_var(--neo-shadow)] transition-[transform,box-shadow,background-color,border-color,opacity] duration-150 ease-out hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue"
                         >
                           <Plus className="w-3 h-3 stroke-[3]" />
                         </button>
                       </div>
 
-                      {/* Mobile: Bolinhas por categoria (máx. 3 + "+") */}
                       <div className="flex md:hidden items-center justify-center gap-0.5 h-2">
                         {mobileDots.map((evt) => (
                           <span
                             key={evt.id}
                             className="w-1.5 h-1.5 rounded-full shrink-0"
-                            style={{ backgroundColor: getCalendarEventColors(evt).hex }}
+                            style={{
+                              backgroundColor: getCalendarEventColors(evt).hex,
+                            }}
                           />
                         ))}
                         {hasMoreDots && (
-                          <span className="text-[11px] font-black leading-none text-blue-ink">+</span>
+                          <span className="text-[11px] font-black leading-none text-blue-ink">
+                            +
+                          </span>
                         )}
                       </div>
 
@@ -393,8 +409,8 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
               <div
                 className="hidden md:grid absolute top-[34px] inset-x-0 grid-cols-7 gap-2 pointer-events-none"
                 style={{
-                  gridTemplateRows: 'repeat(2, 22px)',
-                  rowGap: '4px',
+                  gridTemplateRows: "repeat(2, 22px)",
+                  rowGap: "4px",
                 }}
               >
                 {visibleSegments.map((seg) => {
@@ -413,23 +429,23 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
 
                   // Bordas e raios para formar um bloco linear contínuo
                   const roundedClass = isMultiDay
-                    ? `${startsBeforeWeek ? 'rounded-l-none' : 'rounded-l-md'} ${
-                        endsAfterWeek ? 'rounded-r-none' : 'rounded-r-md'
+                    ? `${startsBeforeWeek ? "rounded-l-none" : "rounded-l-md"} ${
+                        endsAfterWeek ? "rounded-r-none" : "rounded-r-md"
                       }`
-                    : 'rounded-md';
+                    : "rounded-md";
 
                   const borderClass = isMultiDay
-                    ? `border-y-2 ${startsBeforeWeek ? 'border-l-0' : 'border-l-2'} ${
-                        endsAfterWeek ? 'border-r-0' : 'border-r-2'
+                    ? `border-y-2 ${startsBeforeWeek ? "border-l-0" : "border-l-2"} ${
+                        endsAfterWeek ? "border-r-0" : "border-r-2"
                       }`
-                    : 'border-2';
+                    : "border-2";
 
                   // Margens para que eventos do mesmo dia nunca vazem da célula
                   const marginClass = isMultiDay
-                    ? `${startsBeforeWeek ? 'ml-0' : 'ml-1.5 sm:ml-2'} ${
-                        endsAfterWeek ? 'mr-0' : 'mr-1.5 sm:mr-2'
+                    ? `${startsBeforeWeek ? "ml-0" : "ml-1.5 sm:ml-2"} ${
+                        endsAfterWeek ? "mr-0" : "mr-1.5 sm:mr-2"
                       }`
-                    : 'mx-1.5 sm:mx-2';
+                    : "mx-1.5 sm:mx-2";
 
                   return (
                     <div
@@ -438,21 +454,21 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                       onClick={(e) => {
                         e.stopPropagation();
                         onSelectDate(event.date);
-                        if (event.type === 'manual') {
+                        if (event.type === "manual") {
                           onEventClick?.(event);
                         }
                       }}
                       className={`pointer-events-auto h-[22px] min-w-0 px-1.5 ${roundedClass} ${borderClass} ${
-                        isCompleted ? 'opacity-60' : ''
+                        isCompleted ? "opacity-60" : ""
                       } ${marginClass} ${color.border} ${color.bg} ${color.text} flex items-center gap-1 text-[11px] font-extrabold tracking-tight cursor-pointer hover:opacity-90 transition-opacity select-none overflow-hidden`}
                       style={{
                         gridColumn: `${startCol + 1} / ${endCol + 2}`,
                         gridRow: `${track + 1}`,
                       }}
-                      title={`${event.title}${isCompleted ? ' (Concluída)' : ''}${
+                      title={`${event.title}${isCompleted ? " (Concluída)" : ""}${
                         event.endDate && event.endDate !== event.date
                           ? ` (Período: ${formatDateBR(event.date)} a ${formatDateBR(event.endDate)})`
-                          : ''
+                          : ""
                       }`}
                     >
                       {startsBeforeWeek && (
@@ -464,7 +480,9 @@ export const CalendarMonthGrid: React.FC<CalendarMonthGridProps> = ({
                         </span>
                       )}
 
-                      <span className={`truncate leading-none ${isCompleted ? 'line-through decoration-2' : ''}`}>
+                      <span
+                        className={`truncate leading-none ${isCompleted ? "line-through decoration-2" : ""}`}
+                      >
                         {event.title}
                       </span>
 
