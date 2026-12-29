@@ -115,19 +115,18 @@ function formatCourseTitle(name: string): string {
     .join(" ");
 }
 
-// Modo de visualização persiste durante a sessão: voltar de outra aba não reseta
 let cachedViewMode: ViewMode = "list";
 
-// Modo de cor do mapa (status | departamento): mesma persistência de sessão
 let cachedMapColorMode: FlowchartColorMode = "status";
 
 export interface MyCourseScreenProps {
-  /** Navega para a aba de Configurações (estados vazios ganham porta de saída). */
   onOpenSettings?: () => void;
+  onOpenGrade?: () => void;
 }
 
 export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
   onOpenSettings,
+  onOpenGrade,
 }) => {
   const container = useContainer();
   const {
@@ -956,13 +955,18 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                           disciplineNames={disciplineNames}
                           onToggle={toggleDiscipline}
                           onSendToGrade={(code, name) =>
-                            sendDisciplineToGradeAction(container, code, name)
+                            sendDisciplineToGradeAction(
+                              container,
+                              code,
+                              name,
+                              onOpenGrade,
+                            )
                           }
                         />
                       ) : (
                         <Suspense
                           fallback={
-                            <div className="h-[560px] w-full bg-canvas flex items-center justify-center">
+                            <div className="h-140 w-full bg-canvas flex items-center justify-center">
                               <span className="text-xs font-bold text-neutral-600">
                                 Carregando mapa...
                               </span>
@@ -976,7 +980,12 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                             visibleCodes={filteredCodesSet}
                             onToggle={toggleDiscipline}
                             onSendToGrade={(code, name) =>
-                              sendDisciplineToGradeAction(container, code, name)
+                              sendDisciplineToGradeAction(
+                                container,
+                                code,
+                                name,
+                                onOpenGrade,
+                              )
                             }
                           />
                         </Suspense>

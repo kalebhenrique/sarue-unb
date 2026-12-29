@@ -12,7 +12,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Badge, Checkbox } from "../ui";
+import { Badge, Button, Checkbox } from "../ui";
 
 export interface FlowchartListProps {
   semesters: FlowchartSemester[];
@@ -115,95 +115,138 @@ const DisciplineRow: React.FC<{
   onToggle: (code: string, isEffectivelyCompleted: boolean) => void;
   disciplineNames?: Map<string, string>;
   onSendToGrade?: (code: string, name: string) => void;
-}> = React.memo(({ d, onToggle, disciplineNames, onSendToGrade }) => {
-  const isCompleted = d.status === "completed";
-  const isMandatory = d.nature !== "Optativa" && d.nature !== "Complementar";
+  isMobileExpanded?: boolean;
+  onToggleMobileExpand?: (code: string) => void;
+}> = React.memo(
+  ({
+    d,
+    onToggle,
+    disciplineNames,
+    onSendToGrade,
+    isMobileExpanded = false,
+    onToggleMobileExpand,
+  }) => {
+    const isCompleted = d.status === "completed";
+    const isMandatory = d.nature !== "Optativa" && d.nature !== "Complementar";
 
-  return (
-    <div
-      className={`cv-row group flex items-start gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-neutral-50 ${
-        isCompleted ? "bg-neutral-50/70" : "bg-paper"
-      }`}
-    >
-      <div className="pt-0.5 shrink-0">
-        <Checkbox
-          checked={isCompleted}
-          aria-label={
-            isCompleted
-              ? `Desmarcar ${d.name} como concluída`
-              : `Marcar ${d.name} como concluída`
-          }
-          onClick={() => onToggle(d.code, isCompleted)}
-          title={
-            isCompleted
-              ? "Desmarcar disciplina"
-              : "Marcar como concluída manualmente"
-          }
-          className="data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
-        />
-      </div>
+    return (
+      <div
+        className={`cv-row group flex flex-col px-4 py-2.5 transition-colors duration-150 hover:bg-neutral-50 ${
+          isCompleted ? "bg-neutral-50/70" : "bg-paper"
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          <div className="pt-0.5 shrink-0">
+            <Checkbox
+              checked={isCompleted}
+              aria-label={
+                isCompleted
+                  ? `Desmarcar ${d.name} como concluída`
+                  : `Marcar ${d.name} como concluída`
+              }
+              onClick={() => onToggle(d.code, isCompleted)}
+              title={
+                isCompleted
+                  ? "Desmarcar disciplina"
+                  : "Marcar como concluída manualmente"
+              }
+              className="data-checked:bg-neo-green data-checked:text-ink hover:bg-neutral-100"
+            />
+          </div>
 
-      <div className="flex-1 min-w-0 space-y-1">
-        {/* Linha 1: Apenas o nome da disciplina em destaque */}
-        <p
-          className="text-sm font-semibold leading-snug line-clamp-2"
-          title={`${d.code} - ${d.name}`}
-        >
-          <span
-            className={
-              isCompleted
-                ? "text-neutral-500 line-through decoration-2"
-                : "text-black"
+          <div
+            className={`flex-1 min-w-0 space-y-1 ${
+              onSendToGrade && !isCompleted ? "cursor-pointer md:cursor-default" : ""
+            }`}
+            onClick={
+              onSendToGrade && !isCompleted && onToggleMobileExpand
+                ? () => onToggleMobileExpand(d.code)
+                : undefined
             }
           >
-            {d.name}
-          </span>
-          {isMandatory && (
-            <span
-              className={`ml-1 font-black ${
-                isCompleted ? "text-neutral-500" : "text-neo-danger"
-              }`}
-              title="Disciplina obrigatória"
-              aria-label="Obrigatória"
+            {/* Linha 1: Apenas o nome da disciplina em destaque */}
+            <p
+              className="text-sm font-semibold leading-snug line-clamp-2"
+              title={`${d.code} - ${d.name}`}
             >
-              *
-            </span>
-          )}
-        </p>
-
-        {/* Linha 2: Código + carga horária e status alinhado à direita */}
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <span className="text-xs font-medium text-neutral-600 truncate">
-            {d.code} • {d.workloadHours}h
-          </span>
-
-          <div className="flex items-center gap-2 shrink-0 ml-auto">
-            {/* Botão rápido no hover: Enviar para o Montar Grade */}
-            {onSendToGrade && (
-              <Tooltip>
-                <TooltipTrigger
-                  type="button"
-                  onClick={() => onSendToGrade(d.code, d.name)}
-                  aria-label={`Enviar ${d.name} para o Montar Grade`}
-                  className="cursor-pointer p-1 rounded-md border border-ink bg-paper hover:bg-pastel-yellow text-neutral-700 hover:text-black transition-[opacity,background-color,color] shrink-0 shadow-neo-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              <span
+                className={
+                  isCompleted
+                    ? "text-neutral-500 line-through decoration-2"
+                    : "text-black"
+                }
+              >
+                {d.name}
+              </span>
+              {isMandatory && (
+                <span
+                  className={`ml-1 font-black ${
+                    isCompleted ? "text-neutral-500" : "text-neo-danger"
+                  }`}
+                  title="Disciplina obrigatória"
+                  aria-label="Obrigatória"
                 >
-                  <CalendarPlus className="w-3.5 h-3.5 stroke-[2.5]" />
-                </TooltipTrigger>
-                <TooltipContent>Enviar para o Montar Grade</TooltipContent>
-              </Tooltip>
-            )}
+                  *
+                </span>
+              )}
+            </p>
 
-            {/* Pré-requisitos: uma pill com tooltip, em vez de códigos soltos */}
-            <PrereqPill d={d} disciplineNames={disciplineNames} />
+            {/* Linha 2: Código + carga horária e status alinhado à direita */}
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <span className="text-xs font-medium text-neutral-600 truncate">
+                {d.code} • {d.workloadHours}h
+              </span>
 
-            {/* Estado (ícone de cursando, bloqueado, etc.) */}
-            <StatusIcon d={d} />
+              <div className="flex items-center gap-2 shrink-0 ml-auto">
+                {/* Botão rápido no hover (desktop): Enviar para o Montar Grade */}
+                {onSendToGrade && !isCompleted && (
+                  <Tooltip>
+                    <TooltipTrigger
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSendToGrade(d.code, d.name);
+                      }}
+                      aria-label={`Enviar ${d.name} para o Montar Grade`}
+                      className="hidden md:inline-flex cursor-pointer p-1 rounded-md border-2 border-ink bg-neo-green hover:bg-neo-greenHover text-ink shadow-[1px_1px_0px_0px_var(--neo-shadow)] transition-[transform,box-shadow,background-color,border-color,opacity] duration-150 ease-out hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue shrink-0"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </TooltipTrigger>
+                    <TooltipContent>Enviar para o Montar Grade</TooltipContent>
+                  </Tooltip>
+                )}
+
+                {/* Pré-requisitos: uma pill com tooltip, em vez de códigos soltos */}
+                <PrereqPill d={d} disciplineNames={disciplineNames} />
+
+                {/* Estado (ícone de cursando, bloqueado, etc.) */}
+                <StatusIcon d={d} />
+              </div>
+            </div>
           </div>
         </div>
+
+        {onSendToGrade && !isCompleted && isMobileExpanded ? (
+          <div className="md:hidden mt-2.5 pl-8">
+            <Button
+              type="button"
+              variant="accent"
+              size="sm"
+              className="w-full"
+              onClick={() => {
+                onSendToGrade(d.code, d.name);
+                onToggleMobileExpand?.(d.code);
+              }}
+            >
+              <CalendarPlus className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Enviar para o Montar Grade</span>
+            </Button>
+          </div>
+        ) : null}
       </div>
-    </div>
-  );
-});
+    );
+  },
+);
 
 // Última escolha do usuário de quais semestres ficam abertos no accordion
 const OPEN_SEMESTERS_STORAGE_KEY = "unb_flowchart_open_semesters";
@@ -247,6 +290,14 @@ export const FlowchartList: React.FC<FlowchartListProps> = ({
         JSON.stringify(list),
       );
     } catch {}
+  };
+
+  const [mobileSelectedCode, setMobileSelectedCode] = useState<string | null>(
+    null,
+  );
+
+  const handleToggleMobileExpand = (code: string) => {
+    setMobileSelectedCode((prev) => (prev === code ? null : code));
   };
 
   const defaultOpenValues = visible
@@ -298,6 +349,8 @@ export const FlowchartList: React.FC<FlowchartListProps> = ({
                     onToggle={onToggle}
                     disciplineNames={disciplineNames}
                     onSendToGrade={onSendToGrade}
+                    isMobileExpanded={mobileSelectedCode === d.code}
+                    onToggleMobileExpand={handleToggleMobileExpand}
                   />
                 ))}
               </div>
