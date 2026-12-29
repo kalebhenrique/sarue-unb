@@ -5,6 +5,7 @@ import { toast } from '@/components/ui';
 import {
   hasImportedTranscriptProfile,
   isDemoModeActive,
+  isValidCourseName,
   preferShiftCompatible,
   resolveCourseIdFromCatalog,
   resolveCurriculumByAdmissionYear,
@@ -320,6 +321,30 @@ export function useMyCourse() {
           );
           if (hydrated) {
             finalSelected = hydrated;
+          }
+        }
+        if (
+          finalSelected &&
+          isValidCourseName(finalSelected.courseName) &&
+          (!currentProfile.curriculumCode || finalSelected.code === currentProfile.curriculumCode)
+        ) {
+          let healedCourseName = false;
+          if (!isValidCourseName(currentProfile.courseName)) {
+            currentProfile.courseName = finalSelected.courseName;
+            healedCourseName = true;
+          }
+          if (
+            currentProfile.nativeCourseName &&
+            !isValidCourseName(currentProfile.nativeCourseName)
+          ) {
+            currentProfile.nativeCourseName = finalSelected.courseName;
+            healedCourseName = true;
+          }
+          if (healedCourseName) {
+            await useCases.manageAcademicProfile.saveProfile(currentProfile);
+            if (!mountedRef.current || requestId !== requestIdRef.current) return;
+            cachedProfile = currentProfile;
+            setProfile(currentProfile);
           }
         }
         cachedSelectedCurriculum = finalSelected;

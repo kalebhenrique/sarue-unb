@@ -486,7 +486,8 @@ export class GetFlowchartUseCase {
       profile.matricula || profile.nativeCurriculumCode,
     );
     const isAlternativeCurriculum = Boolean(
-      hasOfficialOrigin && (isDifferentCode || isDifferentCourse),
+      hasOfficialOrigin &&
+        (isDifferentCode || (!nativeCurriculumCode && isDifferentCourse)),
     );
 
     const isNativeCurriculum =

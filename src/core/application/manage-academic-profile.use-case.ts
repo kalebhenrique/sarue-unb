@@ -4,7 +4,10 @@ import type { SigaaCredentials } from '../domain/entities/credential';
 import type { IAcademicProfileRepository } from '../domain/interfaces/academic-profile-repo.interface';
 import type { IGradeRepository } from '../domain/interfaces/grade-repo.interface';
 import { resolveCourseIdFromCatalog } from './get-courses.use-case';
-import { ParseHistoricoUseCase } from './parse-transcript.use-case';
+import {
+  isValidCourseName,
+  ParseHistoricoUseCase,
+} from './parse-transcript.use-case';
 
 export class ManageAcademicProfileUseCase {
   private parseHistoricoUseCase = new ParseHistoricoUseCase();
@@ -322,7 +325,7 @@ export class ManageAcademicProfileUseCase {
       !parseResult.profile.matricula ||
       currentProfile.matricula === parseResult.profile.matricula;
     if (currentProfile && isSameStudent) {
-      if (currentProfile.nativeCourseName) {
+      if (isValidCourseName(currentProfile.nativeCourseName)) {
         parseResult.profile.nativeCourseName = currentProfile.nativeCourseName;
         parseResult.profile.nativeCurriculumCode = currentProfile.nativeCurriculumCode;
         parseResult.profile.nativeCurriculumId = currentProfile.nativeCurriculumId;
