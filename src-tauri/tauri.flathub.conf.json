@@ -1,0 +1,5 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Saruê App",
+  "identifier": "io.github.kalebhenrique.SarueUnB"
+}
