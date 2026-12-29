@@ -58,6 +58,7 @@ import { PageContainer } from "@/components/ui/page-container";
 import { PageHeader } from "@/components/ui/page-header";
 import { HeaderIconButton } from "@/components/ui";
 import { toast } from "@/components/ui/toast";
+import { exportNodeToPngAndShare, loadLogoDataUrl } from "@/lib/export-png";
 import { FloatingActionButton } from "@/components/ui/floating-action-button";
 import { StudentCardModal } from "@/components/wallet/StudentCardModal";
 
@@ -292,7 +293,6 @@ const DesktopMealColumn: React.FC<DesktopMealColumnProps> = ({
       aria-label={`Cardápio de ${meta.title}`}
       className="min-w-0 bg-paper border-2 border-ink rounded-lg shadow-neo flex flex-col overflow-hidden"
     >
-      {/* Cabeçalho da coluna de refeição */}
       <header className="p-4 border-b-2 border-ink flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="min-w-0">
@@ -657,24 +657,8 @@ export const RuScreen: React.FC = () => {
     setIsSharing(true);
 
     try {
-      // Pré-carrega o logo em data URL antes de capturar com html-to-image
-      try {
-        const res = await fetch("/sarue-logo.png");
-        if (res.ok) {
-          const blob = await res.blob();
-          const logoDataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(String(reader.result || ""));
-            reader.onerror = reject;
-            reader.readAsDataURL(blob);
-          });
-          if (logoDataUrl) {
-            setShareLogoSrc(logoDataUrl);
-          }
-        }
-      } catch {
-        // Segue com o caminho padrão se falhar
-      }
+      const logoDataUrl = await loadLogoDataUrl();
+      setShareLogoSrc(logoDataUrl);
 
       await new Promise<void>((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
@@ -685,72 +669,14 @@ export const RuScreen: React.FC = () => {
         throw new Error("Não foi possível preparar a imagem do cardápio.");
       }
 
-      const imgs = Array.from(node.querySelectorAll("img"));
-      await Promise.all(
-        imgs.map((img) =>
-          typeof img.decode === "function"
-            ? img.decode().catch(() => {})
-            : Promise.resolve(),
-        ),
-      );
-
-      await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      });
-
-      const isDark =
-        typeof document !== "undefined" &&
-        document.documentElement.classList.contains("dark");
-      const exportBg = isDark ? "#0d1321" : "#E8EFF8";
-
-      const { toPng } = await import("html-to-image");
-      const dataUrl = await toPng(node, {
-        pixelRatio: 2,
-        backgroundColor: exportBg,
-      });
-
       const filename = `cardapio-ru-${selectedMeal}-${currentDayMenu.date}.png`;
       const shareTitle = `Cardápio RU (${formattedMeal.title}) • Campus ${campus} (${activeDateMeta.dateShort})`;
 
-      if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-        const { commands } = await import("@/core/infrastructure/bindings");
-        const res = await commands.shareImage(dataUrl, filename, shareTitle);
-        if (res.status === "error") {
-          throw new Error(res.error);
-        }
-        return;
-      }
-
-      if (
-        typeof navigator !== "undefined" &&
-        typeof navigator.share === "function"
-      ) {
-        const blob = await (await fetch(dataUrl)).blob();
-        const file = new File([blob], filename, { type: "image/png" });
-        if (
-          typeof navigator.canShare !== "function" ||
-          navigator.canShare({ files: [file] })
-        ) {
-          try {
-            await navigator.share({ files: [file], title: shareTitle });
-            return;
-          } catch (shareErr) {
-            if (
-              shareErr instanceof DOMException &&
-              shareErr.name === "AbortError"
-            ) {
-              return;
-            }
-          }
-        }
-      }
-
-      const link = document.createElement("a");
-      link.download = filename;
-      link.href = dataUrl;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      await exportNodeToPngAndShare({
+        node,
+        filename,
+        shareTitle,
+      });
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
         return;
@@ -777,36 +703,157 @@ export const RuScreen: React.FC = () => {
         >
           <div
             ref={shareExportRef}
-            className="w-[460px] bg-grid p-5 space-y-4 [&_.shadow-neo]:shadow-none [&_.shadow-neo-sm]:shadow-none"
+            className="relative w-[540px] h-[960px] bg-canvas px-7 pt-14 pb-12 flex flex-col justify-between gap-5 overflow-hidden [&_*]:shadow-none! [&_*::after]:shadow-none!"
           >
-            <div className="flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full"
+            >
+              <defs>
+                <pattern
+                  id="sarue-export-grid-ru"
+                  width="32"
+                  height="32"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path
+                    d="M 32 0 L 0 0 0 32"
+                    fill="none"
+                    stroke="var(--grid-line)"
+                    strokeWidth="1"
+                  />
+                </pattern>
+              </defs>
+              <rect
+                width="100%"
+                height="100%"
+                fill="url(#sarue-export-grid-ru)"
+              />
+            </svg>
+
+            <div className="relative z-10 flex items-center justify-between gap-4 shrink-0">
+              <div className="min-w-0">
+                <p className="text-[40px] font-black text-black leading-[1.02] tracking-tight">
+                  {formattedMeal.title}
+                </p>
+                <p className="text-[15px] font-bold text-neutral-600 mt-1.5 tabular-nums">
+                  {campus} • {activeDateMeta.weekdayFull},{" "}
+                  {activeDateMeta.dateShort} • {formattedMeal.hoursLabel}
+                </p>
+              </div>
+              <img
+                src={shareLogoSrc}
+                alt=""
+                aria-hidden="true"
+                className="w-[52px] h-[52px] rounded-2xl border-2 border-ink shrink-0 object-cover select-none pointer-events-none"
+              />
+            </div>
+
+            <div className="relative z-10 flex-1 flex flex-col justify-center gap-4 min-h-0">
+              {formattedMeal.variations.length > 0 ? (
+                <div className="bg-paper border-2 border-ink rounded-2xl overflow-hidden divide-y-2 divide-ink shrink-0">
+                  {formattedMeal.variations.map((variation) => {
+                    const style = getDietStyle(variation.diet);
+                    const DietIcon = style.Icon;
+                    return (
+                      <div
+                        key={variation.diet}
+                        className={`px-4 py-3.5 flex items-center justify-between gap-3 ${style.rowSurface}`}
+                      >
+                        <span
+                          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 text-[13px] font-black uppercase tracking-wide ${style.badgeStyle}`}
+                        >
+                          <DietIcon className="w-4 h-4 stroke-[2.5]" />
+                          <span>{style.shortLabel}</span>
+                        </span>
+                        <p className="min-w-0 flex-1 text-right text-[18px] font-black text-black leading-snug">
+                          {variation.items.join(" • ")}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {formattedMeal.composition.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {formattedMeal.composition.map((group, idx) => {
+                    const CategoryIcon = getCategoryIcon(group.category);
+                    const keepSubGroupAsBadge = group.id === "salads";
+                    const listItems = [
+                      ...group.items.flatMap((alternatives) => alternatives),
+                      ...(!keepSubGroupAsBadge && group.subGroup
+                        ? group.subGroup.chips
+                        : []),
+                    ];
+                    const isLoneLast =
+                      formattedMeal.composition.length % 2 === 1 &&
+                      idx === formattedMeal.composition.length - 1;
+                    return (
+                      <div
+                        key={group.id}
+                        className={`bg-paper border-2 border-ink rounded-2xl p-4 space-y-2 min-w-0 ${
+                          isLoneLast ? "col-span-2" : ""
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 text-neutral-500 min-w-0">
+                          <CategoryIcon className="w-4 h-4 stroke-[2.5] shrink-0 text-neo-blue" />
+                          <h3 className="text-[12px] font-black uppercase tracking-wide leading-tight">
+                            {group.label}
+                          </h3>
+                        </div>
+                        <ul className="space-y-1.5">
+                          {listItems.map((itemText, itemIdx) => (
+                            <li
+                              key={`${group.id}-story-${itemIdx}`}
+                              className="flex items-start gap-2 min-w-0"
+                            >
+                              {listItems.length > 1 ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="w-2 h-2 rounded-full bg-neo-blue shrink-0 mt-[0.45rem]"
+                                />
+                              ) : null}
+                              <span className="text-[16px] font-black text-black leading-snug">
+                                {itemText}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        {keepSubGroupAsBadge &&
+                        group.subGroup &&
+                        group.subGroup.chips.length > 0 ? (
+                          <div className="pt-1 flex flex-wrap gap-1.5">
+                            {group.subGroup.chips.map((chip, chipIdx) => (
+                              <span
+                                key={`${group.id}-story-sub-${chipIdx}`}
+                                className="inline-flex items-center px-2.5 py-1 rounded-lg bg-neo-yellow text-ink border-2 border-ink text-[13px] font-extrabold leading-tight"
+                              >
+                                {chip}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="relative z-10 flex items-center justify-center shrink-0">
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border-2 border-ink bg-paper">
                 <img
                   src={shareLogoSrc}
                   alt=""
                   aria-hidden="true"
-                  className="w-9 h-9 rounded-xl border-2 border-ink shrink-0 object-cover select-none pointer-events-none shadow-none"
+                  className="w-5 h-5 rounded-sm object-cover shrink-0"
                 />
-                <div className="min-w-0">
-                  <p className="text-base font-black text-black leading-tight truncate">
-                    Cardápio RU • Campus {campus}
-                  </p>
-                  <p className="text-xs font-bold text-neutral-500 mt-0.5">
-                    {activeDateMeta.weekdayFull}, {activeDateMeta.dateShort}
-                  </p>
-                </div>
+                <span className="text-[14px] font-black text-black tracking-tight">
+                  sarue.app.br
+                </span>
               </div>
-              <span className="text-xs font-black text-blue-ink tracking-tight shrink-0">
-                sarue.app.br
-              </span>
             </div>
-
-            <DesktopMealColumn
-              meal={selectedMeal}
-              formatted={formattedMeal}
-              isCurrentTargetMeal={false}
-              isTodaySelected={currentDayMenu?.date === todayIso}
-            />
           </div>
         </div>
       )}
