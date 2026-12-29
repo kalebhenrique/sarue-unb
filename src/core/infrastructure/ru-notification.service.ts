@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { isMobileDevice } from '@/lib/platform';
 import { STORAGE_KEYS } from '@/lib/storage-keys';
 import type { AcademicCalendar } from '../domain/entities/academic-calendar';
@@ -354,7 +355,6 @@ export async function syncRuMenuNotifications(
 
             let scheduledViaBatch = false;
             try {
-              const { invoke } = await import('@tauri-apps/api/core');
               await invoke('plugin:notification|batch', {
                 notifications: batchPayload,
               });

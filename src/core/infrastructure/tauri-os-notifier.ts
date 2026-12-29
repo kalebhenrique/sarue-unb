@@ -1,3 +1,4 @@
+import { Image } from '@tauri-apps/api/image';
 import { isMobileDevice } from '@/lib/platform';
 import type {
   IOSNotifier,
@@ -54,7 +55,6 @@ const FONT_SIZE_BY_LENGTH: Record<number, number> = {
 async function createBadgeOverlayIcon(count: number) {
   if (typeof document === 'undefined') return null;
   try {
-    const { Image } = await import('@tauri-apps/api/image');
     const size = 32;
     const canvas = document.createElement('canvas');
     canvas.width = size;
