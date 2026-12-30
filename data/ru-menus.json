@@ -1,1467 +1,7 @@
 {
-  "updatedAt": "2026-12-29T16:50:27.159Z",
+  "updatedAt": "2026-12-30T16:39:49.010Z",
   "campuses": {
     "Darcy Ribeiro": [
-      {
-        "date": "2026-12-21",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca ou Pão integral"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Salsicha ao molho"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Queijo muçarela"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Pasta de ervilha com hortelã"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Banana"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Alface crespa"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Tomate"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Salsa"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Silveirinha de carne"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Bolinho de lentilha gratinado"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Silveirinha de soja"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Macarrão temperado"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Maçã"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Guaraná"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Acelga com alface roxa"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Chuchu cozido com pimentões coloridos"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Mostarda e mel / Limão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Frango a pizzaiolo"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Fricassê de palmito com legumes"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Berinjela recheada com homus de grão de bico"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Caldo verde"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Laranja"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Guaraná"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-22",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca"
-            ]
-          },
-          {
-            "key": "extra",
-            "label": "OPÇÃO EXTRA",
-            "items": [
-              "Canjica"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Ovos mexidos"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Queijo minas"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Bolonhesa de soja"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Melancia"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Mix de folhas"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Picles de beterraba"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Manjericão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Frango assado"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Croquete de soja com queijo"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Grão de bico à indiana"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Cenoura cozida com salsinha"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão preto"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Mix de doces OPÇÃO: Fruta"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Laranja"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Alface com couve"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Abobrinha com manjericão"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Gengibre"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Cubo de carne ao molho de vinho"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Bife de soja a pizzaiolo"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Ervilha ao sugo"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Sopa minestrone"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão preto"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Melão"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Laranja"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-23",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca ou Pão integral"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Frango desfiado"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Creme de ricota com azeitonas"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Caponata de berinjela"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Maçã"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Acelga"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Rabanete"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Chimichurri"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Lasanha à bolonhesa"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Isca de soja ao sugo gratinada"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Tomate recheado com homus de ervilha"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Chuchu com vagem"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Laranja"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Acerola"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Alface roxa e rúcula"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Beterraba ralada"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Hortelã / Limão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Suíno ao molho de mostarda"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Moqueca de ovos"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Hambúrguer de abóbora com gergelim"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Creme de cebola caramelizada"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Doce de leite OPÇÃO: Fruta"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Acerola"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-24",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca ou Pão integral"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Carne bovina moída"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Queijo muçarela"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Requeijão de ervas"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Mamão"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Repolho roxo"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Antepasto de abobrinha"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Ácido"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Cubos de frango ao molho sugo"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Risoto de espinafre"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Charuto de couve com PTS"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Mix de batatas"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão preto"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Melão"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Manga"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Salada especial (alface roxa, crespa, palmito e azeitona)"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Salpicão vegetariano"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Gengibre"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Peru assado",
-              "Suíno à califórnia"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Nhoque ao molho branco com queijo coalho e castanhas"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Nhoque ao sugo com castanhas"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Creme de abóbora com alho poró",
-              "Farofa rica"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz à grega e integral"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Mousse de Sonho de Valsa",
-              "OPÇÃO: Fruta"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Suco de Frutas",
-              "Refrigerante"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-25",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca"
-            ]
-          },
-          {
-            "key": "extra",
-            "label": "OPÇÃO EXTRA",
-            "items": [
-              "Broa de milho"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Queijo minas"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Ricota temperada"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Amendotela"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Salada de frutas"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Alface com agrião"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Tomate, cebola e pimentão em cubos"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Hortelã / Limão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Peixe ao molho bechamel gratinado"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Ovos assados ao sugo"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Guisado de grãos de soja"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Abóbora assada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Banana"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Maracujá"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Acelga temperada"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Picles de rabanete"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Chipotle"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Frango assado ao molho barbecue"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Lasanha de brócolis"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Ervilha refogada com brócolis e couve-flor"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Sopa canjiquinha"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Melancia"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Maracujá"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-26",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca ou Pão integral"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Carne bovina desfiada"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Bebida láctea"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Guacamole"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Abacaxi"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Chicória"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Salada mista"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Ervas finas"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Bife bovino ao molho sugo"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Empadão de legumes com ervilha gratinado"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Escondidinho de legumes com lentilha"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Berinjela assada com cebola"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão preto"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Mamão"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Uva"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Repolho branco e passas"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Tomate, cebola roxa e manjericão"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Iogurte e hortelã"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Escondidinho de carne moída com polenta"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Delícia de lentilha"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Yakissoba"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Creme de batatas"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão preto"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Mexerica"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Uva"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-27",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca ou Pão integral"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Ovos assados ao sugo"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Queijo minas"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Geleia de uva com chia"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Melão"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Salada de alfaces"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Feijão fradinho ao vinagrete"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Rosé / Limão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Suíno tropical"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Omelete de lentilha gratinado"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Caruru de grão de bico"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Purê de batata doce"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Melancia"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Limão"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Alface roxa"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Cenoura ralada com passas"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Alho e limão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Empadão de frango"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Bife de soja ao sugo gratinada"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Curry de legumes e ervilha"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Sopa de ervilha com couve"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Banana"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Limão"
-            ]
-          }
-        ]
-      },
       {
         "date": "2026-12-28",
         "breakfast": [
@@ -1711,7 +251,7 @@
             "key": "ovolacto_complement",
             "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
             "items": [
-              "Ricota temperada"
+              "Queijo minas"
             ]
           },
           {
@@ -1996,7 +536,7 @@
             "key": "dessert",
             "label": "SOBREMESA",
             "items": [
-              "Mexerica"
+              "Melancia"
             ]
           },
           {
@@ -2282,7 +822,7 @@
             "key": "dessert",
             "label": "SOBREMESA",
             "items": [
-              "Delícia de abacaxi",
+              "Pavê de bis",
               "Opção: FRUTAS"
             ]
           },
@@ -2917,6 +1457,1462 @@
             "label": "BEBIDA (Refresco de)",
             "items": [
               "Laranja"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-04",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca"
+            ]
+          },
+          {
+            "key": "extra",
+            "label": "OPÇÃO EXTRA",
+            "items": [
+              "Batata doce"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Frango desfiado"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Ovos mexidos"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Requeijão de ervas"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Melancia"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface roxa"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Caponata de berinjela"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Salsa"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Carne ao molho de vinho"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Risoto com espinafre, ricota e castanha"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Soja refogada com legumes"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Abóbora assada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Laranja"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Guaraná"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface lisa com agrião"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Tabule"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Rosé / Limão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Suíno ao molho barbecue"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Ovos mexidos com tomate e manjericão"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Refogado de lentilha"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Creme de cenoura com gengibre"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Banana"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Guaraná"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-05",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca ou Pão integral"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Carne bovina moída"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Queijo muçarela"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Pasta de ervilha com manjericão"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Maçã"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Acelga"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Cenoura ralada"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Chimichurri"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Lasanha de frango"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Bolinho de milho com soja gratinado"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Yakissoba"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Chuchu com vagem"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Mix de doces OPÇÃO: Frutas"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Laranja"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Chicória"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Sunomono"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Chipotle"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Isca de carne ao molho escuro"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Bife de soja ao sugo gratinado"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Caruru de grão de bico"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Caldo verde"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Melão"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Laranja"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-06",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca ou Pão integral"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Presunto"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Queijo minas"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Guacamole"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Abacaxi"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface com mostarda"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Beterraba cozida"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Manjericão / Limão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Suíno com cebola caramelizada"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Omelete de forno com manjericao e queijo gratinada"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Abobrinha recheada com lentilha ao sugo"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Mix de batatas assadas"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Banana"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Maracujá"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Repolho roxo"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Abóbora ralada"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Alho e limão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Strogonoff de frango"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Risoto de espinafre com queijo"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Strogonoff vegetariano"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Sopa canjiquinha"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Melancia"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Maracujá"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-07",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca"
+            ]
+          },
+          {
+            "key": "extra",
+            "label": "OPÇÃO EXTRA",
+            "items": [
+              "Cuscuz de milho"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Carne bovina desfiada"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Creme de ricota com azeitona"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Amendotela"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Melão"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Mix de folhas"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Tomate, cebola e pimentão em cubos"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Gengibre"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Silveirinha de carne"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Suflê de batata"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Quinoa com legumes refogados"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Macarrão parafuso temperado"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Maçã"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Uva"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface crespa com laranja"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Cenoura ralada"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Ervas finas"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Frango assado"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Tomate recheado com homus de ervilha gratinado"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Moqueca de vegetais com ervilha, palmito e castanhas"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Creme de cebola caramelizada"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Mix de doces OPÇÃO: Fruta"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Uva"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-08",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca ou Pão integral"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Queijo minas"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Bebida láctea"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Pasta de feijão branco com salsinha e orégano"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Salada de frutas"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Repolho branco com passas"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Cenoura ralada"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Pesto / Limão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Peixe ao molho de mostarda"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Ovos assados ao sugo"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Refogado de grão de bico"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Abobrinha refogada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Melancia"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Morango"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Hakussai"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Tomate"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Salsa"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Carne de sol trinchada com cebola roxa"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Lasanha de brócolis"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Guisado de legumes com grãos de soja ao leite de coco"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Creme de legumes"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Laranja"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Morango"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-09",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca ou Pão integral"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Queijo muçarela"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Omelete de forno gratinado"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Geleia de goiaba e chia"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Mamão"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface lisa"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Pepino agridoce"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Ácido"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Frango assado com azeitonas"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Fricassê de palmito com legumes"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Hambúrguer de soja assado"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Repolho com maçã e passas"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Abacaxi"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Acerola"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface roxa"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Berinjela com pimentões"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Iogurte / Limão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Quibe de carne recheado com queijo"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Isca de soja ao sugo gratinada"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Silveirinha de soja"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Sopa de lentilha"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Maçã"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Acerola"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-10",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca ou Pão integral"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Queijo minas"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Ricota temperada"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Maionese de couve- flor"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Banana"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface crespa com chicória"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Rabanete"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Chipotle"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Lagarto ao molho"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Almôndega de soja ao sugo gratinada"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Charuto de soja ao sugo"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Milho refogado"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Melão"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Manga"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Mix de folhas"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Beterraba ralada"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Manjericão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Frango cremoso"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Bolinho de feijão preto gratinado"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Grão de bico à indiana"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Sopa minestrone"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Melancia"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Manga"
             ]
           }
         ]
@@ -2926,1466 +2922,6 @@
     "Gama": [],
     "Planaltina": [
       {
-        "date": "2026-12-21",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca ou Pão integral"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Salsicha ao molho"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Queijo muçarela"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Pasta de ervilha com hortelã"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Banana"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Alface crespa"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Tomate"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Salsa"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Silveirinha de carne"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Bolinho de lentilha gratinado"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Silveirinha de soja"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Macarrão temperado"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Maçã"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Guaraná"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Acelga com alface roxa"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Chuchu cozido com pimentões coloridos"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Mostarda e mel / Limão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Frango a pizzaiolo"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Fricassê de palmito com legumes"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Berinjela recheada com homus de grão de bico"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Caldo verde"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Laranja"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Guaraná"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-22",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca"
-            ]
-          },
-          {
-            "key": "extra",
-            "label": "OPÇÃO EXTRA",
-            "items": [
-              "Canjica"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Ovos mexidos"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Queijo minas"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Bolonhesa de soja"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Melancia"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Mix de folhas"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Picles de beterraba"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Manjericão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Frango assado"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Croquete de soja com queijo"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Grão de bico à indiana"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Cenoura cozida com salsinha"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão preto"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Mix de doces OPÇÃO: Fruta"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Laranja"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Alface com couve"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Abobrinha com manjericão"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Gengibre"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Cubo de carne ao molho de vinho"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Bife de soja a pizzaiolo"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Ervilha ao sugo"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Sopa minestrone"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão preto"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Melão"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Laranja"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-23",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca ou Pão integral"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Frango desfiado"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Creme de ricota com azeitonas"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Caponata de berinjela"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Maçã"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Acelga"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Rabanete"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Chimichurri"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Lasanha à bolonhesa"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Isca de soja ao sugo gratinada"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Tomate recheado com homus de ervilha"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Chuchu com vagem"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Laranja"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Acerola"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Alface roxa e rúcula"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Beterraba ralada"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Hortelã / Limão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Suíno ao molho de mostarda"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Moqueca de ovos"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Hambúrguer de abóbora com gergelim"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Creme de cebola caramelizada"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Doce de leite OPÇÃO: Fruta"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Acerola"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-24",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca ou Pão integral"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Carne bovina moída"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Queijo muçarela"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Requeijão de ervas"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Mamão"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Repolho roxo"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Antepasto de abobrinha"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Ácido"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Cubos de frango ao molho sugo"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Risoto de espinafre"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Charuto de couve com PTS"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Mix de batatas"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão preto"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Melão"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Manga"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Salada especial (alface roxa, crespa, palmito e azeitona)"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Salpicão vegetariano"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Gengibre"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Peru assado",
-              "Suíno à califórnia"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Nhoque ao molho branco com queijo coalho e castanhas"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Nhoque ao sugo com castanhas"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Creme de abóbora com alho poró",
-              "Farofa rica"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz à grega e integral"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Mousse de Sonho de Valsa",
-              "OPÇÃO: Fruta"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Suco de Frutas",
-              "Refrigerante"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-25",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca"
-            ]
-          },
-          {
-            "key": "extra",
-            "label": "OPÇÃO EXTRA",
-            "items": [
-              "Broa de milho"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Queijo minas"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Ricota temperada"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Amendotela"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Salada de frutas"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Alface com agrião"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Tomate, cebola e pimentão em cubos"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Hortelã / Limão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Peixe ao molho bechamel gratinado"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Ovos assados ao sugo"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Guisado de grãos de soja"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Abóbora assada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Banana"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Maracujá"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Acelga temperada"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Picles de rabanete"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Chipotle"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Frango assado ao molho barbecue"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Lasanha de brócolis"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Ervilha refogada com brócolis e couve-flor"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Sopa canjiquinha"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Melancia"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Maracujá"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-26",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca ou Pão integral"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Carne bovina desfiada"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Bebida láctea"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Guacamole"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Abacaxi"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Chicória"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Salada mista"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Ervas finas"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Bife bovino ao molho sugo"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Empadão de legumes com ervilha gratinado"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Escondidinho de legumes com lentilha"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Berinjela assada com cebola"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão preto"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Mamão"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Uva"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Repolho branco e passas"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Tomate, cebola roxa e manjericão"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Iogurte e hortelã"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Escondidinho de carne moída com polenta"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Delícia de lentilha"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Yakissoba"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Creme de batatas"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão preto"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Mexerica"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Uva"
-            ]
-          }
-        ]
-      },
-      {
-        "date": "2026-12-27",
-        "breakfast": [
-          {
-            "key": "hot_drink",
-            "label": "BEBIDAS",
-            "items": [
-              "Leite integral ou Bebida de soja",
-              "Café ou chá"
-            ]
-          },
-          {
-            "key": "bakery",
-            "label": "PANIFICAÇÃO",
-            "items": [
-              "Pão francês ou Pão careca ou Pão integral"
-            ]
-          },
-          {
-            "key": "spread",
-            "label": "GORDURA",
-            "items": [
-              "Manteiga ou creme vegetal"
-            ]
-          },
-          {
-            "key": "breakfast_complement",
-            "label": "COMPLEMENTO PADRÃO",
-            "items": [
-              "Ovos assados ao sugo"
-            ]
-          },
-          {
-            "key": "ovolacto_complement",
-            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
-            "items": [
-              "Queijo minas"
-            ]
-          },
-          {
-            "key": "vegan_complement",
-            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
-            "items": [
-              "Geleia de uva com chia"
-            ]
-          },
-          {
-            "key": "fruit",
-            "label": "FRUTA",
-            "items": [
-              "Melão"
-            ]
-          }
-        ],
-        "lunch": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Salada de alfaces"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Feijão fradinho ao vinagrete"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Rosé / Limão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Suíno tropical"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Omelete de lentilha gratinado"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Caruru de grão de bico"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Purê de batata doce"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Melancia"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Limão"
-            ]
-          }
-        ],
-        "dinner": [
-          {
-            "key": "salad_1",
-            "label": "SALADA 1",
-            "items": [
-              "Alface roxa"
-            ]
-          },
-          {
-            "key": "salad_2",
-            "label": "SALADA 2",
-            "items": [
-              "Cenoura ralada com passas"
-            ]
-          },
-          {
-            "key": "salad_dressing",
-            "label": "MOLHO PARA SALADA",
-            "items": [
-              "Alho e limão"
-            ]
-          },
-          {
-            "key": "main_dish",
-            "label": "PRATO PRINCIPAL PADRÃO",
-            "items": [
-              "Empadão de frango"
-            ]
-          },
-          {
-            "key": "ovolacto_dish",
-            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
-            "items": [
-              "Bife de soja ao sugo gratinada"
-            ]
-          },
-          {
-            "key": "vegan_dish",
-            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
-            "items": [
-              "Curry de legumes e ervilha"
-            ]
-          },
-          {
-            "key": "side_dish",
-            "label": "GUARNIÇÃO",
-            "items": [
-              "Sopa de ervilha com couve"
-            ]
-          },
-          {
-            "key": "toast",
-            "label": "TORRADA",
-            "items": [
-              "Torrada"
-            ]
-          },
-          {
-            "key": "accompaniments",
-            "label": "ACOMPANHAMENTOS",
-            "items": [
-              "Arroz branco e integral Feijão carioca"
-            ]
-          },
-          {
-            "key": "dessert",
-            "label": "SOBREMESA",
-            "items": [
-              "Banana"
-            ]
-          },
-          {
-            "key": "drink",
-            "label": "BEBIDA (Refresco de)",
-            "items": [
-              "Limão"
-            ]
-          }
-        ]
-      },
-      {
         "date": "2026-12-28",
         "breakfast": [
           {
@@ -4634,7 +3170,7 @@
             "key": "ovolacto_complement",
             "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
             "items": [
-              "Ricota temperada"
+              "Queijo minas"
             ]
           },
           {
@@ -4919,7 +3455,7 @@
             "key": "dessert",
             "label": "SOBREMESA",
             "items": [
-              "Mexerica"
+              "Melancia"
             ]
           },
           {
@@ -5205,7 +3741,7 @@
             "key": "dessert",
             "label": "SOBREMESA",
             "items": [
-              "Delícia de abacaxi",
+              "Pavê de bis",
               "Opção: FRUTAS"
             ]
           },
@@ -5840,6 +4376,1462 @@
             "label": "BEBIDA (Refresco de)",
             "items": [
               "Laranja"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-04",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca"
+            ]
+          },
+          {
+            "key": "extra",
+            "label": "OPÇÃO EXTRA",
+            "items": [
+              "Batata doce"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Frango desfiado"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Ovos mexidos"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Requeijão de ervas"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Melancia"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface roxa"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Caponata de berinjela"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Salsa"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Carne ao molho de vinho"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Risoto com espinafre, ricota e castanha"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Soja refogada com legumes"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Abóbora assada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Laranja"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Guaraná"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface lisa com agrião"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Tabule"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Rosé / Limão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Suíno ao molho barbecue"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Ovos mexidos com tomate e manjericão"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Refogado de lentilha"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Creme de cenoura com gengibre"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Banana"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Guaraná"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-05",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca ou Pão integral"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Carne bovina moída"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Queijo muçarela"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Pasta de ervilha com manjericão"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Maçã"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Acelga"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Cenoura ralada"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Chimichurri"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Lasanha de frango"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Bolinho de milho com soja gratinado"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Yakissoba"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Chuchu com vagem"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Mix de doces OPÇÃO: Frutas"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Laranja"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Chicória"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Sunomono"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Chipotle"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Isca de carne ao molho escuro"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Bife de soja ao sugo gratinado"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Caruru de grão de bico"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Caldo verde"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Melão"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Laranja"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-06",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca ou Pão integral"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Presunto"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Queijo minas"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Guacamole"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Abacaxi"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface com mostarda"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Beterraba cozida"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Manjericão / Limão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Suíno com cebola caramelizada"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Omelete de forno com manjericao e queijo gratinada"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Abobrinha recheada com lentilha ao sugo"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Mix de batatas assadas"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Banana"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Maracujá"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Repolho roxo"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Abóbora ralada"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Alho e limão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Strogonoff de frango"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Risoto de espinafre com queijo"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Strogonoff vegetariano"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Sopa canjiquinha"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Melancia"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Maracujá"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-07",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca"
+            ]
+          },
+          {
+            "key": "extra",
+            "label": "OPÇÃO EXTRA",
+            "items": [
+              "Cuscuz de milho"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Carne bovina desfiada"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Creme de ricota com azeitona"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Amendotela"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Melão"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Mix de folhas"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Tomate, cebola e pimentão em cubos"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Gengibre"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Silveirinha de carne"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Suflê de batata"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Quinoa com legumes refogados"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Macarrão parafuso temperado"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Maçã"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Uva"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface crespa com laranja"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Cenoura ralada"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Ervas finas"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Frango assado"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Tomate recheado com homus de ervilha gratinado"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Moqueca de vegetais com ervilha, palmito e castanhas"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Creme de cebola caramelizada"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Mix de doces OPÇÃO: Fruta"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Uva"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-08",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca ou Pão integral"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Queijo minas"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Bebida láctea"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Pasta de feijão branco com salsinha e orégano"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Salada de frutas"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Repolho branco com passas"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Cenoura ralada"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Pesto / Limão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Peixe ao molho de mostarda"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Ovos assados ao sugo"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Refogado de grão de bico"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Abobrinha refogada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Melancia"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Morango"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Hakussai"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Tomate"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Salsa"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Carne de sol trinchada com cebola roxa"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Lasanha de brócolis"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Guisado de legumes com grãos de soja ao leite de coco"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Creme de legumes"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Laranja"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Morango"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-09",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca ou Pão integral"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Queijo muçarela"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Omelete de forno gratinado"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Geleia de goiaba e chia"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Mamão"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface lisa"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Pepino agridoce"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Ácido"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Frango assado com azeitonas"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Fricassê de palmito com legumes"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Hambúrguer de soja assado"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Repolho com maçã e passas"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Abacaxi"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Acerola"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface roxa"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Berinjela com pimentões"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Iogurte / Limão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Quibe de carne recheado com queijo"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Isca de soja ao sugo gratinada"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Silveirinha de soja"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Sopa de lentilha"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão preto"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Maçã"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Acerola"
+            ]
+          }
+        ]
+      },
+      {
+        "date": "2027-01-10",
+        "breakfast": [
+          {
+            "key": "hot_drink",
+            "label": "BEBIDAS",
+            "items": [
+              "Leite integral OU Bebida de soja",
+              "Café OU chá"
+            ]
+          },
+          {
+            "key": "bakery",
+            "label": "PANIFICAÇÃO",
+            "items": [
+              "Pão francês ou Pão careca ou Pão integral"
+            ]
+          },
+          {
+            "key": "spread",
+            "label": "GORDURA",
+            "items": [
+              "Manteiga ou creme vegetal"
+            ]
+          },
+          {
+            "key": "breakfast_complement",
+            "label": "COMPLEMENTO PADRÃO",
+            "items": [
+              "Queijo minas"
+            ]
+          },
+          {
+            "key": "ovolacto_complement",
+            "label": "COMPLEMENTO OVOLACTO-VEGETARIANO",
+            "items": [
+              "Ricota temperada"
+            ]
+          },
+          {
+            "key": "vegan_complement",
+            "label": "COMPLEMENTO VEGETARIANO ESTRITO",
+            "items": [
+              "Maionese de couve- flor"
+            ]
+          },
+          {
+            "key": "fruit",
+            "label": "FRUTA",
+            "items": [
+              "Banana"
+            ]
+          }
+        ],
+        "lunch": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Alface crespa com chicória"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Rabanete"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Chipotle"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Lagarto ao molho"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Almôndega de soja ao sugo gratinada"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Charuto de soja ao sugo"
+            ]
+          },
+          {
+            "key": "side_dish",
+            "label": "GUARNIÇÃO",
+            "items": [
+              "Milho refogado"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Melão"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Manga"
+            ]
+          }
+        ],
+        "dinner": [
+          {
+            "key": "salad_1",
+            "label": "SALADA 1",
+            "items": [
+              "Mix de folhas"
+            ]
+          },
+          {
+            "key": "salad_2",
+            "label": "SALADA 2",
+            "items": [
+              "Beterraba ralada"
+            ]
+          },
+          {
+            "key": "salad_dressing",
+            "label": "MOLHO PARA SALADA",
+            "items": [
+              "Manjericão"
+            ]
+          },
+          {
+            "key": "main_dish",
+            "label": "PRATO PRINCIPAL PADRÃO",
+            "items": [
+              "Frango cremoso"
+            ]
+          },
+          {
+            "key": "ovolacto_dish",
+            "label": "PRATO PRINCIPAL OVOLACTO-VEGETARIANO",
+            "items": [
+              "Bolinho de feijão preto gratinado"
+            ]
+          },
+          {
+            "key": "vegan_dish",
+            "label": "PRATO PRINCIPAL VEGETARIANO ESTRITO",
+            "items": [
+              "Grão de bico à indiana"
+            ]
+          },
+          {
+            "key": "soup",
+            "label": "SOPA",
+            "items": [
+              "Sopa minestrone"
+            ]
+          },
+          {
+            "key": "toast",
+            "label": "TORRADA",
+            "items": [
+              "Torrada"
+            ]
+          },
+          {
+            "key": "accompaniments",
+            "label": "ACOMPANHAMENTOS",
+            "items": [
+              "Arroz branco e integral Feijão carioca"
+            ]
+          },
+          {
+            "key": "dessert",
+            "label": "SOBREMESA",
+            "items": [
+              "Melancia"
+            ]
+          },
+          {
+            "key": "drink",
+            "label": "BEBIDA (Refresco de)",
+            "items": [
+              "Manga"
             ]
           }
         ]
