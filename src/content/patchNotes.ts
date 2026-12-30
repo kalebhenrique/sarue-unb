@@ -7,6 +7,15 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.8.3",
+    date: "29/12/2026",
+    title: "Hotfix: Corrige App ID do Flatpak e Aviso do SIGAA",
+    items: [
+      "Flatpak: correção do App ID para o padrão do Flathub, com ícone e janela do app reconhecidos corretamente pelo sistema.",
+      "SIGAA: aviso quando a emissão do histórico está fora do ar; sincronização continua com os dados básicos e completa quando o serviço voltar.",
+    ],
+  },
+  {
     version: "0.8.2",
     date: "29/12/2026",
     title: "Sincronização Automática, Card de Desempenho e Avanço ao Flathub",
