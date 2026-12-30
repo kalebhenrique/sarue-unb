@@ -1148,6 +1148,7 @@ Componentes Curriculares Cursados/Cursando
       const useCase = new ManageAcademicProfileUseCase(repo);
       const result = await useCase.syncWithSigaa({ matricula: '202000000', senha: '123' });
 
+      expect(result.historyPdfMissing).toBe(true);
       expect(result.profile.completedDisciplines.length).toBe(2);
       expect(result.profile.completedDisciplines.map((d) => d.code)).toEqual(['CIC0004', 'MAT0025']);
       expect(result.profile.ira).toBe(4.5);

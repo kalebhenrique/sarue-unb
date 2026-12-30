@@ -260,8 +260,10 @@ export class ManageAcademicProfileUseCase {
   async syncWithSigaa(creds: SigaaCredentials): Promise<{
     profile: StudentAcademicProfile;
     matchedCurriculum?: CurriculumStructure;
+    historyPdfMissing: boolean;
   }> {
     const rawRes = await this.repo.fetchSigaaHistory(creds);
+    const historyPdfMissing = !rawRes.pdfText?.trim() && !rawRes.pdfBase64?.trim();
 
     const { curriculaCatalog, usedFullCatalog } = await this.resolveCurriculaCatalog(
       rawRes.curso,
@@ -387,13 +389,13 @@ export class ManageAcademicProfileUseCase {
           window.localStorage.getItem('unb_vault_cleared_v1') === 'true' ||
           window.localStorage.getItem('unb_cleared_sigaa_v1') === 'true'
         ) {
-          return parseResult;
+          return { ...parseResult, historyPdfMissing };
         }
       } catch {}
     }
 
     await this.repo.saveProfile(parseResult.profile);
-    return parseResult;
+    return { ...parseResult, historyPdfMissing };
   }
 
   /**

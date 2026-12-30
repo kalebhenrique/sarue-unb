@@ -536,13 +536,13 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       sigaaCreds: { matricula: string; senha: string },
       sigaaSuccess: boolean,
       isCancelled: () => boolean,
-    ) => {
+    ): Promise<{ historyPdfMissing: boolean }> => {
       if (!sigaaSuccess) {
         updateStep("myCourse", {
           status: "error",
           message: "Aguardando autenticação correta no SIGAA",
         });
-        return;
+        return { historyPdfMissing: false };
       }
 
       updateStep("myCourse", {
@@ -553,11 +553,12 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
 
       let studentCpf: string | undefined;
       let historyError: unknown = null;
+      let historyPdfMissing = false;
 
       try {
         const result =
           await useCases.manageAcademicProfile.syncWithSigaa(sigaaCreds);
-        if (isCancelled()) return;
+        if (isCancelled()) return { historyPdfMissing: false };
         notifyMyCourseListeners();
 
         // Arquiva automaticamente itens do feed de disciplinas que já tiveram menção lançada
@@ -573,16 +574,26 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
           ? `${student.percentualIntegralizado.toFixed(0)}% integralizado`
           : "Fluxo atualizado";
 
-        updateStep("myCourse", {
-          status: "success",
-          message: `${iraStr} • ${pctStr}`,
-          lastUpdated: new Date().toISOString(),
-        });
+        historyPdfMissing = result.historyPdfMissing;
+        if (result.historyPdfMissing) {
+          updateStep("myCourse", {
+            status: "error",
+            message:
+              "Sincronização parcial: emissão de histórico está fora do ar no SIGAA.",
+            lastUpdated: new Date().toISOString(),
+          });
+        } else {
+          updateStep("myCourse", {
+            status: "success",
+            message: `${iraStr} • ${pctStr}`,
+            lastUpdated: new Date().toISOString(),
+          });
+        }
       } catch (err: unknown) {
         historyError = err;
       }
 
-      if (isCancelled()) return;
+      if (isCancelled()) return { historyPdfMissing };
 
       // A sincronização da Carteirinha e do Saldo/Extrato do RU roda sempre que o login SIGAA teve sucesso,
       // mesmo se o download do PDF do histórico escolar tiver falhado.
@@ -604,7 +615,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
 
-      if (isCancelled()) return;
+      if (isCancelled()) return { historyPdfMissing };
 
       try {
         await fetchAndCacheEnrollmentSnapshot(
@@ -618,7 +629,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
 
-      if (isCancelled()) return;
+      if (isCancelled()) return { historyPdfMissing };
 
       if (historyError) {
         updateStep("myCourse", {
@@ -629,6 +640,8 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
           ),
         });
       }
+
+      return { historyPdfMissing };
     },
     [
       autoArchiveGradedItems,
@@ -644,12 +657,14 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       totalErrors,
       isAutoSync,
       hasAuthError,
+      historyPdfMissing,
     }: {
       totalConfigured: number;
       totalSuccess: number;
       totalErrors: number;
       isAutoSync?: boolean;
       hasAuthError?: boolean;
+      historyPdfMissing?: boolean;
     }) => {
       if (isOnboardingNotificationsBlocked()) return;
 
@@ -684,12 +699,22 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         }
       } else if (totalSuccess > 0 || totalConfigured === 0) {
-        toast.add({
-          title: "Sincronização concluída",
-          description: "Seus dados foram atualizados com sucesso.",
-          type: "success",
-          timeout: 4000,
-        });
+        if (historyPdfMissing) {
+          toast.add({
+            title: "Histórico parcialmente sincronizado",
+            description:
+              "A emissão de histórico está fora do ar no SIGAA no momento. Os dados básicos foram atualizados, mas o restante só carrega quando o SIGAA voltar a emitir o PDF.",
+            type: "warning",
+            timeout: 7000,
+          });
+        } else {
+          toast.add({
+            title: "Sincronização concluída",
+            description: "Seus dados foram atualizados com sucesso.",
+            type: "success",
+            timeout: 4000,
+          });
+        }
         if (isAutoSync && getNotificationSettings().backgroundSync) {
           void repos.osNotifier.notify({
             title: "Sincronização em segundo plano concluída",
@@ -956,6 +981,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         if (isCancelled()) return;
 
         // 4. Sincronização de Meu Curso + Carteirinha Estudantil / Extrato RU
+        let historyPdfMissing = false;
         if (!hasSigaa) {
           updateStep("myCourse", {
             status: "skipped",
@@ -967,11 +993,12 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
             await autoArchiveGradedItems();
           }
         } else {
-          await runMyCourseAndWalletStep(
+          const myCourseResult = await runMyCourseAndWalletStep(
             sigaaCreds!,
             sigaaSuccess,
             isCancelled,
           );
+          historyPdfMissing = myCourseResult.historyPdfMissing;
           if (!sigaaSuccess && aprenderSuccess) {
             await autoArchiveGradedItems();
           }
@@ -998,6 +1025,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
           totalErrors: (sigaaError ? 1 : 0) + (aprenderError ? 1 : 0),
           isAutoSync: options?.isAutoSync,
           hasAuthError,
+          historyPdfMissing,
         });
 
         // 5. Sincronização do Teams (100% não-bloqueante em segundo plano após liberar a UI)

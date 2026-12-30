@@ -489,12 +489,22 @@ export function useMyCourse() {
         setSelectedCurriculum(cachedSelectedCurriculum);
       }
       notifyMyCourseListeners();
-      toast.add({
-        title: 'Histórico sincronizado com sucesso!',
-        description: `${res.profile.courseName} (${res.profile.completedDisciplines.length} disciplinas identificadas).`,
-        type: 'success',
-        timeout: 5000,
-      });
+      if (res.historyPdfMissing) {
+        toast.add({
+          title: 'Histórico parcialmente sincronizado',
+          description:
+            'A emissão de histórico está fora do ar no SIGAA no momento. Os dados básicos foram atualizados, mas o restante só carrega quando o SIGAA voltar a emitir o PDF.',
+          type: 'warning',
+          timeout: 7000,
+        });
+      } else {
+        toast.add({
+          title: 'Histórico sincronizado com sucesso!',
+          description: `${res.profile.courseName} (${res.profile.completedDisciplines.length} disciplinas identificadas).`,
+          type: 'success',
+          timeout: 5000,
+        });
+      }
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Falha na conexão com o SIGAA';
       toast.add({
