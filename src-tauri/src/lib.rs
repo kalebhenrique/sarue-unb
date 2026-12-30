@@ -294,6 +294,11 @@ pub fn app_migrations() -> Vec<tauri_plugin_sql::Migration> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    if let Ok(flatpak_id) = std::env::var("FLATPAK_ID") {
+        gtk::glib::set_prgname(Some(&flatpak_id));
+    }
+
     let builder = builder();
 
     #[cfg(all(debug_assertions, desktop))]

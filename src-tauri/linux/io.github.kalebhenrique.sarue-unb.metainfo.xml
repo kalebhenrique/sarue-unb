@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.kalebhenrique.SarueUnB</id>
+  <id>io.github.kalebhenrique.sarue-unb</id>
   <name>Saruê App</name>
   <summary>Unofficial academic assistant for University of Brasília (UnB) students</summary>
   <summary xml:lang="pt_BR">Assistente acadêmico não oficial para estudantes da UnB</summary>
@@ -28,7 +28,7 @@
       horária.
     </p>
   </description>
-  <launchable type="desktop-id">io.github.kalebhenrique.SarueUnB.desktop</launchable>
+  <launchable type="desktop-id">io.github.kalebhenrique.sarue-unb.desktop</launchable>
   <url type="homepage">https://www.sarue.app.br</url>
   <url type="vcs-browser">https://github.com/kalebhenrique/sarue-unb</url>
   <url type="bugtracker">https://github.com/kalebhenrique/sarue-unb/issues</url>
