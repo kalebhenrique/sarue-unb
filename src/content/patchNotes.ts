@@ -7,6 +7,22 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.8.2",
+    date: "29/12/2026",
+    title: "Sincronização Automática, Card de Desempenho e Avanço ao Flathub",
+    items: [
+      "Sincronização automática ao abrir o aplicativo, opcional.",
+      "Android: documentos salvos podem ser abertos direto na notificação de sucesso.",
+      "Desempenho: card de compartilhamento do desempenho do semestre, ano ou durante todo curso.",
+      "RU: card de compartilhamento do cardápio redesenhado.",
+      "Meu Curso: envio de disciplinas para o Montar Grade ficou mais prático.",
+      "Flatpak: cofre agora usa o chaveiro do sistema e, sem Google Agenda, o app orienta a exportação .ics.",
+      "Barra lateral: tooltip nas abas quando recolhida.",
+      "Windows: correção do ícone na visualização de tarefas (Task View).",
+      "Corrige bug envolvendo integralização de alguns cursos.",
+    ],
+  },
+  {
     version: "0.8.1",
     date: "28/12/2026",
     title: "Escolha de Vínculo no SIGAA, Suporte a Flatpak",
