@@ -1,8 +1,10 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowLeft, RotateCwClock } from "lucide-react";
 import { Badge, Button, Card, PageContainer, PageHeader } from "@/components/ui";
 import { PATCH_NOTES, type PatchNotesEntry } from "@/content/patchNotes";
 import { cn } from "@/lib/utils";
+
+const PATCH_NOTES_PAGE_SIZE = 10;
 
 export interface PatchNotesViewProps {
   onBack: () => void;
@@ -57,6 +59,8 @@ export const PatchNotesView: React.FC<PatchNotesViewProps> = ({
   onBack,
   currentVersion,
 }) => {
+  const [visibleCount, setVisibleCount] = useState(PATCH_NOTES_PAGE_SIZE);
+
   useEffect(() => {
     const mainEl = document.querySelector("main");
     if (mainEl) {
@@ -64,6 +68,10 @@ export const PatchNotesView: React.FC<PatchNotesViewProps> = ({
     }
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
+
+  const visibleEntries = PATCH_NOTES.slice(0, visibleCount);
+  const remainingCount = Math.max(0, PATCH_NOTES.length - visibleEntries.length);
+  const nextBatchCount = Math.min(PATCH_NOTES_PAGE_SIZE, remainingCount);
 
   return (
     <PageContainer>
@@ -82,7 +90,7 @@ export const PatchNotesView: React.FC<PatchNotesViewProps> = ({
 
       <Card className="w-full p-4 sm:p-6">
         <div className="space-y-6">
-          {PATCH_NOTES.map((entry) => (
+          {visibleEntries.map((entry) => (
             <PatchNotesEntryItem
               key={entry.version}
               entry={entry}
@@ -90,6 +98,26 @@ export const PatchNotesView: React.FC<PatchNotesViewProps> = ({
             />
           ))}
         </div>
+
+        {remainingCount > 0 ? (
+          <div className="pt-5 mt-6 border-t-2 border-ink/15 flex flex-col items-center gap-2">
+            <p className="text-[11px] font-semibold text-neutral-600 tabular-nums">
+              Mostrando {visibleEntries.length} de {PATCH_NOTES.length}{" "}
+              atualizações
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={() =>
+                setVisibleCount((prev) => prev + PATCH_NOTES_PAGE_SIZE)
+              }
+              className="w-full sm:w-auto"
+            >
+              Mostrar mais {nextBatchCount}
+            </Button>
+          </div>
+        ) : null}
       </Card>
     </PageContainer>
   );
