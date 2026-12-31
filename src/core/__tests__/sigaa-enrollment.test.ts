@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   clearCachedEnrollmentSnapshot,
   loadCachedEnrollmentSnapshot,
+  mergeEnrollmentSnapshotWithCache,
   saveCachedEnrollmentSnapshot,
 } from '../infrastructure/sigaa-enrollment.service';
 import type { SigaaEnrollmentSnapshot } from '../infrastructure/bindings';
@@ -36,6 +37,8 @@ const sampleSnapshot: SigaaEnrollmentSnapshot = {
       },
     ],
   },
+  regularReceiptUnavailable: false,
+  summerReceiptUnavailable: false,
   fetchedAt: '2026-12-22T12:00:00Z',
 };
 
@@ -62,5 +65,31 @@ describe('enrollment snapshot cache', () => {
     expect(loadCachedEnrollmentSnapshot()).toEqual(sampleSnapshot);
     clearCachedEnrollmentSnapshot();
     expect(loadCachedEnrollmentSnapshot()).toBeNull();
+  });
+
+  it('preserves cached receipt when SIGAA blocks it during processing, and clears when explicitly empty', () => {
+    const blockedIncoming: SigaaEnrollmentSnapshot = {
+      ...sampleSnapshot,
+      summerReceipt: null,
+      summerReceiptUnavailable: true,
+      fetchedAt: '2026-12-31T12:00:00Z',
+    };
+    const mergedBlocked = mergeEnrollmentSnapshotWithCache(
+      blockedIncoming,
+      sampleSnapshot,
+    );
+    expect(mergedBlocked.summerReceipt).toEqual(sampleSnapshot.summerReceipt);
+
+    const emptyIncoming: SigaaEnrollmentSnapshot = {
+      ...sampleSnapshot,
+      summerReceipt: null,
+      summerReceiptUnavailable: false,
+      fetchedAt: '2026-12-31T13:00:00Z',
+    };
+    const mergedEmpty = mergeEnrollmentSnapshotWithCache(
+      emptyIncoming,
+      sampleSnapshot,
+    );
+    expect(mergedEmpty.summerReceipt).toBeNull();
   });
 });

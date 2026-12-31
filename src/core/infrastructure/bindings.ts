@@ -735,6 +735,8 @@ export type SigaaEnrollmentSnapshot = {
 	summerPeriod: EnrollmentPeriodStatus,
 	regularReceipt: EnrollmentReceipt | null,
 	summerReceipt: EnrollmentReceipt | null,
+	regularReceiptUnavailable?: boolean,
+	summerReceiptUnavailable?: boolean,
 	fetchedAt: string,
 };
 

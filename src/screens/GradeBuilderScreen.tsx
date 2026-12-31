@@ -1065,7 +1065,9 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
                     pendingReceipts.sameSemesterPending.length > 0
                       ? () =>
                           void handleDownloadEnrollmentReceipt(
-                            "regular",
+                            currentSemesterInfo.period === "4"
+                              ? "summer"
+                              : "regular",
                             currentSemesterInfo.year,
                             currentSemesterInfo.period,
                             "current",

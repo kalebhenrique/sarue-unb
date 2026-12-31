@@ -66,6 +66,22 @@ export function clearCachedEnrollmentSnapshot(): void {
   notifyListeners();
 }
 
+export function mergeEnrollmentSnapshotWithCache(
+  incoming: SigaaEnrollmentSnapshot,
+  cached: SigaaEnrollmentSnapshot | null,
+): SigaaEnrollmentSnapshot {
+  if (!cached) return incoming;
+  return {
+    ...incoming,
+    regularReceipt:
+      incoming.regularReceipt ??
+      (incoming.regularReceiptUnavailable ? cached.regularReceipt : null),
+    summerReceipt:
+      incoming.summerReceipt ??
+      (incoming.summerReceiptUnavailable ? cached.summerReceipt : null),
+  };
+}
+
 export async function fetchAndCacheEnrollmentSnapshot(
   matricula: string,
   senha: string,
@@ -76,8 +92,12 @@ export async function fetchAndCacheEnrollmentSnapshot(
   if (res.status === 'error') {
     throw new Error(res.error);
   }
-  saveCachedEnrollmentSnapshot(res.data);
-  return res.data;
+  const merged = mergeEnrollmentSnapshotWithCache(
+    res.data,
+    loadCachedEnrollmentSnapshot(),
+  );
+  saveCachedEnrollmentSnapshot(merged);
+  return merged;
 }
 
 export async function fetchSigaaEnrollmentReceiptPdf(
