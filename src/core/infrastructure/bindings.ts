@@ -137,6 +137,7 @@ export type AcademicHistoryPayload = {
 	profile: StudentProfile,
 	pdfBase64: string | null,
 	pdfText: string | null,
+	historyBlockedByProcessing?: boolean,
 };
 
 export type ApkReleaseUpdateDto = {

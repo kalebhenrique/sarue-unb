@@ -536,13 +536,16 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       sigaaCreds: { matricula: string; senha: string },
       sigaaSuccess: boolean,
       isCancelled: () => boolean,
-    ): Promise<{ historyPdfMissing: boolean }> => {
+    ): Promise<{
+      historyPdfMissing: boolean;
+      historyBlockedByProcessing: boolean;
+    }> => {
       if (!sigaaSuccess) {
         updateStep("myCourse", {
           status: "error",
           message: "Aguardando autenticação correta no SIGAA",
         });
-        return { historyPdfMissing: false };
+        return { historyPdfMissing: false, historyBlockedByProcessing: false };
       }
 
       updateStep("myCourse", {
@@ -554,11 +557,14 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       let studentCpf: string | undefined;
       let historyError: unknown = null;
       let historyPdfMissing = false;
+      let historyBlockedByProcessing = false;
 
       try {
         const result =
           await useCases.manageAcademicProfile.syncWithSigaa(sigaaCreds);
-        if (isCancelled()) return { historyPdfMissing: false };
+        if (isCancelled()) {
+          return { historyPdfMissing: false, historyBlockedByProcessing: false };
+        }
         notifyMyCourseListeners();
 
         // Arquiva automaticamente itens do feed de disciplinas que já tiveram menção lançada
@@ -575,11 +581,13 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
           : "Fluxo atualizado";
 
         historyPdfMissing = result.historyPdfMissing;
+        historyBlockedByProcessing = result.historyBlockedByProcessing;
         if (result.historyPdfMissing) {
           updateStep("myCourse", {
             status: "error",
-            message:
-              "Sincronização parcial: emissão de histórico está fora do ar no SIGAA.",
+            message: result.historyBlockedByProcessing
+              ? "Histórico pausado pelo SIGAA durante o processamento de matrículas."
+              : "Sincronização parcial: emissão de histórico está fora do ar no SIGAA.",
             lastUpdated: new Date().toISOString(),
           });
         } else {
@@ -593,7 +601,9 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         historyError = err;
       }
 
-      if (isCancelled()) return { historyPdfMissing };
+      if (isCancelled()) {
+        return { historyPdfMissing, historyBlockedByProcessing };
+      }
 
       // A sincronização da Carteirinha e do Saldo/Extrato do RU roda sempre que o login SIGAA teve sucesso,
       // mesmo se o download do PDF do histórico escolar tiver falhado.
@@ -615,7 +625,9 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
 
-      if (isCancelled()) return { historyPdfMissing };
+      if (isCancelled()) {
+        return { historyPdfMissing, historyBlockedByProcessing };
+      }
 
       try {
         await fetchAndCacheEnrollmentSnapshot(
@@ -629,7 +641,9 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
 
-      if (isCancelled()) return { historyPdfMissing };
+      if (isCancelled()) {
+        return { historyPdfMissing, historyBlockedByProcessing };
+      }
 
       if (historyError) {
         updateStep("myCourse", {
@@ -641,7 +655,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       }
 
-      return { historyPdfMissing };
+      return { historyPdfMissing, historyBlockedByProcessing };
     },
     [
       autoArchiveGradedItems,
@@ -658,6 +672,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       isAutoSync,
       hasAuthError,
       historyPdfMissing,
+      historyBlockedByProcessing,
     }: {
       totalConfigured: number;
       totalSuccess: number;
@@ -665,6 +680,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       isAutoSync?: boolean;
       hasAuthError?: boolean;
       historyPdfMissing?: boolean;
+      historyBlockedByProcessing?: boolean;
     }) => {
       if (isOnboardingNotificationsBlocked()) return;
 
@@ -701,9 +717,12 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       } else if (totalSuccess > 0 || totalConfigured === 0) {
         if (historyPdfMissing) {
           toast.add({
-            title: "Histórico parcialmente sincronizado",
-            description:
-              "A emissão de histórico está fora do ar no SIGAA no momento. Os dados básicos foram atualizados, mas o restante só carrega quando o SIGAA voltar a emitir o PDF.",
+            title: historyBlockedByProcessing
+              ? "Histórico em pausa no SIGAA"
+              : "Histórico parcialmente sincronizado",
+            description: historyBlockedByProcessing
+              ? "O SIGAA bloqueou a emissão do histórico durante o processamento das matrículas. Seus dados salvos foram mantidos."
+              : "A emissão de histórico está fora do ar no SIGAA no momento. Os dados básicos foram atualizados, mas o restante só carrega quando o SIGAA voltar a emitir o PDF.",
             type: "warning",
             timeout: 7000,
           });
@@ -982,6 +1001,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
 
         // 4. Sincronização de Meu Curso + Carteirinha Estudantil / Extrato RU
         let historyPdfMissing = false;
+        let historyBlockedByProcessing = false;
         if (!hasSigaa) {
           updateStep("myCourse", {
             status: "skipped",
@@ -999,6 +1019,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
             isCancelled,
           );
           historyPdfMissing = myCourseResult.historyPdfMissing;
+          historyBlockedByProcessing = myCourseResult.historyBlockedByProcessing;
           if (!sigaaSuccess && aprenderSuccess) {
             await autoArchiveGradedItems();
           }
@@ -1026,6 +1047,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
           isAutoSync: options?.isAutoSync,
           hasAuthError,
           historyPdfMissing,
+          historyBlockedByProcessing,
         });
 
         // 5. Sincronização do Teams (100% não-bloqueante em segundo plano após liberar a UI)

@@ -491,9 +491,12 @@ export function useMyCourse() {
       notifyMyCourseListeners();
       if (res.historyPdfMissing) {
         toast.add({
-          title: 'Histórico parcialmente sincronizado',
-          description:
-            'A emissão de histórico está fora do ar no SIGAA no momento. Os dados básicos foram atualizados, mas o restante só carrega quando o SIGAA voltar a emitir o PDF.',
+          title: res.historyBlockedByProcessing
+            ? 'Histórico em pausa no SIGAA'
+            : 'Histórico parcialmente sincronizado',
+          description: res.historyBlockedByProcessing
+            ? 'O SIGAA bloqueou a emissão do histórico durante o processamento das matrículas. Seus dados salvos foram mantidos.'
+            : 'A emissão de histórico está fora do ar no SIGAA no momento. Os dados básicos foram atualizados, mas o restante só carrega quando o SIGAA voltar a emitir o PDF.',
           type: 'warning',
           timeout: 7000,
         });

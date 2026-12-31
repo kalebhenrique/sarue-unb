@@ -261,9 +261,11 @@ export class ManageAcademicProfileUseCase {
     profile: StudentAcademicProfile;
     matchedCurriculum?: CurriculumStructure;
     historyPdfMissing: boolean;
+    historyBlockedByProcessing: boolean;
   }> {
     const rawRes = await this.repo.fetchSigaaHistory(creds);
     const historyPdfMissing = !rawRes.pdfText?.trim() && !rawRes.pdfBase64?.trim();
+    const historyBlockedByProcessing = Boolean(rawRes.historyBlockedByProcessing);
 
     const { curriculaCatalog, usedFullCatalog } = await this.resolveCurriculaCatalog(
       rawRes.curso,
@@ -389,13 +391,13 @@ export class ManageAcademicProfileUseCase {
           window.localStorage.getItem('unb_vault_cleared_v1') === 'true' ||
           window.localStorage.getItem('unb_cleared_sigaa_v1') === 'true'
         ) {
-          return { ...parseResult, historyPdfMissing };
+          return { ...parseResult, historyPdfMissing, historyBlockedByProcessing };
         }
       } catch {}
     }
 
     await this.repo.saveProfile(parseResult.profile);
-    return { ...parseResult, historyPdfMissing };
+    return { ...parseResult, historyPdfMissing, historyBlockedByProcessing };
   }
 
   /**

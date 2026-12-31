@@ -5,6 +5,7 @@ import type { SigaaCredentials } from "../entities/credential";
 export interface SigaaHistoryRawResponse {
   pdfBase64?: string;
   pdfText?: string;
+  historyBlockedByProcessing?: boolean;
   matricula: string;
   nome?: string;
   cpf?: string;
