@@ -13,7 +13,7 @@ import type {
 import { IRA_MENTIONS } from '../domain/entities/ira-scenario';
 
 const VALID_MENTIONS = new Set<string>(IRA_MENTIONS);
-const PERIOD_PATTERN = /^\d{4}\.[12]$/;
+const PERIOD_PATTERN = /^\d{4}\.[1-4]$/;
 
 /** Horas por crédito na UnB: 1 crédito = 15 horas. */
 export function creditsFromWorkload(workloadHours: number | undefined): number {

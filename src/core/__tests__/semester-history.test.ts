@@ -245,4 +245,33 @@ describe('ParseHistoricoUseCase + buildAcademicHistoryReport (reprovações ante
       '2022.2',
     ]);
   });
+
+  it('mantém 2026.2 em Semestres Anteriores quando aluno reprova em 2026.2 e se matricula na mesma matéria em 2026.4', async () => {
+    const parser = new ParseHistoricoUseCase();
+    const rawText = `
+      Matrícula: 221000001
+      Nome: DISCENTE TESTE
+      Curso: ENGENHARIA DE COMPUTAÇÃO - BACHARELADO
+      Componentes Curriculares Cursados/Cursando
+      2026.2 ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES
+      01 REPCIC0099 60 80,0 MI
+      2026.2 SINAIS E SISTEMAS
+      01 APRENE0067 60 95,0 MS
+      2026.4 ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES
+      01 MATRCIC0099 60 -- -
+    `;
+
+    const { profile } = await parser.execute({ rawText });
+
+    const oacCompleted = profile.completedDisciplines.find((d) => d.code === 'CIC0099');
+    expect(oacCompleted?.situation).toBe('MATR');
+    expect(oacCompleted?.period).toBe('2026.4');
+
+    const report = buildAcademicHistoryReport(profile);
+    expect(report.semesters.map((s) => s.period)).toEqual(['2026.2']);
+    expect(report.semesters[0].disciplines.map((d) => `${d.code}:${d.situation}`)).toEqual([
+      'CIC0099:REP',
+      'ENE0067:APR',
+    ]);
+  });
 });
