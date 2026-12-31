@@ -22,7 +22,9 @@ import {
   findShiftBlockedDisciplines,
   generateAcronyms,
   isCalendarPastExtraordinaryEnrollment,
+  isDisciplineGradedInProfile,
   normalizeAndSortSemestersDesc,
+  parseCreditsFromSchedule,
   parseScheduleCode,
   slotKey,
 } from '@/core';
@@ -420,30 +422,171 @@ export function useGrade() {
     updateBlockedSlots(() => new Set());
   }, [updateBlockedSlots]);
 
-  // Disciplinas atualmente matriculadas no Meu Curso
   const enrolledDisciplines = useMemo(() => {
     if (!profile) return [];
     return profile.completedDisciplines.filter((d) => d.situation === 'MATR');
   }, [profile]);
 
+  const activeSigaaFeedCourses = useMemo(() => {
+    const active = feedCourses.filter(
+      (c) =>
+        c.platform === 'sigaa' &&
+        !isDisciplineGradedInProfile(
+          {
+            code: c.code,
+            name: c.name,
+            semester: c.semester,
+            sigaaCourse: c,
+            aprenderCourses: [],
+            teamsCourses: [],
+          },
+          profile,
+        ),
+    );
+    if (active.length <= 1) return active;
+
+    const parsedSems = active
+      .map((c) => c.semester?.trim())
+      .filter((s): s is string => Boolean(s && /^\d{4}\.[1-4]$/.test(s)));
+    if (parsedSems.length === 0) return active;
+
+    parsedSems.sort((a, b) => {
+      const [ya, pa] = a.split('.').map(Number);
+      const [yb, pb] = b.split('.').map(Number);
+      return yb - ya || pb - pa;
+    });
+    const latestSem = parsedSems[0];
+    return active.filter((c) => !c.semester || c.semester.trim() === latestSem);
+  }, [feedCourses, profile]);
+
+  const currentSemesterInfo = useMemo(() => {
+    const pickOption = (semStr?: string | null): SemesterOption | null => {
+      const trimmed = semStr?.trim();
+      if (!trimmed || !/^\d{4}\.[1-4]$/.test(trimmed)) return null;
+      const [y, p] = trimmed.split('.');
+      const existing = semesters.find((s) => s.year === y && s.period === p);
+      if (existing) return existing;
+      return {
+        value: `${y}-${p}`,
+        year: y,
+        period: p,
+        label: p === '4' ? `${y} • Férias de Verão` : `${y} • ${p}º semestre`,
+        isCurrent: true,
+      };
+    };
+
+    const feedSemOption = pickOption(activeSigaaFeedCourses[0]?.semester);
+    if (feedSemOption) return feedSemOption;
+
+    const enrolledPeriods = enrolledDisciplines
+      .map((d) => d.period?.trim())
+      .filter((s): s is string => Boolean(s && /^\d{4}\.[1-4]$/.test(s)))
+      .sort((a, b) => {
+        const [ya, pa] = a.split('.').map(Number);
+        const [yb, pb] = b.split('.').map(Number);
+        return yb - ya || pb - pa;
+      });
+    const enrolledSemOption = pickOption(enrolledPeriods[0]);
+    if (enrolledSemOption) return enrolledSemOption;
+
+    return (
+      semesters.find((s) => s.isCurrent) ??
+      semesters[semesters.length - 1] ??
+      deriveDefaultSemesters()[0]
+    );
+  }, [semesters, activeSigaaFeedCourses, enrolledDisciplines]);
+
   const hasConnectedAccount = Boolean(allCredentials.sigaa || hasCredentials);
   const isMyCourseActive = Boolean(profile && (profile.completedDisciplines.length > 0 || profile.matricula));
 
-  // Converte disciplinas matriculadas no Meu Curso em ScrapedClass estruturadas
   const currentEnrolledClasses = useMemo<ScrapedClass[]>(() => {
+    const catalogMatchesCurrent =
+      year === currentSemesterInfo.year && period === currentSemesterInfo.period;
+
+    if (activeSigaaFeedCourses.length > 0) {
+      const resolved: ScrapedClass[] = [];
+      const codeByNormName = new Map<string, string>();
+      for (const d of profile?.completedDisciplines ?? []) {
+        const norm = normalizeText(d.name);
+        if (norm && /^[A-Z]{2,5}\d{3,4}$/i.test(d.code.trim())) {
+          codeByNormName.set(norm, d.code.trim().toUpperCase());
+        }
+      }
+      if (curriculum) {
+        for (const d of [
+          ...(curriculum.mandatoryDisciplines ?? []),
+          ...(curriculum.electiveDisciplines ?? []),
+          ...(curriculum.complementaryDisciplines ?? []),
+        ]) {
+          const norm = normalizeText(d.name);
+          if (norm && !codeByNormName.has(norm)) {
+            codeByNormName.set(norm, d.code.trim().toUpperCase());
+          }
+        }
+      }
+
+      for (const fc of activeSigaaFeedCourses) {
+        const rawCode = fc.code?.trim().toUpperCase() || '';
+        const normName = normalizeText(fc.name);
+        const resolvedCode = /^[A-Z]{2,5}\d{3,4}$/.test(rawCode)
+          ? rawCode
+          : (codeByNormName.get(normName) ?? rawCode);
+        const turmaNum = fc.turma?.match(/(\d+[A-Z]?)$/i)?.[1] || '01';
+        const sched = fc.schedule?.trim() || '';
+
+        let matchedClass: ScrapedClass | undefined;
+        if (catalogMatchesCurrent) {
+          const scrapedDisc =
+            allDisciplines.find((ad) => ad.code.toUpperCase() === resolvedCode) ??
+            allDisciplines.find((ad) => normalizeText(ad.name) === normName);
+          if (scrapedDisc && scrapedDisc.classes.length > 0) {
+            if (sched) {
+              const schedToken = sched.split(/\s+/)[0];
+              matchedClass = scrapedDisc.classes.find(
+                (c) => c.scheduleCode === sched || c.scheduleCode === schedToken,
+              );
+            }
+            if (!matchedClass && fc.turma) {
+              const normTurma = turmaNum.replace(/^0+/, '');
+              matchedClass = scrapedDisc.classes.find(
+                (c) => c.classCode === turmaNum || c.classCode.replace(/^0+/, '') === normTurma,
+              );
+            }
+          }
+        }
+
+        if (matchedClass) {
+          resolved.push(matchedClass);
+        } else if (sched) {
+          const slots = parseScheduleCode(sched);
+          if (slots.length > 0) {
+            resolved.push({
+              id: `enrolled-${fc.id}`,
+              disciplineCode: resolvedCode || fc.name,
+              disciplineName: fc.name,
+              classCode: turmaNum,
+              teachers: fc.professor ? [fc.professor] : [],
+              classroom: fc.classroom || 'A definir',
+              scheduleCode: sched,
+              scheduleDescription: sched,
+              scheduleSlots: slots,
+            });
+          }
+        }
+      }
+
+      if (resolved.length > 0) return resolved;
+    }
+
     if (!enrolledDisciplines.length) return [];
 
     const resolved: ScrapedClass[] = [];
 
     for (const d of enrolledDisciplines) {
-      // 1. Procura no catálogo allDisciplines por código exato
-      const scrapedDisc = allDisciplines.find((ad) => ad.code.toUpperCase() === d.code.toUpperCase());
+      const scrapedDisc = catalogMatchesCurrent
+        ? allDisciplines.find((ad) => ad.code.toUpperCase() === d.code.toUpperCase())
+        : undefined;
 
-      // Procura dados complementares no feed de turmas SIGAA (se houver schedule extraído).
-      // Ordem: código exato, nome exato (normalizado sem acento/caixa) e, por último,
-      // inclusão de nome — mas apenas quando aponta para UM único curso do feed. Include
-      // ambíguo (ex.: "ESTRUTURAS DE DADOS" casa teoria e "LABORATÓRIO DE ESTRUTURAS DE
-      // DADOS") ficaria com o horário da turma errada e fabricaria conflito inexistente.
       const normCode = normalizeText(d.code);
       const normName = normalizeText(d.name);
       const matchedFeedCourse =
@@ -461,7 +604,6 @@ export function useGrade() {
       let matchedClass: ScrapedClass | undefined;
 
       if (scrapedDisc && scrapedDisc.classes.length > 0) {
-        // 1. Se houver classCode (ex: "01"), casa exatamente
         if (d.classCode) {
           const normTurma = d.classCode.replace(/^0+/, '');
           matchedClass = scrapedDisc.classes.find(
@@ -469,20 +611,16 @@ export function useGrade() {
           );
         }
 
-        // 2. Casa a turma do catálogo cujo horário é o mesmo do feed SIGAA
         if (!matchedClass && matchedFeedCourse?.schedule) {
           matchedClass = scrapedDisc.classes.find(
             (c) => c.scheduleCode === matchedFeedCourse.schedule
           );
         }
-
-        // Sem fallback para a primeira turma do catálogo: turma errada é pior que turma ausente
       }
 
       if (matchedClass) {
         resolved.push(matchedClass);
       } else if (matchedFeedCourse?.schedule) {
-        // Se não estava no catálogo mas temos o horário do SIGAA, monta a classe estruturada
         const slots = parseScheduleCode(matchedFeedCourse.schedule);
         if (slots.length > 0) {
           resolved.push({
@@ -501,13 +639,29 @@ export function useGrade() {
     }
 
     return resolved;
-  }, [enrolledDisciplines, allDisciplines, feedCourses]);
+  }, [
+    activeSigaaFeedCourses,
+    enrolledDisciplines,
+    allDisciplines,
+    feedCourses,
+    profile,
+    curriculum,
+    year,
+    period,
+    currentSemesterInfo.year,
+    currentSemesterInfo.period,
+  ]);
 
   const currentEnrolledTotalHours = useMemo(() => {
     const workloadByCode = new Map<string, number>();
+    const workloadByName = new Map<string, number>();
     for (const d of profile?.completedDisciplines ?? []) {
       if (typeof d.workloadHours === 'number' && d.workloadHours > 0) {
         workloadByCode.set(d.code.toUpperCase(), d.workloadHours);
+        const norm = normalizeText(d.name);
+        if (norm && !workloadByName.has(norm)) {
+          workloadByName.set(norm, d.workloadHours);
+        }
       }
     }
     for (const sem of flowchartData?.semesters ?? []) {
@@ -515,6 +669,10 @@ export function useGrade() {
         const key = d.code.toUpperCase();
         if (!workloadByCode.has(key) && d.workloadHours > 0) {
           workloadByCode.set(key, d.workloadHours);
+        }
+        const norm = normalizeText(d.name);
+        if (norm && !workloadByName.has(norm) && d.workloadHours > 0) {
+          workloadByName.set(norm, d.workloadHours);
         }
       }
     }
@@ -528,40 +686,55 @@ export function useGrade() {
         if (!workloadByCode.has(key) && d.workloadHours > 0) {
           workloadByCode.set(key, d.workloadHours);
         }
+        const norm = normalizeText(d.name);
+        if (norm && !workloadByName.has(norm) && d.workloadHours > 0) {
+          workloadByName.set(norm, d.workloadHours);
+        }
       }
-    }
-
-    const slotsByCode = new Map<string, number>();
-    for (const cls of currentEnrolledClasses) {
-      slotsByCode.set(cls.disciplineCode.toUpperCase(), cls.scheduleSlots.length);
     }
 
     let total = 0;
     const counted = new Set<string>();
-    for (const d of enrolledDisciplines) {
-      const code = d.code.toUpperCase();
-      if (counted.has(code)) continue;
-      counted.add(code);
-      const exactHours = workloadByCode.get(code);
+    const items =
+      activeSigaaFeedCourses.length > 0
+        ? currentEnrolledClasses.map((cls) => ({
+            code: cls.disciplineCode.toUpperCase(),
+            name: cls.disciplineName,
+            schedule: cls.scheduleCode,
+          }))
+        : enrolledDisciplines.map((d) => ({
+            code: d.code.toUpperCase(),
+            name: d.name,
+            schedule: currentEnrolledClasses.find(
+              (c) => c.disciplineCode.toUpperCase() === d.code.toUpperCase(),
+            )?.scheduleCode,
+          }));
+
+    for (const item of items) {
+      const dedupeKey = item.code || normalizeText(item.name);
+      if (!dedupeKey || counted.has(dedupeKey)) continue;
+      counted.add(dedupeKey);
+      const exactHours =
+        workloadByCode.get(item.code) ??
+        workloadByName.get(normalizeText(item.name));
       if (exactHours !== undefined) {
         total += exactHours;
-      } else {
-        const slotCount = slotsByCode.get(code) ?? 0;
-        total += slotCount * 15;
+      } else if (item.schedule) {
+        total += parseCreditsFromSchedule(item.schedule) * 15;
       }
     }
     return total;
-  }, [profile, flowchartData, curriculum, enrolledDisciplines, currentEnrolledClasses]);
+  }, [
+    profile,
+    flowchartData,
+    curriculum,
+    activeSigaaFeedCourses.length,
+    enrolledDisciplines,
+    currentEnrolledClasses,
+  ]);
 
-  const currentSemesterInfo = useMemo(() => {
-    return (
-      semesters.find((s) => s.isCurrent) ??
-      semesters[semesters.length - 1] ??
-      deriveDefaultSemesters()[0]
-    );
-  }, [semesters]);
-
-  const hasEnrolledDisciplines = enrolledDisciplines.length > 0;
+  const hasEnrolledDisciplines =
+    activeSigaaFeedCourses.length > 0 || enrolledDisciplines.length > 0;
   const [modeOverride, setModeOverride] = useState<GradeViewMode | null>(null);
   // Enquanto o profile não carregou, defaulta 'current' para não piscar a aba
   // "Montar Grade" antes de abrir em "Minha Grade" (usuário com grade ativa).

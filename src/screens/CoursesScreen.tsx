@@ -15,7 +15,6 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
   EmptyState,
   HeaderIconButton,
@@ -50,6 +49,8 @@ import {
   isDisciplineGradedInProfile,
   isDisciplineUserDataHydrated,
   loadDisciplineUserData,
+  normalizeCourseText,
+  parseCreditsFromSchedule,
   subscribeToDisciplineUserData,
 } from "@/core";
 import type { Course, Discipline } from "@/core";
@@ -148,9 +149,14 @@ export const CoursesScreen: React.FC = () => {
 
   const currentSemesterTotalHours = useMemo(() => {
     const workloadByCode = new Map<string, number>();
+    const workloadByName = new Map<string, number>();
     for (const d of academicProfile?.completedDisciplines ?? []) {
       if (typeof d.workloadHours === "number" && d.workloadHours > 0) {
         workloadByCode.set(d.code.toUpperCase(), d.workloadHours);
+        const normName = normalizeCourseText(d.name);
+        if (normName && !workloadByName.has(normName)) {
+          workloadByName.set(normName, d.workloadHours);
+        }
       }
     }
     const currLists = [
@@ -164,19 +170,12 @@ export const CoursesScreen: React.FC = () => {
         if (!workloadByCode.has(key) && d.workloadHours > 0) {
           workloadByCode.set(key, d.workloadHours);
         }
+        const normName = normalizeCourseText(d.name);
+        if (normName && !workloadByName.has(normName) && d.workloadHours > 0) {
+          workloadByName.set(normName, d.workloadHours);
+        }
       }
     }
-
-    const estimateHoursFromSchedule = (schedule?: string): number => {
-      if (!schedule) return 0;
-      let slots = 0;
-      const regex = /([2-7]+)[MTN]([1-6]+)/gi;
-      let match: RegExpExecArray | null;
-      while ((match = regex.exec(schedule)) !== null) {
-        slots += match[1].length * match[2].length;
-      }
-      return slots * 15;
-    };
 
     let total = 0;
     for (const d of visibleDisciplines) {
@@ -188,12 +187,14 @@ export const CoursesScreen: React.FC = () => {
       )
         .trim()
         .toUpperCase();
+      const normName = normalizeCourseText(d.name);
       if (code && workloadByCode.has(code)) {
         total += workloadByCode.get(code)!;
+      } else if (normName && workloadByName.has(normName)) {
+        total += workloadByName.get(normName)!;
       } else {
-        total += estimateHoursFromSchedule(
-          d.schedule || d.sigaaCourse?.schedule,
-        );
+        const sched = d.schedule || d.sigaaCourse?.schedule;
+        total += sched ? parseCreditsFromSchedule(sched) * 15 : 0;
       }
     }
     return total;
@@ -289,14 +290,30 @@ export const CoursesScreen: React.FC = () => {
   }
 
   const viewSwitchOptions = [
-    { value: "current" as const, label: "Semestre atual" },
+    { value: "current" as const, label: "Semestre Atual" },
     { value: "history" as const, label: "Anteriores" },
   ];
 
-  const currentSemesterLabel =
-    visibleDisciplines[0]?.semester ||
-    disciplines[0]?.semester ||
-    getDefaultAcademicSemester().semester;
+  const currentSemesterLabel = (() => {
+    const candidates = (
+      visibleDisciplines.length > 0 ? visibleDisciplines : disciplines
+    )
+      .map((d) => d.semester?.trim())
+      .filter((s): s is string => Boolean(s && /^\d{4}\.[1-4]$/.test(s)));
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => {
+        const [ya, pa] = a.split(".").map(Number);
+        const [yb, pb] = b.split(".").map(Number);
+        return yb - ya || pb - pa;
+      });
+      return candidates[0];
+    }
+    return (
+      visibleDisciplines[0]?.semester ||
+      disciplines[0]?.semester ||
+      getDefaultAcademicSemester().semester
+    );
+  })();
 
   const historySummaryLabel = (() => {
     const chrono = academicHistoryReport.chronologicalSemesters;
@@ -464,7 +481,6 @@ export const CoursesScreen: React.FC = () => {
               />
               <DropdownMenuContent align="end" className="min-w-[240px]">
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel>Período da imagem</DropdownMenuLabel>
                   <DropdownMenuItem
                     onClick={() => void handleExportCharts("lastSemester")}
                   >
@@ -496,7 +512,7 @@ export const CoursesScreen: React.FC = () => {
         }
       />
 
-      <div className="bg-paper border-2 border-ink rounded-xl p-2.5 md:p-4 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow)">
+      <div className="bg-paper border-2 border-ink rounded-lg p-2.5 md:p-4 shadow-(--neo-card-shadow-sm) md:shadow-(--neo-card-shadow)">
         <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="inline-flex items-center h-9 px-1 text-xs sm:text-sm font-black text-black min-w-0">
             <span className="truncate tabular-nums">
