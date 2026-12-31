@@ -348,6 +348,7 @@ export const DEMO_WALLET: CachedWalletRecord = {
   ruCardPdfBase64: null,
   ruBalance: 6.7,
   ruGroup: 2,
+  ruStatementStatus: "ok",
   ruEntries: [
     {
       occurredAt: demoTimestamp(2, "12:15"),

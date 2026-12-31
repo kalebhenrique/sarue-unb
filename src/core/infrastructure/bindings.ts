@@ -656,6 +656,8 @@ export type RuStatementEntry = {
 	amount: number | null,
 };
 
+export type RuStatementStatus = "ok" | "processing" | "unavailable";
+
 export type ScheduleOption = {
 	id: string,
 	classes: ScrapedClass[],
@@ -763,6 +765,7 @@ export type StudentWalletSyncPayload = {
 	ruGroup: number | null,
 	ruEntries: RuStatementEntry[],
 	cpf: string | null,
+	ruStatementStatus?: RuStatementStatus | null,
 };
 
 export type SyncResult = {
