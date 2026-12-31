@@ -809,15 +809,23 @@ impl SigaaGradeScraper {
         Ok(Some(indexed))
     }
 
+    pub async fn with_semester_offer<R>(
+        year: &str,
+        period: &str,
+        f: impl FnOnce(&[ScrapedDiscipline]) -> R,
+    ) -> Result<R, String> {
+        match Self::load_indexed_classes(year, period).await? {
+            Some(indexed) => Ok(f(&indexed.all)),
+            None => Ok(f(&[])),
+        }
+    }
+
     /// Executa uma função de leitura sobre todas as turmas do semestre atual sem clonar os 7.4 MB.
     pub async fn with_current_semester_offer<R>(
         f: impl FnOnce(&[ScrapedDiscipline]) -> R,
     ) -> Result<R, String> {
         let (year, period) = Self::resolve_current_semester().await;
-        match Self::load_indexed_classes(&year, &period).await? {
-            Some(indexed) => Ok(f(&indexed.all)),
-            None => Ok(f(&[])),
-        }
+        Self::with_semester_offer(&year, &period, f).await
     }
 
     /// Obtém as turmas ofertadas para o semestre `(year, period)` filtrando pelo ID do departamento

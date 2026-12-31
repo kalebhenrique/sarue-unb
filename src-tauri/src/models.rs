@@ -201,6 +201,16 @@ pub struct AcademicHistoryPayload {
     pub profile: StudentProfile,
     pub pdf_base64: Option<String>,
     pub pdf_text: Option<String>,
+    #[serde(default)]
+    pub history_blocked_by_processing: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "lowercase")]
+pub enum RuStatementStatus {
+    Ok,
+    Processing,
+    Unavailable,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, specta::Type)]
@@ -221,6 +231,8 @@ pub struct StudentWalletSyncPayload {
     pub ru_group: Option<u32>,
     pub ru_entries: Vec<RuStatementEntry>,
     pub cpf: Option<String>,
+    #[serde(default)]
+    pub ru_statement_status: Option<RuStatementStatus>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
@@ -331,6 +343,10 @@ pub struct SigaaEnrollmentSnapshot {
     pub summer_period: EnrollmentPeriodStatus,
     pub regular_receipt: Option<EnrollmentReceipt>,
     pub summer_receipt: Option<EnrollmentReceipt>,
+    #[serde(default)]
+    pub regular_receipt_unavailable: bool,
+    #[serde(default)]
+    pub summer_receipt_unavailable: bool,
     pub fetched_at: String,
 }
 
