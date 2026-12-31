@@ -932,6 +932,20 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                                 type="button"
                                 variant="outline"
                                 size="sm"
+                                onClick={() =>
+                                  flowchartRef.current?.openFullscreen()
+                                }
+                                aria-label="Ampliar fluxograma em tela cheia"
+                                title="Ampliar fluxograma"
+                                className="h-9 shrink-0"
+                              >
+                                <Maximize2 className="w-3.5 h-3.5 stroke-[2.5]" />
+                                Ampliar
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
                                 disabled={isExportingMap}
                                 onClick={() => void handleExportMapPng()}
                                 aria-label="Baixar mapa do fluxograma em PNG"
