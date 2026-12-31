@@ -67,6 +67,7 @@ export interface SyncContextValue {
   isSlowConnection: boolean;
   isReconnectingTeams: boolean;
   teamsAuthErrorSeq: number;
+  syncSuccessSeq: number;
   lastSyncedAt: string | null;
   steps: Record<SyncStepId, SyncStepInfo>;
   syncAll: (options?: SyncOptions) => Promise<void>;
@@ -318,6 +319,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isSlowConnection, setIsSlowConnection] = useState<boolean>(false);
   const [isReconnectingTeams, setIsReconnectingTeams] = useState<boolean>(false);
   const [teamsAuthErrorSeq, setTeamsAuthErrorSeq] = useState<number>(0);
+  const [syncSuccessSeq, setSyncSuccessSeq] = useState<number>(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     return localStorage.getItem(STORAGE_KEYS.LAST_SYNCED_AT);
@@ -727,12 +729,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
             timeout: 7000,
           });
         } else {
-          toast.add({
-            title: "Sincronização concluída",
-            description: "Seus dados foram atualizados com sucesso.",
-            type: "success",
-            timeout: 4000,
-          });
+          setSyncSuccessSeq((prev) => prev + 1);
         }
         if (isAutoSync && getNotificationSettings().backgroundSync) {
           void repos.osNotifier.notify({
@@ -1633,6 +1630,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       isSlowConnection,
       isReconnectingTeams,
       teamsAuthErrorSeq,
+      syncSuccessSeq,
       lastSyncedAt,
       steps,
       syncAll,
@@ -1648,6 +1646,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({
       isSlowConnection,
       isReconnectingTeams,
       teamsAuthErrorSeq,
+      syncSuccessSeq,
       lastSyncedAt,
       steps,
       syncAll,

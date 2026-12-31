@@ -14,9 +14,10 @@ import {
   FileText,
   AlignJustify,
   Bell,
+  CircleCheck,
 } from "lucide-react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Progress } from "@/components/ui/progress";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import {
@@ -60,6 +61,7 @@ export interface SidebarProps {
   isSyncing?: boolean;
   /** Primeira sincronização após conexão: no mobile, mantém o botão Mais girando até finalizar */
   isInitialSync?: boolean;
+  syncSuccessSeq?: number;
   isSlowConnection?: boolean;
   onSync?: () => void;
   lastSyncedAt?: string | null;
@@ -85,6 +87,22 @@ export function shouldSpinMoreContinuously(
   return isSyncing && (isInitialSync || !lastSyncedAt);
 }
 
+export type MoreButtonIconState = "sync" | "success" | "idle";
+
+export function resolveMoreButtonIconState({
+  isContinuousSpin,
+  syncPulse,
+  successPulse,
+}: {
+  isContinuousSpin: boolean;
+  syncPulse: number;
+  successPulse: number;
+}): MoreButtonIconState {
+  if (isContinuousSpin || syncPulse > 0) return "sync";
+  if (successPulse > 0) return "success";
+  return "idle";
+}
+
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
   onSelectTab,
@@ -93,6 +111,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleCollapse,
   isSyncing = false,
   isInitialSync = false,
+  syncSuccessSeq = 0,
   isSlowConnection = false,
   onSync,
   lastSyncedAt,
@@ -227,18 +246,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const [isMoreOpen, setIsMoreOpen] = React.useState(false);
   const [moreSyncPulse, setMoreSyncPulse] = React.useState(0);
+  const [syncSuccessPulse, setSyncSuccessPulse] = React.useState(0);
+  const shouldReduceMotion = useReducedMotion();
   const isContinuousMoreSpin = shouldSpinMoreContinuously(
     isSyncing,
     isInitialSync,
     lastSyncedAt,
   );
-  const showMoreSyncIcon = isContinuousMoreSpin || moreSyncPulse > 0;
+  const showDesktopSyncSuccess = !isSyncing && syncSuccessPulse > 0;
+  const moreIconState = resolveMoreButtonIconState({
+    isContinuousSpin: isContinuousMoreSpin,
+    syncPulse: moreSyncPulse,
+    successPulse: syncSuccessPulse,
+  });
 
   const [prevIsSyncing, setPrevIsSyncing] = React.useState(isSyncing);
   if (isSyncing !== prevIsSyncing) {
     setPrevIsSyncing(isSyncing);
-    if (isSyncing && !isContinuousMoreSpin) {
-      setMoreSyncPulse((prev) => prev + 1);
+    if (isSyncing) {
+      setSyncSuccessPulse(0);
+      if (!isContinuousMoreSpin) {
+        setMoreSyncPulse((prev) => prev + 1);
+      }
+    } else {
+      setMoreSyncPulse(0);
+    }
+  }
+
+  const [prevSyncSuccessSeq, setPrevSyncSuccessSeq] =
+    React.useState(syncSuccessSeq);
+  if (syncSuccessSeq !== prevSyncSuccessSeq) {
+    setPrevSyncSuccessSeq(syncSuccessSeq);
+    if (syncSuccessSeq > prevSyncSuccessSeq) {
+      setMoreSyncPulse(0);
+      setSyncSuccessPulse((prev) => prev + 1);
     }
   }
 
@@ -255,6 +296,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }, 2000);
     return () => window.clearTimeout(timer);
   }, [moreSyncPulse]);
+
+  React.useEffect(() => {
+    if (syncSuccessPulse === 0) return;
+    const timer = window.setTimeout(() => {
+      setSyncSuccessPulse(0);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [syncSuccessPulse]);
 
   React.useEffect(() => {
     if (!isMoreOpen) return;
@@ -603,15 +652,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onMouseEnter={openSyncPanel}
                   onMouseLeave={scheduleSyncPanelClose}
                   onClick={handleSyncTriggerClick}
-                  className={`w-full h-10 flex items-center justify-center font-bold text-xs rounded-2xl border-2 transition-[transform,box-shadow,background-color,border-color] duration-150 select-none ${
+                  className={`w-full h-10 flex items-center justify-center font-bold text-xs rounded-2xl border-2 transition-[transform,box-shadow,background-color,border-color,color] duration-150 select-none ${
                     !hasConnectedAccounts
                       ? "bg-neutral-200 text-neutral-400 border-neutral-300 cursor-not-allowed shadow-none"
-                      : "cursor-pointer bg-neo-blue hover:bg-neo-blueHover text-white border-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper shadow-[2px_2px_0px_0px_var(--neo-shadow)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_0px_var(--neo-shadow)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                      : showDesktopSyncSuccess
+                        ? "cursor-pointer bg-neo-green hover:bg-neo-greenHover text-ink border-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper shadow-[2px_2px_0px_0px_var(--neo-shadow)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_0px_var(--neo-shadow)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                        : "cursor-pointer bg-neo-blue hover:bg-neo-blueHover text-white border-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-neo-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper shadow-[2px_2px_0px_0px_var(--neo-shadow)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_0px_var(--neo-shadow)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
                   }`}
                 >
-                  <RefreshCw
-                    className={`w-4 h-4 shrink-0 stroke-[2.5] ${isSyncing || activeSyncStep ? "animate-spin" : ""}`}
-                  />
+                  {showDesktopSyncSuccess ? (
+                    <CircleCheck className="w-4 h-4 shrink-0 stroke-[2.5]" />
+                  ) : (
+                    <RefreshCw
+                      className={`w-4 h-4 shrink-0 stroke-[2.5] ${isSyncing || activeSyncStep ? "animate-spin" : ""}`}
+                    />
+                  )}
                   <span
                     className={`whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
                       isCollapsed
@@ -619,7 +674,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         : "max-w-32 opacity-100 ml-1.5"
                     }`}
                   >
-                    {isSyncing ? "Sincronizando..." : "Sincronizar"}
+                    {isSyncing
+                      ? "Sincronizando..."
+                      : showDesktopSyncSuccess
+                        ? "Sincronizado"
+                        : "Sincronizar"}
                   </span>
                 </PopoverPrimitive.Trigger>
                 <PopoverPrimitive.Portal>
@@ -889,9 +948,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : "text-black hover:bg-neutral-100"
               }`}
             >
-              <span className="relative w-5 h-5 inline-flex items-center justify-center">
+              <span className="relative w-6 h-6 inline-flex items-center justify-center">
                 <AnimatePresence initial={false}>
-                  {showMoreSyncIcon ? (
+                  {moreIconState === "sync" ? (
                     <motion.span
                       key="more-sync"
                       aria-hidden="true"
@@ -902,6 +961,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       className="absolute inset-0 inline-flex items-center justify-center"
                     >
                       <RefreshCw className="w-6 h-6 stroke-[2.5] animate-spin" />
+                    </motion.span>
+                  ) : moreIconState === "success" ? (
+                    <motion.span
+                      key="more-success"
+                      aria-hidden="true"
+                      initial={
+                        shouldReduceMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, scale: 0.5, rotate: -20 }
+                      }
+                      animate={
+                        shouldReduceMotion
+                          ? { opacity: 1 }
+                          : { opacity: 1, scale: [0.5, 1.15, 1], rotate: 0 }
+                      }
+                      exit={
+                        shouldReduceMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, scale: 0.6 }
+                      }
+                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute inset-0 inline-flex items-center justify-center"
+                    >
+                      {!shouldReduceMotion && (
+                        <motion.span
+                          aria-hidden="true"
+                          initial={{ scale: 0.7, opacity: 0.6 }}
+                          animate={{ scale: 1.65, opacity: 0 }}
+                          transition={{ duration: 0.65, ease: "easeOut" }}
+                          className="pointer-events-none absolute inset-0 rounded-full border-2 border-neo-green"
+                        />
+                      )}
+                      <CircleCheck className="w-6 h-6 stroke-[2.5] text-neo-green" />
                     </motion.span>
                   ) : (
                     <motion.span
