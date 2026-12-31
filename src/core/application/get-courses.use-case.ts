@@ -59,6 +59,22 @@ export function getCourseAcronym(name: string): string {
   return words.map((w) => w[0]).join('');
 }
 
+const EXPLICIT_SEMESTER_RE = /\b(20\d{2})[./-]([1-4])\b/;
+
+function extractExplicitSemester(raw?: string | null): string | null {
+  if (!raw) return null;
+  const match = raw.match(EXPLICIT_SEMESTER_RE);
+  return match ? `${match[1]}.${match[2]}` : null;
+}
+
+function isSemesterCompatibleForAutoLink(
+  sourceSemester: string | null,
+  targetSemester: string | null,
+): boolean {
+  if (!sourceSemester || !targetSemester) return true;
+  return sourceSemester === targetSemester;
+}
+
 export class GetCoursesUseCase {
   constructor(private readonly feedRepo: IFeedRepository) {}
 
@@ -163,19 +179,27 @@ export class GetCoursesUseCase {
 
       const normAprenderName = normalizeCourseText(ac.name);
       const normAprenderCode = normalizeCourseText(ac.code);
+      const aprenderSem =
+        extractExplicitSemester(ac.semester) ?? extractExplicitSemester(ac.name);
 
       let matchedSigaa: Course | undefined;
 
       if (normAprenderCode.length >= 4 && normAprenderCode !== 'APRENDER3' && normAprenderCode !== 'A3') {
         matchedSigaa = sortedSigaa.find(
-          (s) => normalizeCourseText(s.code) === normAprenderCode
+          (s) =>
+            normalizeCourseText(s.code) === normAprenderCode &&
+            isSemesterCompatibleForAutoLink(aprenderSem, extractExplicitSemester(s.semester))
         );
       }
 
       if (!matchedSigaa) {
         matchedSigaa = sortedSigaa.find((s) => {
           const normSigaaName = normalizeCourseText(s.name);
-          return normSigaaName.length >= 4 && normAprenderName.includes(normSigaaName);
+          return (
+            normSigaaName.length >= 4 &&
+            normAprenderName.includes(normSigaaName) &&
+            isSemesterCompatibleForAutoLink(aprenderSem, extractExplicitSemester(s.semester))
+          );
         });
       }
 
@@ -206,12 +230,21 @@ export class GetCoursesUseCase {
 
       const normTeamsName = normalizeCourseText(tc.name);
       const cleanPrefix = normTeamsName.split(/[\s\-_(]/)[0].trim();
+      const teamsExplicitSem = extractExplicitSemester(tc.name);
 
       let matchedSigaa: Course | undefined;
 
       // 2.1 Verifica sigla exata (ex.: SSTC -> SINAIS E SISTEMAS NO TEMPO CONTINUO, OAC -> ORGANIZACAO E ARQUITETURA DE COMPUTADORES)
       if (cleanPrefix.length >= 2) {
         matchedSigaa = sortedSigaa.find((s) => {
+          if (
+            !isSemesterCompatibleForAutoLink(
+              teamsExplicitSem,
+              extractExplicitSemester(s.semester),
+            )
+          ) {
+            return false;
+          }
           const acronym = getCourseAcronym(s.name);
           return acronym === cleanPrefix || acronym.startsWith(cleanPrefix) || cleanPrefix.startsWith(acronym);
         });
@@ -220,6 +253,14 @@ export class GetCoursesUseCase {
       // 2.2 Se não casou por sigla, tenta código ou substring
       if (!matchedSigaa) {
         matchedSigaa = sortedSigaa.find((s) => {
+          if (
+            !isSemesterCompatibleForAutoLink(
+              teamsExplicitSem,
+              extractExplicitSemester(s.semester),
+            )
+          ) {
+            return false;
+          }
           const normSigaaName = normalizeCourseText(s.name);
           const normSigaaCode = normalizeCourseText(s.code);
           return (

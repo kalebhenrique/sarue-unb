@@ -160,6 +160,15 @@ export class InMemoryFeedRepository implements IFeedRepository {
 
   async saveCourses(newCourses: Course[]): Promise<void> {
     const detectedAt = new Date().toISOString();
+    const hasSigaaCourses = newCourses.some((c) => c.platform === 'sigaa');
+    const hasTeamsCourses = newCourses.some((c) => c.platform === 'teams');
+    const nextSigaaIds = new Set(
+      newCourses.filter((c) => c.platform === 'sigaa').map((c) => c.id),
+    );
+    const nextTeamsIds = new Set(
+      newCourses.filter((c) => c.platform === 'teams').map((c) => c.id),
+    );
+
     for (const course of newCourses) {
       const existing = this.courses.get(course.id);
       if (
@@ -186,6 +195,22 @@ export class InMemoryFeedRepository implements IFeedRepository {
         }
       }
       this.courses.set(course.id, { ...course });
+    }
+
+    if (hasSigaaCourses) {
+      for (const [id, existing] of this.courses.entries()) {
+        if (existing.platform === 'sigaa' && !nextSigaaIds.has(id)) {
+          this.courses.delete(id);
+        }
+      }
+    }
+
+    if (hasTeamsCourses) {
+      for (const [id, existing] of this.courses.entries()) {
+        if (existing.platform === 'teams' && !nextTeamsIds.has(id)) {
+          this.courses.delete(id);
+        }
+      }
     }
   }
 

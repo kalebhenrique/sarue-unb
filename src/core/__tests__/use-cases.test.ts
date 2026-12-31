@@ -413,6 +413,45 @@ describe('Clean Architecture Use Cases - Saruê UnB', () => {
       expect(afterOthers.otherCourses[0].id).toBe('teams-monitoria');
       expect(afterOthers.unmatchedCourses.some((c) => c.id === 'teams-monitoria')).toBe(false);
     });
+
+    it('remove turmas SIGAA antigas ao sincronizar novo semestre e não vincula Aprender 3 de semestre diferente', async () => {
+      await container.repos.feedRepo.saveCourses([
+        {
+          id: 'sigaa-oac-2026-2',
+          code: 'CIC0099',
+          name: 'ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES',
+          semester: '2026.2',
+          platform: 'sigaa',
+          schedule: '35T23',
+        },
+        {
+          id: 'aprender-oac-2026-2',
+          code: 'CIC0099',
+          name: 'CIC0099 - ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES - Turma 01 - 2026/2',
+          semester: '2026.2',
+          platform: 'aprender3',
+        },
+      ]);
+
+      await container.repos.feedRepo.saveCourses([
+        {
+          id: 'sigaa-oac-2026-4',
+          code: 'CIC0099',
+          name: 'ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES',
+          semester: '2026.4',
+          platform: 'sigaa',
+          schedule: '23456M1234',
+        },
+      ]);
+
+      const result = await container.useCases.getCourses.getDisciplines();
+      expect(result.disciplines.map((d) => d.id)).toEqual(['sigaa-oac-2026-4']);
+      expect(result.disciplines[0].semester).toBe('2026.4');
+      expect(result.disciplines[0].aprenderCourses).toEqual([]);
+      expect(result.unmatchedAprenderCourses.map((c) => c.id)).toEqual([
+        'aprender-oac-2026-2',
+      ]);
+    });
   });
 
   describe('GetFeedUseCase.clear() - Limpeza Total de Feed e Turmas', () => {
