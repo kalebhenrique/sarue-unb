@@ -127,6 +127,8 @@ export const FlowchartDiagram = React.forwardRef<
   const scrollRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const lockSemesterSyncUntilRef = useRef<number>(0);
+  const overlayStateRef = useRef({ openCode, selectedGroupName, isMobile });
+  overlayStateRef.current = { openCode, selectedGroupName, isMobile };
 
   const exitFullscreen = useCallback(() => {
     setIsFullscreen(false);
@@ -137,6 +139,8 @@ export const FlowchartDiagram = React.forwardRef<
     [flowchartData],
   );
 
+  // Mantém overflow e back handler estáveis enquanto fullscreen estiver ativo;
+  // re-rodar ao abrir BottomSheet forçava relayout do body e engolia a animação no mobile.
   useEffect(() => {
     if (!isFullscreen) return;
     const prevOverflow = document.body.style.overflow;
@@ -144,12 +148,13 @@ export const FlowchartDiagram = React.forwardRef<
     const unregisterBack = registerBackHandler(exitFullscreen, "overlay");
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (selectedGroupName) {
+      const state = overlayStateRef.current;
+      if (state.selectedGroupName) {
         setSelectedGroupName(null);
         return;
       }
-      if (openCode) {
-        if (isMobile) setOpenCode(null);
+      if (state.openCode) {
+        if (state.isMobile) setOpenCode(null);
         return;
       }
       exitFullscreen();
@@ -160,7 +165,7 @@ export const FlowchartDiagram = React.forwardRef<
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [isFullscreen, openCode, selectedGroupName, isMobile, exitFullscreen]);
+  }, [isFullscreen, exitFullscreen]);
 
   useEffect(() => {
     if (!isFullscreen || layout.columns.length === 0) return;
@@ -224,7 +229,9 @@ export const FlowchartDiagram = React.forwardRef<
     [layout.columns],
   );
 
-  const activeCode = openCode ?? hoveredCode;
+  // No mobile o toque abre BottomSheet sobre backdrop escuro; evitar destacar o
+  // grafo atrás poupa re-render de todos os nós/arestas durante os 220ms da animação.
+  const activeCode = isMobile ? null : (openCode ?? hoveredCode);
 
   const groupMetaByName = useMemo(
     () => buildElectiveGroupMetaMap(flowchartData.electiveGroups),
@@ -298,7 +305,19 @@ export const FlowchartDiagram = React.forwardRef<
     );
   }, [colorMode, layout]);
 
-  const renderedEdges = useMemo(() => {
+  const corequisiteLabelsByCode = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const [code, coreqSet] of layout.coreqMap.entries()) {
+      const labels = Array.from(coreqSet).map((c) => {
+        const target = discByCode.get(c);
+        return target ? `${c} (${target.name})` : c;
+      });
+      if (labels.length > 0) map.set(code, labels);
+    }
+    return map;
+  }, [layout.coreqMap, discByCode]);
+
+  const edgeGeometry = useMemo(() => {
     const discWithVariant = new Map<
       string,
       { disc: FlowchartDiscipline; variant: 0 | 1 }
@@ -352,6 +371,11 @@ export const FlowchartDiagram = React.forwardRef<
     });
 
     const pathsById = buildOrthoPathsWithCrossings(rawEdges, 10, 5);
+    return { discWithVariant, rawEdges, pathsById };
+  }, [layout]);
+
+  const renderedEdges = useMemo(() => {
+    const { discWithVariant, rawEdges, pathsById } = edgeGeometry;
 
     return rawEdges.map(({ id, source, target, targetX, ty }) => {
       const path = pathsById.get(id) ?? "";
@@ -374,7 +398,7 @@ export const FlowchartDiagram = React.forwardRef<
 
       return { id, path, targetX, ty, dim, inChain, color };
     });
-  }, [layout, chain, visibleCodes, colorMode, deptStyles]);
+  }, [edgeGeometry, chain, visibleCodes, colorMode, deptStyles]);
 
   const handleHoverEnter = useCallback((code: string) => {
     setHoveredCode(code);
@@ -668,13 +692,6 @@ export const FlowchartDiagram = React.forwardRef<
               const dim = chain
                 ? !chain.has(d.code)
                 : !visibleCodes.has(d.code);
-              const coreqSet = layout.coreqMap.get(d.code);
-              const corequisiteLabels = coreqSet
-                ? Array.from(coreqSet).map((code) => {
-                    const target = discByCode.get(code);
-                    return target ? `${code} (${target.name})` : code;
-                  })
-                : undefined;
               return (
                 <FlowchartDisciplineNode
                   key={d.code}
@@ -684,10 +701,10 @@ export const FlowchartDiagram = React.forwardRef<
                   colorMode={colorMode}
                   deptStyle={deptStyles?.get(departmentPrefix(d.code))}
                   hasOutgoing={layout.sources.has(d.code)}
-                  corequisiteLabels={corequisiteLabels}
+                  corequisiteLabels={corequisiteLabelsByCode.get(d.code)}
                   electiveGroupBadges={badgesByCode.get(d.code)}
-                  isMenuOpen={openCode === d.code}
-                  hasAnyMenuOpen={openCode !== null}
+                  isMenuOpen={!isMobile && openCode === d.code}
+                  hasAnyMenuOpen={!isMobile && openCode !== null}
                   isDragging={dragging}
                   isMobile={isMobile}
                   onToggle={onToggle}
