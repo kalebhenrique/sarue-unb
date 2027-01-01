@@ -1,56 +1,45 @@
 {
-  "scraped_at": "2026-12-31T13:35:48.361Z",
-  "year": "2026",
-  "period": "2",
+  "scraped_at": "2027-01-01T16:58:42.738Z",
+  "year": "2027",
+  "period": "1",
   "semesters": [
-    {
-      "value": "2026-1",
-      "year": "2026",
-      "period": "1",
-      "label": "2026 • 1º semestre",
-      "is_current": false
-    },
-    {
-      "value": "2026-2",
-      "year": "2026",
-      "period": "2",
-      "label": "2026 • 2º semestre",
-      "is_current": true
-    },
-    {
-      "value": "2026-4",
-      "year": "2026",
-      "period": "4",
-      "label": "2026 • 4º semestre",
-      "is_current": false
-    },
     {
       "value": "2027-1",
       "year": "2027",
       "period": "1",
       "label": "2027 • 1º semestre",
+      "is_current": true
+    },
+    {
+      "value": "2027-2",
+      "year": "2027",
+      "period": "2",
+      "label": "2027 • 2º semestre",
+      "is_current": false
+    },
+    {
+      "value": "2027-4",
+      "year": "2027",
+      "period": "4",
+      "label": "2027 • 4º semestre",
       "is_current": false
     }
   ],
   "semesters_summary": {
-    "2026-1": {
-      "total_disciplines": 151,
-      "total_classes": 302
-    },
-    "2026-2": {
-      "total_disciplines": 418,
-      "total_classes": 811
-    },
-    "2026-4": {
-      "total_disciplines": 253,
-      "total_classes": 312
-    },
     "2027-1": {
-      "total_disciplines": 3617,
-      "total_classes": 6503
+      "total_disciplines": 3750,
+      "total_classes": 6736
+    },
+    "2027-2": {
+      "total_disciplines": 0,
+      "total_classes": 0
+    },
+    "2027-4": {
+      "total_disciplines": 0,
+      "total_classes": 0
     }
   },
   "total_departments": 211,
-  "total_disciplines": 418,
-  "total_classes": 811
+  "total_disciplines": 3750,
+  "total_classes": 6736
 }
