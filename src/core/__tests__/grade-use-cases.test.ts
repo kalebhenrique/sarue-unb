@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createContainer } from '../container';
 import { ScrapedClass } from '../domain/entities/grade';
 
@@ -170,24 +170,30 @@ describe('Clean Architecture Grade & Web Scraping Use Cases', () => {
   });
 
   it('deve retornar opções de semestres priorizando o atual e o próximo sem incluir período 3', async () => {
-    const semesters = await container.useCases.getSemesters.execute();
-    expect(semesters.length).toBeGreaterThanOrEqual(2);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
+    try {
+      const semesters = await container.useCases.getSemesters.execute();
+      expect(semesters.length).toBeGreaterThanOrEqual(2);
 
-    // Semestre atual (2026.2) e próximo (2027.1)
-    const current = semesters.find((s) => s.isCurrent);
-    expect(current).toBeDefined();
-    expect(current?.period).toBe('2');
-    expect(current?.label).toContain('2º semestre');
+      // Semestre atual (2026.2) e próximo (2027.1)
+      const current = semesters.find((s) => s.isCurrent);
+      expect(current).toBeDefined();
+      expect(current?.period).toBe('2');
+      expect(current?.label).toContain('2º semestre');
 
-    const next = semesters.find((s) => !s.isCurrent);
-    expect(next).toBeDefined();
-    expect(next?.year).toBe('2027');
-    expect(next?.period).toBe('1');
-    expect(next?.label).toContain('1º semestre');
+      const next = semesters.find((s) => !s.isCurrent);
+      expect(next).toBeDefined();
+      expect(next?.year).toBe('2027');
+      expect(next?.period).toBe('1');
+      expect(next?.label).toContain('1º semestre');
 
-    // Período 3 não existe na UnB e nunca deve estar presente
-    const invalidPeriod3 = semesters.find((s) => s.period === '3');
-    expect(invalidPeriod3).toBeUndefined();
+      // Período 3 não existe na UnB e nunca deve estar presente
+      const invalidPeriod3 = semesters.find((s) => s.period === '3');
+      expect(invalidPeriod3).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('deve carregar turmas com siglas preenchidas e vagas ocupadas consistentes', async () => {
