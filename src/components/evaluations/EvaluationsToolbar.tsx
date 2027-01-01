@@ -114,7 +114,7 @@ export const EvaluationsToolbar: React.FC<EvaluationsToolbarProps> = ({
 
         <div className="flex items-center justify-between gap-2">
           <SegmentedControl
-            className="flex-1 grid grid-cols-2"
+            className="flex-1 grid grid-cols-2 shadow-neo-sm"
             size="sm"
             ariaLabel="Modo de visualização das avaliações"
             value={viewMode}
