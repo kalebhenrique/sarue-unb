@@ -4,8 +4,8 @@
     "year": "2027",
     "period": "1",
     "label": "2027 • 1º semestre",
-    "isCurrent": false,
-    "updatedAt": "2026-12-28T17:37:16.031Z",
+    "isCurrent": true,
+    "updatedAt": "2027-01-01T20:59:40.438Z",
     "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/12/2027_1_Calend_Mat_Grad_15_12_2026.pdf",
     "periodoAulas": {
       "inicio": "2027-03-15",
@@ -52,7 +52,7 @@
     "period": "4",
     "label": "2026 • 4º semestre",
     "isCurrent": false,
-    "updatedAt": "2026-12-28T17:37:12.419Z",
+    "updatedAt": "2027-01-01T20:59:38.389Z",
     "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/11/2026_4_Calend_Ativ_Grad_04_11_2026.pdf",
     "periodoAulas": {
       "inicio": "2027-01-11",
@@ -84,8 +84,8 @@
     "year": "2026",
     "period": "2",
     "label": "2026 • 2º semestre",
-    "isCurrent": true,
-    "updatedAt": "2026-12-28T17:37:16.440Z",
+    "isCurrent": false,
+    "updatedAt": "2027-01-01T20:59:40.745Z",
     "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/06/2026_2_Calend_Mat_Grad_25_06_2026.pdf",
     "periodoAulas": {
       "inicio": "2026-08-10",
@@ -124,45 +124,6 @@
     "periodoTrancamentoGeral": {
       "limite": "2026-11-12",
       "raw": "Até 12/11/2026"
-    }
-  },
-  {
-    "semester": "2026.1",
-    "year": "2026",
-    "period": "1",
-    "label": "2026 • 1º semestre",
-    "isCurrent": false,
-    "updatedAt": "2026-12-28T17:37:16.672Z",
-    "pdfUrl": "https://saa.unb.br/wp-content/uploads/2026/02/2026_1_Calend_Mat_Grad_27_02_2026.pdf",
-    "periodoAulas": {
-      "inicio": "2026-03-16",
-      "fim": "2026-07-18",
-      "raw": "16/03/2026 a 18/07/2026"
-    },
-    "periodoLetivo": {
-      "inicio": "2026-02-23",
-      "fim": "2026-07-23",
-      "raw": "23/02/2026 a 23/07/2026"
-    },
-    "periodoMatricula": {
-      "inicio": "2026-02-23",
-      "fim": "2026-02-26",
-      "raw": "23/02 a 26/02/2026"
-    },
-    "periodoRematricula": {
-      "inicio": "2026-03-03",
-      "fim": "2026-03-05",
-      "raw": "03/03 e 05/03/2026"
-    },
-    "periodoMatriculaExtraordinaria": {
-      "inicio": "2026-03-10",
-      "fim": "2026-03-13",
-      "raw": "10/03 a 13/03/2026"
-    },
-    "periodoRetirada": {
-      "inicio": "2026-03-10",
-      "fim": "2026-03-13",
-      "raw": "10/03 a 13/03/2026"
     }
   }
 ]
