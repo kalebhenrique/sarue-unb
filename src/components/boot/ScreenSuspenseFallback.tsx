@@ -27,7 +27,7 @@ const PageHeaderSkeleton: React.FC<{
 }) => (
   <div
     aria-hidden="true"
-    className="flex items-center justify-between gap-2 md:gap-4 min-h-10 md:min-h-0"
+    className="flex items-center justify-between gap-2 md:gap-4 min-h-10 md:min-h-8"
   >
     <div className="flex items-center gap-2 min-w-0 flex-1">
       {withIcon ? (
@@ -217,7 +217,7 @@ export const ScreenSuspenseFallback: React.FC<ScreenSuspenseFallbackProps> = ({
         <PageContainer>
           <PageHeaderSkeleton
             titleWidth="w-36"
-            desktopAction={<Skeleton className="h-9 w-40 rounded-xl" />}
+            desktopAction={<Skeleton className="h-8 w-40 rounded-xl" />}
             mobileAction={<Skeleton className="h-10 w-10 rounded-xl" />}
           />
           <RuMenuSkeleton />
@@ -321,7 +321,7 @@ export const ScreenSuspenseFallback: React.FC<ScreenSuspenseFallbackProps> = ({
         <PageContainer>
           <PageHeaderSkeleton
             titleWidth="w-32"
-            desktopAction={<Skeleton className="h-9 w-32 rounded-xl" />}
+            desktopAction={<Skeleton className="h-8 w-32 rounded-xl" />}
             mobileAction={
               <>
                 <Skeleton className="h-10 w-10 rounded-xl" />

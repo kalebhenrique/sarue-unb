@@ -33,6 +33,13 @@ export interface CurriculumDiscipline {
   _action_params?: Record<string, string>;
 }
 
+export interface CurriculumElectiveGroup {
+  name: string;
+  min_hours: number;
+  total_hours: number;
+  disciplines: CurriculumDiscipline[];
+}
+
 export interface CurriculumStructure {
   id: string;
   course_id: string;
@@ -48,6 +55,12 @@ export interface CurriculumStructure {
   mandatory_disciplines: CurriculumDiscipline[];
   elective_disciplines: CurriculumDiscipline[];
   complementary_disciplines: CurriculumDiscipline[];
+  elective_groups?: CurriculumElectiveGroup[];
+}
+
+export function extractCurriculumCode(desc: string): string {
+  const codeMatch = desc.match(/(\d+\/-?\d+)/);
+  return codeMatch ? codeMatch[1] : desc;
 }
 
 const SIGAA_HOME_URL = 'https://sigaa.unb.br/sigaa/public/home.jsf';
@@ -180,9 +193,8 @@ export class CoursesScraper {
         const desc = tds[0].replace(/<[^>]+>/g, '').trim();
         const status = tds[1].replace(/<[^>]+>/g, '').trim();
 
-        const codeMatch = desc.match(/(\d+\/\d+)/);
+        const structureCode = extractCurriculumCode(desc);
         const yearMatch = desc.match(/(?:em\s+|ano\s*)(\d{4})/i);
-        const structureCode = codeMatch ? codeMatch[1] : desc;
         const createdYear = yearMatch ? yearMatch[1] : undefined;
 
         // Procura ação de relatório no botão report.png
@@ -234,10 +246,12 @@ export class CoursesScraper {
           // Enriquece as disciplinas obrigatórias com pré-requisitos e equivalências
           await this.enrichComponentsWithDetails(reportHtml, structure, enrichLimit);
 
-          // Remove metadado temporário de ação antes de persistir
           for (const d of structure.mandatory_disciplines) delete d._action_params;
           for (const d of structure.elective_disciplines) delete d._action_params;
           for (const d of structure.complementary_disciplines) delete d._action_params;
+          for (const g of structure.elective_groups ?? []) {
+            for (const d of g.disciplines) delete d._action_params;
+          }
 
           curricula.push(structure);
         } catch (e) {
@@ -262,77 +276,149 @@ export class CoursesScraper {
     const mandatory: CurriculumDiscipline[] = [];
     const elective: CurriculumDiscipline[] = [];
     const complementary: CurriculumDiscipline[] = [];
+    const electiveGroups: CurriculumElectiveGroup[] = [];
+
+    const stripMeta = (raw: string) =>
+      decodeHtmlEntities(raw.replace(/<[^>]+>/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const parseComponentRow = (
+      rowContent: string,
+      nature: CurriculumDiscipline['nature'],
+      level: number | undefined,
+      minCells: number,
+    ): CurriculumDiscipline | null => {
+      const tdMatches = [...rowContent.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) =>
+        decodeHtmlEntities(m[1]),
+      );
+      if (tdMatches.length < minCells) return null;
+
+      const compText = tdMatches[0].replace(/<[^>]+>/g, '').trim();
+      const parts = compText.split(/\s+[-–—]\s+/);
+      if (parts.length < 2) return null;
+
+      const discCode = parts[0].trim();
+      const lastPart = parts[parts.length - 1];
+      const lastChMatch = lastPart.match(/(\d+)\s*h/i);
+      const discName = (
+        parts.length >= 3 && lastChMatch ? parts.slice(1, -1) : parts.slice(1)
+      )
+        .join(' - ')
+        .trim();
+      const chMatch = lastChMatch ?? compText.match(/(\d+)\s*h/i);
+      const ch = chMatch ? parseInt(chMatch[1], 10) : 60;
+
+      const actionMatch = rowContent.match(
+        /jsfcljs\(document\.getElementById\('formulario'\),\{([^}]+)\}/i,
+      );
+      let actionDict: Record<string, string> | undefined = undefined;
+      if (actionMatch) {
+        const pairs = [...actionMatch[1].matchAll(/'([^']+)':'([^']+)'/g)];
+        actionDict = {};
+        for (const [, k, v] of pairs) actionDict[k] = v;
+      }
+
+      return {
+        code: discCode,
+        name: discName,
+        workload_hours: ch,
+        nature,
+        level,
+        prerequisites: [],
+        corequisites: [],
+        equivalences: [],
+        _action_params: actionDict,
+      };
+    };
+
+    const parseHoursNumber = (raw: string): number =>
+      parseInt(raw.replace(/\./g, ''), 10);
 
     const sections = html.split(/<tr[^>]+class=["']tituloRelatorio["'][^>]*>/i);
 
     for (const section of sections.slice(1)) {
       const headerMatch = section.match(/<td[^>]*>([\s\S]*?)<\/td>/i);
-      const header = headerMatch ? decodeHtmlEntities(headerMatch[1].replace(/<[^>]+>/g, '').trim()) : '';
+      const header = headerMatch ? stripMeta(headerMatch[1]) : '';
+
+      const isGruposOptativos = /Grupos?\s+de\s+Componentes?\s+Optativ/i.test(header);
+      if (isGruposOptativos) {
+        const rows = [...section.matchAll(/<tr\b([^>]*)>([\s\S]*?)<\/tr>/gi)];
+        let currentGroup: CurriculumElectiveGroup | null = null;
+        const flushGroup = () => {
+          if (!currentGroup || currentGroup.disciplines.length === 0) return;
+          if (currentGroup.total_hours <= 0) {
+            currentGroup.total_hours = currentGroup.disciplines.reduce(
+              (acc, d) => acc + d.workload_hours,
+              0,
+            );
+          }
+          electiveGroups.push(currentGroup);
+        };
+
+        for (const [, attrs, rowHtml] of rows) {
+          if (/class=["'][^"']*\bheader\b[^"']*["']/i.test(attrs)) {
+            flushGroup();
+            const groupName = stripMeta(rowHtml);
+            currentGroup = groupName
+              ? { name: groupName, min_hours: 0, total_hours: 0, disciplines: [] }
+              : null;
+            continue;
+          }
+
+          if (!currentGroup) continue;
+
+          if (/class=["'][^"']*\bcomponentes\b[^"']*["']/i.test(attrs)) {
+            const disc = parseComponentRow(rowHtml, 'Optativa', undefined, 1);
+            if (disc && !currentGroup.disciplines.some((d) => d.code === disc.code)) {
+              currentGroup.disciplines.push(disc);
+            }
+            continue;
+          }
+
+          const rowText = stripMeta(rowHtml);
+          const totalMatch = rowText.match(/CH\s+Total\s*:\s*(\d+(?:\.\d{3})*)\s*h/i);
+          if (totalMatch) {
+            currentGroup.total_hours = parseHoursNumber(totalMatch[1]);
+          }
+          const minMatch = rowText.match(/CH\s+M[ií]nima\s*:\s*(\d+(?:\.\d{3})*)\s*h/i);
+          if (minMatch) {
+            currentGroup.min_hours = parseHoursNumber(minMatch[1]);
+          }
+        }
+        flushGroup();
+        continue;
+      }
 
       const isOptativas = /Optativas/i.test(header);
       const isComplementares = /Complementares/i.test(header);
       const levelMatch = header.match(/(\d+)º?\s*N[ií]vel/i);
       const level = levelMatch ? parseInt(levelMatch[1], 10) : undefined;
 
-      const compRows = [...section.matchAll(/<tr[^>]+class=["']componentes["'][^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => m[1]);
+      const compRows = [
+        ...section.matchAll(/<tr[^>]+class=["']componentes["'][^>]*>([\s\S]*?)<\/tr>/gi),
+      ].map((m) => m[1]);
+
+      const nature: CurriculumDiscipline['nature'] = isOptativas
+        ? 'Optativa'
+        : isComplementares
+          ? 'Complementar'
+          : 'Obrigatória';
 
       for (const rowContent of compRows) {
-        const tdMatches = [...rowContent.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => decodeHtmlEntities(m[1]));
-        if (tdMatches.length >= 2) {
-          const compText = tdMatches[0].replace(/<[^>]+>/g, '').trim();
-
-          const parts = compText.split(/\s+[-–—]\s+/);
-          if (parts.length >= 2) {
-            const discCode = parts[0].trim();
-            const lastPart = parts[parts.length - 1];
-            const lastChMatch = lastPart.match(/(\d+)\s*h/i);
-            const discName = (
-              parts.length >= 3 && lastChMatch ? parts.slice(1, -1) : parts.slice(1)
-            )
-              .join(' - ')
-              .trim();
-            const chMatch = lastChMatch ?? compText.match(/(\d+)\s*h/i);
-            const ch = chMatch ? parseInt(chMatch[1], 10) : 60;
-
-            // Extrai parâmetros de ação da própria linha
-            const actionMatch = rowContent.match(/jsfcljs\(document\.getElementById\('formulario'\),\{([^}]+)\}/i);
-            let actionDict: Record<string, string> | undefined = undefined;
-            if (actionMatch) {
-              const pairs = [...actionMatch[1].matchAll(/'([^']+)':'([^']+)'/g)];
-              actionDict = {};
-              for (const [, k, v] of pairs) actionDict[k] = v;
-            }
-
-            const disc: CurriculumDiscipline = {
-              code: discCode,
-              name: discName,
-              workload_hours: ch,
-              nature: isOptativas ? 'Optativa' : isComplementares ? 'Complementar' : 'Obrigatória',
-              level,
-              prerequisites: [],
-              corequisites: [],
-              equivalences: [],
-              _action_params: actionDict,
-            };
-
-            if (isOptativas) {
-              elective.push(disc);
-            } else if (isComplementares) {
-              complementary.push(disc);
-            } else {
-              mandatory.push(disc);
-            }
-          }
+        const disc = parseComponentRow(rowContent, nature, level, 2);
+        if (!disc) continue;
+        if (isOptativas) {
+          elective.push(disc);
+        } else if (isComplementares) {
+          complementary.push(disc);
+        } else {
+          mandatory.push(disc);
         }
       }
     }
 
-    // Extrai cargas horárias oficiais da Tabela 0 do SIGAA decodificando entidades HTML e acentos
     const metadata = new Map<string, string>();
-    const stripMeta = (raw: string) =>
-      decodeHtmlEntities(raw.replace(/<[^>]+>/g, ' '))
-        .replace(/\s+/g, ' ')
-        .trim();
     const normKey = (raw: string) =>
       stripMeta(raw)
         .normalize('NFD')
@@ -340,9 +426,10 @@ export class CoursesScraper {
         .toLowerCase()
         .replace(/:+$/, '')
         .trim();
-    const metaRowRe = /<tr\b[^>]*>\s*<th\b[^>]*>([\s\S]*?)<\/th>\s*<td\b[^>]*>([\s\S]*?)<\/td>\s*<\/tr>/gi;
+    const metaScope = sections[0] || html;
+    const metaPairRe = /<th\b[^>]*>([\s\S]*?)<\/th>\s*<td\b[^>]*>([\s\S]*?)<\/td>/gi;
     let metaMatch: RegExpExecArray | null;
-    while ((metaMatch = metaRowRe.exec(html)) !== null) {
+    while ((metaMatch = metaPairRe.exec(metaScope)) !== null) {
       const key = normKey(metaMatch[1]);
       const val = stripMeta(metaMatch[2]);
       if (key && val && !metadata.has(key)) {
@@ -353,7 +440,7 @@ export class CoursesScraper {
       const val = metadata.get(key);
       if (!val) return undefined;
       const m = val.match(/(\d+(?:\.\d{3})*)\s*h/i) || val.match(/^(\d+(?:\.\d{3})*)$/);
-      return m ? parseInt(m[1].replace(/\./g, ''), 10) : undefined;
+      return m ? parseHoursNumber(m[1]) : undefined;
     };
 
     const mandatoryHours = mandatory.reduce((acc, d) => acc + d.workload_hours, 0);
@@ -380,6 +467,7 @@ export class CoursesScraper {
       mandatory_disciplines: mandatory,
       elective_disciplines: elective,
       complementary_disciplines: complementary,
+      ...(electiveGroups.length > 0 ? { elective_groups: electiveGroups } : {}),
     };
   }
 
@@ -391,8 +479,35 @@ export class CoursesScraper {
     const vsMatch = reportHtml.match(/name="javax\.faces\.ViewState"[^>]*value="([^"]+)"/i);
     const viewState = vsMatch ? vsMatch[1] : 'j_id1';
 
+    const targets: CurriculumDiscipline[] = [
+      ...structure.mandatory_disciplines,
+      ...(structure.elective_groups || []).flatMap((g) => g.disciplines),
+    ];
+
+    const applyParsed = (disc: CurriculumDiscipline, parsed: ParsedComponentDetails) => {
+      if (parsed.prerequisites_raw) {
+        disc.prerequisites_raw = parsed.prerequisites_raw;
+        disc.prerequisites = parsed.prerequisites;
+      }
+      if (parsed.corequisites_raw) {
+        disc.corequisites_raw = parsed.corequisites_raw;
+        disc.corequisites = parsed.corequisites;
+      }
+      if (parsed.equivalences_raw) {
+        disc.equivalences_raw = parsed.equivalences_raw;
+        disc.equivalences = parsed.equivalences;
+      }
+    };
+
+    const parsedByCode = new Map<string, ParsedComponentDetails>();
     let count = 0;
-    for (const disc of structure.mandatory_disciplines) {
+
+    for (const disc of targets) {
+      const cached = parsedByCode.get(disc.code);
+      if (cached) {
+        applyParsed(disc, cached);
+        continue;
+      }
       if (maxEnrich > 0 && count >= maxEnrich) break;
       if (!disc._action_params) continue;
 
@@ -416,24 +531,19 @@ export class CoursesScraper {
         this.jar.update(detailRes.headers);
         const detailHtmlRaw = await detailRes.text();
         const parsed = parseComponentDetailsHtml(detailHtmlRaw, structure.code);
-
-        if (parsed.prerequisites_raw) {
-          disc.prerequisites_raw = parsed.prerequisites_raw;
-          disc.prerequisites = parsed.prerequisites;
-        }
-        if (parsed.corequisites_raw) {
-          disc.corequisites_raw = parsed.corequisites_raw;
-          disc.corequisites = parsed.corequisites;
-        }
-        if (parsed.equivalences_raw) {
-          disc.equivalences_raw = parsed.equivalences_raw;
-          disc.equivalences = parsed.equivalences;
-        }
+        parsedByCode.set(disc.code, parsed);
+        applyParsed(disc, parsed);
         count++;
-        // Pausa breve
         await new Promise((r) => setTimeout(r, 150));
       } catch {
         // Degradação elegante
+      }
+    }
+
+    if (parsedByCode.size > 0) {
+      for (const disc of structure.elective_disciplines) {
+        const cached = parsedByCode.get(disc.code);
+        if (cached) applyParsed(disc, cached);
       }
     }
   }

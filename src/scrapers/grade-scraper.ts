@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
@@ -21,6 +22,104 @@ export interface SemesterOption {
   period: string;
   label: string;
   is_current?: boolean;
+  has_classes?: boolean;
+}
+
+export interface ScraperCalendarHint {
+  year: string;
+  period: string;
+  periodoLetivo?: { fim?: string };
+  periodoAulas?: { fim?: string };
+}
+
+function getBrasiliaDateIso(refDate: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  }).format(refDate);
+}
+
+function formatScraperSemesterLabel(year: string, period: string): string {
+  return period === "4"
+    ? `${year} • Férias de Verão`
+    : `${year} • ${period}º semestre`;
+}
+
+function getCalendarHintEndIso(cal?: ScraperCalendarHint): string | null {
+  return cal?.periodoLetivo?.fim || cal?.periodoAulas?.fim || null;
+}
+
+export function filterPublishableSemesters(
+  candidates: SemesterOption[],
+  semestersSummary: Record<
+    string,
+    { total_disciplines: number; total_classes: number }
+  >,
+  calendars: ScraperCalendarHint[] = [],
+  refDate: Date = new Date(),
+): SemesterOption[] {
+  const todayIso = getBrasiliaDateIso(refDate);
+  const calByKey = new Map<string, ScraperCalendarHint>();
+  for (const cal of calendars) {
+    calByKey.set(`${cal.year}-${cal.period}`, cal);
+  }
+
+  const currentSem = candidates.find((s) => s.is_current);
+  const withClasses = candidates
+    .filter((s) => s.period === "1" || s.period === "2" || s.period === "4")
+    .filter((s) => (semestersSummary[s.value]?.total_disciplines ?? 0) > 0)
+    .map((s) => ({
+      ...s,
+      label: formatScraperSemesterLabel(s.year, s.period),
+      has_classes: true,
+    }));
+
+  const activeOnly = withClasses.filter((s) => {
+    const cal = calByKey.get(s.value);
+    const endIso = getCalendarHintEndIso(cal);
+    if (endIso && todayIso > endIso) return false;
+
+    // Descarta semestres regulares anteriores ao semestre corrente (ex.: 2026.1 durante 2026.2)
+    if (
+      currentSem &&
+      s.period !== "4" &&
+      !s.is_current &&
+      (Number(s.year) < Number(currentSem.year) ||
+        (Number(s.year) === Number(currentSem.year) &&
+          Number(s.period) < Number(currentSem.period)))
+    ) {
+      return false;
+    }
+
+    return true;
+  });
+
+  const result = activeOnly.length > 0 ? activeOnly : withClasses;
+  return result.sort(
+    (a, b) =>
+      Number(a.year) - Number(b.year) || Number(a.period) - Number(b.period),
+  );
+}
+
+async function loadCalendarHints(outDir: string): Promise<ScraperCalendarHint[]> {
+  const localCandidates = [
+    path.join(outDir, "calendars.json"),
+    path.resolve("public", "data", "calendars.json"),
+  ];
+  for (const filePath of localCandidates) {
+    try {
+      const raw = JSON.parse(await fs.readFile(filePath, "utf-8"));
+      if (Array.isArray(raw) && raw.length > 0) return raw;
+    } catch {}
+  }
+  try {
+    const out = execFileSync("git", ["show", "origin/gh-pages:data/calendars.json"], {
+      maxBuffer: 10 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    }).toString("utf-8");
+    const raw = JSON.parse(out);
+    if (Array.isArray(raw) && raw.length > 0) return raw;
+  } catch {}
+  return [];
 }
 
 export interface ScrapedClass {
@@ -253,14 +352,18 @@ export class GradeScraper {
     return departments;
   }
 
-  parseSemesters(html: string): SemesterOption[] {
+  parseSemesters(
+    html: string,
+    refDate: Date = new Date(),
+    calendars: ScraperCalendarHint[] = [],
+  ): SemesterOption[] {
     const anoMatch = html.match(
       /<input[^>]+name="formTurma:inputAno"[^>]+value="([^"]+)"/i,
     );
     const currentYear = anoMatch
       ? anoMatch[1].trim()
-      : String(new Date().getFullYear());
-    const yNum = parseInt(currentYear, 10) || new Date().getFullYear();
+      : String(refDate.getFullYear());
+    const yNum = parseInt(currentYear, 10) || refDate.getFullYear();
 
     const periodoMatch = html.match(
       /<select[^>]+name="formTurma:inputPeriodo"[^>]*>([\s\S]*?)<\/select>/i,
@@ -277,12 +380,6 @@ export class GradeScraper {
       }
     }
 
-    // Na UnB:
-    // - Semestres regulares são apenas 1 e 2.
-    // - Semestre 3 NÃO existe na instituição.
-    // - Semestre 4 (férias de verão / turmas de versão) entra quando divulgado e ativo no SIGAA.
-    // - Regra: exibir todas as opções válidas do select do SIGAA (1, 2 e 4 quando ofertados)
-    //   e sempre garantir o próximo semestre regular (ex: 2026 • 2, 2026 • 4 e 2027 • 1).
     const validPeriods = new Set(["1", "2", "4"]);
     const semesters: SemesterOption[] = [];
 
@@ -296,7 +393,7 @@ export class GradeScraper {
           value: `${currentYear}-${period}`,
           year: currentYear,
           period,
-          label: `${currentYear} • ${period}º semestre`,
+          label: formatScraperSemesterLabel(currentYear, period),
           is_current: period === selectedPeriod,
         });
       }
@@ -310,12 +407,36 @@ export class GradeScraper {
         value: `${currentYear}-${currentPeriod}`,
         year: currentYear,
         period: currentPeriod,
-        label: `${currentYear} • ${currentPeriod}º semestre`,
+        label: formatScraperSemesterLabel(currentYear, currentPeriod),
         is_current: true,
       });
     } else if (!semesters.some((s) => s.is_current)) {
       const current = semesters.find((s) => s.period === currentPeriod);
       if (current) current.is_current = true;
+    }
+
+    // Na virada de ano (SIGAA já em Y.1), o verão (Y-1).4 ainda acontece em Jan–Fev de Y.
+    if (currentPeriod === "1") {
+      const prevYear = String(yNum - 1);
+      const prevSummerKey = `${prevYear}-4`;
+      const prevSummerCal = calendars.find(
+        (c) => c.year === prevYear && c.period === "4",
+      );
+      const endIso = getCalendarHintEndIso(prevSummerCal);
+      const todayIso = getBrasiliaDateIso(refDate);
+      const isPrevSummerActive = endIso
+        ? todayIso <= endIso
+        : refDate.getMonth() <= 2;
+
+      if (isPrevSummerActive && !semesters.some((s) => s.value === prevSummerKey)) {
+        semesters.push({
+          value: prevSummerKey,
+          year: prevYear,
+          period: "4",
+          label: formatScraperSemesterLabel(prevYear, "4"),
+          is_current: false,
+        });
+      }
     }
 
     const nextPeriod: { year: string; period: string } =
@@ -328,12 +449,11 @@ export class GradeScraper {
         value: nextValue,
         year: nextPeriod.year,
         period: nextPeriod.period,
-        label: `${nextPeriod.year} • ${nextPeriod.period}º semestre`,
+        label: formatScraperSemesterLabel(nextPeriod.year, nextPeriod.period),
         is_current: false,
       });
     }
 
-    // Ordem cronológica estável no dropdown (2026-1, 2026-2, 2026-4, 2027-1)
     return semesters.sort(
       (a, b) =>
         Number(a.year) - Number(b.year) || Number(a.period) - Number(b.period),
@@ -1155,6 +1275,7 @@ async function main() {
   await fs.mkdir(outDir, { recursive: true });
 
   const scraper = new GradeScraper();
+  const calendarHints = await loadCalendarHints(outDir);
   let departments: Department[] = [];
   let semesters: SemesterOption[] = [];
   let usedFallbackDepartments = false;
@@ -1162,9 +1283,9 @@ async function main() {
   try {
     const initialHtml = await scraper.initSession();
     departments = scraper.parseDepartments(initialHtml);
-    semesters = scraper.parseSemesters(initialHtml);
+    semesters = scraper.parseSemesters(initialHtml, new Date(), calendarHints);
     console.log(
-      `[GradeScraper] ${departments.length} departamentos e ${semesters.length} opções de semestres obtidos do SIGAA.`,
+      `[GradeScraper] ${departments.length} departamentos e ${semesters.length} semestres candidatos obtidos do SIGAA.`,
     );
   } catch (err) {
     if (isFullRun) {
@@ -1301,6 +1422,20 @@ async function main() {
     semestersSummary,
   });
 
+  const publishedSemesters = scrapeAllSemesters
+    ? filterPublishableSemesters(
+        targetSemesters,
+        semestersSummary,
+        calendarHints,
+      )
+    : targetSemesters.map((s) => ({
+        ...s,
+        label: formatScraperSemesterLabel(s.year, s.period),
+        has_classes: (semestersSummary[s.value]?.total_disciplines ?? 0) > 0,
+      }));
+  const finalSemesters =
+    publishedSemesters.length > 0 ? publishedSemesters : targetSemesters;
+
   // Salva apenas depois de validar que a coleta não está vazia nem em fallback
   const deptPath = path.join(outDir, "departments.json");
   await fs.writeFile(deptPath, JSON.stringify(departments, null, 2), "utf-8");
@@ -1309,12 +1444,12 @@ async function main() {
   );
 
   const semPath = path.join(outDir, "semesters.json");
-  await fs.writeFile(semPath, JSON.stringify(semesters, null, 2), "utf-8");
+  await fs.writeFile(semPath, JSON.stringify(finalSemesters, null, 2), "utf-8");
   console.log(
-    `[GradeScraper] Salvo: ${semPath} (${semesters.length} semestres)`,
+    `[GradeScraper] Salvo: ${semPath} (${finalSemesters.length} semestres publicados)`,
   );
 
-  for (const sem of targetSemesters) {
+  for (const sem of finalSemesters) {
     const semDisciplines = collectedBySemester.get(sem.value) ?? [];
     const semClassesPath = path.join(outDir, `classes-${sem.value}.json`);
     await fs.writeFile(
@@ -1349,7 +1484,7 @@ async function main() {
     scraped_at: new Date().toISOString(),
     year: primarySemester.year,
     period: primarySemester.period,
-    semesters,
+    semesters: finalSemesters,
     semesters_summary: semestersSummary,
     total_departments: departments.length,
     total_disciplines: primaryDisciplines.length,
@@ -1370,7 +1505,7 @@ async function main() {
         const legacyClassesPath = path.join(outDir, "classes.json");
         await fs.copyFile(legacyClassesPath, path.join(publicDataDir, "classes.json"));
       }
-      for (const sem of targetSemesters) {
+      for (const sem of finalSemesters) {
         const semFile = `classes-${sem.value}.json`;
         await fs.copyFile(
           path.join(outDir, semFile),

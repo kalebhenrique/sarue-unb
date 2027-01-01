@@ -90,7 +90,7 @@ export const AppBootSkeleton: React.FC = () => (
             </div>
 
             {/* Desktop — Título da página ("Início") */}
-            <Skeleton className="hidden md:block h-7 w-40" />
+            <Skeleton className="hidden md:block h-8 w-40" />
 
             {/* Mobile — Toolbar compacta em 1 linha (busca + botão de filtros) */}
             <div className="flex md:hidden items-center gap-2">

@@ -93,6 +93,15 @@ impl IndexedCurricula {
                     }
                 }
             }
+            for group in &c.elective_groups {
+                for d in &group.disciplines {
+                    if !d.code.is_empty() && !d.name.is_empty() {
+                        discipline_names
+                            .entry(d.code.trim().to_uppercase())
+                            .or_insert_with(|| d.name.clone());
+                    }
+                }
+            }
         }
 
         Self {
@@ -221,6 +230,8 @@ pub struct SemesterOption {
     pub label: String,
     #[serde(default)]
     pub is_current: bool,
+    #[serde(default)]
+    pub has_classes: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
@@ -354,6 +365,19 @@ pub struct CurriculumDiscipline {
     pub equivalences_raw: Option<String>,
     #[serde(default)]
     pub equivalences: Vec<String>,
+    #[serde(default)]
+    pub last_offered: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct CurriculumElectiveGroup {
+    pub name: String,
+    #[serde(default)]
+    pub min_hours: u32,
+    #[serde(default)]
+    pub total_hours: u32,
+    #[serde(default)]
+    pub disciplines: Vec<CurriculumDiscipline>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -370,11 +394,19 @@ pub struct CurriculumStructure {
     #[serde(default)]
     pub total_hours: Option<u32>,
     #[serde(default)]
+    pub min_elective_hours: Option<u32>,
+    #[serde(default)]
+    pub max_elective_hours: Option<u32>,
+    #[serde(default)]
+    pub min_complementary_hours: Option<u32>,
+    #[serde(default)]
     pub mandatory_disciplines: Vec<CurriculumDiscipline>,
     #[serde(default)]
     pub elective_disciplines: Vec<CurriculumDiscipline>,
     #[serde(default)]
     pub complementary_disciplines: Vec<CurriculumDiscipline>,
+    #[serde(default)]
+    pub elective_groups: Vec<CurriculumElectiveGroup>,
 }
 
 /// Resumo leve de uma estrutura curricular (~65 KB para toda a UnB vs ~25.5 MB com 189k disciplinas).
@@ -809,15 +841,23 @@ impl SigaaGradeScraper {
         Ok(Some(indexed))
     }
 
+    pub async fn with_semester_offer<R>(
+        year: &str,
+        period: &str,
+        f: impl FnOnce(&[ScrapedDiscipline]) -> R,
+    ) -> Result<R, String> {
+        match Self::load_indexed_classes(year, period).await? {
+            Some(indexed) => Ok(f(&indexed.all)),
+            None => Ok(f(&[])),
+        }
+    }
+
     /// Executa uma função de leitura sobre todas as turmas do semestre atual sem clonar os 7.4 MB.
     pub async fn with_current_semester_offer<R>(
         f: impl FnOnce(&[ScrapedDiscipline]) -> R,
     ) -> Result<R, String> {
         let (year, period) = Self::resolve_current_semester().await;
-        match Self::load_indexed_classes(&year, &period).await? {
-            Some(indexed) => Ok(f(&indexed.all)),
-            None => Ok(f(&[])),
-        }
+        Self::with_semester_offer(&year, &period, f).await
     }
 
     /// Obtém as turmas ofertadas para o semestre `(year, period)` filtrando pelo ID do departamento
@@ -1338,6 +1378,11 @@ impl SigaaGradeScraper {
     /// Catálogo semente de disciplinas para contingência offline
     pub fn fallback_disciplines_for_dept(dept_id: &str) -> Vec<ScrapedDiscipline> {
         match dept_id {
+            "ALL" | "all" | "" | "*" => {
+                let mut all = Self::fallback_disciplines_for_dept("508");
+                all.extend(Self::fallback_disciplines_for_dept("518"));
+                all
+            }
             "508" => vec![
                 ScrapedDiscipline {
                     code: "CIC0004".into(),
@@ -1622,6 +1667,9 @@ impl SigaaGradeScraper {
             status: "Ativa".to_string(),
             shift: Some("Diurno".to_string()),
             total_hours: Some(3000),
+            min_elective_hours: None,
+            max_elective_hours: None,
+            min_complementary_hours: None,
             mandatory_disciplines: vec![
                 CurriculumDiscipline {
                     code: "CIC0004".to_string(),
@@ -1635,6 +1683,7 @@ impl SigaaGradeScraper {
                     corequisites: vec![],
                     equivalences_raw: None,
                     equivalences: vec![],
+                    last_offered: None,
                 },
                 CurriculumDiscipline {
                     code: "MAT0025".to_string(),
@@ -1648,10 +1697,12 @@ impl SigaaGradeScraper {
                     corequisites: vec![],
                     equivalences_raw: None,
                     equivalences: vec![],
+                    last_offered: None,
                 },
             ],
             elective_disciplines: vec![],
             complementary_disciplines: vec![],
+            elective_groups: vec![],
         }]
     }
 }
@@ -1704,7 +1755,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_scrape_department_classes_fallback() {
-        let disc = SigaaGradeScraper::scrape_department_classes("508", "2026", "2")
+        let (year, period) = SigaaGradeScraper::resolve_current_semester().await;
+        let disc = SigaaGradeScraper::scrape_department_classes("508", &year, &period)
             .await
             .unwrap();
         assert!(!disc.is_empty());
@@ -1716,7 +1768,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_scrape_department_classes_all() {
-        let disc = SigaaGradeScraper::scrape_department_classes("ALL", "2026", "2")
+        let (year, period) = SigaaGradeScraper::resolve_current_semester().await;
+        let disc = SigaaGradeScraper::scrape_department_classes("ALL", &year, &period)
             .await
             .unwrap();
         assert!(!disc.is_empty());

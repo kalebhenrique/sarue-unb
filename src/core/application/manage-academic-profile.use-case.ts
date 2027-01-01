@@ -116,16 +116,25 @@ export class ManageAcademicProfileUseCase {
     } else {
       // Estado desejado = inverso do que a UI mostra agora
       const desiredCompleted = !isEffectivelyCompleted;
+      const wasManuallyCompleted = manualCompleted.has(normCode);
+      const wasManuallyUncompleted = manualUncompleted.has(normCode);
 
       // A decisão parte do zero: as duas marcas deste código saem primeiro
       manualCompleted.delete(normCode);
       manualUncompleted.delete(normCode);
 
-      // Só precisa de marca se o desejado divergir do natural do histórico —
-      // assim o reset (ou uma nova alternância) devolve o estado puro do SIGAA
-      if (desiredCompleted && !isOriginallyCompleted) {
+      // Só precisa de marca se o desejado divergir do natural do histórico
+      // (incluindo disciplinas concluídas via equivalência)
+      if (
+        desiredCompleted &&
+        !isOriginallyCompleted &&
+        !wasManuallyUncompleted
+      ) {
         manualCompleted.add(normCode);
-      } else if (!desiredCompleted && isOriginallyCompleted) {
+      } else if (
+        !desiredCompleted &&
+        (isOriginallyCompleted || !wasManuallyCompleted)
+      ) {
         manualUncompleted.add(normCode);
       }
     }
@@ -261,9 +270,11 @@ export class ManageAcademicProfileUseCase {
     profile: StudentAcademicProfile;
     matchedCurriculum?: CurriculumStructure;
     historyPdfMissing: boolean;
+    historyBlockedByProcessing: boolean;
   }> {
     const rawRes = await this.repo.fetchSigaaHistory(creds);
     const historyPdfMissing = !rawRes.pdfText?.trim() && !rawRes.pdfBase64?.trim();
+    const historyBlockedByProcessing = Boolean(rawRes.historyBlockedByProcessing);
 
     const { curriculaCatalog, usedFullCatalog } = await this.resolveCurriculaCatalog(
       rawRes.curso,
@@ -389,13 +400,13 @@ export class ManageAcademicProfileUseCase {
           window.localStorage.getItem('unb_vault_cleared_v1') === 'true' ||
           window.localStorage.getItem('unb_cleared_sigaa_v1') === 'true'
         ) {
-          return { ...parseResult, historyPdfMissing };
+          return { ...parseResult, historyPdfMissing, historyBlockedByProcessing };
         }
       } catch {}
     }
 
     await this.repo.saveProfile(parseResult.profile);
-    return { ...parseResult, historyPdfMissing };
+    return { ...parseResult, historyPdfMissing, historyBlockedByProcessing };
   }
 
   /**

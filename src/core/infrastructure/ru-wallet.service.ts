@@ -9,9 +9,10 @@ import { getDatabase } from './sqlite-feed.repo';
 import type {
   StudentWalletSyncPayload,
   RuStatementEntry,
+  RuStatementStatus,
 } from './bindings';
 
-export type { StudentWalletSyncPayload, RuStatementEntry };
+export type { StudentWalletSyncPayload, RuStatementEntry, RuStatementStatus };
 
 export const CAMPUS_STORAGE_KEY = 'sarue_ru_campus_v1';
 const WALLET_ROW_ID = 'current';
@@ -590,6 +591,9 @@ export async function fetchAndCacheStudentWallet(
           res.data.ruEntries.length > 0
             ? res.data.ruEntries
             : (cached.payload?.ruEntries ?? []),
+        ruStatementStatus:
+          res.data.ruStatementStatus ??
+          (res.data.ruBalance !== null ? 'ok' : null),
       };
     } else if (res.status === 'error') {
       throw new Error(res.error);
@@ -623,6 +627,7 @@ export async function fetchAndCacheStudentWallet(
           amount: 36.6,
         },
       ],
+      ruStatementStatus: 'ok',
     };
   }
 

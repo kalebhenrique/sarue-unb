@@ -6,8 +6,10 @@ import {
   useDragControls,
   useReducedMotion,
 } from "motion/react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useBackHandler } from "@/lib/android-back";
+import { Button } from "./button";
 
 export interface BottomSheetProps extends Omit<
   React.ComponentPropsWithoutRef<"div">,
@@ -22,6 +24,7 @@ export interface BottomSheetProps extends Omit<
   onClose: () => void;
   children: React.ReactNode;
   showHandle?: boolean;
+  showCloseButton?: boolean;
   dragOnlyOnHandle?: boolean;
   backdrop?: boolean;
   /** Eleva a camada (backdrop z-[60], sheet z-[70]) para sheets sobre outros modais/sheets. */
@@ -40,6 +43,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   onClose,
   children,
   showHandle = true,
+  showCloseButton = false,
   dragOnlyOnHandle = true,
   backdrop = true,
   elevated = false,
@@ -108,20 +112,39 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           )}
           {...rest}
         >
-          {showHandle && (
+          {(showHandle || showCloseButton) && (
             <div
               onPointerDown={
-                dragOnlyOnHandle
+                showHandle && dragOnlyOnHandle
                   ? (event) => dragControls.start(event)
                   : undefined
               }
               className={cn(
-                "w-full shrink-0 pt-2.5 pb-2.5 flex justify-center cursor-grab active:cursor-grabbing",
-                dragOnlyOnHandle && "touch-none",
+                "relative w-full shrink-0 flex items-center justify-center",
+                showHandle && "cursor-grab active:cursor-grabbing",
+                showCloseButton ? "min-h-12 px-3 py-2" : "pt-2.5 pb-2.5",
+                showHandle && dragOnlyOnHandle && "touch-none",
                 handleClassName,
               )}
             >
-              <div className="w-10 h-1.5 rounded-full bg-neutral-400" />
+              {showHandle && (
+                <div className="w-10 h-1.5 rounded-full bg-neutral-400" />
+              )}
+              {showCloseButton && (
+                <div className="absolute right-3 inset-y-0 flex items-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={onClose}
+                    aria-label="Fechar"
+                    className="relative h-8 w-8 p-0 rounded-xl after:content-[''] after:absolute after:-inset-2"
+                  >
+                    <X className="w-4 h-4 stroke-[2.5]" />
+                  </Button>
+                </div>
+              )}
             </div>
           )}
           {children}

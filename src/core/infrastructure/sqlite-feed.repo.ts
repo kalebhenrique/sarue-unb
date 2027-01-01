@@ -685,6 +685,7 @@ export class SqliteFeedRepository implements IFeedRepository {
 
   async saveCourses(newCourses: Course[]): Promise<void> {
     const hasTeamsCourses = newCourses.some((c) => c.platform === 'teams');
+    const hasSigaaCourses = newCourses.some((c) => c.platform === 'sigaa');
     if (hasTeamsCourses) {
       for (const [id, existing] of inMemoryCourses.entries()) {
         if (existing.platform === 'teams') {
@@ -712,6 +713,17 @@ export class SqliteFeedRepository implements IFeedRepository {
       for (const [id, existing] of inMemoryCourses.entries()) {
         if (existing.platform === 'sigaa' && existing.documents !== undefined) {
           prevDocsByCourseId.set(id, new Set(existing.documents.map((d) => d.id)));
+        }
+      }
+    }
+
+    if (hasSigaaCourses) {
+      const nextSigaaIds = new Set(
+        newCourses.filter((c) => c.platform === 'sigaa').map((c) => c.id),
+      );
+      for (const [id, existing] of inMemoryCourses.entries()) {
+        if (existing.platform === 'sigaa' && !nextSigaaIds.has(id)) {
+          inMemoryCourses.delete(id);
         }
       }
     }
@@ -781,6 +793,17 @@ export class SqliteFeedRepository implements IFeedRepository {
               id, code, name, semester, platform, professor, classroom, schedule, turma, unread_count, pending_assignments_count, url, absences, max_absences, teaching_plan, documents
             ) VALUES ${valuesPlaceholders}`,
             params
+          );
+        }
+
+        if (hasSigaaCourses) {
+          const sigaaIds = newCourses
+            .filter((c) => c.platform === 'sigaa')
+            .map((c) => c.id);
+          const placeholders = sigaaIds.map((_, idx) => `$${idx + 1}`).join(', ');
+          await db.execute(
+            `DELETE FROM courses WHERE platform = 'sigaa' AND id NOT IN (${placeholders});`,
+            sigaaIds
           );
         }
 

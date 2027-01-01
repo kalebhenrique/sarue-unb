@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   ParseHistoricoUseCase,
   GetFlowchartUseCase,
+  formatElectiveGroupName,
+  isDisciplineDiscontinued,
   ManageAcademicProfileUseCase,
   hasImportedTranscriptProfile,
   resolveCurriculumByAdmissionYear,
@@ -9,6 +11,9 @@ import {
   type CurriculumStructure,
 } from '@/core';
 import { InMemoryAcademicProfileRepository } from '../infrastructure/in-memory-academic-profile.repo';
+import { mapCurriculumStructureDto } from '../infrastructure/mappers/curriculum.mapper';
+import { normalizeCurriculumStructure } from '../infrastructure/persistence-codec';
+import { computeFlowchartLayout } from '../../components/my-course/flowchart-layout';
 
 const MOCK_HISTORICO_TEXT = `
 Histórico Escolar - Emitido em: 08/10/2026 às 00:19
@@ -908,6 +913,14 @@ Componentes Curriculares Cursados/Cursando
       const u4 = await manageUseCase.toggleDiscipline('MAT0026', true);
       expect(u4.manualCompletedCodes).toEqual([]);
       expect(u4.manualUncompletedCodes).toEqual([]);
+
+      // Disciplina concluída via equivalência (não está diretamente em completedDisciplines):
+      // desmarcar adiciona em manualUncompletedCodes, e remarcar limpa de volta ao natural
+      const u5 = await manageUseCase.toggleDiscipline('ENE0058', true);
+      expect(u5.manualUncompletedCodes).toContain('ENE0058');
+      const u6 = await manageUseCase.toggleDiscipline('ENE0058', false);
+      expect(u6.manualUncompletedCodes).toEqual([]);
+      expect(u6.manualCompletedCodes).toEqual([]);
     });
 
     it('deve restaurar exatamente o estado do SIGAA ao resetar (cursando volta a cursar)', async () => {
@@ -1143,12 +1156,14 @@ Componentes Curriculares Cursados/Cursando
         ira: 4.5,
         pdfText: undefined,
         pdfBase64: undefined,
+        historyBlockedByProcessing: true,
       });
 
       const useCase = new ManageAcademicProfileUseCase(repo);
       const result = await useCase.syncWithSigaa({ matricula: '202000000', senha: '123' });
 
       expect(result.historyPdfMissing).toBe(true);
+      expect(result.historyBlockedByProcessing).toBe(true);
       expect(result.profile.completedDisciplines.length).toBe(2);
       expect(result.profile.completedDisciplines.map((d) => d.code)).toEqual(['CIC0004', 'MAT0025']);
       expect(result.profile.ira).toBe(4.5);
@@ -1435,6 +1450,511 @@ Componentes Curriculares Cursados/Cursando
       const manualPctFlow = getFlowchart.execute(manualCurriculum, afterManualPct);
       expect(manualPctFlow.metrics.percentualIntegralizado).toBe(35.5);
       expect(manualPctFlow.metrics.isSimulated).toBe(false);
+    });
+
+    it('calcula progresso de Cadeias Seletivas, respeita pré-requisitos e evita dupla contagem de optativas', () => {
+      const letrasCurriculum: CurriculumStructure = {
+        id: '20104348',
+        courseId: '414813',
+        courseName: 'LETRAS - TRADUÇÃO - FRANCÊS',
+        code: '4529/2',
+        status: 'Ativa',
+        totalHours: 2700,
+        minElectiveHours: 1350,
+        minComplementaryHours: 0,
+        mandatoryDisciplines: [
+          {
+            code: 'LET0798',
+            name: 'LÍNGUA FRANCESA 5',
+            workloadHours: 60,
+            level: 5,
+            nature: 'Obrigatória',
+            prerequisites: [],
+            equivalences: [],
+          },
+        ],
+        electiveDisciplines: [
+          {
+            code: 'LET0222',
+            name: 'PRÁTICA DE TRADUÇÃO FRANCÊS-PORTUGUÊS: TEXTOS ECONÔMICOS',
+            workloadHours: 60,
+            nature: 'Optativa',
+            prerequisites: ['LET0798'],
+            equivalences: [],
+          },
+          {
+            code: 'LET0526',
+            name: 'PRÁTICA DE TRADUÇÃO FRANCÊS-PORTUGUÊS: TEXTOS ENSAÍSTICOS',
+            workloadHours: 60,
+            nature: 'Optativa',
+            prerequisites: [],
+            equivalences: [],
+          },
+          {
+            code: 'LET0101',
+            name: 'LÍNGUA ALEMÃ 1',
+            workloadHours: 60,
+            nature: 'Optativa',
+            prerequisites: [],
+            equivalences: [],
+          },
+        ],
+        complementaryDisciplines: [],
+        electiveGroups: [
+          {
+            name: 'CADEIA SELETIVA PRÁTICAS DE TRADUÇÃO FRANCÊS-PORTUGUÊS',
+            minHours: 120,
+            totalHours: 360,
+            disciplines: [
+              {
+                code: 'LET0222',
+                name: 'PRÁTICA DE TRADUÇÃO FRANCÊS-PORTUGUÊS: TEXTOS ECONÔMICOS',
+                workloadHours: 60,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: [],
+              },
+              {
+                code: 'LET0526',
+                name: 'PRÁTICA DE TRADUÇÃO FRANCÊS-PORTUGUÊS: TEXTOS ENSAÍSTICOS',
+                workloadHours: 60,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: [],
+              },
+            ],
+          },
+          {
+            name: 'CADEIA SELETIVA LÍNGUAS ESTRANGEIRAS 1',
+            minHours: 60,
+            totalHours: 360,
+            disciplines: [
+              {
+                code: 'LET0101',
+                name: 'LÍNGUA ALEMÃ 1',
+                workloadHours: 60,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: [],
+              },
+            ],
+          },
+        ],
+      };
+
+      const profile: StudentAcademicProfile = {
+        matricula: '261000001',
+        courseName: 'LETRAS - TRADUÇÃO - FRANCÊS',
+        level: 'GRADUAÇÃO',
+        admissionYear: '2026.1',
+        curriculumCode: '4529/2',
+        completedDisciplines: [
+          {
+            code: 'LET0101',
+            name: 'LÍNGUA ALEMÃ 1',
+            workloadHours: 60,
+            grade: 'SS',
+            situation: 'APR',
+            isCompleted: true,
+          },
+          {
+            code: 'LET0526',
+            name: 'PRÁTICA DE TRADUÇÃO FRANCÊS-PORTUGUÊS: TEXTOS ENSAÍSTICOS',
+            workloadHours: 60,
+            situation: 'MATR',
+            isCompleted: false,
+          },
+        ],
+        manualCompletedCodes: [],
+        manualUncompletedCodes: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      const getFlowchart = new GetFlowchartUseCase();
+      const flow = getFlowchart.execute(letrasCurriculum, profile);
+
+      expect(flow.electiveGroups).toHaveLength(2);
+      const [linguas, praticas] = flow.electiveGroups!;
+
+      expect(praticas.completedHours).toBe(0);
+      expect(praticas.inProgressHours).toBe(60);
+      expect(praticas.isCompleted).toBe(false);
+      // LET0222 herda o pré-requisito LET0798 de electiveDisciplines e fica bloqueada
+      expect(praticas.disciplines.find((d) => d.code === 'LET0222')?.status).toBe('locked');
+      expect(praticas.disciplines.find((d) => d.code === 'LET0526')?.status).toBe('in_progress');
+
+      expect(linguas.completedHours).toBe(60);
+      expect(linguas.isCompleted).toBe(true);
+      // Sem dupla contagem: apenas 60h de optativas concluídas (LET0101), não 120h
+      expect(flow.metrics.completedHours).toBe(60);
+
+      // Simulação manual atualiza a cadeia e a integralização sem dupla contagem
+      const simulatedProfile: StudentAcademicProfile = {
+        ...profile,
+        manualCompletedCodes: ['LET0798', 'LET0222', 'LET0526'],
+      };
+      const simFlow = getFlowchart.execute(letrasCurriculum, simulatedProfile);
+      const simPraticas = simFlow.electiveGroups!.find((g) => g.name.includes('PRÁTICAS'))!;
+      expect(simPraticas.completedHours).toBe(120);
+      expect(simPraticas.isCompleted).toBe(true);
+      expect(simFlow.metrics.completedHours).toBe(240);
+    });
+
+    it('propaga elective_groups nos mappers e mantém compatibilidade com JSONs legados sem o campo', () => {
+      const mapped = mapCurriculumStructureDto({
+        id: '20104348',
+        course_id: '414813',
+        course_name: 'LETRAS - TRADUÇÃO - FRANCÊS',
+        code: '4529/2',
+        status: 'Ativa',
+        total_hours: 2700,
+        min_elective_hours: 1350,
+        elective_groups: [
+          {
+            name: 'CADEIA SELETIVA LÍNGUAS ESTRANGEIRAS 1',
+            min_hours: 60,
+            total_hours: 360,
+            disciplines: [
+              {
+                code: 'LET0101',
+                name: 'LÍNGUA ALEMÃ 1',
+                workload_hours: 60,
+                nature: 'Optativa',
+              },
+            ],
+          },
+        ],
+      });
+
+      expect(mapped.electiveGroups).toHaveLength(1);
+      expect(mapped.electiveGroups![0].minHours).toBe(60);
+
+      const roundTripped = normalizeCurriculumStructure(mapped);
+      expect(roundTripped?.electiveGroups).toHaveLength(1);
+
+      const legacy = mapCurriculumStructureDto({
+        id: '1',
+        course_id: '2',
+        course_name: 'CIÊNCIA DA COMPUTAÇÃO',
+        code: '1856/2',
+        status: 'Ativa',
+      });
+      expect(legacy.electiveGroups).toBeUndefined();
+
+      expect(
+        formatElectiveGroupName(
+          'CADEIA SELETIVA PRÁTICAS DE TRADUÇÃO FRANCÊS-PORTUGUÊS',
+        ),
+      ).toBe('PRÁTICAS DE TRADUÇÃO FRANCÊS-PORTUGUÊS');
+      expect(
+        formatElectiveGroupName('4529/1 - CADEIA SELETIVA EIXO COMPLEMENTAR'),
+      ).toBe('EIXO COMPLEMENTAR');
+    });
+
+    it('filtra disciplinas descontinuadas nas cadeias, ordena naturalmente, sinaliza obrigatórias e integra slots no layout do Mapa', () => {
+      expect(isDisciplineDiscontinued('1998.1', '2016', true, 2026)).toBe(true);
+      expect(isDisciplineDiscontinued('2016.1', '2016', true, 2026)).toBe(true);
+      expect(isDisciplineDiscontinued(undefined, '2016', true, 2026)).toBe(true);
+      expect(isDisciplineDiscontinued(undefined, '2026', true, 2026)).toBe(false);
+      expect(isDisciplineDiscontinued('2025.1', '2016', true, 2026)).toBe(false);
+      expect(isDisciplineDiscontinued('2027.1', '2016', true, 2026)).toBe(false);
+
+      const engCurriculum: CurriculumStructure = {
+        id: '354',
+        courseId: '414610',
+        courseName: 'ENGENHARIA DE COMPUTAÇÃO',
+        code: '1741/1',
+        createdYear: '2016',
+        status: 'Inativa',
+        totalHours: 3480,
+        minElectiveHours: 1500,
+        mandatoryDisciplines: [
+          {
+            code: 'ENE0039',
+            name: 'SISTEMAS DIGITAIS',
+            workloadHours: 60,
+            level: 4,
+            nature: 'Obrigatória',
+            prerequisites: [],
+            equivalences: ['ENE0277'],
+          },
+          {
+            code: 'CIC0197',
+            name: 'TÉCNICAS DE PROGRAMAÇÃO 1',
+            workloadHours: 60,
+            level: 4,
+            nature: 'Obrigatória',
+            prerequisites: [],
+            equivalences: ['CIC0151'],
+          },
+        ],
+        electiveDisciplines: [],
+        complementaryDisciplines: [],
+        electiveGroups: [
+          {
+            name: 'CADEIA 7',
+            minHours: 60,
+            totalHours: 120,
+            disciplines: [
+              {
+                code: 'CIC0151',
+                name: 'PROGRAMACAO ORIENTADA A OBJETOS',
+                workloadHours: 60,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: [],
+                lastOffered: '2015.1',
+              },
+              {
+                code: 'CIC0197',
+                name: 'TÉCNICAS DE PROGRAMAÇÃO 1',
+                workloadHours: 60,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: [],
+                lastOffered: '2027.1',
+              },
+            ],
+          },
+          {
+            name: 'CADEIA 3',
+            minHours: 90,
+            totalHours: 210,
+            disciplines: [
+              {
+                code: 'ENE0291',
+                name: 'LABORATORIO DE SISTEMAS DIGITAIS',
+                workloadHours: 30,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: [],
+                lastOffered: '1998.1',
+              },
+              {
+                code: 'ENE0277',
+                name: 'SISTEMAS DIGITAIS 1',
+                workloadHours: 90,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: ['ENE0039', 'ENE0040', 'CIC0094'],
+                equivalencesRaw: '( ( ENE0039 E ENE0040 ) OU CIC0094 )',
+                lastOffered: '2016.1',
+              },
+              {
+                code: 'ENE0039',
+                name: 'SISTEMAS DIGITAIS',
+                workloadHours: 60,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: [],
+                lastOffered: '2027.1',
+              },
+              {
+                code: 'ENE0040',
+                name: 'LABORATÓRIO DE SISTEMAS DIGITAIS',
+                workloadHours: 30,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: [],
+                lastOffered: '2027.1',
+              },
+            ],
+          },
+        ],
+      };
+
+      const profile: StudentAcademicProfile = {
+        matricula: '221000001',
+        courseName: 'ENGENHARIA DE COMPUTAÇÃO',
+        level: 'GRADUAÇÃO',
+        admissionYear: '2022.1',
+        curriculumCode: '1741/1',
+        completedDisciplines: [
+          {
+            code: 'ENE0039',
+            name: 'SISTEMAS DIGITAIS',
+            workloadHours: 60,
+            grade: 'MS',
+            situation: 'APR',
+            isCompleted: true,
+          },
+          {
+            code: 'ENE0040',
+            name: 'LABORATÓRIO DE SISTEMAS DIGITAIS',
+            workloadHours: 30,
+            grade: 'SS',
+            situation: 'APR',
+            isCompleted: true,
+          },
+        ],
+        manualCompletedCodes: [],
+        manualUncompletedCodes: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      const flow = new GetFlowchartUseCase().execute(engCurriculum, profile);
+
+      expect(flow.electiveGroups?.map((g) => g.name)).toEqual([
+        'CADEIA 3',
+        'CADEIA 7',
+      ]);
+      expect(flow.electiveGroups![0].disciplines.map((d) => d.code)).toEqual([
+        'ENE0039',
+        'ENE0040',
+      ]);
+      expect(flow.electiveGroups![0].completedHours).toBe(90);
+      expect(flow.electiveGroups![1].disciplines.map((d) => d.code)).toEqual([
+        'CIC0197',
+      ]);
+
+      const sem4 = flow.semesters[0].disciplines;
+      expect(sem4.find((d) => d.code === 'ENE0039')?.electiveGroupNames).toEqual([
+        'CADEIA 3',
+      ]);
+      expect(sem4.find((d) => d.code === 'CIC0197')?.electiveGroupNames).toEqual([
+        'CADEIA 7',
+      ]);
+
+      const layout = computeFlowchartLayout(flow);
+      expect(layout.electiveGroupNodes.map((n) => n.group.name)).toEqual([
+        'CADEIA 3',
+        'CADEIA 7',
+      ]);
+      expect(layout.columns[layout.columns.length - 1].label).toBe(
+        'Cadeias Seletivas',
+      );
+    });
+
+    it('reconhece equivalência em cadeia seletiva (ex.: ENE0440 -> ENE0058) e classifica como optativa em vez de módulo livre', () => {
+      const curr1741_1: CurriculumStructure = {
+        id: '1741-1',
+        courseId: '414610',
+        courseName: 'ENGENHARIA DE COMPUTAÇÃO',
+        code: '1741/1',
+        createdYear: '2016',
+        status: 'Ativa',
+        totalHours: 3600,
+        mandatoryDisciplines: [],
+        electiveDisciplines: [
+          {
+            code: 'ENE0056',
+            name: 'SISTEMAS MICROPROCESSADOS',
+            workloadHours: 60,
+            nature: 'Optativa',
+            prerequisites: [],
+            equivalences: [],
+            lastOffered: '2027.1',
+          },
+          {
+            code: 'ENE0058',
+            name: 'LABORATÓRIO DE SISTEMAS MICROPROCESSADOS',
+            workloadHours: 30,
+            nature: 'Optativa',
+            prerequisites: [],
+            equivalences: [],
+            lastOffered: '2025.1',
+          },
+        ],
+        complementaryDisciplines: [],
+        electiveGroups: [
+          {
+            name: 'CADEIA 5',
+            minHours: 90,
+            totalHours: 90,
+            disciplines: [
+              {
+                code: 'ENE0056',
+                name: 'SISTEMAS MICROPROCESSADOS',
+                workloadHours: 60,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: [],
+                lastOffered: '2027.1',
+              },
+              {
+                code: 'ENE0058',
+                name: 'LABORATÓRIO DE SISTEMAS MICROPROCESSADOS',
+                workloadHours: 30,
+                nature: 'Optativa',
+                prerequisites: [],
+                equivalences: [],
+                lastOffered: '2025.1',
+              },
+            ],
+          },
+        ],
+      };
+
+      const curr1741_2: CurriculumStructure = {
+        id: '1741-2',
+        courseId: '414610',
+        courseName: 'ENGENHARIA DE COMPUTAÇÃO',
+        code: '1741/2',
+        createdYear: '2022',
+        status: 'Ativa',
+        totalHours: 3600,
+        mandatoryDisciplines: [
+          {
+            code: 'ENE0058',
+            name: 'LABORATÓRIO DE SISTEMAS MICROPROCESSADOS',
+            workloadHours: 30,
+            level: 5,
+            nature: 'Obrigatória',
+            prerequisites: ['ENE0039', 'ENE0040'],
+            equivalences: ['ENE0440', 'ENE0057'],
+            equivalencesRaw: '( ENE0440 OU ENE0057 )',
+          },
+        ],
+        electiveDisciplines: [],
+        complementaryDisciplines: [],
+      };
+
+      const profile: StudentAcademicProfile = {
+        matricula: '221000001',
+        courseName: 'ENGENHARIA DE COMPUTAÇÃO',
+        level: 'GRADUAÇÃO',
+        admissionYear: '2022.1',
+        curriculumCode: '1741/1',
+        completedDisciplines: [
+          {
+            code: 'ENE0056',
+            name: 'SISTEMAS MICROPROCESSADOS',
+            workloadHours: 60,
+            grade: 'MS',
+            situation: 'APR',
+            isCompleted: true,
+          },
+          {
+            code: 'ENE0440',
+            name: 'LABORATÓRIO DE SISTEMAS MICROPROCESSADOS',
+            workloadHours: 30,
+            grade: 'SS',
+            situation: 'APR',
+            isCompleted: true,
+          },
+        ],
+        manualCompletedCodes: [],
+        manualUncompletedCodes: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      const flow = new GetFlowchartUseCase().execute(curr1741_1, profile, [
+        curr1741_1,
+        curr1741_2,
+      ]);
+
+      const cadeia5 = flow.electiveGroups![0];
+      expect(cadeia5.isCompleted).toBe(true);
+      expect(cadeia5.completedHours).toBe(90);
+      const ene0058 = cadeia5.disciplines.find((d) => d.code === 'ENE0058');
+      expect(ene0058?.status).toBe('completed');
+      expect(ene0058?.grade).toBe('SS');
+
+      const ene0440 = flow.electiveCompletedDisciplines.find(
+        (d) => d.code === 'ENE0440',
+      );
+      expect(ene0440?.category).toBe('optativa');
+      expect(flow.metrics.completedHours).toBe(90);
     });
   });
 });

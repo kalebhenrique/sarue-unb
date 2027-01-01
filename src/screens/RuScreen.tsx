@@ -1234,13 +1234,35 @@ export const RuScreen: React.FC = () => {
             </p>
           </div>
 
-          {cleanedStatement.length === 0 ? (
-            <div className="py-4 text-center">
-              <p className="text-xs font-bold text-neutral-500">
-                Nenhuma movimentação sincronizada ainda. Use o botão Sincronizar
-                do menu principal para atualizar.
-              </p>
+          {wallet.ruStatementStatus === "processing" ||
+          wallet.ruStatementStatus === "unavailable" ? (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-lg border-2 border-ink bg-pastel-yellow dark:bg-amber-950/50 px-3 py-2.5 text-xs font-bold text-ink dark:text-amber-200"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 stroke-[2.5] text-ink dark:text-amber-300" />
+              <span>
+                {wallet.ruStatementStatus === "processing"
+                  ? wallet.ruBalance || cleanedStatement.length > 0
+                    ? "O extrato do RU está indisponível durante o processamento de matrículas no SIGAA. Os últimos dados salvos foram mantidos."
+                    : "O extrato do RU está indisponível durante o processamento de matrículas no SIGAA. Aguarde o fim do processamento para atualizar."
+                  : wallet.ruBalance || cleanedStatement.length > 0
+                    ? "O extrato do RU está temporariamente indisponível no SIGAA. Os últimos dados salvos foram mantidos."
+                    : "O extrato do RU está temporariamente indisponível no SIGAA."}
+              </span>
             </div>
+          ) : null}
+
+          {cleanedStatement.length === 0 ? (
+            wallet.ruStatementStatus === "processing" ||
+            wallet.ruStatementStatus === "unavailable" ? null : (
+              <div className="py-4 text-center">
+                <p className="text-xs font-bold text-neutral-500">
+                  Nenhuma movimentação sincronizada ainda. Use o botão Sincronizar
+                  do menu principal para atualizar.
+                </p>
+              </div>
+            )
           ) : (
             <>
               <ul className="divide-y-2 divide-black/10">

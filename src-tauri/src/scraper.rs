@@ -1540,7 +1540,7 @@ pub fn parse_teams_bridge_payload(payload_str: &str) -> (Vec<FeedItem>, Vec<Cour
     if let Some(raw_courses) = parsed.courses {
         static TEAMS_SEMESTER_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
         let semester_re =
-            TEAMS_SEMESTER_RE.get_or_init(|| regex::Regex::new(r"(20\d{2}[./][12])").unwrap());
+            TEAMS_SEMESTER_RE.get_or_init(|| regex::Regex::new(r"(20\d{2}[./][1-4])").unwrap());
         for (i, c) in raw_courses.into_iter().enumerate() {
             if is_system_course_name(&c.name) {
                 continue;

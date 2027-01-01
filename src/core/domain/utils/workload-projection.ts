@@ -14,6 +14,7 @@ export interface WorkloadProjectionInput {
     | "mandatoryDisciplines"
     | "electiveDisciplines"
     | "complementaryDisciplines"
+    | "electiveGroups"
     | "maxElectiveHours"
   >;
   completedDisciplines: ProjectionDiscipline[];
@@ -66,7 +67,21 @@ export function computeWorkloadProjection(
   } = input;
 
   const mandatoryList = curriculum.mandatoryDisciplines || [];
-  const electiveList = curriculum.electiveDisciplines || [];
+  const rawElectiveList = curriculum.electiveDisciplines || [];
+  const seenElectives = new Set(rawElectiveList.map((d) => d.code));
+  const extraGroupElectives: CurriculumDiscipline[] = [];
+  for (const group of curriculum.electiveGroups || []) {
+    for (const d of group.disciplines || []) {
+      if (!seenElectives.has(d.code)) {
+        seenElectives.add(d.code);
+        extraGroupElectives.push(d);
+      }
+    }
+  }
+  const electiveList =
+    extraGroupElectives.length > 0
+      ? [...rawElectiveList, ...extraGroupElectives]
+      : rawElectiveList;
   const complementaryList = curriculum.complementaryDisciplines || [];
 
   const mandatoryCodes = new Set(mandatoryList.map((d) => d.code));

@@ -69,7 +69,7 @@ export function extractPrecedingDisciplineName(
   // 1. Caso esteja na mesma linha: ex.: "2026.2 SINAIS E SISTEMAS EM TEMPO CONTÍNUO 01 " ou "2024.2 INGLÊS INSTRUMENTAL 2 -- "
   const currentLinePrefix = lines[lines.length - 1];
   const sameLineMatch = currentLinePrefix.match(
-    /\b\d{4}\.[12]\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9–\-:\s/]+?)(?:\s+(?:\d{1,3}|-+))?\s*$/i,
+    /\b\d{4}\.[1-4]\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9–\-:\s/]+?)(?:\s+(?:\d{1,3}|-+))?\s*$/i,
   );
   if (sameLineMatch && sameLineMatch[1].trim()) {
     const raw = sameLineMatch[1].trim();
@@ -98,7 +98,7 @@ export function extractPrecedingDisciplineName(
     }
 
     // Linha com semestre e nome da disciplina: ex.: "2026.2 SINAIS E SISTEMAS EM TEMPO CONTÍNUO"
-    const semMatch = rawLine.match(/^(\d{4}\.[12])\s+(.+)$/);
+    const semMatch = rawLine.match(/^(\d{4}\.[1-4])\s+(.+)$/);
     if (semMatch) {
       nameParts.unshift(semMatch[2].trim());
       break;
@@ -135,7 +135,7 @@ export function extractPrecedingPeriod(
 ): string | undefined {
   const windowStart = Math.max(0, matchIndex - 400);
   const textBefore = fullText.slice(windowStart, matchIndex);
-  const matches = [...textBefore.matchAll(/\b(\d{4}\.[12])\b/g)];
+  const matches = [...textBefore.matchAll(/\b(\d{4}\.[1-4])\b/g)];
   const last = matches[matches.length - 1];
   return last ? last[1] : undefined;
 }
@@ -534,7 +534,7 @@ export class ParseHistoricoUseCase {
     // Padrão 3 (Histórico Analítico / com Ementas do SIGAA UnB — compatível com unpdf e pdf-extract Rust):
     // 2022.1\n 90ALGORITMOS E PROGRAMAÇÃO DE COMPUTADORES APROVADO(A)\n\nCIC0004
     const patternAnalytical =
-      /(?:^|\n)\s*(\d{4}\.[12])\s*\n+\s*(\d{2,3})\s*([^\n]+?)\s+(APROVADO(?:\(A\))?(?:\s+POR\s+[\w\s]+?)?|REPROVADO(?:\(A\))?(?:\s+POR\s+[\w\s]+?)?|MATRICULADO(?:\(A\))?|TRANCADO(?:\(A\))?|DISPENSADO(?:\(A\))?|CANCELADO(?:\(A\))?|CUMPRIU|APROVEITADO(?:\(A\))?)\s*\n+\s*([A-Z]{3}\d{4})\b/gi;
+      /(?:^|\n)\s*(\d{4}\.[1-4])\s*\n+\s*(\d{2,3})\s*([^\n]+?)\s+(APROVADO(?:\(A\))?(?:\s+POR\s+[\w\s]+?)?|REPROVADO(?:\(A\))?(?:\s+POR\s+[\w\s]+?)?|MATRICULADO(?:\(A\))?|TRANCADO(?:\(A\))?|DISPENSADO(?:\(A\))?|CANCELADO(?:\(A\))?|CUMPRIU|APROVEITADO(?:\(A\))?)\s*\n+\s*([A-Z]{3}\d{4})\b/gi;
     while ((match = patternAnalytical.exec(fullText)) !== null) {
       const period = match[1];
       const ch = parseInt(match[2], 10);

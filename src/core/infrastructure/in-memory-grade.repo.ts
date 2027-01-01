@@ -15,6 +15,10 @@ import type {
   CurriculumStructure,
 } from "../domain/entities/course";
 import type { IGradeRepository } from "../domain/interfaces/grade-repo.interface";
+import {
+  mapCurriculumStructureDto,
+  type RawCurriculumStructureDto,
+} from "./mappers/curriculum.mapper";
 import { decodeHtmlEntitiesText } from "@/lib/utils";
 
 // Dados de demonstração para prévia no navegador (sem Tauri) e testes,
@@ -407,18 +411,24 @@ export class InMemoryGradeRepository implements IGradeRepository {
             label: string;
             isCurrent?: boolean;
             is_current?: boolean;
+            hasClasses?: boolean;
+            has_classes?: boolean;
           }>;
           if (Array.isArray(raw) && raw.length > 0) {
             // Remove períodos inválidos como 3 (inexistente na UnB)
             const clean = raw
               .filter((d) => d.period !== "3")
-              .map((d) => ({
-                value: d.value,
-                year: d.year,
-                period: d.period,
-                label: d.label,
-                isCurrent: d.isCurrent ?? d.is_current ?? false,
-              }));
+              .map((d) => {
+                const hasClasses = d.hasClasses ?? d.has_classes;
+                return {
+                  value: d.value,
+                  year: d.year,
+                  period: d.period,
+                  label: d.label,
+                  isCurrent: d.isCurrent ?? d.is_current ?? false,
+                  ...(hasClasses != null ? { hasClasses } : {}),
+                };
+              });
             if (clean.length > 0) {
               if (isRemote) {
                 this.semestersCache = clean;
@@ -861,69 +871,9 @@ export class InMemoryGradeRepository implements IGradeRepository {
           const res = await fetch(url);
           if (!res.ok) continue;
 
-          interface RawCurriculumDiscipline {
-            code: string;
-            name: string;
-            workload_hours: number;
-            level?: number | null;
-            nature: "Obrigatória" | "Optativa" | "Complementar";
-            prerequisites_raw?: string | null;
-            prerequisites?: string[];
-            corequisites_raw?: string | null;
-            corequisites?: string[];
-            equivalences_raw?: string | null;
-            equivalences?: string[];
-          }
-
-          interface RawCurriculumStructure {
-            id: string;
-            course_id: string;
-            course_name: string;
-            code: string;
-            created_year?: string | null;
-            status: string;
-            shift?: string | null;
-            total_hours?: number | null;
-            mandatory_disciplines?: RawCurriculumDiscipline[];
-            elective_disciplines?: RawCurriculumDiscipline[];
-            complementary_disciplines?: RawCurriculumDiscipline[];
-          }
-
-          const raw = (await res.json()) as RawCurriculumStructure[];
+          const raw = (await res.json()) as RawCurriculumStructureDto[];
           if (Array.isArray(raw) && raw.length > 0) {
-            const mapDisc = (d: RawCurriculumDiscipline) => ({
-              code: d.code,
-              name: d.name,
-              workloadHours: d.workload_hours,
-              level: d.level ?? undefined,
-              nature: d.nature,
-              prerequisitesRaw: d.prerequisites_raw ?? undefined,
-              prerequisites: d.prerequisites || [],
-              corequisitesRaw: d.corequisites_raw ?? undefined,
-              corequisites: d.corequisites || [],
-              equivalencesRaw: d.equivalences_raw ?? undefined,
-              equivalences: d.equivalences || [],
-            });
-
-            this.curriculaCache = raw.map((curr) => ({
-              id: curr.id,
-              courseId: curr.course_id,
-              courseName: curr.course_name,
-              code: curr.code,
-              createdYear: curr.created_year ?? undefined,
-              status: curr.status,
-              shift: curr.shift ?? undefined,
-              totalHours: curr.total_hours ?? undefined,
-              mandatoryDisciplines: (curr.mandatory_disciplines || []).map(
-                mapDisc,
-              ),
-              electiveDisciplines: (curr.elective_disciplines || []).map(
-                mapDisc,
-              ),
-              complementaryDisciplines: (
-                curr.complementary_disciplines || []
-              ).map(mapDisc),
-            }));
+            this.curriculaCache = raw.map(mapCurriculumStructureDto);
             break;
           }
         } catch {}

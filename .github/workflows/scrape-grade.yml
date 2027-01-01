@@ -49,6 +49,7 @@ jobs:
           INPUT_YEAR: ${{ inputs.year }}
           INPUT_PERIOD: ${{ inputs.period }}
         run: |
+          git fetch --depth=1 origin gh-pages:refs/remotes/origin/gh-pages || true
           if [ -n "$INPUT_YEAR" ] && [ -n "$INPUT_PERIOD" ]; then
             pnpm run scrape:grade \
               --year "$INPUT_YEAR" \

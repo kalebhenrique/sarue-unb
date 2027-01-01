@@ -57,6 +57,16 @@ describe('Absence Calculator - Regras de Faltas UnB (25% em dias/aulas de aula)'
       expect(risk.maxAbsences).toBe(7);
     });
 
+    it('não multiplica slots semanais de turmas intensivas de férias (ex.: 23456M1234 = 60h, máx 3 aulas de 4h)', () => {
+      expect(parseCreditsFromSchedule('23456M1234')).toBe(4);
+      const risk = calculateAbsenceRisk({
+        absences: 0,
+        schedule: '23456M1234',
+      });
+      expect(risk.hoursPerClass).toBe(4);
+      expect(risk.maxAbsences).toBe(3);
+    });
+
     it('adota 4 créditos como padrão quando horário não puder ser parseado', () => {
       expect(parseCreditsFromSchedule('')).toBe(4);
       expect(parseCreditsFromSchedule(null)).toBe(4);

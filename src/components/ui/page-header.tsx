@@ -101,7 +101,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-2 md:gap-4 min-h-10 md:min-h-0",
+        "flex items-center justify-between gap-2 md:gap-4 min-h-10 md:min-h-8",
         className,
       )}
       {...props}

@@ -277,21 +277,31 @@ fn is_pending_receipt_status(status: &str) -> bool {
         || lower.contains("em an")
 }
 
-fn parse_enrollment_receipt(kind: EnrollmentFlowKind, html: &str) -> Option<EnrollmentReceipt> {
-    let err_msg = extract_painel_erros(html);
-    if let Some(msg) = err_msg {
+#[derive(Debug, PartialEq, Eq)]
+enum ReceiptParseOutcome {
+    Found(EnrollmentReceipt),
+    Empty,
+    Unavailable,
+}
+
+fn parse_enrollment_receipt(kind: EnrollmentFlowKind, html: &str) -> ReceiptParseOutcome {
+    if let Some(msg) = extract_painel_erros(html) {
         let lower = msg.to_lowercase();
         if lower.contains("não possui matrículas")
             || lower.contains("nao possui matriculas")
             || lower.contains("não possui solicita")
+            || lower.contains("nao possui solicita")
             || lower.contains("nenhuma solicita")
         {
-            return None;
+            return ReceiptParseOutcome::Empty;
         }
+        return ReceiptParseOutcome::Unavailable;
     }
 
     let doc = Html::parse_document(html);
-    let sel_heading = Selector::parse("h2, h3, caption").ok()?;
+    let Some(sel_heading) = Selector::parse("h2, h3, caption").ok() else {
+        return ReceiptParseOutcome::Unavailable;
+    };
     let mut receipt_number = None;
     let mut semester = None;
 
@@ -309,10 +319,11 @@ fn parse_enrollment_receipt(kind: EnrollmentFlowKind, html: &str) -> Option<Enro
         }
     }
     if semester.is_none() {
-        let body_sel = Selector::parse("#conteudo, body").ok()?;
-        if let Some(body) = doc.select(&body_sel).next() {
-            let txt = body.text().collect::<Vec<_>>().join(" ");
-            semester = extract_semester(&txt);
+        if let Ok(body_sel) = Selector::parse("#conteudo, body") {
+            if let Some(body) = doc.select(&body_sel).next() {
+                let txt = body.text().collect::<Vec<_>>().join(" ");
+                semester = extract_semester(&txt);
+            }
         }
     }
 
@@ -331,7 +342,9 @@ fn parse_enrollment_receipt(kind: EnrollmentFlowKind, html: &str) -> Option<Enro
     let type_split_re = TYPE_SPLIT_RE.get_or_init(|| Regex::new(r"(?i)\s+Tipo:\s*").unwrap());
 
     if let Ok(sel_mat_row) = Selector::parse("table#matriculas tr") {
-        let sel_td_inner = Selector::parse("td").ok()?;
+        let Ok(sel_td_inner) = Selector::parse("td") else {
+            return ReceiptParseOutcome::Unavailable;
+        };
         let sel_name_span = Selector::parse("span.componente").ok();
         for row in doc.select(&sel_mat_row) {
             let td_els: Vec<_> = row.select(&sel_td_inner).collect();
@@ -384,8 +397,12 @@ fn parse_enrollment_receipt(kind: EnrollmentFlowKind, html: &str) -> Option<Enro
     }
 
     if items.is_empty() {
-        let sel_row = Selector::parse("table.listagem tbody tr, table.listagem tr").ok()?;
-        let sel_td = Selector::parse("td").ok()?;
+        let Ok(sel_row) = Selector::parse("table.listagem tbody tr, table.listagem tr") else {
+            return ReceiptParseOutcome::Unavailable;
+        };
+        let Ok(sel_td) = Selector::parse("td") else {
+            return ReceiptParseOutcome::Unavailable;
+        };
 
         for row in doc.select(&sel_row) {
             let cells: Vec<String> = row
@@ -425,10 +442,10 @@ fn parse_enrollment_receipt(kind: EnrollmentFlowKind, html: &str) -> Option<Enro
     }
 
     if items.is_empty() && receipt_number.is_none() {
-        return None;
+        return ReceiptParseOutcome::Empty;
     }
 
-    Some(EnrollmentReceipt {
+    ReceiptParseOutcome::Found(EnrollmentReceipt {
         kind,
         semester,
         receipt_number,
@@ -453,28 +470,39 @@ pub async fn fetch_enrollment_snapshot(
     let summer_period =
         parse_enrollment_period_status(EnrollmentFlowKind::Summer, &sum_html, &sum_url);
 
-    let regular_receipt = match post_menu_action(&client, &portal_html, MENU_REGULAR_RECEIPT).await
-    {
-        Ok((_, html)) => parse_enrollment_receipt(EnrollmentFlowKind::Regular, &html),
-        Err(e) => {
-            log::warn!("[Enrollment] Falha ao ler comprovante regular: {}", e);
-            None
-        }
-    };
+    let (regular_receipt, regular_receipt_unavailable) =
+        match post_menu_action(&client, &portal_html, MENU_REGULAR_RECEIPT).await {
+            Ok((_, html)) => match parse_enrollment_receipt(EnrollmentFlowKind::Regular, &html) {
+                ReceiptParseOutcome::Found(receipt) => (Some(receipt), false),
+                ReceiptParseOutcome::Empty => (None, false),
+                ReceiptParseOutcome::Unavailable => (None, true),
+            },
+            Err(e) => {
+                log::warn!("[Enrollment] Falha ao ler comprovante regular: {}", e);
+                (None, true)
+            }
+        };
 
-    let summer_receipt = match post_menu_action(&client, &portal_html, MENU_SUMMER_RECEIPT).await {
-        Ok((_, html)) => parse_enrollment_receipt(EnrollmentFlowKind::Summer, &html),
-        Err(e) => {
-            log::warn!("[Enrollment] Falha ao ler comprovante de férias: {}", e);
-            None
-        }
-    };
+    let (summer_receipt, summer_receipt_unavailable) =
+        match post_menu_action(&client, &portal_html, MENU_SUMMER_RECEIPT).await {
+            Ok((_, html)) => match parse_enrollment_receipt(EnrollmentFlowKind::Summer, &html) {
+                ReceiptParseOutcome::Found(receipt) => (Some(receipt), false),
+                ReceiptParseOutcome::Empty => (None, false),
+                ReceiptParseOutcome::Unavailable => (None, true),
+            },
+            Err(e) => {
+                log::warn!("[Enrollment] Falha ao ler comprovante de férias: {}", e);
+                (None, true)
+            }
+        };
 
     Ok(SigaaEnrollmentSnapshot {
         regular_period,
         summer_period,
         regular_receipt,
         summer_receipt,
+        regular_receipt_unavailable,
+        summer_receipt_unavailable,
         fetched_at: chrono::Utc::now().to_rfc3339(),
     })
 }
@@ -490,10 +518,13 @@ pub async fn fetch_enrollment_receipt_html(
         post_menu_action(&client, &portal_html, menu_action_for_receipt(kind)).await?;
 
     if let Some(err) = extract_painel_erros(&html) {
-        let lower = err.to_lowercase();
-        if lower.contains("não possui") || lower.contains("nao possui") {
-            return Err(err);
+        if SigaaClient::is_enrollment_processing_message(&err) {
+            return Err(
+                "O SIGAA está processando as matrículas no momento. Aguarde o fim do processamento para baixar o comprovante."
+                    .to_string(),
+            );
         }
+        return Err(err);
     }
 
     let prepared = match kind {
@@ -573,7 +604,11 @@ mod tests {
               </table>
             </body></html>
         "#;
-        let receipt = parse_enrollment_receipt(EnrollmentFlowKind::Regular, html).unwrap();
+        let ReceiptParseOutcome::Found(receipt) =
+            parse_enrollment_receipt(EnrollmentFlowKind::Regular, html)
+        else {
+            panic!("expected receipt");
+        };
         assert_eq!(receipt.receipt_number.as_deref(), Some("443229"));
         assert_eq!(receipt.semester.as_deref(), Some("2026.2"));
         assert_eq!(receipt.items.len(), 2);
@@ -601,7 +636,11 @@ mod tests {
               </table>
             </body></html>
         "#;
-        let receipt = parse_enrollment_receipt(EnrollmentFlowKind::Summer, html).unwrap();
+        let ReceiptParseOutcome::Found(receipt) =
+            parse_enrollment_receipt(EnrollmentFlowKind::Summer, html)
+        else {
+            panic!("expected receipt");
+        };
         assert_eq!(receipt.semester.as_deref(), Some("2026.4"));
         assert_eq!(receipt.items.len(), 1);
         let item = &receipt.items[0];
@@ -615,5 +654,28 @@ mod tests {
         assert_eq!(item.schedule_code.as_deref(), Some("23456M1234"));
         assert_eq!(item.status, "EM ESPERA");
         assert!(item.is_pending);
+    }
+
+    #[test]
+    fn distinguishes_empty_receipt_from_processing_block() {
+        let empty_html = r#"
+            <html><body><div id="painel-erros"><ul class="erros">
+              <li>O discente selecionado não possui solicitações de matrícula.</li>
+            </ul></div></body></html>
+        "#;
+        assert_eq!(
+            parse_enrollment_receipt(EnrollmentFlowKind::Regular, empty_html),
+            ReceiptParseOutcome::Empty
+        );
+
+        let processing_html = r#"
+            <html><body><div id="painel-erros"><ul class="erros">
+              <li>Não é possível emitir o comprovante durante o processamento das matrículas.</li>
+            </ul></div></body></html>
+        "#;
+        assert_eq!(
+            parse_enrollment_receipt(EnrollmentFlowKind::Regular, processing_html),
+            ReceiptParseOutcome::Unavailable
+        );
     }
 }

@@ -50,6 +50,13 @@ export function parseCreditsFromSchedule(schedule?: string | null): number {
     return maxBlock;
   }
 
+  // Turmas intensivas de férias (ex.: 23456M1234 = 20 slots/sem em 3 semanas = 60h)
+  if (credits > 8) {
+    if (credits >= 24) return 6;
+    if (credits <= 10) return 2;
+    return 4;
+  }
+
   return credits;
 }
 

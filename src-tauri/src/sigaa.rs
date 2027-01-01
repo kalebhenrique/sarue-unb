@@ -1,8 +1,8 @@
 use crate::models::{
     AcademicHistoryPayload, Course, CourseDocument, CourseDocumentDownloadDto, FeedAttachment,
-    FeedItem, FeedItemType, PlatformType, RuStatementEntry, SigaaAcademicLink, StudentProfile,
-    StudentWalletSyncPayload, TeachingPlan, TeachingPlanAssessment, TeachingPlanReference,
-    TeachingPlanScheduleEntry,
+    FeedItem, FeedItemType, PlatformType, RuStatementEntry, RuStatementStatus, SigaaAcademicLink,
+    StudentProfile, StudentWalletSyncPayload, TeachingPlan, TeachingPlanAssessment,
+    TeachingPlanReference, TeachingPlanScheduleEntry,
 };
 use chrono::Datelike;
 use regex::Regex;
@@ -19,6 +19,7 @@ const LINKS_MARKER: &str = "tabela-selecao-vinculo";
 const LINK_CHOICE_PATH: &str = "/sigaa/escolhaVinculo.do";
 pub const LINK_CHOICE_REQUIRED_PREFIX: &str = "LINK_CHOICE_REQUIRED:";
 const SESSION_TTL_SECS: u64 = 90;
+type AbsencesBySemesterMap = HashMap<(Option<String>, String), u32>;
 
 #[derive(Debug, Clone)]
 struct SelectedSigaaLink {
@@ -823,12 +824,8 @@ impl SigaaClient {
                 );
             }
 
-            let slots = if !class.schedule_slots.is_empty() {
-                class.schedule_slots.len() as u32
-            } else {
-                Self::estimate_slots_from_schedule(&class.schedule_code)
-            };
-            let credits = if slots > 0 { slots } else { 4 };
+            let credits =
+                Self::estimate_credits_from_schedule(&class.schedule_code, &course.semester);
             let hours_per_class =
                 Self::estimate_hours_per_class_from_schedule(&class.schedule_code);
             course.max_absences = Some(Self::calculate_max_absences_for_course(
@@ -842,7 +839,7 @@ impl SigaaClient {
                 let credits = course
                     .schedule
                     .as_deref()
-                    .map(Self::estimate_slots_from_schedule)
+                    .map(|s| Self::estimate_credits_from_schedule(s, &course.semester))
                     .unwrap_or(4);
                 let hours_per_class = course
                     .schedule
@@ -854,6 +851,39 @@ impl SigaaClient {
                     hours_per_class,
                 ));
             }
+        }
+    }
+
+    pub fn is_summer_semester(semester: &str) -> bool {
+        matches!(semester.trim().rsplit_once('.'), Some((_, "3" | "4")))
+    }
+
+    /// Em períodos de férias (.3/.4) a carga horária é concentrada em 3–5 semanas,
+    /// portanto slots semanais altos (ex.: 23456M1234 = 20 slots/sem) não equivalem a 20 créditos.
+    pub fn estimate_credits_from_schedule(schedule: &str, semester: &str) -> u32 {
+        let slots = Self::estimate_slots_from_schedule(schedule);
+        if Self::is_summer_semester(semester) && slots > 8 {
+            return if slots >= 24 {
+                6
+            } else if slots <= 10 {
+                2
+            } else {
+                4
+            };
+        }
+        if slots > 8 {
+            return if slots >= 24 {
+                6
+            } else if slots <= 10 {
+                2
+            } else {
+                4
+            };
+        }
+        if slots > 0 {
+            slots
+        } else {
+            4
         }
     }
 
@@ -937,19 +967,54 @@ impl SigaaClient {
         total
     }
 
-    /// Busca a oferta de turmas do semestre atual (dataset estático em cache `Arc`, sem clonar 7.4 MB)
-    /// e linka com as matriculadas. Falha silenciosamente para nunca derrubar o sync.
     async fn enrich_courses_with_offer(mut courses: Vec<Course>) -> Vec<Course> {
-        if let Err(e) =
-            crate::grade_scraper::SigaaGradeScraper::with_current_semester_offer(|offer| {
-                Self::apply_offer_link(&mut courses, offer);
-            })
-            .await
-        {
-            log::warn!(
-                "[SigaaClient] Oferta de turmas indisponível para linkar docente/turma: {}",
-                e
-            );
+        let mut by_semester: HashMap<String, Vec<usize>> = HashMap::new();
+        for (idx, course) in courses.iter().enumerate() {
+            by_semester
+                .entry(course.semester.trim().to_string())
+                .or_default()
+                .push(idx);
+        }
+
+        for (sem, indices) in by_semester {
+            let mut slice: Vec<Course> = indices.iter().map(|&i| courses[i].clone()).collect();
+            let offer_result = if let Some((year, period)) = sem.split_once('.') {
+                if year.len() == 4
+                    && year.chars().all(|c| c.is_ascii_digit())
+                    && matches!(period, "1" | "2" | "3" | "4")
+                {
+                    crate::grade_scraper::SigaaGradeScraper::with_semester_offer(
+                        year,
+                        period,
+                        |offer| {
+                            Self::apply_offer_link(&mut slice, offer);
+                        },
+                    )
+                    .await
+                } else {
+                    crate::grade_scraper::SigaaGradeScraper::with_current_semester_offer(|offer| {
+                        Self::apply_offer_link(&mut slice, offer);
+                    })
+                    .await
+                }
+            } else {
+                crate::grade_scraper::SigaaGradeScraper::with_current_semester_offer(|offer| {
+                    Self::apply_offer_link(&mut slice, offer);
+                })
+                .await
+            };
+
+            if let Err(e) = offer_result {
+                log::warn!(
+                    "[SigaaClient] Oferta de turmas indisponível para {} ao linkar docente/turma: {}",
+                    sem,
+                    e
+                );
+            } else {
+                for (slot, course) in indices.into_iter().zip(slice) {
+                    courses[slot] = course;
+                }
+            }
         }
         courses
     }
@@ -1347,27 +1412,63 @@ impl SigaaClient {
         Self::parse_minhas_notas_with_workload_html(html).0
     }
 
-    /// Extrai simultaneamente o mapa de faltas e o mapa de carga horária (`CH`, ex.: 60h -> 60)
-    /// da tabela do relatório oficial "Consultar Minhas Notas" (Boletim).
     pub fn parse_minhas_notas_with_workload_html(
         html: &str,
     ) -> (HashMap<String, u32>, HashMap<String, u32>) {
+        let (by_semester, workloads) = Self::parse_minhas_notas_by_semester_html(html);
+        let mut flat = HashMap::new();
+        for ((_, key), abs) in by_semester {
+            flat.insert(key, abs);
+        }
+        (flat, workloads)
+    }
+
+    pub fn parse_minhas_notas_by_semester_html(
+        html: &str,
+    ) -> (AbsencesBySemesterMap, HashMap<String, u32>) {
         let clean = decode_html_entities(html);
-        let mut results = HashMap::new();
+        let mut results: AbsencesBySemesterMap = HashMap::new();
         let mut workloads = HashMap::new();
 
         let table_re = Regex::new(r#"(?is)<table\b[^>]*>(.*?)</table>"#).unwrap();
+        let caption_re = Regex::new(r#"(?is)<caption\b[^>]*>(.*?)</caption>"#).unwrap();
+        let semester_re = Regex::new(r"\b(20\d{2}\.[1-4])\b").unwrap();
         let tr_re = Regex::new(r#"(?is)<tr\b[^>]*>(.*?)</tr>"#).unwrap();
         let th_re = Regex::new(r#"(?is)<th\b[^>]*>(.*?)</th>"#).unwrap();
         let td_re = Regex::new(r#"(?is)<td\b[^>]*>(.*?)</td>"#).unwrap();
         let tag_strip_re = Regex::new(r#"<[^>]+>"#).unwrap();
 
         for table_cap in table_re.captures_iter(&clean) {
+            let full_match = table_cap.get(0).unwrap();
             let table_content = table_cap.get(1).unwrap().as_str();
 
             if !table_content.to_lowercase().contains("falta") {
                 continue;
             }
+
+            let table_semester = caption_re
+                .captures(table_content)
+                .and_then(|c| {
+                    let cap_text = tag_strip_re.replace_all(c.get(1)?.as_str(), " ");
+                    semester_re
+                        .captures(&cap_text)
+                        .and_then(|m| m.get(1))
+                        .map(|m| m.as_str().to_string())
+                })
+                .or_else(|| {
+                    let prefix_start = full_match.start().saturating_sub(300);
+                    let safe_start = clean
+                        .char_indices()
+                        .map(|(i, _)| i)
+                        .find(|&i| i >= prefix_start)
+                        .unwrap_or(0);
+                    let prefix = &clean[safe_start..full_match.start()];
+                    semester_re
+                        .captures_iter(prefix)
+                        .last()
+                        .and_then(|m| m.get(1))
+                        .map(|m| m.as_str().to_string())
+                });
 
             let mut header_falta_idx: Option<usize> = None;
             let mut header_name_idx: Option<usize> = None;
@@ -1497,7 +1598,7 @@ impl SigaaClient {
 
                         if let Some(abs) = absences {
                             for key in &row_keys {
-                                results.insert(key.clone(), abs);
+                                results.insert((table_semester.clone(), key.clone()), abs);
                             }
                         }
                     }
@@ -1571,6 +1672,20 @@ impl SigaaClient {
         client: &reqwest::Client,
         portal_html: &str,
     ) -> (HashMap<String, u32>, HashMap<String, u32>) {
+        let (by_sem, workloads) =
+            Self::fetch_absences_by_semester_and_workload_from_minhas_notas(client, portal_html)
+                .await;
+        let mut flat = HashMap::new();
+        for ((_, key), abs) in by_sem {
+            flat.insert(key, abs);
+        }
+        (flat, workloads)
+    }
+
+    async fn fetch_absences_by_semester_and_workload_from_minhas_notas(
+        client: &reqwest::Client,
+        portal_html: &str,
+    ) -> (AbsencesBySemesterMap, HashMap<String, u32>) {
         let (vs, id_val) = Self::extract_portal_viewstate_and_id(portal_html);
 
         let jscook_re = Regex::new(
@@ -1600,6 +1715,7 @@ impl SigaaClient {
         log::info!("[SigaaClient] Submetendo requisição para Consultar Minhas Notas...");
         let mut map = HashMap::new();
         let mut workloads = HashMap::new();
+        let mut portal_blocked = false;
 
         if let Ok(res_notas) = client
             .post(DISCENTE_URL)
@@ -1608,13 +1724,21 @@ impl SigaaClient {
             .send()
             .await
         {
-            if let Ok(notas_html) = res_notas.text().await {
-                (map, workloads) = Self::parse_minhas_notas_with_workload_html(&notas_html);
+            if let Ok(notas_bytes) = res_notas.bytes().await {
+                let notas_html = crate::sigaa_documents::decode_sigaa_html_bytes(&notas_bytes);
+                if let Some(portal_msg) = Self::extract_sigaa_portal_errors(&notas_html) {
+                    log::info!(
+                        "[SigaaClient] Minhas Notas indisponível no SIGAA (sem retry): {}",
+                        portal_msg
+                    );
+                    portal_blocked = true;
+                } else {
+                    (map, workloads) = Self::parse_minhas_notas_by_semester_html(&notas_html);
+                }
             }
         }
 
-        // Se o primeiro formato de action não retornou matérias, tenta formato alternativo sem espaços
-        if map.is_empty() {
+        if map.is_empty() && !portal_blocked {
             let alt_action = if action.contains(' ') {
                 action.replace(' ', "")
             } else {
@@ -1629,14 +1753,15 @@ impl SigaaClient {
                 .send()
                 .await
             {
-                if let Ok(notas_html) = res_notas2.text().await {
-                    (map, workloads) = Self::parse_minhas_notas_with_workload_html(&notas_html);
+                if let Ok(notas_bytes) = res_notas2.bytes().await {
+                    let notas_html = crate::sigaa_documents::decode_sigaa_html_bytes(&notas_bytes);
+                    (map, workloads) = Self::parse_minhas_notas_by_semester_html(&notas_html);
                 }
             }
         }
 
         log::info!(
-            "[SigaaClient] Minhas Notas retornou {} disciplinas com faltas e {} com CH mapeadas.",
+            "[SigaaClient] Minhas Notas retornou {} registros de faltas e {} com CH mapeadas.",
             map.len(),
             workloads.len()
         );
@@ -3634,21 +3759,27 @@ impl SigaaClient {
         // não consolidou faltas lá), enquanto o Mapa de Frequências é o registro oficial.
         log::info!("[SigaaClient] Consultando Boletim Oficial (Minhas Notas) para capturar faltas e CH consolidadas...");
         let (consolidated_absences, consolidated_workloads) =
-            Self::fetch_absences_and_workload_from_minhas_notas(&active_client, &page_html).await;
+            Self::fetch_absences_by_semester_and_workload_from_minhas_notas(
+                &active_client,
+                &page_html,
+            )
+            .await;
         for course in courses.iter_mut() {
             let norm_name = Self::normalize_discipline_name(&course.name);
             let norm_code = Self::normalize_discipline_name(&course.code);
+            let sem_key = Some(course.semester.trim().to_string());
 
-            // Match estrito: primeiro por código de disciplina, depois por nome exato normalizado.
-            // Evita match parcial frouxo por substring que poderia cruzar faltas entre matérias afins (ex: Cálculo 1 vs Cálculo 2).
             if let Some(&abs) = consolidated_absences
-                .get(&norm_code)
-                .or_else(|| consolidated_absences.get(&norm_name))
+                .get(&(sem_key.clone(), norm_code.clone()))
+                .or_else(|| consolidated_absences.get(&(sem_key, norm_name.clone())))
+                .or_else(|| consolidated_absences.get(&(None, norm_code.clone())))
+                .or_else(|| consolidated_absences.get(&(None, norm_name.clone())))
             {
                 course.absences = Some(abs);
                 log::info!(
-                    "[SigaaClient] Faltas vinculadas via Boletim para {}: {}",
+                    "[SigaaClient] Faltas vinculadas via Boletim para {} ({}): {}",
                     course.name,
+                    course.semester,
                     abs
                 );
             }
@@ -3938,7 +4069,27 @@ impl SigaaClient {
             .await
             .map_err(|e| crate::http_error::describe_reqwest_error("SIGAA", &e))?;
 
+        let mut history_blocked_by_processing = false;
+        let mut session_portal_html: Option<String> = None;
+
         if !bytes.starts_with(b"%PDF") {
+            let body_html = crate::sigaa_documents::decode_sigaa_html_bytes(&bytes);
+            if let Some(portal_msg) = Self::extract_sigaa_portal_errors(&body_html) {
+                history_blocked_by_processing = Self::is_enrollment_processing_message(&portal_msg);
+                log::warn!(
+                    "[SigaaClient] Histórico indisponível no SIGAA (sem retry, processamento={}): {}",
+                    history_blocked_by_processing,
+                    portal_msg
+                );
+                Self::update_or_clear_session_cache(&active_client, Some(body_html)).await;
+                return Ok(AcademicHistoryPayload {
+                    profile,
+                    pdf_base64: None,
+                    pdf_text: None,
+                    history_blocked_by_processing,
+                });
+            }
+
             if let Ok(fresh_html) = Self::reload_portal_discente(&active_client).await {
                 let (fresh_vs, fresh_id) = Self::extract_portal_viewstate_and_id(&fresh_html);
                 let final_id = if !fresh_id.is_empty() {
@@ -3969,17 +4120,29 @@ impl SigaaClient {
             }
         }
 
-        // Atualiza ou limpa o cache de sessão após o POST
-        Self::update_or_clear_session_cache(&active_client, None).await;
-
         if !bytes.starts_with(b"%PDF") {
-            log::warn!("[SigaaClient] Resposta do histórico não iniciou com %PDF.");
+            let body_html = crate::sigaa_documents::decode_sigaa_html_bytes(&bytes);
+            if let Some(portal_msg) = Self::extract_sigaa_portal_errors(&body_html) {
+                history_blocked_by_processing = Self::is_enrollment_processing_message(&portal_msg);
+                log::warn!(
+                    "[SigaaClient] Histórico indisponível após retry (processamento={}): {}",
+                    history_blocked_by_processing,
+                    portal_msg
+                );
+            } else {
+                log::warn!("[SigaaClient] Resposta do histórico não iniciou com %PDF.");
+            }
+            session_portal_html = Some(body_html);
+            Self::update_or_clear_session_cache(&active_client, session_portal_html).await;
             return Ok(AcademicHistoryPayload {
                 profile,
                 pdf_base64: None,
                 pdf_text: None,
+                history_blocked_by_processing,
             });
         }
+
+        Self::update_or_clear_session_cache(&active_client, session_portal_html).await;
 
         log::info!(
             "[SigaaClient] Histórico escolar obtido com sucesso em formato PDF ({} bytes).",
@@ -4015,6 +4178,7 @@ impl SigaaClient {
                 Some(base64_encode(&bytes_for_b64))
             },
             pdf_text,
+            history_blocked_by_processing: false,
         })
     }
 
@@ -4495,9 +4659,17 @@ impl SigaaClient {
         let (active_client, mut page_html, _) =
             self.get_authenticated_portal(matricula, senha).await?;
 
-        // 1. Extrato do RU (se ainda não aberto na página, envia postback de formExibirExtrato)
         let mut statement = Self::parse_ru_statement_html(&page_html);
-        if statement.is_none() && page_html.contains("formExibirExtrato") {
+        let mut ru_statement_status = if statement.is_some() {
+            Some(RuStatementStatus::Ok)
+        } else {
+            Self::detect_ru_statement_block(&page_html)
+        };
+
+        if statement.is_none()
+            && ru_statement_status.is_none()
+            && page_html.contains("formExibirExtrato")
+        {
             let form_data = Self::extract_ru_statement_form_params(&page_html);
 
             if let Ok(res_ext) = active_client
@@ -4507,8 +4679,14 @@ impl SigaaClient {
                 .send()
                 .await
             {
-                if let Ok(ext_html) = res_ext.text().await {
+                if let Ok(ext_bytes) = res_ext.bytes().await {
+                    let ext_html = crate::sigaa_documents::decode_sigaa_html_bytes(&ext_bytes);
                     statement = Self::parse_ru_statement_html(&ext_html);
+                    ru_statement_status = if statement.is_some() {
+                        Some(RuStatementStatus::Ok)
+                    } else {
+                        Self::detect_ru_statement_block(&ext_html)
+                    };
                     if ext_html.contains("menu:form_menu_discente")
                         && ext_html.contains("javax.faces.ViewState")
                     {
@@ -4576,9 +4754,10 @@ impl SigaaClient {
                         }
                         break;
                     } else {
-                        let body_str = String::from_utf8_lossy(&bytes);
+                        let body_str = crate::sigaa_documents::decode_sigaa_html_bytes(&bytes);
                         if body_str.to_lowercase().contains("possui foto") {
-                            Self::update_or_clear_session_cache(&active_client, None).await;
+                            Self::update_or_clear_session_cache(&active_client, Some(body_str))
+                                .await;
                             return Err(
                                 "Você ainda não possui foto cadastrada no perfil do SIGAA. Atualize sua foto no portal discente para emitir a carteirinha do RU."
                                     .into(),
@@ -4589,8 +4768,7 @@ impl SigaaClient {
             }
         }
 
-        // Atualiza ou invalida o cache de sessão após o POST
-        Self::update_or_clear_session_cache(&active_client, None).await;
+        Self::update_or_clear_session_cache(&active_client, Some(page_html)).await;
 
         let (ru_balance, ru_group, ru_entries) = match statement {
             Some((b, g, e)) => (Some(b), g, e),
@@ -4605,7 +4783,51 @@ impl SigaaClient {
             ru_group,
             ru_entries,
             cpf: None,
+            ru_statement_status,
         })
+    }
+
+    fn normalize_ascii_lower(text: &str) -> String {
+        decode_html_entities(text)
+            .to_lowercase()
+            .chars()
+            .map(|c| match c {
+                'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+                'é' | 'è' | 'ê' | 'ë' => 'e',
+                'í' | 'ì' | 'î' | 'ï' => 'i',
+                'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+                'ú' | 'ù' | 'û' | 'ü' => 'u',
+                'ç' => 'c',
+                other => other,
+            })
+            .collect()
+    }
+
+    pub(crate) fn is_enrollment_processing_message(msg: &str) -> bool {
+        let norm = Self::normalize_ascii_lower(msg);
+        norm.contains("processamento das matriculas") || norm.contains("processamento de matricula")
+    }
+
+    fn detect_ru_statement_block(html: &str) -> Option<RuStatementStatus> {
+        if let Some(err_msg) = Self::extract_sigaa_portal_errors(html) {
+            let norm = Self::normalize_ascii_lower(&err_msg);
+            if norm.contains("extrato indisponivel")
+                && (Self::is_enrollment_processing_message(&err_msg)
+                    || norm.contains("processamento"))
+            {
+                return Some(RuStatementStatus::Processing);
+            }
+            if norm.contains("extrato do restaurante indisponivel")
+                || norm.contains("extrato indisponivel")
+            {
+                return Some(RuStatementStatus::Unavailable);
+            }
+        }
+        let norm_html = Self::normalize_ascii_lower(html);
+        if norm_html.contains("extrato do restaurante indisponivel") {
+            return Some(RuStatementStatus::Unavailable);
+        }
+        None
     }
 
     /// Extrai mensagens de erro exibidas pelo SIGAA em `ul.erros li`.
@@ -4694,9 +4916,9 @@ impl SigaaClient {
                 return Ok(base64_encode(&bytes[pdf_start..]));
             }
 
-            let body_str = String::from_utf8_lossy(&bytes);
+            let body_str = crate::sigaa_documents::decode_sigaa_html_bytes(&bytes);
             if let Some(portal_msg) = Self::extract_sigaa_portal_errors(&body_str) {
-                Self::update_or_clear_session_cache(&active_client, None).await;
+                Self::update_or_clear_session_cache(&active_client, Some(body_str)).await;
                 if portal_msg.to_lowercase().contains("possui foto") {
                     return Err(
                         "Você ainda não possui foto cadastrada no perfil do SIGAA. Atualize sua foto no portal discente para emitir a carteirinha."
@@ -4714,6 +4936,41 @@ impl SigaaClient {
             .unwrap_or_else(|| format!("Não foi possível emitir o PDF {document_label}.")))
     }
 
+    fn resolve_enrollment_certificate_actions(portal: &str) -> (String, String) {
+        let regular =
+            Regex::new(r#"(?i)(menu_form_menu_discente_discente_menu:A\]#\{[^}]*atestado[^}]*\})"#)
+                .ok()
+                .and_then(|re| {
+                    re.captures_iter(portal)
+                        .filter_map(|c| c.get(1).map(|m| m.as_str()))
+                        .find(|act| !act.to_ascii_lowercase().contains("ferias"))
+                        .map(|s| s.to_string())
+                })
+                .unwrap_or_else(|| {
+                    "menu_form_menu_discente_discente_menu:A]#{ portalDiscente.atestadoMatricula }"
+                        .to_string()
+                });
+
+        let summer = Regex::new(
+            r#"(?i)(menu_form_menu_discente_discente_menu:A\]#\{[^}]*atestado[^}]*ferias[^}]*\})"#,
+        )
+        .ok()
+        .and_then(|re| re.captures(portal))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+        .unwrap_or_else(|| {
+            "menu_form_menu_discente_discente_menu:A]#{ portalDiscente.atestadoMatriculaUnbFerias }"
+                .to_string()
+        });
+
+        (regular, summer)
+    }
+
+    fn is_no_current_enrollment_error(msg: &str) -> bool {
+        let norm = Self::normalize_ascii_lower(msg);
+        norm.contains("nao possui matriculas") || norm.contains("sem matricula")
+    }
+
     pub async fn fetch_document_html(
         &self,
         matricula: &str,
@@ -4723,20 +4980,15 @@ impl SigaaClient {
         let (active_client, mut page_html, _) =
             self.get_authenticated_portal(matricula, senha).await?;
 
-        let resolve_action = |portal: &str| -> String {
+        let resolve_action = |portal: &str, use_summer_fallback: bool| -> String {
             match kind {
                 crate::sigaa_documents::HtmlDocumentKind::EnrollmentCertificate => {
-                    let re = Regex::new(
-                        r#"(?i)(menu_form_menu_discente_discente_menu:A\]#\{[^}]*atestado[^}]*\})"#,
-                    );
-                    re.ok()
-                        .and_then(|r| r.captures(portal))
-                        .and_then(|c| c.get(1))
-                        .map(|m| m.as_str().to_string())
-                        .unwrap_or_else(|| {
-                            "menu_form_menu_discente_discente_menu:A]#{ portalDiscente.atestadoMatricula }"
-                                .to_string()
-                        })
+                    let (regular, summer) = Self::resolve_enrollment_certificate_actions(portal);
+                    if use_summer_fallback {
+                        summer
+                    } else {
+                        regular
+                    }
                 }
                 crate::sigaa_documents::HtmlDocumentKind::GradesReport => {
                     let re = Regex::new(
@@ -4755,16 +5007,17 @@ impl SigaaClient {
         };
 
         let mut last_error: Option<String> = None;
+        let mut try_summer_fallback = false;
 
-        for attempt in 0..2 {
-            if attempt == 1 {
+        for attempt in 0..3 {
+            if attempt > 0 && !try_summer_fallback {
                 if let Ok(reloaded) = Self::reload_portal_discente(&active_client).await {
                     page_html = reloaded;
                 }
             }
 
-            let mut action = resolve_action(&page_html);
-            if attempt == 1 && action.contains(' ') {
+            let mut action = resolve_action(&page_html, try_summer_fallback);
+            if attempt == 1 && !try_summer_fallback && action.contains(' ') {
                 action = action.replace(' ', "");
             }
 
@@ -4794,8 +5047,31 @@ impl SigaaClient {
             let raw_html = crate::sigaa_documents::decode_sigaa_html_bytes(&raw_bytes);
 
             if let Some(portal_msg) = Self::extract_sigaa_portal_errors(&raw_html) {
-                Self::update_or_clear_session_cache(&active_client, None).await;
-                return Err(portal_msg);
+                if kind == crate::sigaa_documents::HtmlDocumentKind::EnrollmentCertificate
+                    && !try_summer_fallback
+                    && Self::is_no_current_enrollment_error(&portal_msg)
+                {
+                    log::info!(
+                        "[SigaaClient] Sem matrícula no período regular; tentando atestado de turma de férias."
+                    );
+                    last_error = Some(portal_msg);
+                    try_summer_fallback = true;
+                    if raw_html.contains("menu:form_menu_discente")
+                        && raw_html.contains("javax.faces.ViewState")
+                    {
+                        page_html = raw_html;
+                    } else if let Ok(reloaded) = Self::reload_portal_discente(&active_client).await
+                    {
+                        page_html = reloaded;
+                    }
+                    continue;
+                }
+                Self::update_or_clear_session_cache(&active_client, Some(raw_html)).await;
+                return Err(if try_summer_fallback {
+                    last_error.unwrap_or(portal_msg)
+                } else {
+                    portal_msg
+                });
             }
 
             match crate::sigaa_documents::validate_report_html(&raw_html, kind) {
@@ -4826,7 +5102,13 @@ impl SigaaClient {
                         raw_bytes.len(),
                         final_url
                     );
+                    if try_summer_fallback {
+                        break;
+                    }
                     last_error = Some(err);
+                    if attempt >= 1 {
+                        break;
+                    }
                 }
             }
         }
@@ -4995,15 +5277,27 @@ impl SigaaClient {
         let mut courses = Vec::new();
         let mut items = Vec::new();
 
-        // 1. Extração do semestre atual (ex.: "2026.2") com fallback dinâmico
-        let semester_re = Regex::new(
-            r#"<td colspan="5"[^>]*style="[^"]*background:[^>]*>\s*(\d{4}\.[12])\s*</td>"#,
+        let semester_td_re = Regex::new(
+            r#"(?is)<td\b[^>]*colspan=["']?5["']?[^>]*style=["'][^"']*background:[^"']*["'][^>]*>([^<]*(?:<(?:b|strong|span|font)[^>]*>[^<]*</(?:b|strong|span|font)>[^<]*)*)</td>"#,
         )
         .unwrap();
-        let current_semester = semester_re
-            .captures(html)
-            .and_then(|c| c.get(1))
-            .map(|m| m.as_str().to_string())
+        let semester_token_re = Regex::new(r"\b(20\d{2}\.[1-4])\b").unwrap();
+        let semester_headers: Vec<(usize, String)> = semester_td_re
+            .captures_iter(html)
+            .filter_map(|c| {
+                let m = c.get(0)?;
+                let inner = c.get(1)?.as_str();
+                let sem = semester_token_re
+                    .captures(inner)?
+                    .get(1)?
+                    .as_str()
+                    .to_string();
+                Some((m.start(), sem))
+            })
+            .collect();
+        let fallback_semester = semester_headers
+            .first()
+            .map(|(_, sem)| sem.clone())
             .unwrap_or_else(fallback_current_semester);
 
         // 2. Extração das turmas matriculadas
@@ -5023,6 +5317,13 @@ impl SigaaClient {
         let turma_short_re = Regex::new(r"(?i)\bT[-\s]?([0-9]{1,2})\s*$").unwrap();
 
         for cap in course_row_re.captures_iter(html) {
+            let row_start = cap.get(0).map(|m| m.start()).unwrap_or(0);
+            let course_semester = semester_headers
+                .iter()
+                .rev()
+                .find(|(pos, _)| *pos < row_start)
+                .map(|(_, sem)| sem.clone())
+                .unwrap_or_else(|| fallback_semester.clone());
             let matched_name = cap.get(1).map(|m| m.as_str()).unwrap_or("");
             let clean_name = tag_strip_re
                 .replace_all(matched_name, "")
@@ -5073,8 +5374,7 @@ impl SigaaClient {
 
             let course_code = course_name.clone();
 
-            let slots = Self::estimate_slots_from_schedule(&schedule);
-            let credits = if slots > 0 { slots } else { 4 };
+            let credits = Self::estimate_credits_from_schedule(&schedule, &course_semester);
             let hours_per_class = Self::estimate_hours_per_class_from_schedule(&schedule);
             let max_absences = Some(Self::calculate_max_absences_for_course(
                 credits,
@@ -5085,7 +5385,7 @@ impl SigaaClient {
                 id: format!("sigaa-{}", turma_id),
                 code: course_code,
                 name: course_name,
-                semester: current_semester.clone(),
+                semester: course_semester,
                 platform: PlatformType::Sigaa,
                 professor: None,
                 classroom: Some(classroom),
@@ -6868,5 +7168,172 @@ mod tests {
         )
         .unwrap_err();
         assert!(mismatched.contains("mudou no SIGAA"));
+    }
+
+    #[test]
+    fn detects_enrollment_processing_messages_and_ru_blocks() {
+        assert!(SigaaClient::is_enrollment_processing_message(
+            "Não é possível consultar suas notas no momento. Por favor aguarde até o fim do processamento das matrículas."
+        ));
+        assert!(SigaaClient::is_enrollment_processing_message(
+            "Extrato indisponivel durante processamento de matricula"
+        ));
+        assert!(!SigaaClient::is_enrollment_processing_message(
+            "O discente selecionado não possui solicitações de matrícula."
+        ));
+
+        let ru_processing = r#"<html><body><div id="painel-erros"><ul class="erros"><li>Extrato indispon&#237;vel durante processamento de matr&#237;cula</li></ul></div></body></html>"#;
+        assert_eq!(
+            SigaaClient::detect_ru_statement_block(ru_processing),
+            Some(RuStatementStatus::Processing)
+        );
+
+        let ru_unavailable =
+            "<html><body><p>Extrato do restaurante indispon&#237;vel</p></body></html>";
+        assert_eq!(
+            SigaaClient::detect_ru_statement_block(ru_unavailable),
+            Some(RuStatementStatus::Unavailable)
+        );
+
+        let ru_ok = "<html><body><h3>Extrato no Restaurante Universitário</h3><table></table></body></html>";
+        assert_eq!(SigaaClient::detect_ru_statement_block(ru_ok), None);
+
+        let grades_blocked = r#"<div id="painel-erros"><ul class="erros"><li>N&#227;o &#233; poss&#237;vel consultar suas notas no momento. Por favor aguarde at&#233; o fim do processamento das matr&#237;culas.</li></ul></div>"#;
+        let err = SigaaClient::extract_sigaa_portal_errors(grades_blocked).unwrap();
+        assert!(SigaaClient::is_enrollment_processing_message(&err));
+    }
+
+    #[test]
+    fn extracts_absences_even_when_progress_panel_is_unavailable() {
+        let html = r#"
+            <html><body>
+              <div class="rich-stglpanel">
+                <div class="rich-stglpanel-header">Andamento das Aulas</div>
+                <div class="rich-stglpanel-body">Recurso não disponível.</div>
+              </div>
+              <div id="mapa-frequencia">
+                <h3>Mapa de Frequências</h3>
+                <table>
+                  <tr><td>10/08/2026</td><td>Presente</td></tr>
+                  <tr><td>12/08/2026</td><td>2 Falta(s)</td></tr>
+                  <tr><td>14/08/2026</td><td>2 Falta(s)</td></tr>
+                </table>
+              </div>
+            </body></html>
+        "#;
+        assert_eq!(SigaaClient::extract_absences_from_ava_html(html), Some(4));
+    }
+
+    #[test]
+    fn parses_summer_semester_and_multi_semester_discente_portal() {
+        let html = r#"
+            <table>
+              <tr>
+                <td colspan="5" style="background: #C8D5EC; font-weight: bold;">2026.2</td>
+              </tr>
+              <tr>
+                <td>
+                  <form id="form_acessarTurmaVirtual" action="/sigaa/ava/index.jsf">
+                    <a onclick="jsfcljs(document.getElementById('form_acessarTurmaVirtual'),{'frontEndIdTurma':'old'},'')">ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES</a>
+                  </form>
+                </td>
+                <td class="info" style="text-align:left">PJC BT 092</td>
+                <td class="info"><center>35T23 (10/08/2026 - 14/12/2026)</center></td>
+              </tr>
+              <tr><td colspan="5" id="linha_1001" style="display: none;"></td></tr>
+              <tr>
+                <td colspan="5" style="background: #C8D5EC; font-weight: bold;">2026.4</td>
+              </tr>
+              <tr>
+                <td>
+                  <form id="form_acessarTurmaVirtual" action="/sigaa/ava/index.jsf">
+                    <a onclick="jsfcljs(document.getElementById('form_acessarTurmaVirtual'),{'frontEndIdTurma':'summer'},'')">ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES</a>
+                  </form>
+                </td>
+                <td class="info" style="text-align:left">A definir</td>
+                <td class="info"><center>23456M1234</center></td>
+              </tr>
+              <tr><td colspan="5" id="linha_2002" style="display: none;"></td></tr>
+            </table>
+        "#;
+
+        let (_, courses) = SigaaClient::parse_discente_html(html).unwrap();
+        assert_eq!(courses.len(), 2);
+
+        let old_oac = courses.iter().find(|c| c.id == "sigaa-1001").unwrap();
+        assert_eq!(old_oac.semester, "2026.2");
+        assert_eq!(old_oac.max_absences, Some(7));
+
+        let summer_oac = courses.iter().find(|c| c.id == "sigaa-2002").unwrap();
+        assert_eq!(summer_oac.semester, "2026.4");
+        assert_eq!(summer_oac.schedule.as_deref(), Some("23456M1234"));
+        assert_eq!(summer_oac.max_absences, Some(3));
+    }
+
+    #[test]
+    fn does_not_leak_minhas_notas_absences_across_semesters() {
+        let html = r#"
+            <html><body>
+              <table class="tabelaRelatorio">
+                <caption>2026.2</caption>
+                <tr><th>Código</th><th>Disciplina</th><th>CH</th><th>Faltas</th></tr>
+                <tr><td>CIC0099</td><td>ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES</td><td>60</td><td>10</td></tr>
+              </table>
+              <table class="tabelaRelatorio">
+                <caption>2026.4</caption>
+                <tr><th>Código</th><th>Disciplina</th><th>CH</th><th>Faltas</th></tr>
+                <tr><td>CIC0099</td><td>ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES</td><td>60</td><td>0</td></tr>
+              </table>
+            </body></html>
+        "#;
+
+        let (absences_by_sem, workloads) = SigaaClient::parse_minhas_notas_by_semester_html(html);
+        let code = SigaaClient::normalize_discipline_name("CIC0099");
+        assert_eq!(
+            absences_by_sem.get(&(Some("2026.2".to_string()), code.clone())),
+            Some(&10)
+        );
+        assert_eq!(
+            absences_by_sem.get(&(Some("2026.4".to_string()), code.clone())),
+            Some(&0)
+        );
+        assert_eq!(workloads.get(&code), Some(&60));
+
+        let html_without_summer = r#"
+            <html><body>
+              <table class="tabelaRelatorio">
+                <caption>2026.2</caption>
+                <tr><th>Código</th><th>Disciplina</th><th>CH</th><th>Faltas</th></tr>
+                <tr><td>CIC0099</td><td>ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES</td><td>60</td><td>10</td></tr>
+              </table>
+            </body></html>
+        "#;
+        let (absences_only_2026_2, workloads2) =
+            SigaaClient::parse_minhas_notas_by_semester_html(html_without_summer);
+        assert_eq!(
+            absences_only_2026_2.get(&(Some("2026.4".to_string()), code.clone())),
+            None
+        );
+        assert_eq!(absences_only_2026_2.get(&(None, code.clone())), None);
+        assert_eq!(workloads2.get(&code), Some(&60));
+    }
+
+    #[test]
+    fn resolves_regular_and_summer_enrollment_certificate_actions() {
+        let portal = r#"
+            ['menu_form_menu_discente_discente_menu:A]#{ portalDiscente.atestadoMatricula }'],
+            ['menu_form_menu_discente_discente_menu:A]#{ portalDiscente.atestadoMatriculaUnbFerias }']
+        "#;
+        let (regular, summer) = SigaaClient::resolve_enrollment_certificate_actions(portal);
+        assert!(regular.contains("atestadoMatricula"));
+        assert!(!regular.contains("Ferias"));
+        assert!(summer.contains("atestadoMatriculaUnbFerias"));
+
+        assert!(SigaaClient::is_no_current_enrollment_error(
+            "O discente selecionado não possui matrículas em componentes do período atual."
+        ));
+        assert!(!SigaaClient::is_no_current_enrollment_error(
+            "Não é possível emitir durante o processamento das matrículas."
+        ));
     }
 }

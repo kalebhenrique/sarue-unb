@@ -80,6 +80,7 @@ jobs:
 
       - name: Unificar dados dos shards e dividir currículos por curso
         run: |
+          git fetch --depth=1 origin gh-pages:refs/remotes/origin/gh-pages || true
           node scripts/merge-courses-shards.mjs \
             --parent-dir ./downloaded-shards \
             --out-dir ./dist-data

@@ -227,6 +227,7 @@ export class TauriAcademicProfileRepository implements IAcademicProfileRepositor
         return {
           pdfBase64: d.pdfBase64 ?? undefined,
           pdfText: d.pdfText ?? undefined,
+          historyBlockedByProcessing: d.historyBlockedByProcessing,
           matricula: p.matricula,
           nome: p.name ?? undefined,
           cpf: p.cpf ?? undefined,

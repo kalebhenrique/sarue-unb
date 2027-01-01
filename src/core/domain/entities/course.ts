@@ -119,6 +119,14 @@ export interface CurriculumDiscipline {
   corequisites?: string[];
   equivalencesRaw?: string;
   equivalences: string[];
+  lastOffered?: string;
+}
+
+export interface CurriculumElectiveGroup {
+  name: string;
+  minHours: number;
+  totalHours: number;
+  disciplines: CurriculumDiscipline[];
 }
 
 export interface CurriculumStructure {
@@ -140,4 +148,5 @@ export interface CurriculumStructure {
   mandatoryDisciplines: CurriculumDiscipline[];
   electiveDisciplines: CurriculumDiscipline[];
   complementaryDisciplines: CurriculumDiscipline[];
+  electiveGroups?: CurriculumElectiveGroup[];
 }

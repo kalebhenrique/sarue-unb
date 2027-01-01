@@ -158,6 +158,7 @@ const AppShell: React.FC = () => {
     isSlowConnection,
     isReconnectingTeams,
     teamsAuthErrorSeq,
+    syncSuccessSeq,
     lastSyncedAt,
     steps: syncSteps,
   } = useSync();
@@ -453,6 +454,7 @@ const AppShell: React.FC = () => {
             onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
             isSyncing={isSyncing}
             isInitialSync={isFirstConnectionSync && isSyncing}
+            syncSuccessSeq={syncSuccessSeq}
             isSlowConnection={isSlowConnection}
             onSync={syncAll}
             lastSyncedAt={lastSyncedAt}

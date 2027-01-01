@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { shouldSpinMoreContinuously } from "../Sidebar";
+import {
+  resolveMoreButtonIconState,
+  shouldSpinMoreContinuously,
+} from "../Sidebar";
 
 describe("shouldSpinMoreContinuously", () => {
   it("mantém o spinner contínuo durante o primeiro scraping pós-onboarding", () => {
@@ -26,5 +29,44 @@ describe("shouldSpinMoreContinuously", () => {
     expect(
       shouldSpinMoreContinuously(false, false, "2026-11-27T20:00:00.000Z"),
     ).toBe(false);
+  });
+});
+
+describe("resolveMoreButtonIconState", () => {
+  it("prioriza o spinner enquanto sincroniza ou pulsa início", () => {
+    expect(
+      resolveMoreButtonIconState({
+        isContinuousSpin: true,
+        syncPulse: 0,
+        successPulse: 1,
+      }),
+    ).toBe("sync");
+    expect(
+      resolveMoreButtonIconState({
+        isContinuousSpin: false,
+        syncPulse: 1,
+        successPulse: 1,
+      }),
+    ).toBe("sync");
+  });
+
+  it("mostra o ícone de sucesso durante o pulso de conclusão sem spinner ativo", () => {
+    expect(
+      resolveMoreButtonIconState({
+        isContinuousSpin: false,
+        syncPulse: 0,
+        successPulse: 1,
+      }),
+    ).toBe("success");
+  });
+
+  it("retorna ao ícone padrão quando nenhum estado transitório está ativo", () => {
+    expect(
+      resolveMoreButtonIconState({
+        isContinuousSpin: false,
+        syncPulse: 0,
+        successPulse: 0,
+      }),
+    ).toBe("idle");
   });
 });

@@ -1,6 +1,8 @@
 export * from './CourseSelect';
 export * from './CurrentlyEnrolledPanel';
+export * from './CurriculumElectiveGroupsEditor';
 export * from './CurriculumSelectorDialog';
+export * from './ElectiveGroupsCard';
 export * from './FlowchartCard';
 export type { FlowchartDiagramProps } from './FlowchartDiagram';
 export * from './FlowchartList';

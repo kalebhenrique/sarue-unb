@@ -6,6 +6,7 @@ import {
   renderOfficialStudentCardPdf,
   subscribeToStudentWalletUpdates,
   type RuStatementEntry,
+  type RuStatementStatus,
 } from '@/core';
 
 export interface StudentWalletState {
@@ -23,6 +24,7 @@ export interface StudentWalletState {
   ruBalance: string | null;
   ruGroup: string | null;
   statement: RuStatementEntry[];
+  ruStatementStatus: RuStatementStatus | null;
   updatedAt: string | null;
 }
 
@@ -71,6 +73,7 @@ const DEFAULT_WALLET_STATE: StudentWalletState = {
   ruBalance: null,
   ruGroup: null,
   statement: [],
+  ruStatementStatus: null,
   updatedAt: null,
 };
 
@@ -221,6 +224,8 @@ export function useStudentWallet() {
             cached.payload?.ruEntries && cached.payload.ruEntries.length > 0
               ? cached.payload.ruEntries
               : fallbackBase.statement,
+          ruStatementStatus:
+            cached.payload?.ruStatementStatus ?? null,
           updatedAt: cached.updatedAt ?? fallbackBase.updatedAt,
         };
         cachedWalletState = nextState;

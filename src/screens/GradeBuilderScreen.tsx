@@ -30,7 +30,6 @@ import {
 } from "@/components/ui";
 import {
   SquareKanban,
-  Info,
   AlertTriangle,
   RefreshCw,
   Lock,
@@ -138,8 +137,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
     showCompleted,
     setShowCompleted,
     curriculumMetaByCode,
-    isUsingReferenceCatalog,
-    referenceSemesterLabel,
     blockedSlots,
     toggleBlockedSlot,
     toggleBlockedDay,
@@ -1065,7 +1062,9 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
                     pendingReceipts.sameSemesterPending.length > 0
                       ? () =>
                           void handleDownloadEnrollmentReceipt(
-                            "regular",
+                            currentSemesterInfo.period === "4"
+                              ? "summer"
+                              : "regular",
                             currentSemesterInfo.year,
                             currentSemesterInfo.period,
                             "current",
@@ -1121,17 +1120,6 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
       ) : (
         /* ABA 2: MONTAR GRADE (catálogo orientado ao currículo + grade com ações unificadas) */
         <div className="space-y-4">
-          {isUsingReferenceCatalog && referenceSemesterLabel ? (
-            <div className="px-3.5 py-2.5 rounded-lg border-2 border-ink bg-pastel-blue text-xs font-bold text-black flex items-center gap-2">
-              <Info className="w-4 h-4 stroke-[2.5] text-blue-ink shrink-0" />
-              <span>
-                Oferta oficial de {year}.{period} ainda não publicada — usando
-                as turmas de {referenceSemesterLabel} como referência para o seu
-                planejamento.
-              </span>
-            </div>
-          ) : null}
-
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-5">
               <DisciplineCatalog
@@ -1243,9 +1231,10 @@ export const GradeBuilderScreen: React.FC<GradeBuilderScreenProps> = ({
           <BottomSheet
             open={scheduleSheetOpen}
             onClose={() => setScheduleSheetOpen(false)}
+            showCloseButton
             aria-label="Grade horária montada"
           >
-            <div className="px-3 max-h-[calc(90dvh-2rem)] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable] pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
+            <div className="px-3 max-h-[calc(90dvh-3rem)] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable] pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-3">
               {renderPlanScheduleContent(true)}
             </div>
           </BottomSheet>
