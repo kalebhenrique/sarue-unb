@@ -23,9 +23,10 @@ import {
   generateAcronyms,
   isCalendarPastExtraordinaryEnrollment,
   isDisciplineGradedInProfile,
-  normalizeAndSortSemestersDesc,
   parseCreditsFromSchedule,
   parseScheduleCode,
+  pickDefaultPlanningSemester,
+  reconcilePlanningSemesters,
   slotKey,
 } from '@/core';
 
@@ -38,8 +39,6 @@ export function notifyGradeUpdate() {
 // Cache em memória de disciplinas por depto-ano-período
 interface CachedCatalogEntry {
   disciplines: ScrapedDiscipline[];
-  isReference: boolean;
-  referenceLabel: string | null;
 }
 const disciplinesCache = new Map<string, CachedCatalogEntry>();
 const savedGradesCache = new Map<string, SavedGrade | null>();
@@ -160,8 +159,8 @@ export const ALL_DEPARTMENTS_ITEM: Department = {
 };
 
 const getDefaultPlanningPeriod = (): { year: string; period: string } => {
-  const latest = normalizeAndSortSemestersDesc(deriveDefaultSemesters())[0];
-  return { year: latest.year, period: latest.period };
+  const current = deriveDefaultSemesters()[0];
+  return { year: current.year, period: current.period };
 };
 
 // Período ativo da Grade, lido por outras telas sem montar o hook (ex.: autocomplete de currículo).
@@ -188,9 +187,7 @@ export function useGrade() {
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [semesters, setSemesters] = useState<SemesterOption[]>(
-    () =>
-      cachedSemestersList ??
-      normalizeAndSortSemestersDesc(deriveDefaultSemesters()),
+    () => cachedSemestersList ?? [deriveDefaultSemesters()[0]],
   );
 
   // Sempre libera os 3 turnos após remover os checkboxes globais da toolbar
@@ -269,12 +266,6 @@ export function useGrade() {
   const [isSolving, setIsSolving] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [isUsingReferenceCatalog, setIsUsingReferenceCatalog] = useState<boolean>(
-    () => initialCacheEntry?.isReference ?? false,
-  );
-  const [referenceSemesterLabel, setReferenceSemesterLabel] = useState<string | null>(
-    () => initialCacheEntry?.referenceLabel ?? null,
-  );
   const [blockedDisciplineCodes, setBlockedDisciplineCodes] = useState<string[]>([]);
   const [shiftBlockedDisciplineCodes, setShiftBlockedDisciplineCodes] = useState<string[]>([]);
 
@@ -880,9 +871,10 @@ export function useGrade() {
 
     async function init() {
       try {
-        const [depts, sems] = await Promise.all([
+        const [depts, sems, cals] = await Promise.all([
           container.useCases.getDepartments.execute(),
           container.useCases.getSemesters.execute().catch(() => []),
+          container.useCases.getAcademicCalendar.execute().catch(() => []),
         ]);
 
         if (isMounted) {
@@ -890,27 +882,27 @@ export function useGrade() {
             ALL_DEPARTMENTS_ITEM,
             ...depts.filter((d) => d.id !== 'ALL'),
           ]);
-          const sortedSems = normalizeAndSortSemestersDesc(sems ?? []);
-          if (sortedSems.length > 0) {
-            cachedSemestersList = sortedSems;
-            setSemesters(sortedSems);
+          const reconciled = reconcilePlanningSemesters(sems ?? [], cals ?? []);
+          if (reconciled.length > 0) {
+            cachedSemestersList = reconciled;
+            setSemesters(reconciled);
 
-            if (!hasUserSelectedSemesterRef.current && sortedSems[0]) {
-              const latest = sortedSems[0];
-              const latestKey = `${latest.year}.${latest.period}`;
-              if (activeSemKeyRef.current !== latestKey) {
-                activeSemKeyRef.current = latestKey;
+            if (!hasUserSelectedSemesterRef.current) {
+              const target = pickDefaultPlanningSemester(reconciled, cals ?? []);
+              const targetKey = `${target.year}.${target.period}`;
+              if (activeSemKeyRef.current !== targetKey) {
+                activeSemKeyRef.current = targetKey;
                 resetUnsavedTracking();
-                const cachedLatest = disciplinesCache.get(
-                  `all-${latest.year}-${latest.period}`,
+                const cachedTarget = disciplinesCache.get(
+                  `all-${target.year}-${target.period}`,
                 );
-                setAllDisciplines(cachedLatest?.disciplines ?? []);
-                setHasCatalogSettled(Boolean(cachedLatest));
-                setYearState(latest.year);
-                setPeriodState(latest.period);
+                setAllDisciplines(cachedTarget?.disciplines ?? []);
+                setHasCatalogSettled(Boolean(cachedTarget));
+                setYearState(target.year);
+                setPeriodState(target.period);
                 try {
-                  localStorage.setItem('unb_grade_year', latest.year);
-                  localStorage.setItem('unb_grade_period', latest.period);
+                  localStorage.setItem('unb_grade_year', target.year);
+                  localStorage.setItem('unb_grade_period', target.period);
                 } catch {}
               }
             }
@@ -991,8 +983,6 @@ export function useGrade() {
       if (!force && disciplinesCache.has(allKey)) {
         const entry = disciplinesCache.get(allKey)!;
         loadedSemesterKeyRef.current = `${y}-${p}`;
-        setIsUsingReferenceCatalog(entry.isReference);
-        setReferenceSemesterLabel(entry.referenceLabel);
         setAllDisciplines(entry.disciplines);
         setHasCatalogSettled(true);
         return;
@@ -1001,43 +991,16 @@ export function useGrade() {
       setIsScraping(true);
       setHasCatalogSettled(false);
       setCatalogError(null);
-      setIsUsingReferenceCatalog(false);
-      setReferenceSemesterLabel(null);
       try {
-        let result = await container.useCases.scrapeClasses.execute('ALL', y, p);
-        let usedRef = false;
-        let refLabel: string | null = null;
-
-        // Só recorre a catálogo de referência se o semestre realmente não possuir oferta publicada
-        if (
-          result.length === 0 &&
-          (y !== currentSemesterInfo.year || p !== currentSemesterInfo.period)
-        ) {
-          const fallbackResult = await container.useCases.scrapeClasses.execute(
-            'ALL',
-            currentSemesterInfo.year,
-            currentSemesterInfo.period,
-          );
-          if (fallbackResult.length > 0) {
-            result = fallbackResult;
-            usedRef = true;
-            refLabel = `${currentSemesterInfo.year}.${currentSemesterInfo.period}`;
-          }
-        }
+        const result = await container.useCases.scrapeClasses.execute('ALL', y, p);
 
         if (activeSemKeyRef.current !== `${y}.${p}`) {
           return;
         }
         if (result.length > 0) {
-          disciplinesCache.set(allKey, {
-            disciplines: result,
-            isReference: usedRef,
-            referenceLabel: refLabel,
-          });
+          disciplinesCache.set(allKey, { disciplines: result });
         }
         loadedSemesterKeyRef.current = `${y}-${p}`;
-        setIsUsingReferenceCatalog(usedRef);
-        setReferenceSemesterLabel(refLabel);
         setAllDisciplines(result);
       } catch (err) {
         if (activeSemKeyRef.current !== `${y}.${p}`) {
@@ -1057,7 +1020,7 @@ export function useGrade() {
         }
       }
     },
-    [container, year, period, currentSemesterInfo.year, currentSemesterInfo.period]
+    [container, year, period]
   );
 
   // Carrega disciplinas ao alterar o semestre (filtro por departamento é derivado via useMemo)
@@ -1750,8 +1713,6 @@ export function useGrade() {
     showCompleted,
     setShowCompleted,
     curriculumMetaByCode,
-    isUsingReferenceCatalog,
-    referenceSemesterLabel,
     blockedSlots,
     toggleBlockedSlot,
     toggleBlockedDay,
@@ -1784,58 +1745,42 @@ export async function sendDisciplineToGradeAction(
 ) {
   try {
     const [calendars, availableSems] = await Promise.all([
-      container.useCases.getAcademicCalendar.execute(),
+      container.useCases.getAcademicCalendar.execute().catch(() => []),
       container.useCases.getSemesters.execute().catch(() => []),
     ]);
-    const currentCal = calendars.find((c) => c.isCurrent) || calendars[0];
-    const currentSemOption = availableSems.find((s) => s.isCurrent) || deriveDefaultSemesters()[0];
     const now = new Date();
+    const reconciled = reconcilePlanningSemesters(availableSems, calendars, now);
+    const primaryTarget = pickDefaultPlanningSemester(reconciled, calendars, now);
 
-    const isDateInRange = (period?: { inicio: string; fim: string }) => {
-      if (!period?.inicio || !period?.fim) return false;
-      const start = new Date(`${period.inicio}T00:00:00`).getTime();
-      const end = new Date(`${period.fim}T23:59:59`).getTime();
-      const current = now.getTime();
-      return current >= start && current <= end;
-    };
+    // Se o alvo padrão for férias de verão (4), tenta também o próximo regular caso a disciplina não seja ofertada no verão
+    const candidates = [primaryTarget];
+    if (primaryTarget.period === '4') {
+      const nextRegular = reconciled.find((s) => s.period !== '4');
+      if (nextRegular) candidates.push(nextRegular);
+    }
 
-    const isEnrolling =
-      isDateInRange(currentCal?.periodoMatricula) ||
-      isDateInRange(currentCal?.periodoRematricula) ||
-      isDateInRange(currentCal?.periodoMatriculaExtraordinaria);
+    let targetYear = primaryTarget.year;
+    let targetPeriod = primaryTarget.period;
+    let foundClasses: ScrapedClass[] = [];
 
-    const isStarted = currentCal
-      ? await container.useCases.getAcademicCalendar.isSemesterStarted(currentCal.year, currentCal.period, now)
-      : true;
-
-    let targetYear = currentCal?.year || currentSemOption.year;
-    let targetPeriod = currentCal?.period || currentSemOption.period;
-
-    // Se o semestre atual já começou e não está no período de matrículas/rematrícula, planeja para o próximo semestre!
-    if (isStarted && !isEnrolling) {
-      if (targetPeriod === '1') {
-        targetPeriod = '2';
-      } else {
-        targetYear = String(parseInt(targetYear, 10) + 1);
-        targetPeriod = '1';
-      }
+    for (const candidate of candidates) {
+      try {
+        const disciplines = await container.useCases.scrapeClasses.getByCodes(
+          [code],
+          candidate.year,
+          candidate.period,
+        );
+        const matched = disciplines.find((d) => d.code.toUpperCase() === code.toUpperCase());
+        if (matched && matched.classes.length > 0) {
+          targetYear = candidate.year;
+          targetPeriod = candidate.period;
+          foundClasses = matched.classes;
+          break;
+        }
+      } catch {}
     }
 
     const targetSemester = `${targetYear}.${targetPeriod}`;
-
-    // Busca apenas a disciplina desejada por código em Rust (~2 KB vs 7.4 MB)
-    let foundClasses: ScrapedClass[] = [];
-    try {
-      const disciplines = await container.useCases.scrapeClasses.getByCodes(
-        [code],
-        targetYear,
-        targetPeriod,
-      );
-      const matched = disciplines.find((d) => d.code.toUpperCase() === code.toUpperCase());
-      if (matched && matched.classes.length > 0) {
-        foundClasses = matched.classes;
-      }
-    } catch {}
 
     if (foundClasses.length === 0) {
       toast.add({

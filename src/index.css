@@ -224,7 +224,7 @@ body {
 }
 
 /* Fio de luz interno superior em cards com shadow-neo* no modo escuro (nunca em buttons/inputs soltos nem duplicando --neo-card-shadow). */
-.dark :is(.shadow-neo, .shadow-neo-sm, .shadow-neo-lg):not(button):not(input):not([class*="neo-card-shadow"]) {
+.dark :is(.shadow-neo, .shadow-neo-sm, .shadow-neo-lg):not(button):not(input):not([role="group"]):not([class*="neo-card-shadow"]) {
   --tw-inset-shadow: var(--neo-card-highlight);
 }
 

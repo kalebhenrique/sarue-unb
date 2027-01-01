@@ -230,6 +230,8 @@ pub struct SemesterOption {
     pub label: String,
     #[serde(default)]
     pub is_current: bool,
+    #[serde(default)]
+    pub has_classes: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
@@ -1376,6 +1378,11 @@ impl SigaaGradeScraper {
     /// Catálogo semente de disciplinas para contingência offline
     pub fn fallback_disciplines_for_dept(dept_id: &str) -> Vec<ScrapedDiscipline> {
         match dept_id {
+            "ALL" | "all" | "" | "*" => {
+                let mut all = Self::fallback_disciplines_for_dept("508");
+                all.extend(Self::fallback_disciplines_for_dept("518"));
+                all
+            }
             "508" => vec![
                 ScrapedDiscipline {
                     code: "CIC0004".into(),
@@ -1748,7 +1755,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_scrape_department_classes_fallback() {
-        let disc = SigaaGradeScraper::scrape_department_classes("508", "2026", "2")
+        let (year, period) = SigaaGradeScraper::resolve_current_semester().await;
+        let disc = SigaaGradeScraper::scrape_department_classes("508", &year, &period)
             .await
             .unwrap();
         assert!(!disc.is_empty());
@@ -1760,7 +1768,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_scrape_department_classes_all() {
-        let disc = SigaaGradeScraper::scrape_department_classes("ALL", "2026", "2")
+        let (year, period) = SigaaGradeScraper::resolve_current_semester().await;
+        let disc = SigaaGradeScraper::scrape_department_classes("ALL", &year, &period)
             .await
             .unwrap();
         assert!(!disc.is_empty());

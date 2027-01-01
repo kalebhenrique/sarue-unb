@@ -1,6 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createContainer } from '../container';
-import { ScrapedClass } from '../domain/entities/grade';
+import {
+  ScrapedClass,
+  reconcilePlanningSemesters,
+  pickDefaultPlanningSemester,
+  type SemesterOption,
+} from '../domain/entities/grade';
+import type { AcademicCalendar } from '../domain/entities/academic-calendar';
 
 describe('Clean Architecture Grade & Web Scraping Use Cases', () => {
   let container: ReturnType<typeof createContainer>;
@@ -240,7 +246,7 @@ describe('Clean Architecture Grade & Web Scraping Use Cases', () => {
       value: '2026-4',
       year: '2026',
       period: '4',
-      label: '2026 • 4º semestre',
+      label: '2026 • Férias de Verão',
       is_current: false,
     });
     expect(options[3]).toEqual({
@@ -250,6 +256,150 @@ describe('Clean Architecture Grade & Web Scraping Use Cases', () => {
       label: '2027 • 1º semestre',
       is_current: false,
     });
+  });
+
+  it('deve incluir verão do ano anterior na virada de ano e filtrar semestres sem turmas no scraper', async () => {
+    const { GradeScraper, filterPublishableSemesters } = await import(
+      '../../scrapers/grade-scraper'
+    );
+    const scraper = new GradeScraper();
+
+    const htmlJan2027 = `
+      <input id="formTurma:inputAno" name="formTurma:inputAno" value="2027" />
+      <select id="formTurma:inputPeriodo" name="formTurma:inputPeriodo">
+        <option value="1" selected="selected">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+      </select>
+    `;
+
+    const calendars = [
+      {
+        year: '2026',
+        period: '4',
+        periodoLetivo: { fim: '2027-02-22' },
+        periodoAulas: { fim: '2027-02-17' },
+      },
+      {
+        year: '2027',
+        period: '1',
+        periodoLetivo: { fim: '2027-07-20' },
+      },
+    ];
+
+    const janCandidates = scraper.parseSemesters(
+      htmlJan2027,
+      new Date('2027-01-01T15:00:00Z'),
+      calendars,
+    );
+    expect(janCandidates.map((s) => s.value)).toEqual([
+      '2026-4',
+      '2027-1',
+      '2027-2',
+      '2027-4',
+    ]);
+
+    const publishedJan = filterPublishableSemesters(
+      janCandidates,
+      {
+        '2026-4': { total_disciplines: 253, total_classes: 310 },
+        '2027-1': { total_disciplines: 3750, total_classes: 6736 },
+        '2027-2': { total_disciplines: 0, total_classes: 0 },
+        '2027-4': { total_disciplines: 0, total_classes: 0 },
+      },
+      calendars,
+      new Date('2027-01-01T15:00:00Z'),
+    );
+    expect(publishedJan.map((s) => s.value)).toEqual(['2026-4', '2027-1']);
+    expect(publishedJan.every((s) => s.has_classes === true)).toBe(true);
+
+    // Após o encerramento do período letivo de 2026.4 (22/02), 2026-4 não entra mais
+    const marchCandidates = scraper.parseSemesters(
+      htmlJan2027,
+      new Date('2027-03-01T15:00:00Z'),
+      calendars,
+    );
+    expect(marchCandidates.map((s) => s.value)).toEqual([
+      '2027-1',
+      '2027-2',
+      '2027-4',
+    ]);
+  });
+
+  it('deve reconciliar semestres de planejamento e escolher o mais próximo em todas as janelas do ano', () => {
+    const calendars: AcademicCalendar[] = [
+      {
+        semester: '2027.1',
+        year: '2027',
+        period: '1',
+        label: '2027 • 1º semestre',
+        isCurrent: false,
+        periodoLetivo: { inicio: '2027-02-23', fim: '2027-07-20', raw: '23/02/2027 a 20/07/2027' },
+        periodoAulas: { inicio: '2027-03-15', fim: '2027-07-16', raw: '15/03/2027 a 16/07/2027' },
+        periodoMatriculaExtraordinaria: { inicio: '2027-03-10', fim: '2027-03-15', raw: '10/03 a 15/03/2027' },
+        updatedAt: '2026-12-28T00:00:00Z',
+      },
+      {
+        semester: '2026.4',
+        year: '2026',
+        period: '4',
+        label: '2026 • Férias de Verão',
+        isCurrent: false,
+        periodoLetivo: { inicio: '2026-12-22', fim: '2027-02-22', raw: '22/12/2026 a 22/02/2027' },
+        periodoAulas: { inicio: '2027-01-11', fim: '2027-02-17', raw: '11/01/2027 a 17/02/2027' },
+        periodoMatriculaExtraordinaria: { inicio: '2027-01-04', fim: '2027-01-08', raw: '04/01/2027 a 08/01/2027' },
+        updatedAt: '2026-12-28T00:00:00Z',
+      },
+      {
+        semester: '2026.2',
+        year: '2026',
+        period: '2',
+        label: '2026 • 2º semestre',
+        isCurrent: true,
+        periodoLetivo: { inicio: '2026-07-22', fim: '2026-12-19', raw: '22/07/2026 a 19/12/2026' },
+        periodoAulas: { inicio: '2026-08-10', fim: '2026-12-14', raw: '10/08/2026 a 14/12/2026' },
+        updatedAt: '2026-12-28T00:00:00Z',
+      },
+    ];
+
+    // Cenário legado de 01/01/2027 (semesters.json antigo sem 2026.4 e com 2027.2/2027.4 vazios)
+    const legacyJan2027: SemesterOption[] = [
+      { value: '2027-1', year: '2027', period: '1', label: '2027 • 1º semestre', isCurrent: true },
+      { value: '2027-2', year: '2027', period: '2', label: '2027 • 2º semestre', isCurrent: false },
+      { value: '2027-4', year: '2027', period: '4', label: '2027 • 4º semestre', isCurrent: false },
+    ];
+
+    const jan1 = new Date('2027-01-01T15:00:00Z');
+    const reconciledJan1 = reconcilePlanningSemesters(legacyJan2027, calendars, jan1);
+    expect(reconciledJan1.map((s) => s.value)).toEqual(['2026-4', '2027-1']);
+    expect(pickDefaultPlanningSemester(reconciledJan1, calendars, jan1).value).toBe('2026-4');
+
+    // Último dia de matrícula extraordinária de 2026.4 (08/01) ainda abre em 2026.4
+    const jan8 = new Date('2027-01-08T15:00:00Z');
+    expect(pickDefaultPlanningSemester(reconciledJan1, calendars, jan8).value).toBe('2026-4');
+
+    // Dia seguinte ao fim da extraordinária de 2026.4 (09/01): 2026.4 continua no select, mas abre em 2027.1
+    const jan9 = new Date('2027-01-09T15:00:00Z');
+    const reconciledJan9 = reconcilePlanningSemesters(legacyJan2027, calendars, jan9);
+    expect(reconciledJan9.map((s) => s.value)).toEqual(['2026-4', '2027-1']);
+    expect(pickDefaultPlanningSemester(reconciledJan9, calendars, jan9).value).toBe('2027-1');
+
+    // Após o encerramento de 2026.4 (25/02): 2026.4 some do select
+    const feb25 = new Date('2027-02-25T15:00:00Z');
+    const reconciledFeb25 = reconcilePlanningSemesters(legacyJan2027, calendars, feb25);
+    expect(reconciledFeb25.map((s) => s.value)).toEqual(['2027-1']);
+    expect(pickDefaultPlanningSemester(reconciledFeb25, calendars, feb25).value).toBe('2027-1');
+
+    // Quando 2027.2 tiver oferta publicada em julho (após 2027.1 fechar extraordinária), abre em 2027.2
+    const july5 = new Date('2027-07-05T15:00:00Z');
+    const julySems: SemesterOption[] = [
+      { value: '2027-1', year: '2027', period: '1', label: '2027 • 1º semestre', isCurrent: true, hasClasses: true },
+      { value: '2027-2', year: '2027', period: '2', label: '2027 • 2º semestre', isCurrent: false, hasClasses: true },
+    ];
+    const reconciledJuly = reconcilePlanningSemesters(julySems, calendars, july5);
+    expect(reconciledJuly.map((s) => s.value)).toEqual(['2027-1', '2027-2']);
+    expect(pickDefaultPlanningSemester(reconciledJuly, calendars, july5).value).toBe('2027-2');
   });
 
   it('deve salvar e restaurar grades independentes por semestre', async () => {

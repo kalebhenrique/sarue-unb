@@ -130,6 +130,7 @@ export class TauriGradeRepository implements IGradeRepository {
             period: s.period,
             label: s.label,
             isCurrent: s.is_current ?? false,
+            ...(s.has_classes != null ? { hasClasses: s.has_classes } : {}),
           }));
         if (cachedSemesters.length > 0) {
           return cachedSemesters;

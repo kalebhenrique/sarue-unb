@@ -411,18 +411,24 @@ export class InMemoryGradeRepository implements IGradeRepository {
             label: string;
             isCurrent?: boolean;
             is_current?: boolean;
+            hasClasses?: boolean;
+            has_classes?: boolean;
           }>;
           if (Array.isArray(raw) && raw.length > 0) {
             // Remove períodos inválidos como 3 (inexistente na UnB)
             const clean = raw
               .filter((d) => d.period !== "3")
-              .map((d) => ({
-                value: d.value,
-                year: d.year,
-                period: d.period,
-                label: d.label,
-                isCurrent: d.isCurrent ?? d.is_current ?? false,
-              }));
+              .map((d) => {
+                const hasClasses = d.hasClasses ?? d.has_classes;
+                return {
+                  value: d.value,
+                  year: d.year,
+                  period: d.period,
+                  label: d.label,
+                  isCurrent: d.isCurrent ?? d.is_current ?? false,
+                  ...(hasClasses != null ? { hasClasses } : {}),
+                };
+              });
             if (clean.length > 0) {
               if (isRemote) {
                 this.semestersCache = clean;

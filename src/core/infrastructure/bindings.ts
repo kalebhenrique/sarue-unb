@@ -739,6 +739,7 @@ export type SemesterOption = {
 	period: string,
 	label: string,
 	is_current?: boolean,
+	has_classes?: boolean | null,
 };
 
 export type SigaaCreds = {
