@@ -2,10 +2,11 @@ name: Scrape SIGAA Professors (Catálogo de Docentes)
 
 on:
   schedule:
-    # Trimestral: 1º de janeiro, abril, julho e outubro às 05:00 UTC (02:00 BRT).
+    # Trimestral: 1º de janeiro, abril, julho e outubro às 07:00 UTC (04:00 BRT),
+    # separado de scrape-grade (05:00 UTC) e scrape-professor-evaluations (06:00 UTC aos domingos).
     # O catálogo de docentes muda raramente; para atualização fora de época
     # (ex.: docente novo reportado), rode manualmente via workflow_dispatch.
-    - cron: '0 5 1 1,4,7,10 *'
+    - cron: '0 7 1 1,4,7,10 *'
   workflow_dispatch:
 
 concurrency:
