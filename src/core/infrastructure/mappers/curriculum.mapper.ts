@@ -1,4 +1,8 @@
-import type { CurriculumDiscipline, CurriculumStructure } from '../../domain/entities/course';
+import type {
+  CurriculumDiscipline,
+  CurriculumElectiveGroup,
+  CurriculumStructure,
+} from '../../domain/entities/course';
 
 export const sharedDisciplineNameMap = new Map<string, string>();
 
@@ -14,6 +18,14 @@ export interface RawCurriculumDisciplineDto {
   corequisites?: string[];
   equivalences_raw?: string | null;
   equivalences?: string[];
+  last_offered?: string | null;
+}
+
+export interface RawCurriculumElectiveGroupDto {
+  name: string;
+  min_hours?: number | null;
+  total_hours?: number | null;
+  disciplines?: RawCurriculumDisciplineDto[];
 }
 
 export interface RawCurriculumStructureDto {
@@ -31,6 +43,7 @@ export interface RawCurriculumStructureDto {
   mandatory_disciplines?: RawCurriculumDisciplineDto[];
   elective_disciplines?: RawCurriculumDisciplineDto[];
   complementary_disciplines?: RawCurriculumDisciplineDto[];
+  elective_groups?: RawCurriculumElectiveGroupDto[];
 }
 
 export function mapCurriculumDisciplineDto(
@@ -51,12 +64,32 @@ export function mapCurriculumDisciplineDto(
     corequisites: d.corequisites || [],
     equivalencesRaw: d.equivalences_raw ?? undefined,
     equivalences: d.equivalences || [],
+    ...(d.last_offered ? { lastOffered: d.last_offered } : {}),
+  };
+}
+
+function mapElectiveGroupDto(
+  g: RawCurriculumElectiveGroupDto,
+): CurriculumElectiveGroup {
+  const disciplines = (g.disciplines || []).map(mapCurriculumDisciplineDto);
+  const totalHours =
+    typeof g.total_hours === 'number' && g.total_hours > 0
+      ? g.total_hours
+      : disciplines.reduce((acc, d) => acc + d.workloadHours, 0);
+  return {
+    name: g.name,
+    minHours: typeof g.min_hours === 'number' ? g.min_hours : 0,
+    totalHours,
+    disciplines,
   };
 }
 
 export function mapCurriculumStructureDto(
   c: RawCurriculumStructureDto,
 ): CurriculumStructure {
+  const electiveGroups = (c.elective_groups || [])
+    .map(mapElectiveGroupDto)
+    .filter((g) => g.name && g.disciplines.length > 0);
   return {
     id: c.id,
     courseId: c.course_id,
@@ -78,6 +111,7 @@ export function mapCurriculumStructureDto(
     complementaryDisciplines: (c.complementary_disciplines || []).map(
       mapCurriculumDisciplineDto,
     ),
+    ...(electiveGroups.length > 0 ? { electiveGroups } : {}),
   };
 }
 

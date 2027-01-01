@@ -29,8 +29,14 @@ import {
 } from "./flowchart-status";
 import { FlowchartDisciplineNode } from "./FlowchartDisciplineNode";
 import { FlowchartDisciplineSheet } from "./FlowchartDisciplineSheet";
+import { FlowchartElectiveGroupNode } from "./FlowchartElectiveGroupNode";
+import { FlowchartElectiveGroupModal } from "./FlowchartElectiveGroupModal";
 import { FlowchartFullscreenHeader } from "./FlowchartFullscreenHeader";
 import { exportFlowchartPng } from "./flowchart-export";
+import {
+  buildElectiveGroupMetaMap,
+  type ElectiveGroupBadgeMeta,
+} from "./elective-group-colors";
 
 export type { FlowchartColorMode } from "./flowchart-status";
 
@@ -46,6 +52,7 @@ export interface FlowchartDiagramProps {
   flowchartData: FlowchartData;
   colorMode: FlowchartColorMode;
   visibleCodes: Set<string>;
+  disciplineNames?: Map<string, string>;
   onToggle: ToggleFn;
   onSendToGrade?: (code: string, name: string) => void;
 }
@@ -93,12 +100,26 @@ export const FlowchartDiagram = React.forwardRef<
   FlowchartDiagramHandle,
   FlowchartDiagramProps
 >(function FlowchartDiagram(
-  { flowchartData, colorMode, visibleCodes, onToggle, onSendToGrade },
+  {
+    flowchartData,
+    colorMode,
+    visibleCodes,
+    disciplineNames,
+    onToggle,
+    onSendToGrade,
+  },
   ref,
 ) {
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
+  const [hoveredGroupName, setHoveredGroupName] = useState<string | null>(null);
   const [openCode, setOpenCode] = useState<string | null>(null);
   const [mobileSheetCode, setMobileSheetCode] = useState<string | null>(null);
+  const [selectedGroupName, setSelectedGroupName] = useState<string | null>(
+    null,
+  );
+  const [renderedGroupName, setRenderedGroupName] = useState<string | null>(
+    null,
+  );
   const [dragging, setDragging] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [activeSemesterIdx, setActiveSemesterIdx] = useState(0);
@@ -123,6 +144,10 @@ export const FlowchartDiagram = React.forwardRef<
     const unregisterBack = registerBackHandler(exitFullscreen, "overlay");
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (selectedGroupName) {
+        setSelectedGroupName(null);
+        return;
+      }
       if (openCode) {
         if (isMobile) setOpenCode(null);
         return;
@@ -135,7 +160,7 @@ export const FlowchartDiagram = React.forwardRef<
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [isFullscreen, openCode, isMobile, exitFullscreen]);
+  }, [isFullscreen, openCode, selectedGroupName, isMobile, exitFullscreen]);
 
   useEffect(() => {
     if (!isFullscreen || layout.columns.length === 0) return;
@@ -201,7 +226,44 @@ export const FlowchartDiagram = React.forwardRef<
 
   const activeCode = openCode ?? hoveredCode;
 
+  const groupMetaByName = useMemo(
+    () => buildElectiveGroupMetaMap(flowchartData.electiveGroups),
+    [flowchartData.electiveGroups],
+  );
+
+  const badgesByCode = useMemo(() => {
+    const map = new Map<string, ElectiveGroupBadgeMeta[]>();
+    if (groupMetaByName.size === 0) return map;
+    for (const disc of layout.discs) {
+      if (!disc.electiveGroupNames?.length) continue;
+      const badges = disc.electiveGroupNames
+        .map((name) => groupMetaByName.get(name))
+        .filter((m): m is ElectiveGroupBadgeMeta => Boolean(m));
+      if (badges.length > 0) map.set(disc.code, badges);
+    }
+    return map;
+  }, [layout.discs, groupMetaByName]);
+
+  const electiveGroupByName = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        group: NonNullable<FlowchartData["electiveGroups"]>[number];
+        index: number;
+      }
+    >();
+    (flowchartData.electiveGroups || []).forEach((group, index) => {
+      map.set(group.name, { group, index });
+    });
+    return map;
+  }, [flowchartData.electiveGroups]);
+
   const chain = useMemo(() => {
+    if (hoveredGroupName && !activeCode) {
+      const entry = electiveGroupByName.get(hoveredGroupName);
+      if (!entry) return null;
+      return new Set(entry.group.disciplines.map((d) => d.code));
+    }
     if (!activeCode) return null;
     const set = new Set([activeCode]);
     const stack = [activeCode];
@@ -221,7 +283,7 @@ export const FlowchartDiagram = React.forwardRef<
       }
     }
     return set;
-  }, [activeCode, layout]);
+  }, [activeCode, hoveredGroupName, electiveGroupByName, layout]);
 
   const discByCode = useMemo(() => {
     const map = new Map<string, FlowchartDiscipline>();
@@ -322,6 +384,26 @@ export const FlowchartDiagram = React.forwardRef<
     setHoveredCode((prev) => (prev === code ? null : prev));
   }, []);
 
+  const handleGroupHoverEnter = useCallback((groupName: string) => {
+    setHoveredGroupName(groupName);
+  }, []);
+
+  const handleGroupHoverLeave = useCallback((groupName: string) => {
+    setHoveredGroupName((prev) => (prev === groupName ? null : prev));
+  }, []);
+
+  const handleSelectGroup = useCallback((groupName: string) => {
+    setOpenCode(null);
+    setHoveredCode(null);
+    setHoveredGroupName(null);
+    setSelectedGroupName(groupName);
+    setRenderedGroupName(groupName);
+  }, []);
+
+  const closeGroupModal = useCallback(() => {
+    setSelectedGroupName(null);
+  }, []);
+
   const handleMenuOpenChange = useCallback((code: string, open: boolean) => {
     if (open) {
       setOpenCode(code);
@@ -402,6 +484,9 @@ export const FlowchartDiagram = React.forwardRef<
     layout.columns[activeSemesterIdx] ?? layout.columns[0];
   const mobileSheetDisc = mobileSheetCode
     ? (discByCode.get(mobileSheetCode) ?? null)
+    : null;
+  const activeGroupEntry = renderedGroupName
+    ? (electiveGroupByName.get(renderedGroupName) ?? null)
     : null;
 
   const diagramTree = (
@@ -600,6 +685,7 @@ export const FlowchartDiagram = React.forwardRef<
                   deptStyle={deptStyles?.get(departmentPrefix(d.code))}
                   hasOutgoing={layout.sources.has(d.code)}
                   corequisiteLabels={corequisiteLabels}
+                  electiveGroupBadges={badgesByCode.get(d.code)}
                   isMenuOpen={openCode === d.code}
                   hasAnyMenuOpen={openCode !== null}
                   isDragging={dragging}
@@ -609,6 +695,34 @@ export const FlowchartDiagram = React.forwardRef<
                   onHoverEnter={SUPPORTS_HOVER ? handleHoverEnter : undefined}
                   onHoverLeave={SUPPORTS_HOVER ? handleHoverLeave : undefined}
                   onMenuOpenChange={handleMenuOpenChange}
+                />
+              );
+            })}
+
+            {layout.electiveGroupNodes.map(({ group, groupIndex, pos }) => {
+              const dim = hoveredGroupName
+                ? hoveredGroupName !== group.name
+                : Boolean(
+                    activeCode &&
+                      !group.disciplines.some((d) => d.code === activeCode),
+                  );
+              return (
+                <FlowchartElectiveGroupNode
+                  key={`eg-${group.name}`}
+                  group={group}
+                  groupIndex={groupIndex}
+                  pos={pos}
+                  dim={dim}
+                  colorMode={colorMode}
+                  isDragging={dragging}
+                  isMobile={isMobile}
+                  onSelect={handleSelectGroup}
+                  onHoverEnter={
+                    SUPPORTS_HOVER ? handleGroupHoverEnter : undefined
+                  }
+                  onHoverLeave={
+                    SUPPORTS_HOVER ? handleGroupHoverLeave : undefined
+                  }
                 />
               );
             })}
@@ -627,9 +741,26 @@ export const FlowchartDiagram = React.forwardRef<
             ? layout.coreqMap.get(mobileSheetDisc.code)
             : undefined
         }
+        electiveGroupBadges={
+          mobileSheetDisc ? badgesByCode.get(mobileSheetDisc.code) : undefined
+        }
         onClose={closeMobileSheet}
         onExitComplete={() =>
           setMobileSheetCode((prev) => (openCode ? prev : null))
+        }
+        onToggle={onToggle}
+        onSendToGrade={onSendToGrade}
+      />
+
+      <FlowchartElectiveGroupModal
+        open={selectedGroupName !== null}
+        group={activeGroupEntry?.group ?? null}
+        groupIndex={activeGroupEntry?.index ?? 0}
+        isMobile={isMobile}
+        disciplineNames={disciplineNames}
+        onClose={closeGroupModal}
+        onExitComplete={() =>
+          setRenderedGroupName((prev) => (selectedGroupName ? prev : null))
         }
         onToggle={onToggle}
         onSendToGrade={onSendToGrade}

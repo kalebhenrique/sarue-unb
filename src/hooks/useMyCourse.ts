@@ -407,6 +407,7 @@ export function useMyCourse() {
         ...(c.mandatoryDisciplines || []),
         ...(c.electiveDisciplines || []),
         ...(c.complementaryDisciplines || []),
+        ...(c.electiveGroups || []).flatMap((g) => g.disciplines || []),
       ]) {
         if (!map.has(d.code)) map.set(d.code, d.name);
       }
@@ -432,12 +433,6 @@ export function useMyCourse() {
       cachedProfile = updated;
       setProfile(updated);
       notifyMyCourseListeners();
-      toast.add({
-        title: 'Disciplina atualizada',
-        description: `Status de ${code} atualizado no seu fluxograma.`,
-        type: 'info',
-        timeout: 2500,
-      });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Erro ao alternar disciplina';
       toast.add({

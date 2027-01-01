@@ -3,6 +3,7 @@ import { useMyCourse } from "../hooks/useMyCourse";
 import {
   FlowchartStats,
   FlowchartList,
+  ElectiveGroupsCard,
   CurrentlyEnrolledPanel,
   CurriculumSelectorDialog,
   MyCourseSkeleton,
@@ -40,9 +41,14 @@ import {
   Alert,
   BottomSheet,
   SegmentedControl,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@/components/ui";
 import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { FilterSelect } from "@/components/ui/filter-select";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { STORAGE_KEYS } from "@/lib/storage-keys";
 import {
   useStudentDocuments,
   STUDENT_DOCUMENT_OPTIONS,
@@ -69,6 +75,7 @@ import {
   Share2,
   Maximize2,
   Palette,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 
@@ -114,6 +121,8 @@ function formatCourseTitle(name: string): string {
     })
     .join(" ");
 }
+
+const FLOWCHART_EXPANDED_STORAGE_KEY = "sarue:flowchart:expanded";
 
 let cachedViewMode: ViewMode = "list";
 
@@ -226,6 +235,26 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
     "overview" | "ira-calculator" | "curriculum-editor"
   >("overview");
   const [viewMode, setViewMode] = useState<ViewMode>(cachedViewMode);
+  const [isFlowchartExpanded, setIsFlowchartExpanded] = useState<boolean>(
+    () => {
+      try {
+        const saved = localStorage.getItem(FLOWCHART_EXPANDED_STORAGE_KEY);
+        return saved !== null ? saved === "true" : true;
+      } catch {
+        return true;
+      }
+    },
+  );
+
+  const toggleFlowchartExpanded = () => {
+    setIsFlowchartExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(FLOWCHART_EXPANDED_STORAGE_KEY, String(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const switchViewMode = (mode: ViewMode) => {
     cachedViewMode = mode;
@@ -234,6 +263,47 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
 
   const [mapColorMode, setMapColorMode] =
     useState<FlowchartColorMode>(cachedMapColorMode);
+  const isMobile = useMediaQuery("(max-width: 767px)");
+  const [showEditCurriculumHint, setShowEditCurriculumHint] = useState(false);
+  const hasCountedVisitRef = React.useRef(false);
+  const shouldShowEditCurriculumHintRef = React.useRef(false);
+
+  const dismissEditCurriculumHint = React.useCallback(() => {
+    shouldShowEditCurriculumHintRef.current = false;
+    setShowEditCurriculumHint(false);
+  }, []);
+
+  React.useEffect(() => {
+    if (!hasCountedVisitRef.current) {
+      hasCountedVisitRef.current = true;
+      try {
+        const current =
+          Number.parseInt(
+            localStorage.getItem(STORAGE_KEYS.MY_COURSE_OPEN_COUNT) ?? "0",
+            10,
+          ) || 0;
+        const next = current + 1;
+        localStorage.setItem(STORAGE_KEYS.MY_COURSE_OPEN_COUNT, String(next));
+        shouldShowEditCurriculumHintRef.current = next === 3;
+      } catch {}
+    }
+    if (!shouldShowEditCurriculumHintRef.current) return;
+    const timer = window.setTimeout(() => {
+      setShowEditCurriculumHint(true);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  React.useEffect(() => {
+    if (!showEditCurriculumHint) return;
+    const timer = window.setTimeout(() => {
+      shouldShowEditCurriculumHintRef.current = false;
+      setShowEditCurriculumHint(false);
+    }, 6000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [showEditCurriculumHint]);
 
   const switchMapColorMode = (mode: FlowchartColorMode) => {
     cachedMapColorMode = mode;
@@ -401,55 +471,77 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
         }
         icon={GraduationCap}
         mobileActions={
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <HeaderIconButton
-                  aria-label={
-                    downloadingStep || "Mais ações do curso e documentos"
+          <Tooltip open={showEditCurriculumHint && isMobile && Boolean(profile)}>
+            <TooltipTrigger render={<span className="inline-flex" />}>
+              <DropdownMenu
+                onOpenChange={(open) => {
+                  if (open) dismissEditCurriculumHint();
+                }}
+              >
+                <DropdownMenuTrigger
+                  render={
+                    <HeaderIconButton
+                      aria-label={
+                        downloadingStep || "Mais ações do curso e documentos"
+                      }
+                      title={
+                        downloadingStep || "Mais ações do curso e documentos"
+                      }
+                      hasActiveIndicator={overrideCount > 0}
+                    >
+                      {downloadingKind ? (
+                        renderCircularProgress(downloadingPercent)
+                      ) : (
+                        <MoreVertical className="w-4 h-4 stroke-[2.5]" />
+                      )}
+                    </HeaderIconButton>
                   }
-                  title={downloadingStep || "Mais ações do curso e documentos"}
-                  hasActiveIndicator={overrideCount > 0}
-                >
-                  {downloadingKind ? (
-                    renderCircularProgress(downloadingPercent)
-                  ) : (
-                    <MoreVertical className="w-4 h-4 stroke-[2.5]" />
+                />
+                <DropdownMenuContent align="end" className="min-w-56">
+                  {profile && (
+                    <>
+                      <DropdownMenuItem
+                        onClick={() => setView("ira-calculator")}
+                      >
+                        <Calculator className="w-4 h-4 stroke-[2.5]" />
+                        Calculadora de IRA
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => setView("curriculum-editor")}
+                      >
+                        <BookOpen className="w-4 h-4 stroke-[2.5]" />
+                        Gerenciar Currículo
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => setIsCurriculumDialogOpen(true)}
+                      >
+                        <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
+                        Trocar Matriz / Curso
+                      </DropdownMenuItem>
+                      {overrideCount > 0 ? (
+                        <DropdownMenuItem onClick={resetOverrides}>
+                          <RotateCcw className="w-4 h-4 stroke-[2.5]" />
+                          Resetar ({overrideCount} alterações)
+                        </DropdownMenuItem>
+                      ) : null}
+                      <DropdownMenuSeparator />
+                    </>
                   )}
-                </HeaderIconButton>
-              }
-            />
-            <DropdownMenuContent align="end" className="min-w-56">
-              {profile && (
-                <>
-                  <DropdownMenuItem onClick={() => setView("ira-calculator")}>
-                    <Calculator className="w-4 h-4 stroke-[2.5]" />
-                    Calculadora de IRA
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setView("curriculum-editor")}
-                  >
-                    <BookOpen className="w-4 h-4 stroke-[2.5]" />
-                    Gerenciar Currículo
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setIsCurriculumDialogOpen(true)}
-                  >
-                    <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
-                    Trocar Matriz / Curso
-                  </DropdownMenuItem>
-                  {overrideCount > 0 ? (
-                    <DropdownMenuItem onClick={resetOverrides}>
-                      <RotateCcw className="w-4 h-4 stroke-[2.5]" />
-                      Resetar ({overrideCount} alterações)
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuSeparator />
-                </>
-              )}
-              {renderDocumentMenuItems()}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  {renderDocumentMenuItems()}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </TooltipTrigger>
+            <TooltipContent
+              side="bottom"
+              align="end"
+              sideOffset={8}
+              showArrow
+              onClick={dismissEditCurriculumHint}
+              className="cursor-pointer max-w-[230px]"
+            >
+              Percebeu algo errado? Edite o seu currículo
+            </TooltipContent>
+          </Tooltip>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -493,41 +585,63 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label="Opções de currículo"
-                    className="aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
-                  >
-                    <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" />
-                    Currículo
-                  </Button>
-                }
-              />
-              <DropdownMenuContent align="end" className="min-w-56">
-                {profile ? (
-                  <DropdownMenuItem onClick={() => setView("ira-calculator")}>
-                    <Calculator className="w-4 h-4 stroke-[2.5]" />
-                    Calculadora de IRA
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem onClick={() => setView("curriculum-editor")}>
-                  <BookOpen className="w-4 h-4 stroke-[2.5]" />
-                  Gerenciar Currículo
-                </DropdownMenuItem>
-                {profile ? (
-                  <DropdownMenuItem
-                    onClick={() => setIsCurriculumDialogOpen(true)}
-                  >
-                    <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
-                    Trocar Matriz / Curso
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Tooltip open={showEditCurriculumHint && !isMobile}>
+              <TooltipTrigger render={<span className="inline-flex" />}>
+                <DropdownMenu
+                  onOpenChange={(open) => {
+                    if (open) dismissEditCurriculumHint();
+                  }}
+                >
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label="Opções de currículo"
+                        className="aria-expanded:translate-x-0 aria-expanded:translate-y-0 aria-expanded:shadow-[2px_2px_0px_0px_var(--neo-shadow)] aria-expanded:hover:translate-x-0 aria-expanded:hover:translate-y-0 aria-expanded:hover:shadow-[2px_2px_0px_0px_var(--neo-shadow)]"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 stroke-[2.5]" />
+                        Currículo
+                      </Button>
+                    }
+                  />
+                  <DropdownMenuContent align="end" className="min-w-56">
+                    {profile ? (
+                      <DropdownMenuItem
+                        onClick={() => setView("ira-calculator")}
+                      >
+                        <Calculator className="w-4 h-4 stroke-[2.5]" />
+                        Calculadora de IRA
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuItem
+                      onClick={() => setView("curriculum-editor")}
+                    >
+                      <BookOpen className="w-4 h-4 stroke-[2.5]" />
+                      Gerenciar Currículo
+                    </DropdownMenuItem>
+                    {profile ? (
+                      <DropdownMenuItem
+                        onClick={() => setIsCurriculumDialogOpen(true)}
+                      >
+                        <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
+                        Trocar Matriz / Curso
+                      </DropdownMenuItem>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                align="end"
+                sideOffset={8}
+                showArrow
+                onClick={dismissEditCurriculumHint}
+                className="cursor-pointer max-w-[230px]"
+              >
+                Percebeu algo errado? Edite o seu currículo
+              </TooltipContent>
+            </Tooltip>
           </div>
         }
       />
@@ -768,15 +882,95 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                       </div>
                     </BottomSheet>
 
-                    <section
-                      className="bg-paper border-2 border-ink rounded-lg shadow-neo-sm md:shadow-neo"
-                      aria-label={
-                        viewMode === "list"
-                          ? "Fluxograma de disciplinas por semestre"
-                          : "Mapa de cadeias de pré-requisitos"
-                      }
-                    >
-                      <div className="p-4 border-b-2 border-ink md:space-y-5">
+                    {(() => {
+                      const effectiveFlowchartExpanded =
+                        isFlowchartExpanded || searchQuery.trim().length > 0;
+                      const flowchartContentId = "flowchart-section-content";
+                      const totalCount = flowchartData.semesters.reduce(
+                        (sum, s) => sum + s.disciplines.length,
+                        0,
+                      );
+                      const completedCount = flowchartData.semesters.reduce(
+                        (sum, s) =>
+                          sum +
+                          s.disciplines.filter((d) => d.status === "completed")
+                            .length,
+                        0,
+                      );
+
+                      return (
+                        <section
+                          className="bg-paper border-2 border-ink rounded-xl shadow-neo-sm md:shadow-neo overflow-hidden"
+                          aria-label={
+                            viewMode === "list"
+                              ? "Fluxograma de disciplinas por semestre"
+                              : "Mapa de cadeias de pré-requisitos"
+                          }
+                        >
+                          <div
+                            onClick={toggleFlowchartExpanded}
+                            className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer select-none group"
+                            role="button"
+                            tabIndex={0}
+                            aria-expanded={effectiveFlowchartExpanded}
+                            aria-controls={flowchartContentId}
+                            aria-label={
+                              effectiveFlowchartExpanded
+                                ? "Recolher fluxograma de disciplinas"
+                                : "Expandir fluxograma de disciplinas"
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                toggleFlowchartExpanded();
+                              }
+                            }}
+                          >
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {viewMode === "list" ? (
+                                  <List
+                                    className="w-4 h-4 text-black stroke-[2.5] shrink-0"
+                                    aria-hidden
+                                  />
+                                ) : (
+                                  <Network
+                                    className="w-4 h-4 text-black stroke-[2.5] shrink-0"
+                                    aria-hidden
+                                  />
+                                )}
+                                <h3 className="font-black text-sm text-black group-hover:text-blue-ink transition-colors">
+                                  Fluxograma
+                                </h3>
+                              </div>
+                              <span className="text-xs font-bold text-neutral-600 tabular-nums">
+                                {completedCount}/{totalCount} concluídas
+                              </span>
+                            </div>
+
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-ink bg-cream dark:bg-btn-raise text-black shadow-neo-xs group-hover:bg-neutral-100 dark:group-hover:bg-neutral-200 transition-colors">
+                              <ChevronDown
+                                className={`h-4 w-4 stroke-[2.5] transition-transform duration-200 ${
+                                  effectiveFlowchartExpanded ? "rotate-180" : ""
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </span>
+                          </div>
+
+                          <div
+                            id={flowchartContentId}
+                            className={`grid transition-[grid-template-rows] duration-150 ease-out ${
+                              effectiveFlowchartExpanded
+                                ? "grid-rows-[1fr]"
+                                : "grid-rows-[0fr]"
+                            }`}
+                            aria-hidden={!effectiveFlowchartExpanded}
+                            inert={!effectiveFlowchartExpanded}
+                          >
+                            <div className="min-h-0 overflow-hidden">
+                              <div className="border-t-2 border-ink">
+                                <div className="p-4 border-b-2 border-ink md:space-y-5">
                         <div className="flex items-center gap-2">
                           <div className="hidden md:block relative flex-1 min-w-0">
                             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 z-10 pointer-events-none text-neutral-500 stroke-[2.5]" />
@@ -965,6 +1159,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                       {viewMode === "list" ? (
                         <FlowchartList
                           semesters={flowchartData.semesters}
+                          electiveGroups={flowchartData.electiveGroups}
                           visibleCodes={filteredCodesSet}
                           disciplineNames={disciplineNames}
                           onToggle={toggleDiscipline}
@@ -992,6 +1187,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                             flowchartData={flowchartData}
                             colorMode={mapColorMode}
                             visibleCodes={filteredCodesSet}
+                            disciplineNames={disciplineNames}
                             onToggle={toggleDiscipline}
                             onSendToGrade={(code, name) =>
                               sendDisciplineToGradeAction(
@@ -1004,10 +1200,34 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
                           />
                         </Suspense>
                       )}
-                    </section>
+                              </div>
+                            </div>
+                          </div>
+                        </section>
+                      );
+                    })()}
                   </>
                 );
               })()}
+
+            {viewMode === "list" &&
+              (flowchartData?.electiveGroups?.length || 0) > 0 && (
+              <ElectiveGroupsCard
+                groups={flowchartData!.electiveGroups!}
+                searchQuery={searchQuery}
+                activeFilter={activeFilter}
+                disciplineNames={disciplineNames}
+                onToggle={toggleDiscipline}
+                onSendToGrade={(code, name) =>
+                  sendDisciplineToGradeAction(
+                    container,
+                    code,
+                    name,
+                    onOpenGrade,
+                  )
+                }
+              />
+            )}
 
             {(flowchartData?.electiveCompletedDisciplines?.length || 0) > 0 && (
               <OutOfGradeCard

@@ -36,9 +36,13 @@ export const commands = {
 	status: string,
 	shift?: string | null,
 	total_hours?: number | null,
+	min_elective_hours?: number | null,
+	max_elective_hours?: number | null,
+	min_complementary_hours?: number | null,
 	mandatory_disciplines?: CurriculumDiscipline[],
 	elective_disciplines?: CurriculumDiscipline[],
 	complementary_disciplines?: CurriculumDiscipline[],
+	elective_groups?: CurriculumElectiveGroup[],
 } | null, string>(__TAURI_INVOKE("find_curriculum_by_id_or_code", { curriculumId, curriculumCode })),
 	fetchSigaaAcademicHistory: (matricula: string, senha: string) => typedError<AcademicHistoryPayload, string>(__TAURI_INVOKE("fetch_sigaa_academic_history", { matricula, senha })),
 	solveSchedules: (candidateClasses: ScrapedClass[], preferenceShift: string | null) => typedError<ScheduleOption[], string>(__TAURI_INVOKE("solve_schedules", { candidateClasses, preferenceShift })),
@@ -214,6 +218,14 @@ export type CurriculumDiscipline = {
 	corequisites?: string[],
 	equivalences_raw?: string | null,
 	equivalences?: string[],
+	last_offered?: string | null,
+};
+
+export type CurriculumElectiveGroup = {
+	name: string,
+	min_hours?: number,
+	total_hours?: number,
+	disciplines?: CurriculumDiscipline[],
 };
 
 export type CurriculumStructure = {
@@ -225,9 +237,13 @@ export type CurriculumStructure = {
 	status: string,
 	shift?: string | null,
 	total_hours?: number | null,
+	min_elective_hours?: number | null,
+	max_elective_hours?: number | null,
+	min_complementary_hours?: number | null,
 	mandatory_disciplines?: CurriculumDiscipline[],
 	elective_disciplines?: CurriculumDiscipline[],
 	complementary_disciplines?: CurriculumDiscipline[],
+	elective_groups?: CurriculumElectiveGroup[],
 };
 
 /**  Resumo leve de uma estrutura curricular (~65 KB para toda a UnB vs ~25.5 MB com 189k disciplinas). */

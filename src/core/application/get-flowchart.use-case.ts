@@ -1,6 +1,7 @@
 import type {
   FlowchartData,
   FlowchartDiscipline,
+  FlowchartElectiveGroup,
   FlowchartMetrics,
   FlowchartSemester,
   StudentAcademicProfile,
@@ -12,6 +13,44 @@ import type {
   CurriculumDiscipline,
 } from "../domain/entities/course";
 import { computeWorkloadProjection } from "../domain/utils/workload-projection";
+
+const DISCONTINUED_MAX_AGE_YEARS = 3;
+
+export function isDisciplineDiscontinued(
+  lastOffered: string | undefined,
+  curriculumCreatedYear: string | undefined,
+  hasOfferHistory: boolean,
+  referenceYear: number = new Date().getFullYear(),
+): boolean {
+  const cutoffYear = referenceYear - DISCONTINUED_MAX_AGE_YEARS;
+
+  if (lastOffered) {
+    const year = parseInt(lastOffered.slice(0, 4), 10);
+    if (Number.isFinite(year)) {
+      return year < cutoffYear;
+    }
+  }
+
+  if (!hasOfferHistory) return false;
+
+  if (curriculumCreatedYear) {
+    const createdYear = parseInt(curriculumCreatedYear.slice(0, 4), 10);
+    if (Number.isFinite(createdYear)) {
+      return createdYear <= cutoffYear;
+    }
+  }
+
+  return false;
+}
+
+export function formatElectiveGroupName(rawName: string): string {
+  const cleaned = rawName
+    .trim()
+    .replace(/^\d+\/-?\d+\s*[-–—]\s*/i, "")
+    .replace(/^CADEIA\s+SELETIVA\s*[-–—:]?\s*/i, "")
+    .trim();
+  return cleaned || rawName.trim();
+}
 
 export class GetFlowchartUseCase {
   execute(
@@ -172,6 +211,11 @@ export class GetFlowchartUseCase {
     for (const e of curriculum.electiveDisciplines || []) {
       if (!electiveByCode.has(e.code)) electiveByCode.set(e.code, e);
     }
+    for (const group of curriculum.electiveGroups || []) {
+      for (const d of group.disciplines || []) {
+        if (!electiveByCode.has(d.code)) electiveByCode.set(d.code, d);
+      }
+    }
 
     const complementaryByCode = new Map<
       string,
@@ -198,22 +242,79 @@ export class GetFlowchartUseCase {
       if (!allCurricula || allCurricula.length === 0) return undefined;
       if (!allCurriculaByCode) {
         allCurriculaByCode = new Map();
+        const registerItem = (item: CurriculumDiscipline) => {
+          const prev = allCurriculaByCode!.get(item.code);
+          if (!prev) {
+            allCurriculaByCode!.set(item.code, item);
+            return;
+          }
+          const needsEquiv =
+            !prev.equivalencesRaw &&
+            (!prev.equivalences || prev.equivalences.length === 0) &&
+            Boolean(item.equivalencesRaw || item.equivalences?.length);
+          const needsPrereq =
+            !prev.prerequisitesRaw &&
+            (!prev.prerequisites || prev.prerequisites.length === 0) &&
+            Boolean(item.prerequisitesRaw || item.prerequisites?.length);
+          const needsCoreq =
+            (!prev.corequisites || prev.corequisites.length === 0) &&
+            Boolean(item.corequisites?.length);
+          if (needsEquiv || needsPrereq || needsCoreq) {
+            allCurriculaByCode!.set(item.code, {
+              ...prev,
+              ...(needsEquiv
+                ? {
+                    equivalences: item.equivalences,
+                    equivalencesRaw: item.equivalencesRaw,
+                  }
+                : {}),
+              ...(needsPrereq
+                ? {
+                    prerequisites: item.prerequisites,
+                    prerequisitesRaw: item.prerequisitesRaw,
+                  }
+                : {}),
+              ...(needsCoreq ? { corequisites: item.corequisites } : {}),
+            });
+          }
+        };
         for (const curr of allCurricula) {
           for (const item of curr.mandatoryDisciplines || []) {
-            if (!allCurriculaByCode.has(item.code))
-              allCurriculaByCode.set(item.code, item);
+            registerItem(item);
           }
           for (const item of curr.electiveDisciplines || []) {
-            if (!allCurriculaByCode.has(item.code))
-              allCurriculaByCode.set(item.code, item);
+            registerItem(item);
           }
           for (const item of curr.complementaryDisciplines || []) {
-            if (!allCurriculaByCode.has(item.code))
-              allCurriculaByCode.set(item.code, item);
+            registerItem(item);
+          }
+          for (const group of curr.electiveGroups || []) {
+            for (const item of group.disciplines || []) {
+              registerItem(item);
+            }
           }
         }
       }
       return allCurriculaByCode.get(code);
+    };
+
+    const isPrereqSatisfied = (prereqCode: string): boolean => {
+      const prereqObj =
+        gradeByCode.get(prereqCode) ?? electiveByCode.get(prereqCode);
+      return isCompletedOrEquivalent(
+        prereqCode,
+        prereqObj?.equivalences || [],
+        prereqObj?.equivalencesRaw,
+      );
+    };
+
+    const getPrereqLabel = (prereqCode: string): string => {
+      const prereqObj =
+        gradeByCode.get(prereqCode) ??
+        electiveByCode.get(prereqCode) ??
+        complementaryByCode.get(prereqCode) ??
+        lookupInAllCurricula(prereqCode);
+      return prereqObj ? `${prereqCode} (${prereqObj.name})` : prereqCode;
     };
 
     // 4. Classifica cada disciplina da grade (obrigatórias e optativas de interesse)
@@ -245,25 +346,6 @@ export class GetFlowchartUseCase {
         disc.equivalences,
         disc.equivalencesRaw,
       );
-
-      // Avaliação booleana de pré-requisitos (E / OU / parênteses)
-      const isPrereqSatisfied = (prereqCode: string): boolean => {
-        const prereqObj = gradeByCode.get(prereqCode);
-        return isCompletedOrEquivalent(
-          prereqCode,
-          prereqObj?.equivalences || [],
-          prereqObj?.equivalencesRaw,
-        );
-      };
-
-      const getPrereqLabel = (prereqCode: string): string => {
-        const prereqObj =
-          gradeByCode.get(prereqCode) ??
-          electiveByCode.get(prereqCode) ??
-          complementaryByCode.get(prereqCode) ??
-          lookupInAllCurricula(prereqCode);
-        return prereqObj ? `${prereqCode} (${prereqObj.name})` : prereqCode;
-      };
 
       const evalPrereqs = evaluatePrerequisiteExpression(
         disc.prerequisitesRaw,
@@ -413,19 +495,265 @@ export class GetFlowchartUseCase {
     for (const e of curriculum.electiveDisciplines || []) {
       electiveHoursByCode.set(e.code, e.workloadHours || 60);
     }
+    for (const group of curriculum.electiveGroups || []) {
+      for (const d of group.disciplines || []) {
+        if (!electiveHoursByCode.has(d.code)) {
+          electiveHoursByCode.set(d.code, d.workloadHours || 60);
+        }
+      }
+    }
     for (const c of curriculum.complementaryDisciplines || []) {
       if (!electiveHoursByCode.has(c.code)) {
         electiveHoursByCode.set(c.code, c.workloadHours || 60);
       }
     }
 
+    const hasOfferHistory =
+      (curriculum.electiveGroups || []).some((g) =>
+        (g.disciplines || []).some((d) => Boolean(d.lastOffered)),
+      ) ||
+      (curriculum.electiveDisciplines || []).some((d) =>
+        Boolean(d.lastOffered),
+      );
+
+    const electiveGroups: FlowchartElectiveGroup[] = (
+      curriculum.electiveGroups || []
+    )
+      .filter((g) => g.name && g.disciplines && g.disciplines.length > 0)
+      .map((group) => {
+        const groupCodes = new Set(group.disciplines.map((d) => d.code));
+        const seenCodes = new Set<string>();
+        const disciplines: FlowchartDiscipline[] = [];
+        let groupCompletedHours = 0;
+        let groupInProgressHours = 0;
+
+        // Equivalências entre códigos que já coexistem na mesma cadeia (ex.: ENE0277 <-> ENE0039+ENE0040)
+        // não devem concluir nem somar carga em dobro para o código antigo.
+        const isCompletedInGroup = (
+          targetCode: string,
+          equivalences: string[] = [],
+          equivalencesRaw?: string,
+        ): boolean => {
+          if (manualUncompleted.has(targetCode)) return false;
+          if (effectiveCompletedCodes.has(targetCode)) return true;
+
+          const isExternalCompleted = (c: string) =>
+            effectiveCompletedCodes.has(c) && !groupCodes.has(c);
+
+          const cleanRaw = (equivalencesRaw || "").trim();
+          if (cleanRaw && cleanRaw !== "-" && /\b[A-Z]{3}\d{4}\b/.test(cleanRaw)) {
+            return evaluatePrerequisiteExpression(
+              cleanRaw,
+              [],
+              isExternalCompleted,
+            ).isSatisfied;
+          }
+
+          return equivalences.some(isExternalCompleted);
+        };
+
+        for (const rawDisc of group.disciplines) {
+          if (seenCodes.has(rawDisc.code)) continue;
+          seenCodes.add(rawDisc.code);
+
+          const ref =
+            gradeByCode.get(rawDisc.code) ?? electiveByCode.get(rawDisc.code);
+          const fallbackRef = lookupInAllCurricula(rawDisc.code);
+          const hours = rawDisc.workloadHours || ref?.workloadHours || 60;
+          const prerequisites = rawDisc.prerequisites?.length
+            ? rawDisc.prerequisites
+            : ref?.prerequisites?.length
+              ? ref.prerequisites
+              : fallbackRef?.prerequisites || [];
+          const prerequisitesRaw =
+            rawDisc.prerequisitesRaw ??
+            ref?.prerequisitesRaw ??
+            fallbackRef?.prerequisitesRaw;
+          const corequisites = rawDisc.corequisites?.length
+            ? rawDisc.corequisites
+            : ref?.corequisites?.length
+              ? ref.corequisites
+              : fallbackRef?.corequisites || [];
+          const equivalences = rawDisc.equivalences?.length
+            ? rawDisc.equivalences
+            : ref?.equivalences?.length
+              ? ref.equivalences
+              : fallbackRef?.equivalences || [];
+          const equivalencesRaw =
+            rawDisc.equivalencesRaw ??
+            ref?.equivalencesRaw ??
+            fallbackRef?.equivalencesRaw;
+          const lastOffered = rawDisc.lastOffered ?? ref?.lastOffered;
+
+          const isCompleted = isCompletedInGroup(
+            rawDisc.code,
+            equivalences,
+            equivalencesRaw,
+          );
+          const isEnrolled = inProgressCodes.has(rawDisc.code);
+
+          if (
+            !isCompleted &&
+            !isEnrolled &&
+            isDisciplineDiscontinued(
+              lastOffered,
+              curriculum.createdYear,
+              hasOfferHistory,
+            )
+          ) {
+            continue;
+          }
+
+          const details = isCompleted
+            ? getEffectiveDetails(rawDisc.code, equivalences, equivalencesRaw)
+            : disciplineDetailsMap.get(rawDisc.code);
+          const evalPrereqs = evaluatePrerequisiteExpression(
+            prerequisitesRaw,
+            prerequisites,
+            isPrereqSatisfied,
+            getPrereqLabel,
+          );
+
+          let status: FlowchartDiscipline["status"];
+          if (isCompleted) {
+            status = "completed";
+            groupCompletedHours += hours;
+          } else if (isEnrolled) {
+            status = "in_progress";
+            groupInProgressHours += hours;
+          } else if (evalPrereqs.isSatisfied) {
+            status = "available";
+          } else {
+            status = "locked";
+          }
+
+          disciplines.push({
+            code: rawDisc.code,
+            name: rawDisc.name || ref?.name || rawDisc.code,
+            workloadHours: hours,
+            level: 0,
+            nature: "Optativa",
+            status,
+            grade: details?.grade,
+            situation: details?.situation,
+            prerequisites,
+            missingPrerequisites: evalPrereqs.missing,
+            corequisites,
+            equivalences,
+            unlockedDisciplines: Array.from(
+              unlockedMap.get(rawDisc.code) || [],
+            ),
+            isManuallyToggled:
+              manualCompleted.has(rawDisc.code) ||
+              manualUncompleted.has(rawDisc.code),
+            ...(lastOffered ? { lastOffered } : {}),
+          });
+        }
+
+        const totalHours =
+          group.totalHours > 0
+            ? group.totalHours
+            : disciplines.reduce((acc, d) => acc + d.workloadHours, 0);
+        const isCompleted =
+          group.minHours > 0
+            ? groupCompletedHours >= group.minHours
+            : disciplines.length > 0 &&
+              disciplines.every((d) => d.status === "completed");
+
+        return {
+          name: group.name,
+          minHours: group.minHours,
+          totalHours,
+          completedHours: groupCompletedHours,
+          inProgressHours: groupInProgressHours,
+          isCompleted,
+          disciplines,
+        };
+      })
+      .filter((g) => g.disciplines.length > 0)
+      .sort((a, b) =>
+        formatElectiveGroupName(a.name).localeCompare(
+          formatElectiveGroupName(b.name),
+          "pt-BR",
+          { numeric: true, sensitivity: "base" },
+        ),
+      );
+
+    if (electiveGroups.length > 0) {
+      const groupNamesByCode = new Map<string, string[]>();
+      for (const group of electiveGroups) {
+        for (const disc of group.disciplines) {
+          const list = groupNamesByCode.get(disc.code);
+          if (list) {
+            if (!list.includes(group.name)) list.push(group.name);
+          } else {
+            groupNamesByCode.set(disc.code, [group.name]);
+          }
+        }
+      }
+      for (const disc of enrichedMandatory) {
+        const names = groupNamesByCode.get(disc.code);
+        if (names && names.length > 0) {
+          disc.electiveGroupNames = names;
+        }
+      }
+    }
+
+    const electiveEquivalentHoursByCode = new Map<string, number>();
+    const registerElectiveEquivalences = (disc: CurriculumDiscipline) => {
+      if (gradeCodeSet.has(disc.code) || effectiveCompletedCodes.has(disc.code)) {
+        return;
+      }
+      const fallback = lookupInAllCurricula(disc.code);
+      const eqs = disc.equivalences?.length
+        ? disc.equivalences
+        : fallback?.equivalences || [];
+      const eqsRaw = disc.equivalencesRaw ?? fallback?.equivalencesRaw;
+      if (eqs.length === 0 && !eqsRaw) return;
+      if (!isCompletedOrEquivalent(disc.code, eqs, eqsRaw)) return;
+
+      const candidateCodes =
+        eqs.length > 0
+          ? eqs
+          : Array.from(
+              new Set(
+                [...(eqsRaw || "").matchAll(/\b([A-Z]{2,5}\d{3,4})\b/g)].map(
+                  (m) => m[1],
+                ),
+              ),
+            );
+      for (const eqCode of candidateCodes) {
+        if (
+          effectiveCompletedCodes.has(eqCode) &&
+          !gradeCodeSet.has(eqCode) &&
+          !electiveHoursByCode.has(eqCode) &&
+          !electiveEquivalentHoursByCode.has(eqCode)
+        ) {
+          electiveEquivalentHoursByCode.set(eqCode, disc.workloadHours || 60);
+        }
+      }
+    };
+    for (const e of curriculum.electiveDisciplines || []) {
+      registerElectiveEquivalences(e);
+    }
+    for (const group of curriculum.electiveGroups || []) {
+      for (const d of group.disciplines || []) {
+        registerElectiveEquivalences(d);
+      }
+    }
+    for (const c of curriculum.complementaryDisciplines || []) {
+      registerElectiveEquivalences(c);
+    }
+
     const electiveCompletedDisciplines = (profile.completedDisciplines || [])
       .filter((d) => d.isCompleted && !gradeCodeSet.has(d.code))
       .map((d): ElectiveCompletedDiscipline => {
-        // Optativa/complementar da matriz atual conta; o resto é módulo livre.
-        const category: ElectiveCategory = electiveHoursByCode.has(d.code)
-          ? "optativa"
-          : "modulo_livre";
+        // Optativa/complementar da matriz atual (ou equivalente) conta; o resto é módulo livre.
+        const category: ElectiveCategory =
+          electiveHoursByCode.has(d.code) ||
+          electiveEquivalentHoursByCode.has(d.code)
+            ? "optativa"
+            : "modulo_livre";
         if (d.name && d.name !== d.code) return { ...d, category };
         const found =
           electiveByCode.get(d.code) ??
@@ -438,13 +766,18 @@ export class GetFlowchartUseCase {
     for (const d of electiveCompletedDisciplines) {
       if (manualUncompleted.has(d.code)) continue;
       const matrixHours = electiveHoursByCode.get(d.code);
-      if (matrixHours == null) continue; // nem optativa nem complementar na matriz atual: não conta
-      let hours = matrixHours;
-      if (matrixHours === 60 && d.workloadHours && d.workloadHours !== 60) {
-        // Matriz sem carga cadastrada: cai pra carga real vinda do histórico
-        hours = d.workloadHours;
+      if (matrixHours != null) {
+        let hours = matrixHours;
+        if (matrixHours === 60 && d.workloadHours && d.workloadHours !== 60) {
+          hours = d.workloadHours;
+        }
+        completedElectiveHours += hours;
+        continue;
       }
-      completedElectiveHours += hours;
+      const equivHours = electiveEquivalentHoursByCode.get(d.code);
+      if (equivHours != null) {
+        completedElectiveHours += d.workloadHours || equivHours;
+      }
     }
 
     for (const code of manualCompleted) {
@@ -724,6 +1057,7 @@ export class GetFlowchartUseCase {
       semesters,
       metrics,
       electiveCompletedDisciplines,
+      ...(electiveGroups.length > 0 ? { electiveGroups } : {}),
       inProgressDisciplines: allInProgressDisciplines,
     };
   }

@@ -1,5 +1,9 @@
 import type { StudentAcademicProfile } from '../domain/entities/academic-profile';
-import type { CurriculumDiscipline, CurriculumStructure } from '../domain/entities/course';
+import type {
+  CurriculumDiscipline,
+  CurriculumElectiveGroup,
+  CurriculumStructure,
+} from '../domain/entities/course';
 import type { ScrapedClass, ScheduleSlot } from '../domain/entities/grade';
 import type { IraScenario, IraScenarioDiscipline, IraScenarioSemester } from '../domain/entities/ira-scenario';
 
@@ -45,6 +49,7 @@ export function normalizeCurriculumDiscipline(raw: unknown): CurriculumDisciplin
     corequisites: asArray<unknown>(d.corequisites).filter((x): x is string => typeof x === 'string'),
     equivalencesRaw: asOptionalString(d.equivalencesRaw ?? d.equivalences_raw),
     equivalences: asArray<unknown>(d.equivalences).filter((x): x is string => typeof x === 'string'),
+    lastOffered: asOptionalString(d.lastOffered ?? d.last_offered),
   };
 }
 
@@ -62,6 +67,26 @@ export function normalizeCurriculumStructure(raw: unknown): CurriculumStructure 
       .map(normalizeCurriculumDiscipline)
       .filter((item): item is CurriculumDiscipline => item !== null);
 
+  const mapGroups = (list: unknown): CurriculumElectiveGroup[] =>
+    asArray<unknown>(list)
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .map((g) => {
+        const disciplines = mapList(g.disciplines);
+        const totalHours = asNumber(
+          g.totalHours ?? g.total_hours,
+          disciplines.reduce((acc, d) => acc + d.workloadHours, 0),
+        );
+        return {
+          name: asString(g.name),
+          minHours: asNumber(g.minHours ?? g.min_hours, 0),
+          totalHours,
+          disciplines,
+        };
+      })
+      .filter((g) => Boolean(g.name && g.disciplines.length > 0));
+
+  const electiveGroups = mapGroups(c.electiveGroups ?? c.elective_groups);
+
   return {
     id,
     courseId,
@@ -77,6 +102,7 @@ export function normalizeCurriculumStructure(raw: unknown): CurriculumStructure 
     mandatoryDisciplines: mapList(c.mandatoryDisciplines ?? c.mandatory_disciplines),
     electiveDisciplines: mapList(c.electiveDisciplines ?? c.elective_disciplines),
     complementaryDisciplines: mapList(c.complementaryDisciplines ?? c.complementary_disciplines),
+    ...(electiveGroups.length > 0 ? { electiveGroups } : {}),
   };
 }
 

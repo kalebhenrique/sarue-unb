@@ -9,6 +9,7 @@ import {
   type FlowchartColorMode,
   type ToggleFn,
 } from "./flowchart-status";
+import type { ElectiveGroupBadgeMeta } from "./elective-group-colors";
 
 export interface FlowchartDisciplineSheetProps {
   open: boolean;
@@ -17,6 +18,7 @@ export interface FlowchartDisciplineSheetProps {
   deptStyles: Map<string, DepartmentStyle> | null;
   discByCode: Map<string, FlowchartDiscipline>;
   coreqCodes?: Set<string>;
+  electiveGroupBadges?: ElectiveGroupBadgeMeta[];
   onClose: () => void;
   onExitComplete: () => void;
   onToggle: ToggleFn;
@@ -32,6 +34,7 @@ export const FlowchartDisciplineSheet: React.FC<
   deptStyles,
   discByCode,
   coreqCodes,
+  electiveGroupBadges,
   onClose,
   onExitComplete,
   onToggle,
@@ -85,7 +88,7 @@ export const FlowchartDisciplineSheet: React.FC<
               {isOptativa ? " • Optativa de interesse" : ""}
               {byDepartment ? ` • Dept. ${deptPrefix}` : ""}
             </p>
-            <div className="pt-0.5">
+            <div className="pt-0.5 flex flex-wrap items-center gap-1.5">
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 border-ink text-xs font-black ${style.sticker} ${style.name}`}
               >
@@ -100,6 +103,19 @@ export const FlowchartDisciplineSheet: React.FC<
                     : ""}
                 </span>
               </span>
+              {electiveGroupBadges?.map((badge) => (
+                <span
+                  key={badge.rawName}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-black"
+                >
+                  <span
+                    aria-hidden
+                    className="w-2.5 h-2.5 rounded-full border-[1.5px] border-ink shrink-0"
+                    style={{ backgroundColor: badge.color }}
+                  />
+                  <span>{badge.label}</span>
+                </span>
+              ))}
             </div>
           </div>
 

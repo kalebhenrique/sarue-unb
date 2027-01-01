@@ -24,6 +24,7 @@ import {
   type FlowchartColorMode,
   type ToggleFn,
 } from "./flowchart-status";
+import type { ElectiveGroupBadgeMeta } from "./elective-group-colors";
 
 export interface FlowchartDisciplineNodeProps {
   discipline: FlowchartDiscipline;
@@ -33,6 +34,7 @@ export interface FlowchartDisciplineNodeProps {
   deptStyle?: DepartmentStyle;
   hasOutgoing: boolean;
   corequisiteLabels?: string[];
+  electiveGroupBadges?: ElectiveGroupBadgeMeta[];
   isMenuOpen: boolean;
   hasAnyMenuOpen: boolean;
   isDragging: boolean;
@@ -53,6 +55,7 @@ export const FlowchartDisciplineNode = React.memo(
     deptStyle,
     hasOutgoing,
     corequisiteLabels,
+    electiveGroupBadges,
     isMenuOpen,
     hasAnyMenuOpen,
     isDragging,
@@ -112,10 +115,21 @@ export const FlowchartDisciplineNode = React.memo(
           </span>
         </span>
 
-        <span className="flex items-center gap-1 w-full min-w-0">
+        <span className="flex items-center justify-between gap-1.5 w-full min-w-0">
           <span className={`text-[11px] font-bold truncate ${metaColor}`}>
             {d.code} • {d.workloadHours}h
           </span>
+          {electiveGroupBadges && electiveGroupBadges.length > 0 ? (
+            <span className="flex items-center gap-1 shrink-0" aria-hidden>
+              {electiveGroupBadges.map((badge) => (
+                <span
+                  key={badge.rawName}
+                  className="w-2.5 h-2.5 rounded-full border-[1.5px] border-ink"
+                  style={{ backgroundColor: badge.color }}
+                />
+              ))}
+            </span>
+          ) : null}
         </span>
       </>
     );
@@ -271,6 +285,23 @@ export const FlowchartDisciplineNode = React.memo(
                     ))}
                   </ul>
                 </>
+              )}
+              {electiveGroupBadges && electiveGroupBadges.length > 0 && (
+                <div className="mt-1 space-y-0.5">
+                  {electiveGroupBadges.map((badge) => (
+                    <p
+                      key={badge.rawName}
+                      className="flex items-center gap-1.5 text-[11px] font-bold leading-tight"
+                    >
+                      <span
+                        aria-hidden
+                        className="w-2.5 h-2.5 rounded-full border-[1.5px] border-ink shrink-0"
+                        style={{ backgroundColor: badge.color }}
+                      />
+                      <span>{badge.label}</span>
+                    </p>
+                  ))}
+                </div>
               )}
             </TooltipContent>
           </Tooltip>

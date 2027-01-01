@@ -1,4 +1,8 @@
-import type { FlowchartData, FlowchartDiscipline } from "@/core";
+import type {
+  FlowchartData,
+  FlowchartDiscipline,
+  FlowchartElectiveGroup,
+} from "@/core";
 
 export type DisciplineStatus = "completed" | "in_progress" | "available" | "locked";
 
@@ -28,6 +32,12 @@ export interface CorequisiteGroup {
   height: number;
 }
 
+export interface ElectiveGroupNodeLayout {
+  group: FlowchartElectiveGroup;
+  groupIndex: number;
+  pos: Pt;
+}
+
 export interface FlowchartLayout {
   discs: FlowchartDiscipline[];
   positions: Map<string, Pt>;
@@ -35,6 +45,7 @@ export interface FlowchartLayout {
   prereqMap: Map<string, Set<string>>;
   coreqMap: Map<string, Set<string>>;
   corequisiteGroups: CorequisiteGroup[];
+  electiveGroupNodes: ElectiveGroupNodeLayout[];
   columns: SemesterColumn[];
   width: number;
   height: number;
@@ -62,6 +73,7 @@ const gapCenterX = (g: number) => PAD_X + g * COL_PITCH + NODE_W + COL_GAP / 2;
 const rowCorridorY = (k: number) => HEADER_H + k * ROW_PITCH - ROW_GAP / 2;
 /** Coluna das optativas fora da grade (level <= 0): sempre a última. */
 const OPT_LEVEL = Number.MAX_SAFE_INTEGER;
+const ELECTIVE_GROUPS_LEVEL = -999;
 
 /**
  * Cor do adesivo como variável CSS (segue o tema), para pintar as arestas que
@@ -547,6 +559,40 @@ export function computeFlowchartLayout(flowchartData: FlowchartData): FlowchartL
 
   const sources = new Set(edgePairs.map((e) => e.source));
 
+  const electiveGroupNodes: ElectiveGroupNodeLayout[] = [];
+  let finalWidth = width;
+  let finalHeight = height;
+
+  const mapGroups = (flowchartData.electiveGroups || [])
+    .map((group, groupIndex) => ({ group, groupIndex }))
+    .filter(({ group }) => group.disciplines.length > 0);
+
+  if (mapGroups.length > 0) {
+    const colX = PAD_X + columns.length * COL_PITCH;
+    columns.push({
+      level: ELECTIVE_GROUPS_LEVEL,
+      label: "Cadeias Seletivas",
+      x: colX,
+      done: mapGroups.filter(({ group }) => group.isCompleted).length,
+      total: mapGroups.length,
+      hours: mapGroups.reduce((acc, { group }) => acc + group.minHours, 0),
+    });
+
+    mapGroups.forEach(({ group, groupIndex }, rowIdx) => {
+      electiveGroupNodes.push({
+        group,
+        groupIndex,
+        pos: { x: colX, y: HEADER_H + rowIdx * ROW_PITCH },
+      });
+    });
+
+    finalWidth = Math.max(finalWidth, colX + NODE_W + PAD_X);
+    finalHeight = Math.max(
+      finalHeight,
+      HEADER_H + mapGroups.length * ROW_PITCH - ROW_GAP + PAD_BOTTOM,
+    );
+  }
+
   return {
     discs,
     positions,
@@ -554,9 +600,10 @@ export function computeFlowchartLayout(flowchartData: FlowchartData): FlowchartL
     prereqMap,
     coreqMap,
     corequisiteGroups,
+    electiveGroupNodes,
     columns,
-    width,
-    height,
+    width: finalWidth,
+    height: finalHeight,
     routes,
     sources,
   };

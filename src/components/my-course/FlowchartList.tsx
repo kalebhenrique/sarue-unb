@@ -1,5 +1,9 @@
-import React, { useState } from "react";
-import type { FlowchartDiscipline, FlowchartSemester } from "@/core";
+import React, { useMemo, useState } from "react";
+import type {
+  FlowchartDiscipline,
+  FlowchartElectiveGroup,
+  FlowchartSemester,
+} from "@/core";
 import { CircleDotDashed, Lock, Unlock, CalendarPlus } from "lucide-react";
 import {
   Accordion,
@@ -13,17 +17,20 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Badge, Button, Checkbox } from "../ui";
+import {
+  buildElectiveGroupMetaMap,
+  type ElectiveGroupBadgeMeta,
+} from "./elective-group-colors";
 
 export interface FlowchartListProps {
   semesters: FlowchartSemester[];
+  electiveGroups?: FlowchartElectiveGroup[];
   visibleCodes: Set<string>;
   onToggle: (code: string, isEffectivelyCompleted: boolean) => void;
-  /** Mapa código → nome para exibir nomes reais dos pré-requisitos no tooltip */
   disciplineNames?: Map<string, string>;
   onSendToGrade?: (code: string, name: string) => void;
 }
 
-// Ícone de estado da disciplina: só o ícone (concluída não tem), tooltip explica
 const StatusIcon: React.FC<{ d: FlowchartDiscipline }> = ({ d }) => {
   if (d.status === "in_progress") {
     return (
@@ -66,14 +73,12 @@ const StatusIcon: React.FC<{ d: FlowchartDiscipline }> = ({ d }) => {
   return null;
 };
 
-// Pill de pré-requisitos: rótulo claro na linha, detalhe (código + nome) no tooltip
 const PrereqPill: React.FC<{
   d: FlowchartDiscipline;
   disciplineNames?: Map<string, string>;
 }> = ({ d, disciplineNames }) => {
   if (d.prerequisites.length === 0) return null;
 
-  // Nome real: mapa da matriz/histórico primeiro; fallback para o formato "COD (Nome)" dos pendentes
   const nameFor = (code: string) =>
     disciplineNames?.get(code) ||
     d.missingPrerequisites
@@ -95,7 +100,7 @@ const PrereqPill: React.FC<{
             const name = nameFor(p);
             return (
               <li key={p} className="flex items-baseline gap-1.5">
-                <span className="font-mono font-medium shrink-0">{p}</span>
+                <span className="font-medium shrink-0">{p}</span>
                 {name && (
                   <span className="font-medium text-neutral-600">{name}</span>
                 )}
@@ -108,12 +113,11 @@ const PrereqPill: React.FC<{
   );
 };
 
-// Linha da disciplina: código, nome, pré-requisitos e status — lista, não card
-// Memoizada: a busca muda visibleCodes a cada tecla, mas linhas fora dos semestres afetados não precisam re-render
-const DisciplineRow: React.FC<{
+export const DisciplineRow: React.FC<{
   d: FlowchartDiscipline;
   onToggle: (code: string, isEffectivelyCompleted: boolean) => void;
   disciplineNames?: Map<string, string>;
+  electiveGroupBadges?: ElectiveGroupBadgeMeta[];
   onSendToGrade?: (code: string, name: string) => void;
   isMobileExpanded?: boolean;
   onToggleMobileExpand?: (code: string) => void;
@@ -122,6 +126,7 @@ const DisciplineRow: React.FC<{
     d,
     onToggle,
     disciplineNames,
+    electiveGroupBadges,
     onSendToGrade,
     isMobileExpanded = false,
     onToggleMobileExpand,
@@ -193,11 +198,29 @@ const DisciplineRow: React.FC<{
               )}
             </p>
 
-            {/* Linha 2: Código + carga horária e status alinhado à direita */}
             <div className="flex items-center justify-between gap-2 min-w-0">
-              <span className="text-xs font-medium text-neutral-600 truncate">
-                {d.code} • {d.workloadHours}h
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="text-xs font-medium text-neutral-600 truncate">
+                  {d.code} • {d.workloadHours}h
+                </span>
+                {electiveGroupBadges?.map((badge) => (
+                  <span
+                    key={badge.rawName}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-700 max-w-[180px]"
+                    title={badge.label}
+                  >
+                    <span aria-hidden className="text-neutral-400">
+                      •
+                    </span>
+                    <span
+                      aria-hidden
+                      className="w-2 h-2 rounded-full border border-ink shrink-0"
+                      style={{ backgroundColor: badge.color }}
+                    />
+                    <span className="truncate">{badge.label}</span>
+                  </span>
+                ))}
+              </div>
 
               <div className="flex items-center gap-2 shrink-0 ml-auto">
                 {onSendToGrade && !isCompleted && (
@@ -256,11 +279,16 @@ const isSemesterFullyCompleted = (sem: FlowchartSemester): boolean =>
 
 export const FlowchartList: React.FC<FlowchartListProps> = ({
   semesters,
+  electiveGroups,
   visibleCodes,
   onToggle,
   disciplineNames,
   onSendToGrade,
 }) => {
+  const groupMetaByName = useMemo(
+    () => buildElectiveGroupMetaMap(electiveGroups),
+    [electiveGroups],
+  );
   // Semestres que têm disciplina visível com o filtro/busca atuais (apenas semestres > 0)
   const visible = semesters.filter(
     (sem) =>
@@ -341,17 +369,25 @@ export const FlowchartList: React.FC<FlowchartListProps> = ({
 
             <AccordionContent className="p-0 bg-paper border-t-2 border-ink">
               <div className="divide-y divide-black/10">
-                {discs.map((d) => (
-                  <DisciplineRow
-                    key={d.code}
-                    d={d}
-                    onToggle={onToggle}
-                    disciplineNames={disciplineNames}
-                    onSendToGrade={onSendToGrade}
-                    isMobileExpanded={mobileSelectedCode === d.code}
-                    onToggleMobileExpand={handleToggleMobileExpand}
-                  />
-                ))}
+                {discs.map((d) => {
+                  const badges = d.electiveGroupNames
+                    ?.map((name) => groupMetaByName.get(name))
+                    .filter((m): m is ElectiveGroupBadgeMeta => Boolean(m));
+                  return (
+                    <DisciplineRow
+                      key={d.code}
+                      d={d}
+                      onToggle={onToggle}
+                      disciplineNames={disciplineNames}
+                      electiveGroupBadges={
+                        badges && badges.length > 0 ? badges : undefined
+                      }
+                      onSendToGrade={onSendToGrade}
+                      isMobileExpanded={mobileSelectedCode === d.code}
+                      onToggleMobileExpand={handleToggleMobileExpand}
+                    />
+                  );
+                })}
               </div>
             </AccordionContent>
           </AccordionItem>

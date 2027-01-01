@@ -77,6 +77,8 @@ export interface FlowchartDiscipline {
   equivalences: string[];
   unlockedDisciplines: string[];
   isManuallyToggled?: boolean;
+  lastOffered?: string;
+  electiveGroupNames?: string[];
 }
 
 export interface FlowchartSemester {
@@ -122,12 +124,23 @@ export type ElectiveCompletedDiscipline = CompletedDiscipline & {
   category: ElectiveCategory;
 };
 
+export interface FlowchartElectiveGroup {
+  name: string;
+  minHours: number;
+  totalHours: number;
+  completedHours: number;
+  inProgressHours: number;
+  isCompleted: boolean;
+  disciplines: FlowchartDiscipline[];
+}
+
 export interface FlowchartData {
   profile: StudentAcademicProfile;
   curriculum: CurriculumStructure;
   semesters: FlowchartSemester[];
   metrics: FlowchartMetrics;
   electiveCompletedDisciplines: ElectiveCompletedDiscipline[];
+  electiveGroups?: FlowchartElectiveGroup[];
   inProgressDisciplines?: FlowchartDiscipline[];
 }
 

@@ -46,19 +46,20 @@ import { useMyCourse } from "@/hooks/useMyCourse";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { getActiveGradePeriod } from "@/hooks/useGrade";
 import { useContainer } from "@/context/ContainerContext";
-import type { CurriculumDiscipline, CurriculumStructure } from "@/core";
+import type {
+  CurriculumDiscipline,
+  CurriculumElectiveGroup,
+  CurriculumStructure,
+} from "@/core";
+import {
+  CurriculumElectiveGroupsEditor,
+  type EditorCatalogItem,
+} from "@/components/my-course/CurriculumElectiveGroupsEditor";
 
 type Nature = CurriculumDiscipline["nature"];
 type ListKey =
   "mandatoryDisciplines" | "electiveDisciplines" | "complementaryDisciplines";
-type CatalogItem = {
-  code: string;
-  name: string;
-  hours?: number;
-  prerequisites?: string[];
-  prerequisitesRaw?: string;
-  equivalences?: string[];
-};
+type CatalogItem = EditorCatalogItem;
 type CatalogStatus = "loading" | "ready" | "error";
 
 const NATURES: Nature[] = ["Obrigatória", "Optativa", "Complementar"];
@@ -675,6 +676,7 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
         ...(curr.mandatoryDisciplines || []),
         ...(curr.electiveDisciplines || []),
         ...(curr.complementaryDisciplines || []),
+        ...(curr.electiveGroups || []).flatMap((g) => g.disciplines || []),
       ]) {
         const existing = byCode.get(d.code);
         if (!existing) {
@@ -685,17 +687,30 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
             prerequisites: d.prerequisites,
             prerequisitesRaw: d.prerequisitesRaw,
             equivalences: d.equivalences,
+            equivalencesRaw: d.equivalencesRaw,
+            lastOffered: d.lastOffered,
           };
           byCode.set(d.code, item);
           list.push(item);
-        } else if (
-          (!existing.prerequisites || existing.prerequisites.length === 0) &&
-          d.prerequisites?.length
-        ) {
-          existing.prerequisites = d.prerequisites;
-          existing.prerequisitesRaw = d.prerequisitesRaw;
-          existing.equivalences = d.equivalences;
+        } else {
+          if (
+            (!existing.prerequisites || existing.prerequisites.length === 0) &&
+            d.prerequisites?.length
+          ) {
+            existing.prerequisites = d.prerequisites;
+            existing.prerequisitesRaw = d.prerequisitesRaw;
+          }
+          if (
+            (!existing.equivalences || existing.equivalences.length === 0) &&
+            d.equivalences?.length
+          ) {
+            existing.equivalences = d.equivalences;
+            existing.equivalencesRaw = d.equivalencesRaw;
+          }
           if (!existing.hours) existing.hours = d.workloadHours;
+          if (!existing.lastOffered && d.lastOffered) {
+            existing.lastOffered = d.lastOffered;
+          }
         }
       }
     }
@@ -937,6 +952,28 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
 
   const totalCount = groups.reduce((acc, g) => acc + g.rows.length, 0);
 
+  const hasOfferHistory = useMemo(
+    () =>
+      (draft.electiveGroups || []).some((g) =>
+        (g.disciplines || []).some((d) => Boolean(d.lastOffered)),
+      ) ||
+      (draft.electiveDisciplines || []).some((d) => Boolean(d.lastOffered)),
+    [draft.electiveGroups, draft.electiveDisciplines],
+  );
+
+  const defaultActiveSemester = useMemo(() => {
+    const { year, period } = getActiveGradePeriod();
+    return `${year}.${period}`;
+  }, []);
+
+  const handleElectiveGroupsChange = (nextGroups: CurriculumElectiveGroup[]) => {
+    setDraft((prev) => ({
+      ...prev,
+      electiveGroups: nextGroups.length > 0 ? nextGroups : undefined,
+    }));
+    setHasChanges(true);
+  };
+
   const isConfirmOpen = confirm !== null;
 
   return (
@@ -1017,29 +1054,6 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
           </div>
         }
       />
-
-      {/* Linha de contexto: curso, situação e estado do rascunho */}
-      <div className="bg-pastel-blue border-2 border-ink rounded-lg px-4 py-2.5 shadow-neo-sm md:shadow-neo flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <span className="text-sm font-black text-black">
-          {draft?.courseName}
-        </span>
-        <span className="font-mono text-xs font-bold text-neutral-700">
-          {draft?.code}
-        </span>
-        {hasCustomCurriculum && (
-          <Badge variant="purple" size="sm">
-            Currículo Personalizado
-          </Badge>
-        )}
-        <span className="hidden lg:inline text-[11px] font-bold text-neutral-700">
-          Edite disciplinas, ajuste cargas e semestres.
-        </span>
-        {hasChanges && (
-          <Badge variant="yellow" size="md" className="ml-auto shrink-0">
-            Alterações não salvas
-          </Badge>
-        )}
-      </div>
 
       {/* Matriz vazia */}
       {totalCount === 0 && (
@@ -1155,6 +1169,23 @@ const CurriculumEditorContent: React.FC<CurriculumEditorContentProps> = ({
             </div>
           </Card>
         ))}
+
+      {/* Cadeias Seletivas */}
+      <CurriculumElectiveGroupsEditor
+        groups={draft.electiveGroups || []}
+        createdYear={draft.createdYear}
+        hasOfferHistory={hasOfferHistory}
+        defaultActiveSemester={defaultActiveSemester}
+        onChange={handleElectiveGroupsChange}
+        renderCatalogPicker={(value, onPick) => (
+          <CatalogDisciplineSelect
+            items={catalog}
+            status={catalogStatus}
+            value={value}
+            onPick={onPick}
+          />
+        )}
+      />
 
       {/* Diálogo: Adicionar / Editar Disciplina */}
       {isFormOpen && (
