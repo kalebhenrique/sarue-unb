@@ -37,7 +37,7 @@ function AccordionTrigger({
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          "flex flex-1 items-center justify-between text-left text-base focus-visible:ring-[3px] focus-visible:ring-neo-blue p-4 transition-[background-color,color,box-shadow] [&[data-panel-open]>svg]:rotate-180 disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50",
+          "flex flex-1 cursor-pointer items-center justify-between text-left text-base focus-visible:ring-[3px] focus-visible:ring-neo-blue p-4 transition-[background-color,color,box-shadow] [&[data-panel-open]>svg]:rotate-180 disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50",
           className,
         )}
         {...props}
@@ -57,10 +57,12 @@ function AccordionContent({
   return (
     <AccordionPrimitive.Panel
       data-slot="accordion-content"
-      className="h-(--accordion-panel-height) overflow-hidden bg-paper text-sm transition-[height] duration-200 ease-out data-starting-style:h-0 data-ending-style:h-0"
+      className="grid grid-rows-[1fr] bg-paper text-sm transition-[grid-template-rows] duration-200 ease-out data-starting-style:grid-rows-[0fr] data-ending-style:grid-rows-[0fr]"
       {...props}
     >
-      <div className={cn("p-4", className)}>{children}</div>
+      <div className="min-h-0 overflow-hidden">
+        <div className={cn("p-4", className)}>{children}</div>
+      </div>
     </AccordionPrimitive.Panel>
   )
 }

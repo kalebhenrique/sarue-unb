@@ -191,7 +191,7 @@ export const ElectiveGroupsCard: React.FC<ElectiveGroupsCardProps> = ({
 
       <div
         id={contentId}
-        className={`grid transition-[grid-template-rows] duration-150 ease-out ${
+        className={`grid transition-[grid-template-rows] duration-200 ease-out ${
           effectiveExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
         }`}
         aria-hidden={!effectiveExpanded}

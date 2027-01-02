@@ -209,9 +209,6 @@ export const DisciplineRow: React.FC<{
                     className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-700 max-w-[180px]"
                     title={badge.label}
                   >
-                    <span aria-hidden className="text-neutral-400">
-                      •
-                    </span>
                     <span
                       aria-hidden
                       className="w-2 h-2 rounded-full border border-ink shrink-0"

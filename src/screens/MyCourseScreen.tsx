@@ -960,7 +960,7 @@ export const MyCourseScreen: React.FC<MyCourseScreenProps> = ({
 
                           <div
                             id={flowchartContentId}
-                            className={`grid transition-[grid-template-rows] duration-150 ease-out ${
+                            className={`grid transition-[grid-template-rows] duration-200 ease-out ${
                               effectiveFlowchartExpanded
                                 ? "grid-rows-[1fr]"
                                 : "grid-rows-[0fr]"
