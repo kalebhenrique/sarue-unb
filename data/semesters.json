@@ -1,23 +1,18 @@
 [
   {
+    "value": "2026-4",
+    "year": "2026",
+    "period": "4",
+    "label": "2026 • Férias de Verão",
+    "is_current": false,
+    "has_classes": true
+  },
+  {
     "value": "2027-1",
     "year": "2027",
     "period": "1",
     "label": "2027 • 1º semestre",
-    "is_current": true
-  },
-  {
-    "value": "2027-2",
-    "year": "2027",
-    "period": "2",
-    "label": "2027 • 2º semestre",
-    "is_current": false
-  },
-  {
-    "value": "2027-4",
-    "year": "2027",
-    "period": "4",
-    "label": "2027 • 4º semestre",
-    "is_current": false
+    "is_current": true,
+    "has_classes": true
   }
 ]
