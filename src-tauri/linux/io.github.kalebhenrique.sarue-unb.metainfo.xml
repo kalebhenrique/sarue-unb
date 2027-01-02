@@ -48,6 +48,28 @@
     <category>Education</category>
   </categories>
   <releases>
+    <release version="0.8.4" date="2027-01-02">
+      <description>
+        <ul>
+          <li>My Course: added selective elective chains ("optatórias").</li>
+          <li>Flowchart: redesigned discipline detail panel, fullscreen header, and export.</li>
+          <li>SIGAA: fixed workload and absence limit calculations for intensive summer courses.</li>
+          <li>Enrollment: dedicated warnings when SIGAA pauses transcripts and grades during enrollment processing, preserving saved data.</li>
+          <li>RU: statement warns when unavailable on SIGAA while keeping the last synced balance.</li>
+          <li>Sync: green checkmark indicator in the sidebar upon completion instead of a toast.</li>
+          <li>Sync: removed previous-semester courses and scoped Aprender 3/Teams links to the same semester.</li>
+          <li>Minor bug fixes and visual improvements.</li>
+          <li xml:lang="pt_BR">Meu Curso: novas cadeias seletivas de optativas ou as famosas "optatórias".</li>
+          <li xml:lang="pt_BR">Fluxograma: painel de detalhes da disciplina, cabeçalho em tela cheia e exportação repaginados.</li>
+          <li xml:lang="pt_BR">SIGAA: carga horária e limite de faltas de turmas intensivas de férias calculados corretamente.</li>
+          <li xml:lang="pt_BR">Matrícula: avisos próprios quando o SIGAA pausa o histórico e as notas durante o processamento das matrículas, mantendo seus dados salvos.</li>
+          <li xml:lang="pt_BR">RU: extrato avisa quando está indisponível no SIGAA, preservando o último saldo sincronizado.</li>
+          <li xml:lang="pt_BR">Sincronização: confirmação visual verde na barra lateral ao concluir, no lugar do toast.</li>
+          <li xml:lang="pt_BR">Sincronização: turmas do semestre anterior são removidas e Aprender 3/Teams só se vinculam a turmas do mesmo semestre.</li>
+          <li xml:lang="pt_BR">Correções de bugs pequenos e melhorias visuais.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.8.3" date="2026-12-29" />
     <release version="0.8.2" date="2026-12-29" />
     <release version="0.8.1" date="2026-12-28" />

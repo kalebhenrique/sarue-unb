@@ -55,7 +55,7 @@ let store: UpdaterStore = {
   updateInfo: null,
   progress: null,
   errorMessage: null,
-  currentVersion: "0.8.3",
+  currentVersion: "0.8.4",
   whatsNewVersion: null,
   isPlayStoreBuild: IS_PLAY_STORE_TARGET,
   isFlatpakBuild: false,

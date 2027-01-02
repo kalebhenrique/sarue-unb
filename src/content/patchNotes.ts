@@ -7,6 +7,21 @@ export interface PatchNotesEntry {
 
 export const PATCH_NOTES: PatchNotesEntry[] = [
   {
+    version: "0.8.4",
+    date: "02/01/2027",
+    title: "Feliz Ano Novo",
+    items: [
+      'Meu Curso: novas cadeias seletivas de optativas ou as famosas "optatórias".',
+      "Fluxograma: painel de detalhes da disciplina, cabeçalho em tela cheia e exportação repaginados.",
+      "SIGAA: carga horária e limite de faltas de turmas intensivas de férias calculados corretamente.",
+      "Matrícula: avisos próprios quando o SIGAA pausa o histórico e as notas durante o processamento das matrículas, mantendo seus dados salvos.",
+      "RU: extrato avisa quando está indisponível no SIGAA, preservando o último saldo sincronizado.",
+      "Sincronização: confirmação visual verde na barra lateral ao concluir, no lugar do toast.",
+      "Sincronização: turmas do semestre anterior são removidas e Aprender 3/Teams só se vinculam a turmas do mesmo semestre.",
+      "Correções de bugs pequenos e melhorias visuais.",
+    ],
+  },
+  {
     version: "0.8.3",
     date: "29/12/2026",
     title: "Hotfix: Corrige App ID do Flatpak e Aviso do SIGAA",
